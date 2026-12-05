@@ -4,9 +4,10 @@
     "banner": {
       "status": "approved locally by PK; not published",
       "approved_date": "2026-12-05",
+      "note": "native render of the level-24 Base Upgrade, eight cells; PK: \"Publish this one\" (next values grey: a base task was open)",
       "files": {
-        "assets/showcase/refresh/growing-grounds-banner.svg": "237b63822f53115332218172ded5085ff30a066625c9733599f0cfe32561eeba",
-        "assets/showcase/refresh/growing-grounds-banner.png": "539bc3376a5e3f6f8c81f3526d58953ea33bfb71bc2ea6a9db06877ca5e582c0"
+        "assets/showcase/refresh/growing-grounds-banner.svg": "acc55f4c9c317727628d9499a16fa303244f989e1694b3c4e0a9fe549379ce3e",
+        "assets/showcase/refresh/growing-grounds-banner.png": "0f5c1824dd2674b6760ce876b9757843ecfb13c2e491e5ad5ca725dac8d225b0"
       }
     },
     "range": {
