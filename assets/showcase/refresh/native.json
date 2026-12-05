@@ -1,12 +1,12 @@
 {
   "kind": "native-umg-render",
-  "state": "Release 0.2.1-beta native level11 example",
+  "state": "Release 0.2.4-beta native level24 example, eight reward cells",
   "file": "assets/showcase/refresh/native/base-upgrade.png",
-  "sha256": "42c63f7af188e4dd1e428332cda348547cb8826e29a1aa5ba91ca4189e7b4f3c",
+  "sha256": "14d6966447bb06beb9cb7cff1a09852910b6d9642f9d4c998e32fa0d22a42ee6",
   "raw_file": "assets/showcase/refresh/native/base-upgrade.exr",
-  "raw_sha256": "dc4b0331d39c2c7fc727167d509b281a087869f0caad6623af89531301941326",
+  "raw_sha256": "5af299bf7b5cefa53b5c73fecc61abd755a26111129d051d66407e6a3691214f",
   "values_file": "assets/showcase/refresh/native/values.tsv",
-  "values_sha256": "fa8e154ae61ea75c0d11b76cbd0d57a0d86929d733d77d2519626b4303148602",
+  "values_sha256": "14f3c65edf493037eba2edaec9b579bf315e9aa802ac1f7ccc4f8bb979001cb9",
   "crop_xyxy": [
     560,
     30,
@@ -15,35 +15,52 @@
   ],
   "crop_note": "Crop ends left of the window's close button (x 1368-1395), which PK asked to leave out; margins are even on both sides. The menu itself is not retouched.",
   "visually_reviewed": true,
-  "base_level": 11,
-  "method": "Native UE5 UMG WidgetComponent -> KismetRenderingLibrary.ExportRenderTarget",
-  "client_source_commit": "0d2a249",
-  "server_source_commit": "38b162c",
-  "capture_date": "2026-11-12",
+  "base_level": 24,
+  "method": "Native UE5 UMG WidgetComponent -> KismetRenderingLibrary.ExportRenderTarget (temporary exporter, .local/banner-20261205/WidgetExport)",
+  "client_source_commit": "cda41c4 (v0.2.4-beta)",
+  "server_source_commit": "cda41c4 (v0.2.4-beta)",
+  "capture_date": "2026-12-05",
+  "server_settings": "BaseCampMaxNumInGuild=10 (raised by PK so that every row changes at level 24)",
   "conversion": [
     "magick",
-    "base-upgrade.exr",
+    "exr:base-upgrade.exr",
     "base-upgrade.png"
   ],
   "conversion_note": "Full native RenderTarget converted to PNG without content changes; banner crops transparent margins only.",
   "observed_reward_values": {
     "range_bonus_percent": [
-      40,
-      44
-    ],
-    "range_metres": [
-      49,
-      50.4
+      92,
+      96
     ],
     "chest_bonus_slots": [
-      5,
-      6
+      12,
+      13
     ],
     "palbox_total_boxes": [
-      41,
-      42
+      54,
+      55
+    ],
+    "torch_percent": [
+      240,
+      250
+    ],
+    "pal_exp_percent": [
+      48,
+      50
+    ],
+    "structure_health_percent": [
+      240,
+      250
+    ],
+    "bases": [
+      7,
+      8
+    ],
+    "workers": [
+      24,
+      25
     ]
   },
-  "source_values_sha256": "fa8e154ae61ea75c0d11b76cbd0d57a0d86929d733d77d2519626b4303148602",
-  "values_normalization": "Original TSV retained."
+  "source_values_sha256": "a31a2709e4919299ad6d33bc12e97bb5d625e96ba65bf5940cbb35d66caf1058",
+  "values_normalization": "values.tsv = values-raw.tsv with the % signs removed (the window prints them); values-raw.tsv kept as exported."
 }

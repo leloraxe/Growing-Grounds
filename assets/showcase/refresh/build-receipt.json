@@ -1,6 +1,6 @@
 {
   "approval_status": {
-    "banner": "approved locally; not published",
+    "banner": "changed since approval; review required",
     "chests": "approved locally; not published",
     "palbox": "approved locally; not published",
     "palexp": "approved locally; not published",
@@ -10,10 +10,10 @@
     "torch": "approved locally; not published"
   },
   "native_manifest": "assets/showcase/refresh/native.json",
-  "native_manifest_sha256": "12050f2484747559ee915eeca68a420d5561b535cc969b9b1d44a5974554b6c3",
+  "native_manifest_sha256": "7018c4a2ac683e8ed76ca3ef9da0a41a1c33eb3a808c81db3694be20095f4ea3",
   "outputs": {
-    "assets/showcase/refresh/growing-grounds-banner.png": "539bc3376a5e3f6f8c81f3526d58953ea33bfb71bc2ea6a9db06877ca5e582c0",
-    "assets/showcase/refresh/growing-grounds-banner.svg": "237b63822f53115332218172ded5085ff30a066625c9733599f0cfe32561eeba",
+    "assets/showcase/refresh/growing-grounds-banner.png": "0f5c1824dd2674b6760ce876b9757843ecfb13c2e491e5ad5ca725dac8d225b0",
+    "assets/showcase/refresh/growing-grounds-banner.svg": "acc55f4c9c317727628d9499a16fa303244f989e1694b3c4e0a9fe549379ce3e",
     "assets/showcase/refresh/growing-grounds-chests.png": "0d2bb8477d3a0dbf9ca1fd10f3fb0afe0835ff3fc09fb02e3549e6e0e26211c5",
     "assets/showcase/refresh/growing-grounds-chests.svg": "911fec71f9e3708caba451ddd5d4878adc2eddf6956dde6d7c05e2e78bedb636",
     "assets/showcase/refresh/growing-grounds-palbox.png": "3d4ec36eedd4989c058ce16b81a2a4a0f0a519744c3372a556129111b802ee20",
@@ -22,7 +22,7 @@
     "assets/showcase/refresh/growing-grounds-palexp.svg": "a05c1554a1c490cee110d9dc89c694afbaf66eaa5daeca9b103a73b59262bc4e",
     "assets/showcase/refresh/growing-grounds-range.png": "7bcf4580494d72239f98be1fc797c4c62c9def79b35c909dc484f9f91115b2e6",
     "assets/showcase/refresh/growing-grounds-range.svg": "cb582608905f3630abf48a7fa99295756966789655fd135ef3f12f2228da44f2",
-    "assets/showcase/refresh/growing-grounds-rewards.png": "9c8f53a9621094b813778cce64cea6826cc8374f215b3c8794221eec987454b0",
+    "assets/showcase/refresh/growing-grounds-rewards.png": "64519395707ddb16876555f9beacb5b8bfb0f61ad7bf5c3708a16e38c36396da",
     "assets/showcase/refresh/growing-grounds-settings.png": "e3e1a77c38d787f60970e82258c3a733fb9dc34bb65701b51c85defb117cbf93",
     "assets/showcase/refresh/growing-grounds-settings.svg": "dffd14fb67af264e62397112504a45d958c8adfe3e6ec6b665cf9d7ec6299c01",
     "assets/showcase/refresh/growing-grounds-structure.png": "139d22f69a5f71b9c52cf46fba4abb68e161f46938f789fb43ef2580b2d048f0",
