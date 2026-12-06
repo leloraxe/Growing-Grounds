@@ -119,8 +119,8 @@ server granting Pal EXP to base Pals, two EXP scrolls earning no bonus, 537 of 6
 structures set to their base bonus, and the pulse when a Palbox is placed. After the
 release, also in game: a damaged structure at its raised HP (8,488 / 8,500 at level
 24) offering Repair, raid EXP earning the bonus, and a new world's World Settings with
-Random Pal Mode working beside Growing Grounds' rows. EXP from generators is covered
-by automated checks only.
+Random Pal Mode working beside Growing Grounds' rows, and, with an electric Pal on a
+generator, every EXP step the base's Pals received earning the bonus.
 
 For 0.2.3, seen in game on a dedicated server with one client, in English: the
 reward grid at base level 23, and the server log reporting 3 torches written and
