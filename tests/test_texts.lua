@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','standFightTitle','standFightTip','standLuckyTitle','standLuckyTip','standRestTitle','standRestTip','on'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -47,6 +47,13 @@ assert(english.chestStartTitle == 'Growing Grounds: Chest slot bonus start level
 assert(english.chestStartTip == 'Base level where the bonus chest slots begin. Up to this level chests keep their native size; from the next level they gain slots evenly, up to the maximum at the last base level. Default: 10 (with 25 slots, +1 slot per level from level 11). Range: 1–34.')
 assert(english.palExpStartTitle == 'Growing Grounds: Base Pal EXP bonus start level')
 assert(english.palExpStartTip == 'Base level where the EXP bonus of base Pals begins. Up to this level there is no bonus; from the next level it grows evenly, up to the maximum at the last base level. Default: 10 (with +150%, +6% per level from level 11). Range: 1–34.')
+assert(english.standFightTitle == 'Growing Grounds: Monitoring Stand, lowest wild Pal level to fight')
+assert(english.standFightTip == 'Base Pals leave wild Pals under this level alone, so weak passers-by do not pull the whole base into a fight. Raids, humans and any wild Pal at or above this level are always fought. Default: 1 (fight every wild Pal). Needs a Monitoring Stand in the base.')
+assert(english.standLuckyTitle == 'Growing Grounds: Monitoring Stand, leave Lucky Pals alone')
+assert(english.standLuckyTip == 'Base Pals do not attack Lucky Pals that wander into the base, so you can catch them. Default: On. Off is not recommended. Needs a Monitoring Stand in the base.')
+assert(english.standRestTitle == 'Growing Grounds: Monitoring Stand, rest below SAN')
+assert(english.standRestTip == "A base Pal whose SAN falls below this value stops working and rests until it is 30 higher. Default: 30, the game's own SAN warning. 0 disables it. Needs the High Quality Monitoring Stand or better in the base.")
+assert(english.on == 'On')
 assert(english.off == 'Off')
 print('PASS: English is the final text, verbatim')
 
@@ -117,10 +124,19 @@ for _, culture in ipairs(cultures) do
 end
 print('PASS: "off" is the game\'s own word in every culture')
 
--- The new start-level texts keep the mod name, their numbers and the new defaults.
+-- "On" is the counterpart of that word in each culture (the game's On / Off switch).
+local on = {en='On', ja='オン', de='An', es='Activado', ['es-MX']='Activado', fr='Activé', id='Hidup', it='Acceso',
+    ko='켜기', pl='Włączone', ['pt-BR']='Ligado', ru='Вкл.', th='เปิด', tr='Açık', vi='Bật', ['zh-Hans']='开启',
+    ['zh-Hant']='開啟'}
+for _, culture in ipairs(cultures) do
+    assert(Texts.get(culture).on == on[culture], culture .. ' on is not ' .. on[culture])
+end
+print('PASS: "on" is the counterpart of "off" in every culture')
+
+-- The new start-level and Monitoring Stand texts keep the mod name, their numbers and the new defaults.
 for _, culture in ipairs(cultures) do
     local texts = Texts.get(culture)
-    for _, key in ipairs({'chestStartTitle', 'palExpStartTitle'}) do
+    for _, key in ipairs({'chestStartTitle', 'palExpStartTitle', 'standFightTitle', 'standLuckyTitle', 'standRestTitle'}) do
         assert(has(texts[key], 'Growing Grounds'), culture .. '.' .. key .. ' lost the mod name')
     end
     for _, key in ipairs({'chestStartTip', 'palExpStartTip'}) do
@@ -134,8 +150,10 @@ for _, culture in ipairs(cultures) do
         culture .. ' EXP tip lost its numbers')
     assert(not has(texts.palExpCapTip, '70'), culture .. ' EXP tip keeps the old default 70')
     assert(has(texts.chestCapTip, '11'), culture .. ' chest tip lost level 11')
+    assert(has(texts.standFightTip, '1'), culture .. ' fight tip lost its default')
+    assert(has(texts.standRestTip, '30'), culture .. ' rest tip lost 30')
 end
-print('PASS: the start-level texts keep their mod name and numbers')
+print('PASS: the start-level and Monitoring Stand texts keep their mod name and numbers')
 
 -- The base and Guild Chest words come from the game (stems cover case and plural). Each entry: base
 -- alternatives, Guild Chest alternatives.

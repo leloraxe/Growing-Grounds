@@ -223,3 +223,17 @@ for _,l in ipairs(logs) do if l:find('fight',1,true) then fightLines=fightLines+
 assert(fightLines>=2 and fightLines<20,'a few log lines, got '..fightLines)
 assert(#errors==0,table.concat(errors,' | '))
 print('PASS: Monitoring Stand: fight filter, raids, breaks, SAN rest, groups, own values kept and put back')
+
+-- World settings (2026-12-10): a world's own stand values win over config.lua; 0/1 is Off/On.
+do
+    E.config={resetToVanilla=false,standMinFightLevel=10,standRestSanity=40}
+    E.policy=function()return {standMinFightLevel=20,standIgnoreLuckyPals=0,standRestSanity=0}end
+    local c=X.current()
+    assert(c.minFightLevel==20 and c.ignoreLucky==false and c.restSanity==0,'the world values win')
+    E.policy=function()return {standIgnoreLuckyPals=1}end
+    c=X.current();assert(c.minFightLevel==10 and c.ignoreLucky==true and c.restSanity==40,'missing world values: config.lua')
+    E.policy=function()error('no world yet')end
+    c=X.current();assert(c.minFightLevel==10 and c.restSanity==40,'an unreadable world: config.lua')
+    E.policy=nil
+end
+print('PASS: stand settings: world values over config.lua, 0/1 toggles, unreadable world falls back')

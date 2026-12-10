@@ -6,7 +6,7 @@ local Range = {}
 -- The one source of the setting maxima: clamps, sliders and the preview decoder derive from it.
 Range.limits = {growthPercentPerLevel=20,maxRangeBonusPercent=300, maxChestBonusSlots=42, maxPalboxBoxes=96,
     maxTorchBonusPercent=1000, maxPalExpBonusPercent=350, maxStructureHealthBonusPercent=1000,
-    startLevel=34}
+    startLevel=34, standMinFightLevel=99, standRestSanity=95, toggle=1}
 -- Any whole number of chest slots since 2026-12-10 (PK: 25 slots, one per level from level 10).
 Range.chestSlotStep = 1
 
@@ -33,6 +33,13 @@ local definitions = {
         format='%d', display='Lv %d', title='palExpStartTitle', tip='palExpStartTip'},
     {key='maxStructureHealthBonusPercent', default=350, min=0, limit='maxStructureHealthBonusPercent', step=10,
         format='%d', display='+%g%%', title='structureCapTitle', tip='structureCapTip'},
+    -- Monitoring Stand (server). Break hours stay in config.lua: they are lists, not one number.
+    {key='standMinFightLevel', default=1, min=1, limit='standMinFightLevel', step=1,
+        format='%d', display='Lv %d', title='standFightTitle', tip='standFightTip'},
+    {key='standIgnoreLuckyPals', default=1, min=0, limit='toggle', step=1,
+        format='%d', toggle=true, title='standLuckyTitle', tip='standLuckyTip'},
+    {key='standRestSanity', default=30, min=0, limit='standRestSanity', step=5,
+        format='%d', title='standRestTitle', tip='standRestTip'},
 }
 local byKey = {}
 for _, spec in ipairs(definitions) do byKey[spec.key] = spec end
@@ -104,13 +111,15 @@ function Range.settings(settings)
     -- A whole number from its definition's minimum to its limit; anything unreadable takes the default.
     local function whole(key)
         local spec, value = byKey[key], settings[key]
+        if value == true then value = 1 elseif value == false then value = 0 end
         if not finite(value) then value = spec.default end
         return math.floor(math.max(spec.min, math.min(limits[spec.limit], value)) + 0.5)
     end
     return {growthPercentPerLevel=growth, maxRangeBonusPercent=math.max(byKey.maxRangeBonusPercent.min, math.min(limits.maxRangeBonusPercent, cap)),
         maxChestBonusSlots=slots, chestStartLevel=whole('chestStartLevel'), startingPalboxBoxes=start, maxPalboxBoxes=maximum,
         maxTorchBonusPercent=torch, maxPalExpBonusPercent=exp, palExpStartLevel=whole('palExpStartLevel'),
-        maxStructureHealthBonusPercent=structure}
+        maxStructureHealthBonusPercent=structure, standMinFightLevel=whole('standMinFightLevel'),
+        standIgnoreLuckyPals=whole('standIgnoreLuckyPals'), standRestSanity=whole('standRestSanity')}
 end
 
 -- A cap spread evenly over the game's base levels: level 1 gives 0, the last

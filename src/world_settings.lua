@@ -16,7 +16,8 @@ return function(E)
         row.Text_OptionTitle:SetText(FText(texts[spec.title]))
         row:SetToolTipText(FText(texts[spec.tip]))
         if value~=nil then
-            local display=value==0 and texts.off or (spec.display and string.format(spec.display,value) or tostring(value))
+            local display=value==0 and texts.off or (spec.toggle and (texts.on or 'On'))
+                or (spec.display and string.format(spec.display,value) or tostring(value))
             row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value:SetText(FText(display))
         end
     end
@@ -132,7 +133,7 @@ return function(E)
         screens[name] = state
         W.attach(menu,state)
         E.log(state.initializing and 'World Settings: waiting for native widgets'
-            or 'World Settings: range growth/cap, chest cap/start level, Palbox start/total, torch, Pal EXP cap/start level and structure health sliders ready')
+            or 'World Settings: range growth/cap, chest cap/start level, Palbox start/total, torch, Pal EXP cap/start level, structure health and Monitoring Stand sliders ready')
     end
     function W.change(row, value)
         local entry = owned[row:GetFullName()]

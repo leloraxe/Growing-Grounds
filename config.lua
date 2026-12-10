@@ -41,7 +41,8 @@ return {
     -- Spread evenly over the levels from level 1: with 350, +10% per level, +350% at level 35 (HP x4.5).
     -- Damage keeps its share: a structure at half HP stays at half HP when the bonus changes.
     maxStructureHealthBonusPercent = 350,
-    -- Monitoring Stand (server). Base Pals obey their stand; the stand's own panel comes later.
+    -- Monitoring Stand (server). Base Pals obey their stand. The three values below are also in a
+    -- local world's World Settings; break hours are set here only.
     -- Every stand: base Pals leave wild Pals under this level alone (1..99; default 1 = fight every one).
     -- A raid is always fought, and so is any wild Pal at or over this level, or any other foe.
     standMinFightLevel = 1,

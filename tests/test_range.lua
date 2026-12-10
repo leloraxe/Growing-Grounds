@@ -16,9 +16,11 @@ do
     local defaults=Range.settings()
     local Texts=dofile(root..'src/texts.lua')
     local fields=Range.settingFields()
-    assert(#fields==10,'ten canonical world settings')
+    assert(#fields==13,'thirteen canonical world settings')
     for _,spec in ipairs(fields) do
-        assert(shipped[spec.key]==spec.default and defaults[spec.key]==spec.default,
+        local value=shipped[spec.key]
+        if value==true then value=1 elseif value==false then value=0 end
+        assert(value==spec.default and defaults[spec.key]==spec.default,
             'editable config and runtime defaults disagree for '..spec.key)
         assert(spec.default>=spec.min and spec.default<=spec.max)
         for _,culture in ipairs(Texts.cultures) do
@@ -941,7 +943,7 @@ do
     for i,spec in ipairs(Range.settingFields()) do keys[i]=spec.key end
     assert(table.concat(keys,',')=='growthPercentPerLevel,maxRangeBonusPercent,maxChestBonusSlots,chestStartLevel,'..
         'startingPalboxBoxes,maxPalboxBoxes,maxTorchBonusPercent,maxPalExpBonusPercent,palExpStartLevel,'..
-        'maxStructureHealthBonusPercent','menu order')
+        'maxStructureHealthBonusPercent,standMinFightLevel,standIgnoreLuckyPals,standRestSanity','menu order')
 end
 assert(Range.settings().maxPalExpBonusPercent==150)
 assert(Range.settings({maxPalExpBonusPercent=0}).maxPalExpBonusPercent==0,'0 switches the Pal EXP bonus off')
