@@ -24,6 +24,7 @@ RUNTIME = [
     'assets/pal-exp-bonus.svg', 'assets/pal-exp-bonus.png',
     'assets/structure-health.svg', 'assets/structure-health.png',
     'assets/stand-group.svg', 'assets/stand-group.png',
+    'assets/stand-group-box.svg', 'assets/stand-group-box.png',
     'assets/contour-gradient.svg', 'assets/contour-gradient.png',
     'assets/ground-wave.svg', 'assets/ground-wave.png',
 ]

@@ -41,7 +41,7 @@ local function panel(name)
 end
 local function text(name)
     local t=widget(name)
-    function t:SetFont(f)self.font=f end
+    function t:SetFont(f)local c={};for k,v in pairs(f)do c[k]=v end;self.Font=c;self.font=c end
     function t:SetColorAndOpacity(c)self.color=c end
     function t:SetShadowColorAndOpacity()end
     function t:SetShadowOffset()end
@@ -66,6 +66,7 @@ function StaticConstructObject(class,outer,name)
     assert(not outer.names[name],'a widget name is used once per tree: '..name);outer.names[name]=true
     if class.kind=='SizeBox' then return sizeBox(name) end
     if class.kind=='Overlay' then return panel(name) end
+    if class.kind=='Image' then local i=widget(name);function i:SetBrushFromTexture(tx,match)self.texture,self.matched=tx,match end;return i end
     return text(name)
 end
 local folder='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/WorkSuitabilityPreference/'
@@ -106,7 +107,7 @@ for _,p in ipairs({cellPath,iconPath,
     cellPath..':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'}) do
     class(p)
 end
-class('/Script/UMG.SizeBox','SizeBox');class('/Script/UMG.Overlay','Overlay');class('/Script/UMG.TextBlock','TextBlock')
+class('/Script/UMG.SizeBox','SizeBox');class('/Script/UMG.Overlay','Overlay');class('/Script/UMG.TextBlock','TextBlock');class('/Script/UMG.Image','Image')
 local loaded=true
 local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
@@ -195,8 +196,12 @@ assert(#r1.HorizontalBox_CheckBox.children==16 and ours(r1).slot.arranged,'one c
 local cell=created.cells[1]
 assert(cell.enabled and cell.IsEnableCheckBox==false and cell.PalCheckBox.visibility==2 and cell.tip=='Break group tip','no box, neither tick nor X, with its tip')
 local overlay=ours(r1).children[1]
-assert(overlay.children[1]==cell and overlay.children[2].visibility==3 and overlay.children[2].slot.h==2,'letter centred over the box, click-through')
-assert(overlay.children[2].font.Size==20 and overlay.children[2].color=='white','letter styled like the level')
+local square,letter=overlay.children[2],overlay.children[3]
+assert(overlay.children[1]==cell and square.texture and square.matched==true and square.visibility==3 and square.slot.h==2 and square.slot.v==2,
+    'the game square, its own size, centred, click-through')
+assert(imported[2]=='ROOT/assets/stand-group-box.png' and #imported==2,'the square loaded once')
+assert(letter.visibility==3 and letter.slot.h==2,'letter centred over the square, click-through')
+assert(letter.font.Size==20 and letter.font.TypefaceFontName=='Bold' and letter.color=='white','letter styled like the level, in Bold')
 assert(ours(r1).visibility==1 and ours(r2).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'nothing published: vanilla menu')
 -- The game sets the cells up again: ours goes back to the end, never twice.
 r1.HorizontalBox_CheckBox:ClearChildren();r1:SetupCheckBox();call(rowPath..':SetupCheckBox',r1);tick()
@@ -207,12 +212,12 @@ print('PASS: stand menu: hooks once, header icon and cells after the game\'s own
 
 -- The server's groups show; a row without a Pal keeps its place empty.
 marker(a1,2);marker(a2,1);U.refresh()
-assert(ours(r1).visibility==0 and ours(r1).children[1].children[2].text=='B','B shown')
-assert(ours(r2).visibility==0 and ours(r2).children[1].children[2].text=='A','A shown')
+assert(ours(r1).visibility==0 and ours(r1).children[1].children[3].text=='B','B shown')
+assert(ours(r2).visibility==0 and ours(r2).children[1].children[3].text=='A','A shown')
 assert(ours(r3).visibility==2,'an empty slot keeps its space hidden')
 assert(m.HorizontalBox_WorkIcon.children[16].visibility==0,'the header shows with the column')
-local writes=ours(r1).children[1].children[2].writes;now=101;U.refresh()
-assert(ours(r1).children[1].children[2].writes==writes,'no rewrite when nothing changed')
+local writes=ours(r1).children[1].children[3].writes;now=101;U.refresh()
+assert(ours(r1).children[1].children[3].writes==writes,'no rewrite when nothing changed')
 local function logged(text) for _,l in ipairs(logs) do if l:find(text,1,true) then return true end end end
 assert(logged('Monitoring Stand menu: hooks ready'),'the hooks say they are in place')
 assert(logged('Monitoring Stand menu: 3 row(s), 2 with a Pal, 2 with its actor, 2 with a group'),'what the client sees, once')
@@ -222,12 +227,12 @@ print('PASS: stand menu: published groups shown, empty slots keep the column str
 -- A click: the next group goes to the server and shows at once.
 call(clickPath,cell)
 assert(#sent==1 and sent[1].A==X.MARK+3 and sent[1].B==-5 and sent[1].C==7 and sent[1].D==9,'C requested for this Pal')
-assert(ours(r1).children[1].children[2].text=='C','shown at once')
-now=104;U.refresh();assert(ours(r1).children[1].children[2].text=='C','still C while the server answers')
+assert(ours(r1).children[1].children[3].text=='C','shown at once')
+now=104;U.refresh();assert(ours(r1).children[1].children[3].text=='C','still C while the server answers')
 call(clickPath,cell);assert(sent[2].A==X.MARK+4,'a second click: D')
-now=110;U.refresh();assert(ours(r1).children[1].children[2].text=='B','no answer in 5 s: the server\'s B again')
+now=110;U.refresh();assert(ours(r1).children[1].children[3].text=='B','no answer in 5 s: the server\'s B again')
 marker(a1,6);call(clickPath,cell);assert(sent[3].A==X.MARK+1,'F wraps to A')
-marker(a1,1);U.refresh();assert(ours(r1).children[1].children[2].text=='A','the server agrees')
+marker(a1,1);U.refresh();assert(ours(r1).children[1].children[3].text=='A','the server agrees')
 -- Another checkbox of the game is not ours; a row the player may not change sends nothing.
 call(clickPath,widget('native checkbox'));assert(#sent==3,'the game\'s own checkboxes are left alone')
 r2.bEnableOperation=false;U.refresh()
@@ -236,11 +241,11 @@ call(clickPath,created.cells[2]);assert(#sent==3,'and sends nothing')
 print('PASS: stand menu: click cycles A to F, sends the right Pal, shows at once, falls back, respects locked rows')
 
 -- Fewer groups at a lesser stand: the click cycles within the count the server published.
-now=120;marker(a1,3,3);U.refresh();assert(ours(r1).children[1].children[2].text=='C','C at the Monitoring Stand')
+now=120;marker(a1,3,3);U.refresh();assert(ours(r1).children[1].children[3].text=='C','C at the Monitoring Stand')
 call(clickPath,cell);assert(sent[4].A==X.MARK+1,'C wraps to A there (A to C)')
 now=130;marker(a1,3,4);U.refresh();call(clickPath,cell);assert(sent[5].A==X.MARK+4,'C goes on to D at the High Quality one')
 now=131;call(clickPath,cell);assert(sent[6].A==X.MARK+1,'D wraps to A: the pending click keeps its count')
-now=140;marker(a1,1);U.refresh();assert(ours(r1).children[1].children[2].text=='A')
+now=140;marker(a1,1);U.refresh();assert(ours(r1).children[1].children[3].text=='A')
 -- A marker of another shape is not a group.
 a1.components={obj('component',{RelativeLocation={X=0,Y=5,Z=X.GROUP_MAGIC+1}})};U.refresh()
 assert(ours(r1).visibility==2,'a count of 5 is no stand: no group shown')

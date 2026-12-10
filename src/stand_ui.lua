@@ -3,7 +3,7 @@
 -- Pal to the next group and back to A: A to C at the Monitoring Stand, A to D at the High Quality one, A to
 -- F at the Ancient one (the count rides the server's marker). The column shows only where the server
 -- publishes groups (src/stand.lua), so a base without a stand keeps the vanilla menu. The cell is the
--- game's own work checkbox with its box hidden, the letter alone over it; its click
+-- game's own work checkbox with its box hidden, the letter in Bold over the game's square; its click
 -- event is the one the game's checkboxes use, hooked and filtered to our cells. Gamepad focus does not
 -- reach the cell (it is not in the row's checkbox map): mouse only.
 return function(E)
@@ -16,13 +16,14 @@ return function(E)
     local iconPath = '/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Pal/WBP_MainMenu_Pal_WorkIcon.WBP_MainMenu_Pal_WorkIcon_C'
     local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
     local ICON = 'assets/stand-group.png'
+    local BOX = 'assets/stand-group-box.png'  -- the game's work box without its X (T_prt_checkbox_filter_off)
     local SIZE = 32                      -- the game's cell and icon size (SizeBoxSize in both blueprints)
     local PENDING = 5                    -- seconds a clicked group shows before the server's own word
     -- ESlateVisibility and EHorizontalAlignment/EVerticalAlignment values.
     local Visible, Collapsed, Hidden, HitTestInvisible = 0, 1, 2, 3
     local Fill, Center = 0, 2
     local rows, cells, headers, hooks, pending = {}, {}, {}, {}, {}
-    local serial, texture, queued, said, ready = 0, nil, false, nil, false
+    local serial, texture, boxTexture, queued, said, ready, boldSaid = 0, nil, nil, false, nil, false, false
     local clock = E.clock or os.time
 
     local function object(path) return E.objects.find(path) end
@@ -91,26 +92,47 @@ return function(E)
             assert(E.valid(cell), 'Cannot create the group cell')
             cell:SetEnableClick(true)      -- the game's empty box, as for an unticked work type
             cell.IsEnableCheckBox = false  -- a click never ticks it; U.click handles it
-            -- No box drawn, only the letter (PK, 2026-12-10: "remove the X"). The game's box shows a tick when
-            -- ticked and a red X when not (work forbidden); neither says a group. SetEnableClick above shows the
-            -- box, so it is hidden after; the game's invisible button over it still takes the click.
+            -- The game's box shows a tick when ticked and a red X when not (work forbidden); neither says a
+            -- group (PK, 2026-12-10: "remove the X"), so it is hidden, after SetEnableClick shows it. Its square
+            -- comes back below, without a mark ("with a square, the one used for the X or the checkmark but
+            -- without the X or the checkmark"). The game's invisible button still takes the click.
             local tick = read(function() return cell.PalCheckBox end)
             if E.valid(tick) then tick:SetVisibility(Hidden) end
             local overlay = construct('/Script/UMG.Overlay', row.WidgetTree, 'Overlay')
+            local frame = construct('/Script/UMG.Image', row.WidgetTree, 'Square')
             local label = construct('/Script/UMG.TextBlock', row.WidgetTree, 'Letter')
+            if not E.valid(boxTexture) then
+                boxTexture = object('/Script/Engine.Default__KismetRenderingLibrary'):ImportFileAsTexture2D(row, E.root .. BOX)
+                assert(E.valid(boxTexture), 'Cannot load ' .. BOX)
+            end
+            frame:SetBrushFromTexture(boxTexture, true)   -- its own 24 x 24, the game's box size
+            frame:SetVisibility(HitTestInvisible)
             local box = sizeBox(row.WidgetTree)
             box:AddChild(overlay)
             local a = overlay:AddChildToOverlay(cell)
             a:SetHorizontalAlignment(Fill)
             a:SetVerticalAlignment(Fill)
+            local f = overlay:AddChildToOverlay(frame)
+            f:SetHorizontalAlignment(Center)
+            f:SetVerticalAlignment(Center)
             local b = overlay:AddChildToOverlay(label)
             b:SetHorizontalAlignment(Center)
             b:SetVerticalAlignment(Center)
             label:SetVisibility(HitTestInvisible)
-            -- The letter takes the face, colour and shadow of the row's level number.
+            -- The letter takes the face, colour and shadow of the row's level number, in Bold (PK, 2026-12-10:
+            -- "more bold"; the level number is Medium, and the game's font has a Bold face its widgets use).
             local level = read(function() return row.Text_Pal_LevelValue end)
             if E.valid(level) then
                 label:SetFont(level.Font)
+                if not read(function()
+                    local font = label.Font
+                    font.TypefaceFontName = FName('Bold')
+                    label:SetFont(font)
+                    return true
+                end) and not boldSaid then
+                    boldSaid = true
+                    E.log('Monitoring Stand menu: the letter stays in the level\'s weight (Bold not set)')
+                end
                 label:SetColorAndOpacity(level.ColorAndOpacity)
                 label:SetShadowColorAndOpacity(level.ShadowColorAndOpacity)
                 label:SetShadowOffset(level.ShadowOffset)
