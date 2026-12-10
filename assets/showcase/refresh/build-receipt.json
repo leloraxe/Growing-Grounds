@@ -32,7 +32,7 @@
   },
   "policy_commit": "1858d2fa7467684d7130355186a17e787b623579",
   "source_hashes": {
-    "assets/identity/icon.svg": "bfe4cb80e8eeef9560d66f997669721c0769b0186e88e377d79bbb401cda54b7",
+    "assets/identity/icon.svg": "b8bb951c98fd1495a6c3a7b6d256db7c5576ceeecb6cec6858a746cd5e6c5fc3",
     "assets/identity/wordmark.svg": "e65f8b00a1f9a652b4e2120792e01bf69a82841309661a1e75ce492a0684c204",
     "assets/showcase/source/legacy-20261110/banner-1920.svg": "beb7449a6aaa333f8bbe492d624bc9c6de2f9f2726b01c9ce7faa8c7e0b71170",
     "config.lua": "7b1124a09533c1eaea8948db146a51cd0afbd665e7201ce12973ca4bc45e2395",

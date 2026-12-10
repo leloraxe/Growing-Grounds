@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="372" viewBox="0 0 1300 372">
+<title>Growing Grounds — Nexus header</title>
+<defs><radialGradient id="ground" cx="0.725" cy="0.35" r="0.85"><stop offset="0" stop-color="#254f56"/><stop offset="0.52" stop-color="#142f34"/><stop offset="1" stop-color="#071518"/></radialGradient></defs>
+<rect width="1300" height="372" fill="url(#ground)"/>
+<path d="M900 0.4L1049.6 150L900 299.6L750.4 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.400"/>
+<path d="M900 -13.2L1063.2 150L900 313.2L736.8 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.356"/>
+<path d="M900 -26.8L1076.8 150L900 326.8L723.2 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.311"/>
+<path d="M900 -40.4L1090.4 150L900 340.4L709.6 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.267"/>
+<path d="M900 -54L1104 150L900 354L696 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.222"/>
+<path d="M900 -67.6L1117.6 150L900 367.6L682.4 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.178"/>
+<path d="M900 -81.2L1131.2 150L900 381.2L668.8 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.133"/>
+<path d="M900 -94.8L1144.8 150L900 394.8L655.2 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.089"/>
+<path d="M900 -108.4L1158.4 150L900 408.4L641.6 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.044"/>
+<path d="M900 14L1036 150L900 286L764 150Z" fill="#071518" fill-opacity="0.38"/>
+<path d="M900 82.5L967.5 150L900 217.5L832.5 150Z" fill="#071518" fill-opacity="0.52"/>
+<path d="M900 68.9L981.1 150L900 231.1L818.9 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.62"/>
+<path d="M900 55.3L994.7 150L900 244.7L805.3 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.62"/>
+<path d="M900 41.7L1008.3 150L900 258.3L791.7 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.62"/>
+<path d="M900 28.1L1021.9 150L900 271.9L778.1 150Z" fill="none" stroke="#1ee8c2" stroke-width="2" stroke-opacity="0.62"/>
+<path d="M900 14L1036 150L900 286L764 150Z" fill="none" stroke="#9af5de" stroke-width="3.5" stroke-opacity="0.95"/>
+<path d="M900 82.5L967.5 150L900 217.5L832.5 150Z" fill="none" stroke="#9af5de" stroke-width="3.5"/>
+<path d="M900 150L900 113L863 150Z" fill="#35dabd"/>
+<path d="M900 150L900 113L937 150Z" fill="#74f2d8"/>
+<path d="M900 150L863 150L900 187Z" fill="#06957c"/>
+<path d="M900 150L937 150L900 187Z" fill="#14b89b"/>
+</svg>
