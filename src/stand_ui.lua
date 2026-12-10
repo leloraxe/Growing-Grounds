@@ -3,7 +3,7 @@
 -- Pal to the next group and back to A: A to C at the Monitoring Stand, A to D at the High Quality one, A to
 -- F at the Ancient one (the count rides the server's marker). The column shows only where the server
 -- publishes groups (src/stand.lua), so a base without a stand keeps the vanilla menu. The cell is the
--- game's own work checkbox, unticked and never ticked, with the letter over it; its click
+-- game's own work checkbox with its box hidden, the letter alone over it; its click
 -- event is the one the game's checkboxes use, hooked and filtered to our cells. Gamepad focus does not
 -- reach the cell (it is not in the row's checkbox map): mouse only.
 return function(E)
@@ -91,9 +91,11 @@ return function(E)
             assert(E.valid(cell), 'Cannot create the group cell')
             cell:SetEnableClick(true)      -- the game's empty box, as for an unticked work type
             cell.IsEnableCheckBox = false  -- a click never ticks it; U.click handles it
-            -- The blueprint's box starts ticked (PalCheckBox CheckedState = Checked); the game unticks its own
-            -- cells in Setup, ours never runs it, so the tick showed under the letter (PK, 2026-12-10).
-            cell:SetCheckedState(false)
+            -- No box drawn, only the letter (PK, 2026-12-10: "remove the X"). The game's box shows a tick when
+            -- ticked and a red X when not (work forbidden); neither says a group. SetEnableClick above shows the
+            -- box, so it is hidden after; the game's invisible button over it still takes the click.
+            local tick = read(function() return cell.PalCheckBox end)
+            if E.valid(tick) then tick:SetVisibility(Hidden) end
             local overlay = construct('/Script/UMG.Overlay', row.WidgetTree, 'Overlay')
             local label = construct('/Script/UMG.TextBlock', row.WidgetTree, 'Letter')
             local box = sizeBox(row.WidgetTree)
@@ -144,6 +146,9 @@ return function(E)
                 assert(E.valid(texture), 'Cannot load ' .. ICON)
             end
             icon.WBP_IconPalWork.Icon:SetBrushFromTexture(texture, false)
+            -- In colour: the widget starts black and white (its PalRetainerBox_Eff has MI_UIMonoColor), as the
+            -- game greys a work type no Pal can do; IconOn clears that effect, as the game does for its own icons.
+            icon:IconOn()
             icon:SetToolTipText(FText(E.texts().standGroupTip))
             local box = sizeBox(menu.WidgetTree)
             box:AddChild(icon)

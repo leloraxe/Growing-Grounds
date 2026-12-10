@@ -80,8 +80,7 @@ function library:Create(_,class)
     if class.path==cellPath then
         local c=widget('cell',{enabled=false})
         function c:SetEnableClick(v)self.enabled=v;self.IsEnableCheckBox=v end
-        c.checked=true -- the blueprint's default state
-        function c:SetCheckedState(v)self.checked=v end
+        c.PalCheckBox=widget('tick',{visibility=3}) -- shown by SetEnableClick(true), HitTestInvisible
         function c:SetOperationPermission(v)self.permission=v end
         created.cells[#created.cells+1]=c
         return c
@@ -89,6 +88,8 @@ function library:Create(_,class)
     assert(class.path==iconPath,'unexpected widget class')
     local i=widget('icon')
     i.WBP_IconPalWork={Icon={SetBrushFromTexture=function(self,t)self.texture=t end}}
+    i.mono=true -- the blueprint's retainer box draws it black and white
+    function i:IconOn()self.mono=false end
     created.icons[#created.icons+1]=i
     return i
 end
@@ -183,7 +184,7 @@ call(menuPath..':SetupSuitabilityIcon',m);tick()
 local icons=m.HorizontalBox_WorkIcon.children
 assert(#icons==16 and icons[16].slot.arranged and icons[16].width==32 and icons[16].height==32,'header icon last, 32 x 32')
 assert(icons[16].visibility==1 and created.icons[1].WBP_IconPalWork.Icon.texture and imported[1]=='ROOT/assets/stand-group.png','collapsed, our icon')
-assert(created.icons[1].tip=='Break group tip')
+assert(created.icons[1].tip=='Break group tip' and created.icons[1].mono==false,'its tip, in colour')
 local r1,r2,r3=row(),row(),row()
 local s1,a1=pal(-5,7,9);local s2,a2=pal(11,12,13);local s3=obj('empty slot',{GetHandle=function()return nil end})
 for _,r in ipairs({r1,r2,r3}) do r:SetupCheckBox();call(rowPath..':SetupCheckBox',r) end
@@ -192,7 +193,7 @@ tick()
 local function ours(r)return r.HorizontalBox_CheckBox.children[16] end
 assert(#r1.HorizontalBox_CheckBox.children==16 and ours(r1).slot.arranged,'one cell after the 15 native ones')
 local cell=created.cells[1]
-assert(cell.enabled and cell.IsEnableCheckBox==false and cell.checked==false and cell.tip=='Break group tip','an empty, unticked box with its tip')
+assert(cell.enabled and cell.IsEnableCheckBox==false and cell.PalCheckBox.visibility==2 and cell.tip=='Break group tip','no box, neither tick nor X, with its tip')
 local overlay=ours(r1).children[1]
 assert(overlay.children[1]==cell and overlay.children[2].visibility==3 and overlay.children[2].slot.h==2,'letter centred over the box, click-through')
 assert(overlay.children[2].font.Size==20 and overlay.children[2].color=='white','letter styled like the level')
