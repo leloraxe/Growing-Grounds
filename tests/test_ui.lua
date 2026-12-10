@@ -530,9 +530,12 @@ assert(chest.Text_Num_Pre.value=='1' and chest.Text_Num_Aft.value=='1')
 assert(chest.Image_Arrow.visibility==4 and chest.SizeBox_Aft.visibility==4,'an unchanged next value stays visible')
 snapshot.chestNext=2;UI.refresh()
 assert(chest.Text_Num_Pre.value=='1' and chest.Text_Num_Aft.value=='2','the following level shows its new slot')
+-- Hidden until the bonus starts (PK, 2026-12-10: "mask them until level 9, which shows 0 > 1").
 snapshot.chestCurrent=0;snapshot.chestNext=0;UI.refresh()
-assert(chest.visibility==4 and chest.Text_Num_Pre.value=='0' and chest.Text_Num_Aft.value=='0',
-    'a small cap that starts later keeps its row')
+assert(chest.visibility==1,'a bonus that has not started yet hides its row')
+snapshot.chestCurrent=0;snapshot.chestNext=1;UI.refresh()
+assert(chest.visibility==4 and chest.Text_Num_Pre.value=='0' and chest.Text_Num_Aft.value=='1',
+    'the level before the first slot shows 0 -> 1')
 snapshot.chestCurrent=20;snapshot.chestNext=20;UI.refresh()
 assert(chest.Text_Num_Pre.value=='20' and chest.Text_Num_Aft.value=='20','cap stops slot growth')
 snapshot.atMaximum=true;UI.refresh();assert(chest.SizeBox_Aft.visibility==2)
@@ -699,8 +702,9 @@ assert(palExp.visibility==4 and palExp.Text_Num_Pre.value=='2%' and palExp.Text_
 snapshot.palExpCurrent=nil;snapshot.palExpNext=nil;UI.refresh()
 print('PASS: Pal EXP row percentages, maximum, localization, disable/enable and reconstruction')
 
--- The grid: four GG boxes of two Fill cells in the game's box, order Pal | Bases, Range | Chest,
--- Palbox | Torch, Pal EXP; disabled rows reflow; the section never rises above the 4th task slot.
+-- The grid: four GG boxes of two Fill cells in the game's box, order Pal | Bases, Range | Palbox,
+-- Torch | Structure, Chest | Pal EXP (the two that start late, last and side by side); disabled rows
+-- reflow; the section never rises above the 4th task slot.
 local function setRows(range,chest,palbox,torchOn,expOn,structureOn)
     snapshot.atMaximum=false
     snapshot.palExpCurrent=expOn and 22 or nil;snapshot.palExpNext=expOn and 24 or nil
@@ -724,8 +728,8 @@ language='en';setRows(true,true,true,true)
 local all=gridRows()
 assert(#all==7 and all[7].visibility==1 and all[1]==nativePal and all[2]==nativeBase,'natives come first; the parked Pal EXP row is last')
 local en=Texts.get('en')
-assert(all[3].Text_Efefct.value==en.rangeRow and all[4].Text_Efefct.value==en.chestRow
-    and all[5].Text_Efefct.value==en.palboxRow and all[6].Text_Efefct.value==en.torchRow,'declared order')
+assert(all[3].Text_Efefct.value==en.rangeRow and all[4].Text_Efefct.value==en.palboxRow
+    and all[5].Text_Efefct.value==en.torchRow and all[6].Text_Efefct.value==en.chestRow,'declared order')
 assert(#parent.children==4 and parent.children[1]:GetFullName()=='Tree.GG_RewardRow1'
     and parent.children[4]:GetFullName()=='Tree.GG_RewardRow4','four GG rows in the game box')
 assert(parent.children[4].visibility==1,'six rows leave the fourth grid row collapsed')
@@ -818,7 +822,7 @@ anyLine.GetDesiredSize=real
 snapshot.chestCurrent=10;snapshot.chestNext=11;UI.refresh()
 assertSectionWidth(sectionWidth)
 assertSection(6)
-print('PASS: 2 x 3 grid in declared order, reflow of 2..6 rows, section clears 0..4 tasks, one width x three DPI x en/fr/ja/de, idle and Construct leave cells, no zero commit')
+print('PASS: 2 x 3 grid in declared order (chest and Pal EXP last), reflow of 2..6 rows, section clears 0..4 tasks, one width x three DPI x en/fr/ja/de, idle and Construct leave cells, no zero commit')
 
 -- No metres anywhere in the grid: every value text of every shown row is a number or a percentage.
 setRows(true,true,true,true)
@@ -960,13 +964,13 @@ assert(expectedExtra(7,4)==28,'four task slots would clamp the rise at 28')
 setTasks(3);setRows(true,true,true,true,false);assertSection(6)
 print('PASS: seven rows fill a fourth grid row and rise 44 within the clearance of 0..3 tasks')
 
--- Eight rows fill the fourth grid row: Pal EXP | Structure Health, no filler; the rise stays 44.
+-- Eight rows fill the fourth grid row: Chest | Pal EXP, no filler; the rise stays 44.
 setRows(true,true,true,true,true,true)
 assert(shownCount()==8,'eight rows shown')
 local eight=liveRows()
-assert(eight[7].Text_Efefct.value==Texts.get(language).palExpRow and eight[8].Text_Efefct.value==Texts.get(language).structureRow,
-    'Pal EXP then Structure Health, last')
-assert(eight[8].Text_Num_Pre.value=='110%' and eight[8].Text_Num_Aft.value=='120%','structure health shows percentages')
+assert(eight[6].Text_Efefct.value==Texts.get(language).structureRow and eight[7].Text_Efefct.value==Texts.get(language).chestRow
+    and eight[8].Text_Efefct.value==Texts.get(language).palExpRow,'Structure Health, then Chest and Pal EXP, last')
+assert(eight[6].Text_Num_Pre.value=='110%' and eight[6].Text_Num_Aft.value=='120%','structure health shows percentages')
 assert(parent.children[4].visibility==4 and parent.children[4].children[3].visibility==1,'the fourth grid row is full: no filler')
 for tasks=0,3 do
     setTasks(tasks);UI.refresh()
@@ -976,11 +980,11 @@ for tasks=0,3 do
 end
 for _,culture in ipairs({'fr','de','ja'}) do
     language=culture;UI.refresh()
-    assert(liveRows()[8].Text_Efefct.value==Texts.get(culture).structureRow)
+    assert(liveRows()[8].Text_Efefct.value==Texts.get(culture).palExpRow)
     assertRewardLayout(liveRows(),728,1)
 end
 language='en';setTasks(3);setRows(true,true,true,true,false,false);assertSection(6)
-print('PASS: eight rows fill the fourth grid row, Pal EXP beside Structure Health, rise 44 within 0..3 tasks, in four languages')
+print('PASS: eight rows fill the fourth grid row, Chest beside Pal EXP, rise 44 within 0..3 tasks, in four languages')
 
 -- A grid left in the tree by an earlier run is adopted; the section returns to its native frame.
 hook=nil

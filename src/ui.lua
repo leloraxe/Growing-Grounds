@@ -10,14 +10,16 @@ return function(E, Runtime)
     -- label names the row in the log; text is its title's key in the game's language.
     local specs = {
         {key='range', label='Base Range Bonus', text='rangeRow', icon='base-range.png'},
-        {key='chest', label='Bonus Chest Slots', text='chestRow', icon='chest-bonus.png'},
         {key='palbox', label='Palbox Boxes', text='palboxRow', icon='palbox-bonus.png'},
         -- Whole percent like the range row: the value text carries the sign-free '%'.
         {key='torch', label='Torch Burn Time', text='torchRow', icon='torch-bonus.png', suffix='%'},
-        {key='palExp', label='Pal EXP Bonus', text='palExpRow', icon='pal-exp-bonus.png', suffix='%'},
         {key='structure', label='Structure Health', text='structureRow', icon='structure-health.png', suffix='%'},
+        -- Last, side by side: both start after a base level, so they appear together on the bottom row
+        -- (PK, 2026-12-10: "move chest slots bonus and EXP to the bottom row").
+        {key='chest', label='Bonus Chest Slots', text='chestRow', icon='chest-bonus.png'},
+        {key='palExp', label='Pal EXP Bonus', text='palExpRow', icon='pal-exp-bonus.png', suffix='%'},
     }
-    -- Grid rows of two cells: Pals | bases, range | chests, Palbox | torches, Pal EXP | structures.
+    -- Grid rows of two cells: Pals | bases, range | Palbox, torches | structures, chests | Pal EXP.
     local gridBoxes = 4
     -- Grid order: two native rows, then ours; two cells per row.
     local order={'pal','base'}
@@ -463,8 +465,12 @@ return function(E, Runtime)
         local texts=E.texts()
         state.canLevelup=screen.CanLevelup
         local rows,signatures={pal=screen.WBP_IngameMenu_MissionLevelEffect,base=example},{}
-        local enabled={pal=true,base=true,range=state.rangeEnabled~=false,chest=state.chestCurrent~=nil,
-            palbox=state.palboxCurrent~=nil,torch=state.torchCurrent~=nil,palExp=state.palExpCurrent~=nil,structure=state.structureCurrent~=nil}
+        -- A bonus that has not started yet stays hidden (PK, 2026-12-10: "mask them until level 9"):
+        -- chest slots and Pal EXP show from the level whose upgrade gives the first one, 0 -> 1.
+        local function started(current,nextValue) return current~=nil and not (current==0 and (nextValue or 0)==0) end
+        local enabled={pal=true,base=true,range=state.rangeEnabled~=false,chest=started(state.chestCurrent,state.chestNext),
+            palbox=state.palboxCurrent~=nil,torch=state.torchCurrent~=nil,palExp=started(state.palExpCurrent,state.palExpNext),
+            structure=state.structureCurrent~=nil}
         for _,spec in ipairs(specs) do
             local row=findRow(grid,attached[key][spec.key])
             if not E.valid(row) then

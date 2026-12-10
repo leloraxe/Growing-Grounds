@@ -16,7 +16,7 @@ do
     local defaults=Range.settings()
     local Texts=dofile(root..'src/texts.lua')
     local fields=Range.settingFields()
-    assert(#fields==8,'eight canonical world settings')
+    assert(#fields==10,'ten canonical world settings')
     for _,spec in ipairs(fields) do
         assert(shipped[spec.key]==spec.default and defaults[spec.key]==spec.default,
             'editable config and runtime defaults disagree for '..spec.key)
@@ -381,12 +381,34 @@ near(Range.placementDistance(3500,{maxRangeBonusPercent=300}),28000)
 near(Range.percent(35,{maxRangePercent=999}),200)
 near(Range.percent(35,{maxRangePercent=200,maxRangeBonusPercent=50}),150)
 near(Range.percent(35,{maxRangeBonusPercent=math.huge}),200)
--- Chest slots: the cap is spread over the game's 35 levels, to the nearest slot.
-local function slots(level,cap,max) return Range.storageBonus(level,{maxChestBonusSlots=cap},max) end
+-- Chest slots with a start level of 1 (the 0.2.4 rule): the cap is spread over the game's 35
+-- levels, to the nearest slot.
+local function slots(level,cap,max) return Range.storageBonus(level,{maxChestBonusSlots=cap,chestStartLevel=1},max) end
 for level,expected in pairs({[1]=0,[2]=1,[3]=1,[4]=2,[10]=5,[11]=5,[12]=6,[20]=10,[34]=17,[35]=18}) do
  near(slots(level,18,35),expected)
- near(Range.storageBonus(level),expected) -- default cap, fallback level table
+ near(Range.storageAtCap(level,18,35),expected) -- a preview without start level: an older server
 end
+-- The default (PK, 2026-12-10): 25 slots from level 10, one per level, 25 at level 35.
+for level=1,45 do near(Range.storageBonus(level),math.max(0,math.min(25,level-10))) end
+for level=1,45 do near(Range.storageBonus(level,nil,35),math.max(0,math.min(25,level-10))) end
+-- Every start level: nothing up to it, never a step down, the whole cap at the last level.
+for start=1,34 do
+ for _,cap in ipairs({0,1,7,25,42}) do
+  for _,max in ipairs({2,20,35,50}) do
+   local previous=0
+   for level=1,max+3 do
+    local bonus=Range.storageBonus(level,{maxChestBonusSlots=cap,chestStartLevel=start},max)
+    assert(bonus>=previous and bonus<=cap and bonus%1==0,'chest ramp start '..start..' cap '..cap)
+    if level<=math.min(start,max-1) then assert(bonus==0,'nothing up to the start level') end
+    previous=bonus
+   end
+   near(Range.storageBonus(max,{maxChestBonusSlots=cap,chestStartLevel=start},max),cap)
+  end
+ end
+end
+near(Range.settings({chestStartLevel=0}).chestStartLevel,1);near(Range.settings({chestStartLevel=99}).chestStartLevel,34)
+near(Range.settings({chestStartLevel=10.6}).chestStartLevel,11);near(Range.settings({chestStartLevel=0/0}).chestStartLevel,10)
+near(Range.settings({chestStartLevel='12'}).chestStartLevel,10)
 for level,expected in pairs({[1]=0,[2]=1,[4]=4,[18]=21,[34]=41,[35]=42}) do near(slots(level,42,35),expected) end
 for level=1,45 do near(slots(level,0,35),0) end
 -- Above the table maximum the bonus stays on the cap, never beyond it.
@@ -404,12 +426,13 @@ for cap=0,42,6 do
  end
 end
 -- An unreadable level table falls back to the game's 35 levels.
-for _,bad in ipairs({0,1,2.5,math.huge,0/0,'35'}) do near(Range.storageBonus(10,nil,bad),5) end
-near(Range.storageBonus(10,nil,40),4);near(Range.storageBonus(35,nil,40),16);near(Range.storageBonus(40,nil,40),18)
+local old={maxChestBonusSlots=18,chestStartLevel=1}
+for _,bad in ipairs({0,1,2.5,math.huge,0/0,'35'}) do near(Range.storageBonus(10,old,bad),5) end
+near(Range.storageBonus(10,old,40),4);near(Range.storageBonus(35,old,40),16);near(Range.storageBonus(40,old,40),18)
 near(Range.settings({maxChestBonusSlots=999}).maxChestBonusSlots,42)
 near(Range.settings({maxChestBonusSlots=-1}).maxChestBonusSlots,0)
-near(Range.settings({maxChestBonusSlots=3.9}).maxChestBonusSlots,6)
-near(Range.settings({maxChestBonusSlots=0/0}).maxChestBonusSlots,18)
+near(Range.settings({maxChestBonusSlots=3.9}).maxChestBonusSlots,4)
+near(Range.settings({maxChestBonusSlots=0/0}).maxChestBonusSlots,25)
 -- Future growth reservation remains non-overlapping even at four times radius.
 local large=Range.separate({
  {baseline=3500,desired=14000,maximum=14000,x=0,y=0},
@@ -420,8 +443,8 @@ b.authority=true;b.GetTransform=function()return {Translation={X=20000,Y=0,Z=0}}
 reloaded.refresh();near(a.AreaRange,10000);near(b.AreaRange,10000)
 print('PASS: bonus cap/migration, fourfold radius and placement, occupied-neighbour protection, slot spread over the level table and cap')
 
--- Base Upgrade preview: current and next slots, including an unchanged step.
-E.config={maxChestBonusSlots=20}
+-- Base Upgrade preview: current and next slots, including an unchanged step (start level 1).
+E.config={maxChestBonusSlots=18,chestStartLevel=1} -- 20 under the old six-slot step
 local solo=newBase(2,3640,true)
 collection={solo}
 local function chestRow(model)
@@ -443,6 +466,13 @@ solo.level=1;same(solo,0,1,false)
 E.config.maxChestBonusSlots=10;same(solo,0,0,false) -- a small cap starts later, the row stays
 E.config.maxChestBonusSlots=0;same(solo,nil,nil,false)
 E.config={maxChestBonusSlots=20,resetToVanilla=true};same(solo,nil,nil,false)
+-- The defaults: 25 from level 10. Level 9 -> 10 gives nothing; level 10 -> 11 gives the first slot.
+E.config={}
+solo.level=9;same(solo,0,0,false)
+solo.level=10;same(solo,0,1,false)
+solo.level=11;same(solo,1,2,false)
+solo.level=34;same(solo,24,25,false)
+solo.level=35;same(solo,25,25,true)
 -- A client spreads the server-authored cap, never its own configuration.
 E.config={maxChestBonusSlots=0}
 E.preview={read=function() return 140,{rangeEnabled=true,chestCap=40} end}
@@ -455,6 +485,12 @@ remote.level=35;same(remote,42,42,true)
 E.preview={read=function() return 140,{rangeEnabled=true} end} -- older server: radius only
 remote.level=10
 same(remote,nil,nil,false)
+-- A server with start levels: the client climbs from the server's start, not from level 1.
+E.preview={read=function() return 140,{rangeEnabled=true,chestCap=25,chestStart=10} end}
+remote.level=10;same(remote,0,1,false)
+remote.level=20;same(remote,10,11,false)
+E.preview={read=function() return 140,{rangeEnabled=true,chestCap=25,chestStart=20} end}
+remote.level=20;same(remote,0,2,false) -- 25 over 15 levels: 1.67 rounds to 2
 E.preview=nil
 print('PASS: preview rows follow the spread schedule on host and client, unchanged steps, small caps, off and reset')
 
@@ -734,19 +770,21 @@ do
 end
 print('PASS: a shrinking base is written before an expanding one in either enumeration order')
 
--- New settings snap to six; legacy server previews keep the cap actually granted.
-for _,case in ipairs({{-1,0},{0,0},{2.9999,0},{3,6},{5,6},{18,18},{20,18},{20.9999,18},{21,24},{25,24},{39,42},{40,42},{42,42},{999,42}}) do
+-- Any whole number of slots since 2026-12-10 (25 is not a multiple of the old step of six);
+-- legacy server previews keep the cap actually granted.
+for _,case in ipairs({{-1,0},{0,0},{2.4,2},{2.5,3},{18,18},{20,20},{20.9999,21},{25,25},{39,39},{42,42},{999,42}}) do
     near(Range.settings({maxChestBonusSlots=case[1]}).maxChestBonusSlots,case[2])
 end
-for cap=0,42,6 do
+for cap=0,42 do
     near(Range.settings({maxChestBonusSlots=cap}).maxChestBonusSlots,cap)
     near(Range.storageBonus(35,{maxChestBonusSlots=cap},35),cap)
 end
-near(Range.settings().maxChestBonusSlots,18)
-near(54+Range.storageBonus(35),72)
+near(Range.settings().maxChestBonusSlots,25)
+near(54+Range.storageBonus(35),79)
 near(Range.storageAtCap(35,20,35),20);near(Range.storageAtCap(35,40,35),40)
 for _,cap in ipairs({-1,1.5,43,math.huge,0/0,'18'}) do assert(not pcall(Range.storageAtCap,35,cap,35)) end
-print('PASS: default18, six-slot caps through42, migration rounding, 72-slot Guild Chest and authoritative legacy previews')
+for _,start in ipairs({0,-1,1.5,math.huge,0/0,'10'}) do assert(not pcall(Range.storageAtCap,35,25,35,start)) end
+print('PASS: default 25 from level 10, whole-slot caps through 42, migration rounding, 79-slot Guild Chest and authoritative legacy previews')
 
 -- Totals are monotonic, integer and reach the selected end on the last level.
 assert(Range.settings().startingPalboxBoxes==32 and Range.settings().maxPalboxBoxes==64)
@@ -858,7 +896,9 @@ do
     local policy=runtime.bonuses(base)
     assert(policy.totalPolicy and policy.palboxStart==1 and policy.palboxMaximum==16)
     assert(policy.torchCap==350 and snap.torchCurrent==180 and snap.torchNext==190,'torch from the policy cap and the level table')
-    assert(policy.palExpCap==70 and snap.palExpCurrent==36 and snap.palExpNext==38,'Pal EXP from the policy cap and the level table')
+    assert(policy.palExpCap==150 and policy.palExpStart==10 and snap.palExpCurrent==48 and snap.palExpNext==54,
+        'Pal EXP from the policy cap, its start level and the level table')
+    assert(policy.chestStart==10,'the chest start level goes out with the policy')
     base.authority=false
     E.config={startingPalboxBoxes=64,maxPalboxBoxes=96}
     E.preview={read=function() return 156,{palboxStart=1,palboxMaximum=16} end}
@@ -869,8 +909,13 @@ do
     E.preview={read=function() return nil,{torchCap=50},true end}
     assert(runtime.snapshot(base).torchCurrent==nil,'pending level/radius does not show a torch value')
     assert(runtime.snapshot(base).palExpCurrent==nil,'no replicated Pal EXP cap: absent, never the local one')
-    E.preview={read=function() return 156,{palExpCap=35} end}
+    E.preview={read=function() return 156,{palExpCap=35,extraRevision=0} end}
     assert(runtime.snapshot(base).palExpCurrent==18 and runtime.snapshot(base).palExpNext==19,'client uses the replicated Pal EXP cap')
+    E.preview={read=function() return 156,{palExpCap=35,palExpStart=10,extraRevision=0} end}
+    assert(runtime.snapshot(base).palExpCurrent==11 and runtime.snapshot(base).palExpNext==13,'and the replicated start level')
+    E.preview={read=function() return 156,{palExpCap=35,chestCap=25} end}
+    assert(runtime.snapshot(base).palExpCurrent==nil and runtime.snapshot(base).chestCurrent==nil,
+        'a server that sends the Pal EXP cap also sends its start levels: wait for them, never guess')
     E.preview={read=function() return nil,{palExpCap=35},true end}
     assert(runtime.snapshot(base).palExpCurrent==nil,'pending level/radius does not show a Pal EXP value')
     E.preview={read=function() return 156,{palboxStart=1,palboxMaximum=16} end}
@@ -891,18 +936,33 @@ assert(Range.limits.maxPalExpBonusPercent==350)
 do
     local field
     for _,spec in ipairs(Range.settingFields()) do if spec.key=='maxPalExpBonusPercent' then field=spec end end
-    assert(field and field.default==70 and field.min==0 and field.max==350 and field.step==5 and field.display=='+%g%%')
-    assert(#Range.settingFields()==8 and Range.settingFields()[7].key=='maxPalExpBonusPercent','the seventh row of the menu')
+    assert(field and field.default==150 and field.min==0 and field.max==350 and field.step==5 and field.display=='+%g%%')
+    local keys={}
+    for i,spec in ipairs(Range.settingFields()) do keys[i]=spec.key end
+    assert(table.concat(keys,',')=='growthPercentPerLevel,maxRangeBonusPercent,maxChestBonusSlots,chestStartLevel,'..
+        'startingPalboxBoxes,maxPalboxBoxes,maxTorchBonusPercent,maxPalExpBonusPercent,palExpStartLevel,'..
+        'maxStructureHealthBonusPercent','menu order')
 end
-assert(Range.settings().maxPalExpBonusPercent==70)
+assert(Range.settings().maxPalExpBonusPercent==150)
 assert(Range.settings({maxPalExpBonusPercent=0}).maxPalExpBonusPercent==0,'0 switches the Pal EXP bonus off')
 assert(Range.settings({maxPalExpBonusPercent=5000}).maxPalExpBonusPercent==350)
 assert(Range.settings({maxPalExpBonusPercent=-40}).maxPalExpBonusPercent==0)
 assert(Range.settings({maxPalExpBonusPercent=72.6}).maxPalExpBonusPercent==73,'any whole percent from config.lua')
 for _,bad in ipairs({0/0,math.huge,'70',true}) do
-    assert(Range.settings({maxPalExpBonusPercent=bad}).maxPalExpBonusPercent==70,'unusable value falls back to the default')
+    assert(Range.settings({maxPalExpBonusPercent=bad}).maxPalExpBonusPercent==150,'unusable value falls back to the default')
 end
-assert(Range.settings({maxTorchBonusPercent=200}).maxPalExpBonusPercent==70,'older sections keep the Pal EXP default')
+assert(Range.settings({maxTorchBonusPercent=200}).maxPalExpBonusPercent==150,'older sections keep the Pal EXP default')
+-- The default (PK, 2026-12-10): +150% from level 10, +6% per level from level 11.
+for level=1,45 do
+    local expected=math.max(0,math.min(150,6*(level-10)))
+    assert(Range.palExpBonus(level,150,35,10)==expected,'+6% per level from level 11, at '..level)
+    assert(Range.palExpBonus(level,150,nil,10)==expected,'fallback table, at '..level)
+end
+assert(Range.settings().palExpStartLevel==10 and Range.settings({palExpStartLevel=40}).palExpStartLevel==34)
+assert(Range.palExpBonus(35,150,35,34)==150 and Range.palExpBonus(34,150,35,34)==0,'a late start still reaches the cap')
+for _,start in ipairs({0,-1,1.5,math.huge,0/0,'10'}) do assert(not pcall(Range.palExpBonus,11,150,35,start),'start '..tostring(start)) end
+for _,bad in ipairs({-1,351,1.5,math.huge,0/0,'70'}) do assert(not pcall(Range.palExpBonus,11,bad,35,10),'ramp cap '..tostring(bad)) end
+-- Without a start level (an older server's preview): the torch rule those servers used.
 for level=1,35 do assert(Range.palExpBonus(level,70,35)==2*level,'+2% at level '..level) end
 assert(Range.palExpBonus(1,70)==2 and Range.palExpBonus(35,70)==70,'the game maximum level defaults to 35')
 assert(Range.palExpBonus(11,200,35)==63 and Range.palExpBonus(12,200,35)==69,'rounded to the nearest percent')
@@ -910,7 +970,7 @@ assert(Range.palExpBonus(1,0,35)==0 and Range.palExpBonus(35,350,35)==350 and Ra
 for _,bad in ipairs({-1,351,1.5,math.huge,0/0,'70'}) do assert(not pcall(Range.palExpBonus,1,bad,35),'cap '..tostring(bad)) end
 for _,bad in ipairs({0,-1,1.5,math.huge,0/0,'8'}) do assert(not pcall(Range.palExpBonus,bad,70,35),'level '..tostring(bad)) end
 assert(Range.torchBonus(1,1000,35)==29,'the shared formula still bounds the torch by its own limit')
-print('PASS: Pal EXP setting bounds, +2% per level to +70%, rounding, limits and bad input')
+print('PASS: Pal EXP setting bounds, +6% per level from level 11 to +150%, the older +2% rule, rounding, limits and bad input')
 
 -- Structure health: +10% per base level by default, +350% at level 35; whole percents; 0 switches it off.
 assert(Range.limits.maxStructureHealthBonusPercent==1000)
@@ -918,7 +978,7 @@ do
     local field
     for _,spec in ipairs(Range.settingFields()) do if spec.key=='maxStructureHealthBonusPercent' then field=spec end end
     assert(field and field.default==350 and field.min==0 and field.max==1000 and field.step==10 and field.display=='+%g%%')
-    assert(Range.settingFields()[8].key=='maxStructureHealthBonusPercent','the last row of the menu')
+    assert(Range.settingFields()[10].key=='maxStructureHealthBonusPercent','the last bonus row of the menu')
 end
 assert(Range.settings().maxStructureHealthBonusPercent==350)
 assert(Range.settings({maxStructureHealthBonusPercent=0}).maxStructureHealthBonusPercent==0)

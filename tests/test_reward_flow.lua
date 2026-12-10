@@ -20,8 +20,10 @@ function fs.open(path,mode)
 end
 function fs.rename(from,to) assert(files[from]);files[to],files[from]=files[from],nil;return true end
 function fs.remove(path) files[path]=nil;return true end
-local store=settingsFactory('',Range,{},fs)
-store.save(worldId,{growthPercentPerLevel=4,maxRangeBonusPercent=100,maxChestBonusSlots=18,
+-- The server's config.lua as shipped: it names both start levels (one without them is a 0.2.4 file, kept to its rules).
+local shippedStarts={chestStartLevel=10,palExpStartLevel=10}
+local store=settingsFactory('',Range,shippedStarts,fs)
+store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=4,maxRangeBonusPercent=100,maxChestBonusSlots=18,
     startingPalboxBoxes=1,maxPalboxBoxes=16})
 
 local function obj(name,value)
@@ -141,7 +143,8 @@ local function values(key,current,following)
     assert(reward.Text_Num_Aft.value==tostring(following),key..' next')
 end
 local initial=publish();complete(initial)
-values('rangeRow',36,40);values('chestRow',5,5);values('palboxRow',5,5)
+-- The server's defaults: chest slots and Pal EXP start at level 10, so level 10 shows 0 -> 1 and 0 -> 6%.
+values('rangeRow',36,40);values('chestRow',0,1);values('palboxRow',5,5)
 -- The torch value comes from the server's replicated cap (350) and the level table, never from the
 -- client's own 1000: +10% per level counted from level 1.
 local function torch(current,following)
@@ -155,7 +158,7 @@ local function torchRow(current,following)
     assert(reward.visibility==4 and reward.Text_Num_Pre.value==current..'%' and reward.Text_Num_Aft.value==following..'%','torch row '..current)
 end
 torchRow(100,110)
--- Pal EXP likewise: the server's default 70 over 35 levels, +2% a level, never the client's own 350.
+-- Pal EXP likewise: the server's default 150 from level 10, +6% a level, never the client's own 350.
 local function palExp(current,following)
     local snapshot=E.runtime.snapshot(remote)
     assert(snapshot.palExpCurrent==current and snapshot.palExpNext==following,
@@ -165,7 +168,7 @@ local function palExpRow(current,following)
     local reward=row('palExpRow')
     assert(reward.visibility==4 and reward.Text_Num_Pre.value==current..'%' and reward.Text_Num_Aft.value==following..'%','Pal EXP row '..current)
 end
-palExp(20,22);palExpRow(20,22)
+palExp(0,6);palExpRow(0,6)
 -- Structure health: the server's default 350 over 35 levels, +10% a level, from the second record.
 local function structure(current,following)
     local snapshot=E.runtime.snapshot(remote)
@@ -192,9 +195,12 @@ local function permutations(prefix,remaining)
             local partial=E.runtime.snapshot(remote).torchCurrent
             assert(partial==nil or partial==100 or partial==110,'never paint a guessed torch value, got '..tostring(partial))
             local exp=E.runtime.snapshot(remote).palExpCurrent
-            assert(exp==nil or exp==20 or exp==22,'never paint a guessed Pal EXP value, got '..tostring(exp))
+            assert(exp==nil or exp==0 or exp==6,'never paint a guessed Pal EXP value, got '..tostring(exp))
+            local slots=E.runtime.snapshot(remote).chestCurrent
+            assert(slots==nil or slots==0 or slots==1,'never paint a guessed chest value, got '..tostring(slots))
         end
-        values('rangeRow',40,44);values('chestRow',5,6);values('palboxRow',5,6);torch(110,120);palExp(22,24);structure(110,120)
+        -- This world's saved cap is 18 slots: 0.72 and 1.44 from level 10, both round to 1.
+        values('rangeRow',40,44);values('chestRow',1,1);values('palboxRow',5,6);torch(110,120);palExp(6,12);structure(110,120)
         orders=orders+1;return
     end
     for i,field in ipairs(remaining) do
@@ -207,9 +213,9 @@ end
 permutations({},fields);assert(orders==24)
 
 -- Persist and reload a server policy without changing the base's level.
-store.save(worldId,{growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=200,maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=200})
-store=settingsFactory('',Range,{},fs)
+store=settingsFactory('',Range,shippedStarts,fs)
 local changed=publish()
 deliver(changed,'location') -- mismatched radius: keep the last coherent menu
 torch(nil,nil) -- a pending preview shows no torch value, stale or guessed
@@ -217,10 +223,10 @@ screen.active=false;UI.refresh();screen.active=true
 for _,key in ipairs({'rangeRow','chestRow','palboxRow'}) do fixture.reconstruct(row(key)) end
 UI.refresh();values('rangeRow',40,44)
 deliver(changed,'scale');deliver(changed,'radius')
-values('rangeRow',70,77);values('chestRow',12,14);values('palboxRow',24,26)
+values('rangeRow',70,77);values('chestRow',2,3);values('palboxRow',24,26) -- 42 from level 10: 1.68, 3.36
 torch(63,69) -- round(200*11/35), round(200*12/35)
 torchRow(63,69)
-palExp(44,48);palExpRow(44,48) -- 140*11/35, 140*12/35
+palExp(6,11);palExpRow(6,11) -- 140 from level 10: 5.6, 11.2
 deliver(changed,'extra');structure(63,69);structureRow(63,69) -- 200*11/35, 200*12/35
 fixture.setLanguage('fr');UI.refresh()
 values('rangeRow',70,77);values('palboxRow',24,26)
@@ -244,32 +250,42 @@ do
     component.RelativeScale3D={X=scale.X%46080,Y=scale.Y,Z=scale.Z};E.preview.refresh();UI.refresh()
     palExp(nil,nil);torch(63,69);values('palboxRow',24,26)
     assert(row('palExpRow').visibility==1,'no Pal EXP cap hides the row')
-    component.RelativeScale3D=scale;E.preview.refresh();UI.refresh();palExp(44,48);palExpRow(44,48)
+    component.RelativeScale3D=scale;E.preview.refresh();UI.refresh();palExp(6,11);palExpRow(6,11)
 end
--- An older server sends no second record: no structure row, everything else unchanged.
+-- The second record not there yet: no structure row, and chest slots and Pal EXP wait for their
+-- start levels; the rest unchanged.
 do
     local extra=extraComponent.RelativeLocation
     extraComponent.RelativeLocation={X=0,Y=0,Z=0};E.preview.refresh();UI.refresh()
-    structure(nil,nil);palExp(44,48);torch(63,69)
+    structure(nil,nil);palExp(nil,nil);torch(63,69)
+    assert(E.runtime.snapshot(remote).chestCurrent==nil,'chest slots wait for the start levels')
     assert(row('structureRow').visibility==1,'no second record hides the structure row')
     extraComponent.RelativeLocation=extra;E.preview.refresh();UI.refresh();structure(63,69);structureRow(63,69)
+    palExp(6,11);values('chestRow',2,3)
+end
+-- A 0.2.4 server: the second record without start levels (Y = 0) gives that version's rules.
+do
+    local extra=extraComponent.RelativeLocation
+    extraComponent.RelativeLocation={X=extra.X,Y=0,Z=extra.Z};E.preview.refresh();UI.refresh()
+    palExp(44,48);values('chestRow',12,14) -- 140*11/35, 140*12/35; 42 over levels 1..35
+    extraComponent.RelativeLocation=extra;E.preview.refresh();UI.refresh();palExp(6,11)
 end
 -- The setting 0 switches the torch off on the wire too.
-store.save(worldId,{growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=0,maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=200})
-store=settingsFactory('',Range,{},fs)
-complete(publish());assert(component.RelativeScale3D.Y<9409);torch(nil,nil);values('palboxRow',24,26);palExp(44,48)
-store.save(worldId,{growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+store=settingsFactory('',Range,shippedStarts,fs)
+complete(publish());assert(component.RelativeScale3D.Y<9409);torch(nil,nil);values('palboxRow',24,26);palExp(6,11)
+store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=200,maxPalExpBonusPercent=0,maxStructureHealthBonusPercent=200})
-store=settingsFactory('',Range,{},fs)
+store=settingsFactory('',Range,shippedStarts,fs)
 complete(publish());assert(component.RelativeScale3D.X<46080,'Pal EXP 0 is off on the wire');palExp(nil,nil);torch(63,69);structure(63,69)
-store.save(worldId,{growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=200,maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=0})
-store=settingsFactory('',Range,{},fs)
-complete(publish());assert(extraComponent.RelativeLocation.X==0,'structure health 0 is off on the wire');structure(nil,nil);palExp(44,48)
-store.save(worldId,{growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+store=settingsFactory('',Range,shippedStarts,fs)
+complete(publish());assert(extraComponent.RelativeLocation.X==0,'structure health 0 is off on the wire');structure(nil,nil);palExp(6,11)
+store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=200,maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=200})
-store=settingsFactory('',Range,{},fs)
+store=settingsFactory('',Range,shippedStarts,fs)
 complete(publish());torch(63,69)
 
 server.config.resetToVanilla=true

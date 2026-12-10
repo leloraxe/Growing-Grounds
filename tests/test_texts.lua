@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -41,7 +41,12 @@ assert(english.chestRow == 'Bonus Chest Slots')
 assert(english.rangeCapTitle == 'Growing Grounds: Maximum range bonus')
 assert(has(english.rangeCapTip, 'independent of the gain per upgrade'))
 assert(english.chestCapTitle == 'Growing Grounds: Maximum bonus chest slots')
-assert(english.chestCapTip == 'These slots arrive steadily over all base levels; the last level gives them all. 0 disables them. Default: 18. Guild Chests share one bonus. Occupied extra slots remain until emptied.')
+assert(english.chestCapTip == 'Bonus slots for every chest and feed box of your base at the last base level, spread evenly over the levels after the start level. 0 disables them. Default: 25 (+1 per level from level 11); maximum: 42. Guild Chests share one bonus. Occupied extra slots remain until emptied.')
+assert(english.palExpCapTip == 'Extra EXP for the Pals working at your base at the last base level, spread evenly over the levels after the start level. Default: +150% (+6% per level from level 11); maximum: +350%. 0 disables it. The player and the Pals in the party are not changed.')
+assert(english.chestStartTitle == 'Growing Grounds: Chest slot bonus start level')
+assert(english.chestStartTip == 'Base level where the bonus chest slots begin. Up to this level chests keep their native size; from the next level they gain slots evenly, up to the maximum at the last base level. Default: 10 (with 25 slots, +1 slot per level from level 11). Range: 1–34.')
+assert(english.palExpStartTitle == 'Growing Grounds: Base Pal EXP bonus start level')
+assert(english.palExpStartTip == 'Base level where the EXP bonus of base Pals begins. Up to this level there is no bonus; from the next level it grows evenly, up to the maximum at the last base level. Default: 10 (with +150%, +6% per level from level 11). Range: 1–34.')
 assert(english.off == 'Off')
 print('PASS: English is the final text, verbatim')
 
@@ -66,7 +71,7 @@ for _, culture in ipairs(cultures) do
     for _, number in ipairs({'100', '300', '0'}) do
         assert(has(texts.rangeCapTip, number), culture .. ' range tip lost ' .. number)
     end
-    for _, number in ipairs({'18', '0'}) do
+    for _, number in ipairs({'25', '42', '0'}) do
         assert(has(texts.chestCapTip, number), culture .. ' chest tip lost ' .. number)
     end
     assert(texts.rangeCapTip:find('%+%%?100') and texts.rangeCapTip:find('%+%%?300'),
@@ -111,6 +116,26 @@ for _, culture in ipairs(cultures) do
     assert(Texts.get(culture).off == game[culture][3], culture .. ' off is not the game word ' .. game[culture][3])
 end
 print('PASS: "off" is the game\'s own word in every culture')
+
+-- The new start-level texts keep the mod name, their numbers and the new defaults.
+for _, culture in ipairs(cultures) do
+    local texts = Texts.get(culture)
+    for _, key in ipairs({'chestStartTitle', 'palExpStartTitle'}) do
+        assert(has(texts[key], 'Growing Grounds'), culture .. '.' .. key .. ' lost the mod name')
+    end
+    for _, key in ipairs({'chestStartTip', 'palExpStartTip'}) do
+        for _, number in ipairs({'10', '11', '1', '34'}) do
+            assert(has(texts[key], number), culture .. '.' .. key .. ' lost ' .. number)
+        end
+    end
+    assert(has(texts.chestStartTip, '25'), culture .. ' chest start tip lost 25')
+    assert(has(texts.palExpStartTip, '150') and has(texts.palExpStartTip, '6'), culture .. ' EXP start tip lost 150 or 6')
+    assert(has(texts.palExpCapTip, '150') and has(texts.palExpCapTip, '350') and has(texts.palExpCapTip, '6'),
+        culture .. ' EXP tip lost its numbers')
+    assert(not has(texts.palExpCapTip, '70'), culture .. ' EXP tip keeps the old default 70')
+    assert(has(texts.chestCapTip, '11'), culture .. ' chest tip lost level 11')
+end
+print('PASS: the start-level texts keep their mod name and numbers')
 
 -- The base and Guild Chest words come from the game (stems cover case and plural). Each entry: base
 -- alternatives, Guild Chest alternatives.

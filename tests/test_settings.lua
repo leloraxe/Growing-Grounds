@@ -19,7 +19,8 @@ function fs.rename(a,b)
 end
 function fs.remove(path) files[path]=nil;return true end
 local a,b=string.rep('A',32),string.rep('B',32)
-local defaults={maxRangeBonusPercent=100,maxChestBonusSlots=18}
+-- A current config.lua names both start levels; one without them is a 0.2.4 file (see the migration blocks).
+local defaults={maxRangeBonusPercent=100,maxChestBonusSlots=18,chestStartLevel=10,palExpStartLevel=10}
 local store=factory('',Range,defaults,fs)
 assert(store.get(a).maxRangeBonusPercent==100)
 assert(not pcall(store.save,'../../config.lua',defaults))
@@ -80,28 +81,28 @@ local Texts=dofile(root..'src/texts.lua')
 local language='en'
 E.texts=function() return Texts.get(language) end
 local W=dofile(root..'src/world_settings.lua')(E)
-W.setup(menu,a,false);assert(#panel.children==8,'World Settings shows eight rows')
-assert(logs[#logs]=='World Settings: range growth/cap, chest and Palbox start/total rows, torch, Pal EXP and structure health cap sliders ready',tostring(logs[#logs]))
+W.setup(menu,a,false);assert(#panel.children==10,'World Settings shows ten rows')
+assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total, torch, Pal EXP cap/start level and structure health sliders ready',tostring(logs[#logs]))
 assert(panel.children[2].Text_OptionTitle.text=='Growing Grounds: Maximum range bonus')
 assert(panel.children[2].tip==Texts.get('en').rangeCapTip)
 assert(panel.children[3].Text_OptionTitle.text=='Growing Grounds: Maximum bonus chest slots')
-assert(panel.children[3].tip=='These slots arrive steadily over all base levels; the last level gives them all. 0 disables them. Default: 18. Guild Chests share one bonus. Occupied extra slots remain until emptied.')
+assert(panel.children[3].tip==Texts.get('en').chestCapTip)
 W.change(panel.children[2],70)
 W.change(panel.children[3],40)
 assert(store.get(a).maxChestBonusSlots==18,'chest slider changes only its draft')
 assert(menu.IsEditedSettingFlag and menu.IsEditedInCustomSetting)
 assert(store.get(a).maxRangeBonusPercent==100,'drag is draft only')
 W.saved(outer,false);assert(store.get(a).maxRangeBonusPercent==100,'native save failure must not commit')
-W.setup(menu,a,false);assert(#panel.children==8 and panel.children[2].value==100,'cancel/reopen discards draft without duplicates')
+W.setup(menu,a,false);assert(#panel.children==10 and panel.children[2].value==100,'cancel/reopen discards draft without duplicates')
 assert(panel.children[3].value==18,'cancel discards chest draft')
 assert(panel.children[2].min==0 and panel.children[2].max==300)
-assert(panel.children[2].OverrideSliderStepValue==1 and panel.children[3].OverrideSliderStepValue==6)
+assert(panel.children[2].OverrideSliderStepValue==1 and panel.children[3].OverrideSliderStepValue==1)
 assert(panel.children[3].min==0 and panel.children[3].max==42)
 assert(panel.children[2].WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='+100%')
 W.change(panel.children[2],65);W.change(panel.children[3],40)
 W.saved(outer,true)
 assert(store.get(a).maxRangeBonusPercent==65)
-assert(store.get(a).maxChestBonusSlots==42)
+assert(store.get(a).maxChestBonusSlots==40)
 assert(panel.children[2].WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='+65%')
 W.setup(menu,b,false)
 W.change(panel.children[2],30);W.saved(outer,true)
@@ -119,22 +120,22 @@ print('PASS: native menu draft/confirm/failure/cancel, no duplicate rows, correc
 files['world-settings.ini']='['..a..']\ngrowthPercentPerLevel=5\nmaxRangePercent=175\n'
 local custom=factory('',Range,{maxRangeBonusPercent=300,maxChestBonusSlots=30},fs)
 assert(custom.get(a).maxRangeBonusPercent==75 and custom.get(a).maxChestBonusSlots==30)
-custom.save(b,{maxRangeBonusPercent=300,maxChestBonusSlots=40})
+custom.save(b,{maxRangeBonusPercent=300,maxChestBonusSlots=40,chestStartLevel=10})
 assert(not files['world-settings.ini']:find('maxRangePercent='),'write only canonical bonus settings')
 custom=factory('',Range,{maxRangeBonusPercent=300,maxChestBonusSlots=30},fs)
 assert(custom.get(a).maxRangeBonusPercent==75 and custom.get(a).maxChestBonusSlots==30)
-assert(custom.get(b).maxRangeBonusPercent==300 and custom.get(b).maxChestBonusSlots==42)
+assert(custom.get(b).maxRangeBonusPercent==300 and custom.get(b).maxChestBonusSlots==40)
 files['world-settings.ini']='['..a..']\nmaxRangePercent=200\nmaxRangeBonusPercent=150\nmaxChestBonusSlots=-2\n'
 custom=factory('',Range,defaults,fs)
 assert(custom.get(a).maxRangeBonusPercent==150 and custom.get(a).maxChestBonusSlots==0)
-print('PASS: legacy total migration, default inheritance, canonical precedence, +50..+300 display, chest cap0..42 in steps of six')
+print('PASS: legacy total migration, default inheritance, canonical precedence, +50..+300 display, chest cap 0..42 in whole slots')
 
 -- Older world sections preserve their explicit growth and cap independently.
 -- Saving adds the current Palbox defaults without erasing either range choice.
 local function lines(text) local n=0 for _ in text:gmatch('[^\n]+') do n=n+1 end return n end
 local saved=files['world-settings.ini']
 files['world-settings.ini']='['..a..']\ngrowthPercentPerLevel=5\nmaxRangeBonusPercent=80\nmaxChestBonusSlots=12\n'
-    ..'['..b..']\ngrowthPercentPerLevel=0\nmaxRangeBonusPercent=100\nmaxChestBonusSlots=25\n'
+    ..'['..b..']\ngrowthPercentPerLevel=0\nmaxRangeBonusPercent=100\nmaxChestBonusSlots=24\n'
 local old=factory('',Range,defaults,fs)
 local read=old.get(a)
 assert(read.maxRangeBonusPercent==80 and read.maxChestBonusSlots==12 and read.growthPercentPerLevel==5,'old section: growth preserved')
@@ -144,9 +145,9 @@ local third=string.rep('C',32)
 old.save(third,{maxRangeBonusPercent=40,maxChestBonusSlots=5})
 local text=files['world-settings.ini']
 assert(text:find('growthPercentPerLevel',1,true),'the rate is persisted with its cap')
-assert(text:find('['..b..']\ngrowthPercentPerLevel=0\nmaxRangeBonusPercent=100\nmaxChestBonusSlots=24\n',1,true),'the world that was off is written off')
+assert(text:find('['..b..']\ngrowthPercentPerLevel=0\nmaxRangeBonusPercent=100\nmaxChestBonusSlots=24\nchestStartLevel=1\n',1,true),'the world that was off is written off, its chest rule kept')
 assert(text:find('['..a..']\ngrowthPercentPerLevel=5\nmaxRangeBonusPercent=80\nmaxChestBonusSlots=12\n',1,true))
-assert(lines(text)==1+3*9,'one comment line and nine lines per section, got '..lines(text))
+assert(lines(text)==1+3*11,'one comment line and eleven lines per section, got '..lines(text))
 old=factory('',Range,{maxRangeBonusPercent=250,maxChestBonusSlots=20},fs)
 assert(old.get(b).growthPercentPerLevel==0,'a world that was off stays off after the rewrite, whatever the default')
 assert(old.get(a).maxRangeBonusPercent==80 and old.get(third).maxRangeBonusPercent==40)
@@ -161,19 +162,20 @@ assert(factory('',Range,defaults,fs).get(a).growthPercentPerLevel==0,'saving an 
 files['world-settings.ini']='['..a..']\ngrowthPercentPerLevel=20\nmaxRangeBonusPercent=100\nmaxChestBonusSlots=20\n'
 assert(factory('',Range,defaults,fs).get(a).maxRangeBonusPercent==100)
 local shipped=dofile(root..'config.lua')
-assert(shipped.growthPercentPerLevel==4 and shipped.maxRangeBonusPercent==100 and shipped.maxChestBonusSlots==18)
+assert(shipped.growthPercentPerLevel==4 and shipped.maxRangeBonusPercent==100 and shipped.maxChestBonusSlots==25)
 for growth,expected in pairs({[4]=100,[5]=100,[0]=100}) do
     local config=load('return {growthPercentPerLevel='..growth..',maxRangeBonusPercent=100,maxChestBonusSlots=20,resetToVanilla=false}')()
     local fromOld=factory('',Range,config,fs)
     files['world-settings.ini'],files['world-settings.ini.bak']=nil,nil
     assert(fromOld.get(nil).maxRangeBonusPercent==expected and fromOld.get(nil).growthPercentPerLevel==growth,'independent config.lua growth '..growth)
-    assert(fromOld.get(a).maxRangeBonusPercent==expected and fromOld.get(a).maxChestBonusSlots==18)
+    -- A 0.2.4 config.lua, kept on update, keeps its rule: 20 rounds to 18, from level 1.
+    assert(fromOld.get(a).maxRangeBonusPercent==expected and fromOld.get(a).maxChestBonusSlots==18 and fromOld.get(a).chestStartLevel==1)
     files['world-settings.ini']='['..a..']\nmaxRangeBonusPercent=70\nmaxChestBonusSlots=20\n'
     assert(factory('',Range,config,fs).get(a).maxRangeBonusPercent==70,'a world that saved its own cap keeps it')
     assert(factory('',Range,config,fs).get(b).maxRangeBonusPercent==expected)
 end
 files['world-settings.ini']=saved
-print('PASS: legacy world/config growth is preserved, growth 0 stays off, sections persist all eight current settings')
+print('PASS: legacy world/config growth is preserved, growth 0 stays off, sections persist all ten current settings')
 
 W.setup(menu,a,false)
 W.change(panel.children[2],0);W.change(panel.children[3],0)
@@ -187,16 +189,16 @@ print('PASS: both caps explicitly display Off at zero and persist independently'
 
 W.setup(menu,a,false)
 do
-    local torch=panel.children[#panel.children-2]
+    local torch=panel.children[7]
     local function torchText() return torch.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text end
     assert(torch.value==350 and torchText()=='+350%')
     W.change(torch,0);assert(torchText()=='Off','torch 0 shows Off')
-    W.saved(outer,true);W.setup(menu,a,false);torch=panel.children[#panel.children-2]
+    W.saved(outer,true);W.setup(menu,a,false);torch=panel.children[7]
     assert(E.settings.get(a).maxTorchBonusPercent==0 and torch.value==0,'torch Off persists on reopen')
     assert(E.settings.get(b).maxTorchBonusPercent==350,'other worlds keep their torch cap')
     W.change(torch,1000);assert(torchText()=='+1000%');W.saved(outer,true)
     assert(E.settings.get(a).maxTorchBonusPercent==1000)
-    W.setup(menu,a,false);torch=panel.children[#panel.children-2]
+    W.setup(menu,a,false);torch=panel.children[7]
     W.change(torch,350);W.saved(outer,true)
     assert(E.settings.get(a).maxTorchBonusPercent==350)
 end
@@ -204,20 +206,20 @@ print('PASS: torch slider shows Off at zero, +% at the limit and persists per wo
 
 W.setup(menu,a,false)
 do
-    local exp=panel.children[#panel.children-1]
+    local exp=panel.children[8]
     local function expText() return exp.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text end
-    assert(exp.value==70 and expText()=='+70%','the Pal EXP slider is last, at its +70% default')
+    assert(exp.value==150 and expText()=='+150%','the Pal EXP slider, at its +150% default')
     W.change(exp,0);assert(expText()=='Off','Pal EXP 0 shows Off')
-    W.saved(outer,true);W.setup(menu,a,false);exp=panel.children[#panel.children-1]
+    W.saved(outer,true);W.setup(menu,a,false);exp=panel.children[8]
     assert(E.settings.get(a).maxPalExpBonusPercent==0 and exp.value==0,'Pal EXP Off persists on reopen')
-    assert(E.settings.get(b).maxPalExpBonusPercent==70,'other worlds keep their Pal EXP cap')
+    assert(E.settings.get(b).maxPalExpBonusPercent==150,'other worlds keep their Pal EXP cap')
     W.change(exp,352.4);assert(expText()=='+350%','a drag past the limit stops at +350%');W.saved(outer,true)
     assert(E.settings.get(a).maxPalExpBonusPercent==350)
-    W.setup(menu,a,false);exp=panel.children[#panel.children-1]
+    W.setup(menu,a,false);exp=panel.children[8]
     W.change(exp,73);assert(E.settings.get(a).maxPalExpBonusPercent==350,'drag is draft only')
     assert(expText()=='+75%','the slider snaps to steps of 5');W.saved(outer,true)
     assert(E.settings.get(a).maxPalExpBonusPercent==75)
-    W.setup(menu,a,false);exp=panel.children[#panel.children-1]
+    W.setup(menu,a,false);exp=panel.children[8]
     W.change(exp,70);W.saved(outer,true)
     assert(E.settings.get(a).maxPalExpBonusPercent==70)
 end
@@ -225,16 +227,16 @@ print('PASS: Pal EXP slider shows Off at zero, +350% at the limit, steps of 5 an
 
 W.setup(menu,a,false)
 do
-    local row=panel.children[#panel.children-0]
+    local row=panel.children[10]
     local function shown() return row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text end
-    assert(row.value==350 and shown()=='+350%','the structure health slider is last, at its +350% default')
+    assert(row.value==350 and shown()=='+350%','the structure health slider, at its +350% default')
     W.change(row,0);assert(shown()=='Off','structure health 0 shows Off')
-    W.saved(outer,true);W.setup(menu,a,false);row=panel.children[#panel.children-0]
+    W.saved(outer,true);W.setup(menu,a,false);row=panel.children[10]
     assert(E.settings.get(a).maxStructureHealthBonusPercent==0 and row.value==0,'structure health Off persists on reopen')
     assert(E.settings.get(b).maxStructureHealthBonusPercent==350,'other worlds keep their structure health cap')
     W.change(row,1003);assert(shown()=='+1000%','a drag past the limit stops at +1000%');W.saved(outer,true)
     assert(E.settings.get(a).maxStructureHealthBonusPercent==1000)
-    W.setup(menu,a,false);row=panel.children[#panel.children-0]
+    W.setup(menu,a,false);row=panel.children[10]
     W.change(row,347);assert(shown()=='+350%','the slider snaps to steps of 10');W.saved(outer,true)
     assert(E.settings.get(a).maxStructureHealthBonusPercent==350)
 end
@@ -254,10 +256,12 @@ print('PASS: native post-notification rewrites, keyboard/mouse repaint, unowned 
 -- The slider maxima are the shared limits, not copies of them.
 -- The cleanup test above closed the menu; reopen it, which builds a fresh row group.
 menu.alive=true;W.setup(menu,a,false)
-local rows={panel.children[#panel.children-6],panel.children[#panel.children-5],panel.children[#panel.children-4],panel.children[#panel.children-3]}
-local torchRow=panel.children[#panel.children-2]
-local expRow=panel.children[#panel.children-1]
-local structureRow=panel.children[#panel.children-0]
+-- The fresh group is the last ten rows of the panel; k counts from 1 within it.
+local function nth(k) return panel.children[#panel.children-10+k] end
+local rows={nth(2),nth(3),nth(5),nth(6)}
+local torchRow=nth(7)
+local expRow=nth(8)
+local structureRow=nth(10)
 assert(structureRow.max==Range.limits.maxStructureHealthBonusPercent and structureRow.min==0 and structureRow.OverrideSliderStepValue==10 and structureRow.value==350)
 assert(structureRow.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='+350%' and structureRow.tip==Texts.get(language).structureCapTip)
 assert(expRow.max==Range.limits.maxPalExpBonusPercent and expRow.min==0 and expRow.OverrideSliderStepValue==5 and expRow.value==70)
@@ -285,17 +289,35 @@ assert(store2.get(a).maxChestBonusSlots==48,'a value up to the raised limit is s
 assert(factory('',raised,defaults,fs).get(a).maxChestBonusSlots==48,'and read back')
 print('PASS: slider maxima equal Range.limits and follow it from one source')
 
--- Mouse floats snap directly to the six-slot grid, without intermediate integer rounding.
+-- Start levels (2026-12-10): their place, display and persistence.
+W.setup(menu,a,false)
+do
+    local function text(row) return row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text end
+    local chestStart,expStart=nth(4),nth(9)
+    assert(chestStart.value==10 and text(chestStart)=='Lv 10' and chestStart.min==1 and chestStart.max==34,'chest start row')
+    assert(chestStart.tip==Texts.get(language).chestStartTip and expStart.tip==Texts.get(language).palExpStartTip)
+    assert(expStart.value==10 and text(expStart)=='Lv 10' and expStart.OverrideSliderStepValue==1,'Pal EXP start row')
+    W.change(chestStart,15.4)
+    W.saved(outer,true);W.setup(menu,a,false)
+    local saved=store.get(a)
+    assert(saved.chestStartLevel==15,'they persist')
+    assert(store.get(b).chestStartLevel==10,'other worlds keep theirs')
+    W.change(nth(4),10)
+    W.saved(outer,true)
+end
+print('PASS: start-level rows: Lv display, persistence per world')
+
+-- Mouse floats round to the nearest whole slot.
 W.setup(menu,a,false)
 local function drag(index,value)
     W.change(rows[index],value);W.saved(outer,true)
     return store.get(a)
 end
-assert(drag(2,18.9999).maxChestBonusSlots==18,'18.9999 stays at 18')
+assert(drag(2,18.9999).maxChestBonusSlots==19,'18.9999 saves as 19')
 assert(drag(2,18.4).maxChestBonusSlots==18,'18.4 saves as 18')
-assert(drag(2,18.5).maxChestBonusSlots==18 and drag(2,40.4).maxChestBonusSlots==42 and drag(2,-0.4).maxChestBonusSlots==0)
-assert(drag(2,20.9999).maxChestBonusSlots==18 and drag(2,21).maxChestBonusSlots==24,'midpoint snaps up at 21, not 20.5')
-assert(drag(2,2.9999).maxChestBonusSlots==0 and drag(2,3).maxChestBonusSlots==6,'off-to-six midpoint')
+assert(drag(2,18.5).maxChestBonusSlots==19 and drag(2,40.4).maxChestBonusSlots==40 and drag(2,-0.4).maxChestBonusSlots==0)
+assert(drag(2,20.9999).maxChestBonusSlots==21 and drag(2,25).maxChestBonusSlots==25,'any whole slot count, 25 included')
+assert(drag(2,0.4999).maxChestBonusSlots==0 and drag(2,0.5).maxChestBonusSlots==1,'off-to-one midpoint')
 assert(drag(1,64.6).maxRangeBonusPercent==65 and drag(1,64.4).maxRangeBonusPercent==64)
 assert(drag(1,999).maxRangeBonusPercent==300 and drag(2,999).maxChestBonusSlots==42,'maxima still clamp')
 do
@@ -342,7 +364,7 @@ store=factory('',Range,defaults,readFs,function(m)logged[#logged+1]=m end,functi
 for _=1,3 do now=now+60;assert(store.get(a).maxRangeBonusPercent==100) end
 assert(#logged==0 and opens==1,'missing file: silent and read once')
 end
-print('PASS: range slider rounds to whole percents, chest slider snaps directly to six-slot caps')
+print('PASS: range slider rounds to whole percents, chest slider rounds to whole slots')
 
 -- The two rows, their tooltips and Off are shown in the game's language.
 do
@@ -350,7 +372,7 @@ do
     language='fr'
     W.setup(menu,a,false)
     -- Earlier blocks rebuilt the rows; the live pair is the last one in this mock's panel.
-    local range,chest=panel.children[#panel.children-6],panel.children[#panel.children-5]
+    local range,chest=nth(2),nth(3)
     local function shown(row) return row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text end
     assert(range.Text_OptionTitle.text==french.rangeCapTitle and range.tip==french.rangeCapTip)
     assert(chest.Text_OptionTitle.text==french.chestCapTitle and chest.tip==french.chestCapTip)
@@ -358,7 +380,7 @@ do
     W.change(range,0);W.change(chest,0)
     assert(shown(range)=='Désactivé' and shown(chest)=='Désactivé')
     W.change(range,65);W.change(chest,7)
-    assert(shown(range)=='+65%' and shown(chest)=='6')
+    assert(shown(range)=='+65%' and shown(chest)=='7')
     -- A language changed while the menu is open is followed at the next paint.
     language='ko'
     W.change(range,0)
@@ -366,13 +388,13 @@ do
     language='en'
     W.setup(menu,a,false)
     assert(range.Text_OptionTitle.text=='Growing Grounds: Maximum range bonus' and chest.tip==Texts.get('en').chestCapTip)
-    assert(logs[#logs]=='World Settings: range growth/cap, chest and Palbox start/total rows, torch, Pal EXP and structure health cap sliders ready','the log stays in English')
+    assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total, torch, Pal EXP cap/start level and structure health sliders ready','the log stays in English')
 end
 print('PASS: World Settings rows, tooltips and Off follow the game language')
 
 -- Start/end sliders enforce a consistent pair and only commit on native save.
 W.setup(menu,a,false)
-local start,pages=panel.children[#panel.children-4],panel.children[#panel.children-3]
+local start,pages=nth(5),nth(6)
 assert(start.min==1 and start.max==96 and pages.min==1 and pages.max==96)
 assert(start.OverrideSliderStepValue==1 and pages.OverrideSliderStepValue==1)
 local before=E.settings.get(a)
@@ -397,7 +419,7 @@ print('PASS: Palbox start/total sliders, coupled bounds, draft/cancel, atomic pe
 
 -- Rate and cap are separate controls: editing/disabling one preserves the other.
 W.setup(menu,a,false)
-local growth,cap=panel.children[#panel.children-7],panel.children[#panel.children-6]
+local growth,cap=nth(1),nth(2)
 W.change(cap,140);W.change(growth,4);W.saved(outer,true)
 assert(E.settings.get(a).growthPercentPerLevel==4 and E.settings.get(a).maxRangeBonusPercent==140)
 W.change(growth,0);W.saved(outer,true)
@@ -438,15 +460,15 @@ local menu3=obj('menu3',{ScrollBox_DifficultySetting=ordered,WorldSettings_BaseC
     WorldSettings_MaxBuildingLimitNum=building,GetOwningPlayer=function() end})
 local before=E.settings.get(a).growthPercentPerLevel
 W.setup(menu3,a,false)
-assert(#ordered.children==13)
+assert(#ordered.children==15)
 assert(ordered.children[1]==worker and ordered.children[2]==building and ordered.children[3]==caution)
 assert(ordered.children[4]==random and ordered.children[5]==travel,'native rows keep their places')
-assert(ordered.children[6].Text_OptionTitle.text==Texts.get(language).rangeGrowthTitle)
-assert(ordered.children[10].Text_OptionTitle.text==Texts.get(language).palboxCapTitle)
-assert(ordered.children[11].Text_OptionTitle.text==Texts.get(language).torchCapTitle)
-assert(ordered.children[12].Text_OptionTitle.text==Texts.get(language).palExpCapTitle)
-assert(ordered.children[13].Text_OptionTitle.text==Texts.get(language).structureCapTitle)
-assert(ordered.adds==13,'each native row added once, by the game: none taken out and added back')
+local titles={'rangeGrowthTitle','rangeCapTitle','chestCapTitle','chestStartTitle','palboxStartTitle','palboxCapTitle',
+    'torchCapTitle','palExpCapTitle','palExpStartTitle','structureCapTitle'}
+for i,key in ipairs(titles) do
+    assert(ordered.children[5+i].Text_OptionTitle.text==Texts.get(language)[key],'row '..(5+i)..' is '..key)
+end
+assert(ordered.adds==15,'each native row added once, by the game: none taken out and added back')
 assert(random.pending==12345 and travel.pending==false and building.pending==444)
 assert(random.Slot.Padding.Left==31 and random.Slot.Padding.Bottom==12 and random.Slot.HorizontalAlignment==2)
 assert(travel.Slot.VerticalAlignment==1)
@@ -471,7 +493,7 @@ for _,missing in ipairs({'panel','example','class'}) do
     assert(#latePanel.children==0)
     delayed.alive=true
     W.refresh()
-    assert(#latePanel.children==8,'late '..missing..' retries without reopening the menu')
+    assert(#latePanel.children==10,'late '..missing..' retries without reopening the menu')
     local count=#latePanel.children
     W.refresh();assert(#latePanel.children==count,'reconciliation does not duplicate rows')
 end
@@ -480,7 +502,7 @@ print('PASS: late panel/example/class complete setup through ordinary reconcilia
 local removed=ordered.children[7]
 removed:RemoveFromParent()
 W.change(ordered.children[6],7)
-assert(#ordered.children==13 and ordered.children[7]~=removed)
+assert(#ordered.children==15 and ordered.children[7]~=removed)
 assert(ordered.children[7].Text_OptionTitle.text==Texts.get(language).rangeCapTitle,
     'a recreated setting returns to its place in the group')
 assert(ordered.children[4]==random and ordered.children[5]==travel,
@@ -496,21 +518,86 @@ print('PASS: reconstructed settings retain group placement')
 do
     local previous=files
     files={}
-    local canonical=factory('',Range,{},fs)
+    local current={chestStartLevel=10,palExpStartLevel=10} -- a config.lua of this version names both
+    local canonical=factory('',Range,current,fs)
     canonical.save(b,{})
     canonical.save(a,{growthPercentPerLevel=0.125,maxRangeBonusPercent=57.3,
         maxChestBonusSlots=40,startingPalboxBoxes=8,maxPalboxBoxes=64,unknownSetting=999})
     local expected='; Growing Grounds per-world settings. Keep when updating.\n\n'
         ..'['..a..']\ngrowthPercentPerLevel=0.125\nmaxRangeBonusPercent=57.3\n'
-        ..'maxChestBonusSlots=42\nstartingPalboxBoxes=8\nmaxPalboxBoxes=64\nmaxTorchBonusPercent=350\nmaxPalExpBonusPercent=70\nmaxStructureHealthBonusPercent=350\n\n'
+        ..'maxChestBonusSlots=42\nchestStartLevel=1\nstartingPalboxBoxes=8\nmaxPalboxBoxes=64\nmaxTorchBonusPercent=350\nmaxPalExpBonusPercent=150\npalExpStartLevel=10\n'
+        ..'maxStructureHealthBonusPercent=350\n\n'
         ..'['..b..']\ngrowthPercentPerLevel=4\nmaxRangeBonusPercent=100\n'
-        ..'maxChestBonusSlots=18\nstartingPalboxBoxes=32\nmaxPalboxBoxes=64\nmaxTorchBonusPercent=350\nmaxPalExpBonusPercent=70\nmaxStructureHealthBonusPercent=350\n'
+        ..'maxChestBonusSlots=25\nchestStartLevel=10\nstartingPalboxBoxes=32\nmaxPalboxBoxes=64\nmaxTorchBonusPercent=350\nmaxPalExpBonusPercent=150\npalExpStartLevel=10\n'
+        ..'maxStructureHealthBonusPercent=350\n'
     assert(files['world-settings.ini']==expected,'canonical serialization changed bytes')
     files['world-settings.ini']=expected..'unknownSetting=999\n'
-    local loaded=factory('',Range,{},fs)
+    local loaded=factory('',Range,current,fs)
     assert(loaded.get(a).growthPercentPerLevel==0.125 and loaded.get(b).unknownSetting==nil)
     loaded.save(b,loaded.get(b))
     assert(files['world-settings.ini']==expected,'canonical read/write must preserve format and ignore unknown fields')
     files=previous
 end
 print('PASS: canonical world settings retain exact ordering, precision, spacing, defaults and unknown-key rejection')
+
+-- A world saved by 0.2.4 (caps, no start levels) keeps its rule from level 1; a new world starts at 10.
+do
+    local previous=files
+    files={['world-settings.ini']='['..a..']\nmaxChestBonusSlots=18\nmaxPalExpBonusPercent=70\n'}
+    local old=factory('',Range,defaults,fs)
+    local got=old.get(a)
+    assert(got.chestStartLevel==1 and got.palExpStartLevel==1 and got.maxChestBonusSlots==18 and got.maxPalExpBonusPercent==70,'0.2.4 world: from level 1')
+    assert(old.get(b).chestStartLevel==10 and old.get(b).palExpStartLevel==10,'a world without a section: the new defaults')
+    old.save(a,got)
+    assert(factory('',Range,defaults,fs).get(a).chestStartLevel==1,'saved again: still from level 1')
+    files={['world-settings.ini']='['..a..']\nmaxChestBonusSlots=18\nchestStartLevel=12\n'}
+    got=factory('',Range,defaults,fs).get(a)
+    assert(got.chestStartLevel==12 and got.palExpStartLevel==10,'an explicit start wins; no EXP cap saved: the default start')
+    files=previous
+end
+print('PASS: 0.2.4 world sections keep their caps from level 1; new worlds start at level 10')
+
+-- A config.lua kept from 0.2.4 (PK, 2026-12-10: "Will their config retain?"): an update must neither take
+-- chest slots away nor add any. Its caps keep their rule: from level 1, chest caps in steps of 6.
+do
+    local previous=files
+    files={}
+    local old024={growthPercentPerLevel=4,maxRangeBonusPercent=100,maxChestBonusSlots=18,maxPalExpBonusPercent=70}
+    local kept=factory('',Range,old024,fs)
+    local policy=kept.get(a)
+    assert(policy.chestStartLevel==1 and policy.maxChestBonusSlots==18,'a 0.2.4 config.lua: chests from level 1')
+    assert(policy.palExpStartLevel==1 and policy.maxPalExpBonusPercent==70,'and Pal EXP from level 1')
+    for level=1,35 do
+        -- The 0.2.4 schedule: 18 slots spread over the 34 upgrades, halves rounded up.
+        local before=math.floor((2*18*(level-1)+34)/68)
+        assert(Range.storageBonus(level,policy,35)==before,'level '..level..': the same slots as 0.2.4')
+    end
+    assert(Range.storageBonus(2,policy,35)==1 and Range.storageBonus(10,policy,35)==5
+        and Range.storageBonus(24,policy,35)==12 and Range.storageBonus(35,policy,35)==18,'1, 5, 12 and 18 as before')
+    assert(factory('',Range,{maxChestBonusSlots=20},fs).get(a).maxChestBonusSlots==18,'20 still means 18')
+    assert(factory('',Range,{maxChestBonusSlots=40},fs).get(a).maxChestBonusSlots==42,'40 still means 42')
+    -- Older still (0.2.3: no EXP line) or hand-edited: what 0.2.4 made of it, 18 slots and +70% from level 1.
+    local old023=factory('',Range,{maxChestBonusSlots=18,maxTorchBonusPercent=350},fs).get(a)
+    assert(old023.maxPalExpBonusPercent==70 and old023.palExpStartLevel==1,'a 0.2.3 config.lua: +70% EXP from level 1, as 0.2.4 gave it')
+    local empty=factory('',Range,{},fs).get(a)
+    assert(empty.maxChestBonusSlots==18 and empty.chestStartLevel==1 and empty.maxPalExpBonusPercent==70 and empty.palExpStartLevel==1,
+        'a config.lua naming no start level and no cap: the 0.2.4 defaults')
+    for _,bad in ipairs({'40',0/0,math.huge,-math.huge}) do
+        local got=factory('',Range,{maxChestBonusSlots=bad,maxPalExpBonusPercent=bad},fs).get(a)
+        assert(got.maxChestBonusSlots==18 and got.chestStartLevel==1 and got.maxPalExpBonusPercent==70,
+            'an unreadable 0.2.4 cap takes the 0.2.4 default: '..tostring(bad))
+    end
+    -- The shipped file names both start levels, so a new installation takes the new rule.
+    local shipped=dofile(root..'config.lua')
+    assert(shipped.chestStartLevel==10 and shipped.palExpStartLevel==10,'the shipped config.lua names both start levels')
+    local fresh=factory('',Range,shipped,fs).get(a)
+    assert(fresh.chestStartLevel==10 and fresh.maxChestBonusSlots==25 and fresh.palExpStartLevel==10 and fresh.maxPalExpBonusPercent==150)
+    assert(Range.storageBonus(10,fresh,35)==0 and Range.storageBonus(11,fresh,35)==1 and Range.storageBonus(24,fresh,35)==14
+        and Range.storageBonus(35,fresh,35)==25,'25 slots from level 10: 0, 1, 14, 25')
+    -- A world saved with the new rule keeps it under an old config.lua, and the reverse.
+    kept.save(a,fresh)
+    assert(factory('',Range,old024,fs).get(a).chestStartLevel==10,'a new world section wins over an old config.lua')
+    assert(factory('',Range,old024,fs).get(b).chestStartLevel==1,'other worlds follow the old config.lua')
+    files=previous
+end
+print('PASS: a 0.2.4 config.lua keeps its chest schedule level by level (20 -> 18, 40 -> 42); the shipped one starts at 10')

@@ -76,7 +76,7 @@ local m=chest('metal model',metal,24)
 local group=obj('guild model',{GetId=function()return base:GetGroupIdBelongTo()end,
     ItemStorage=obj('guild storage',{ItemContainer=guild})})
 local lists={PalBaseCampModel={base},PalMapObjectItemChestModel={w,m},PalMapObjectPalFoodBoxModel={},PalGroupGuild={group,group}}
-local E={range=Range,config={maxChestBonusSlots=20,resetToVanilla=false}}
+local E={range=Range,config={chestStartLevel=1,maxChestBonusSlots=18,resetToVanilla=false}}
 E.valid=function(o)return o and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
 E.log=function()end
@@ -143,7 +143,7 @@ E.config.resetToVanilla=false;base.authority=false
 local count=allocations;S.changed();S.refresh();drain();assert(allocations==count)
 base.authority=true;base.bTemporary=true;S.refresh();drain();assert(allocations==count)
 base.bTemporary=false;base.available=false;S.refresh();drain();assert(allocations==count)
-base.available=true;base.level=10;E.config.maxChestBonusSlots=20
+base.available=true;base.level=10;E.config.maxChestBonusSlots=18
 local late=container('late',10);local lateModel,lateActor=chest('late model',late,10)
 lateActor.alive=false;lists.PalMapObjectItemChestModel[#lists.PalMapObjectItemChestModel+1]=lateModel
 S.changed();S.refresh();drain();assert(late:Num()==10)
@@ -179,7 +179,7 @@ StaticConstructObject=function(_,outer,name)
     assert(name=='None');allocations=allocations+1
     return slot(-1,outer,0)
 end
-base.level=11;E.config.maxChestBonusSlots=20
+base.level=11;E.config.maxChestBonusSlots=18
 assert(Range.storageBonus(11,E.config,35)==5)
 local function saved(name,count,occupied)
     local c=container(name,count)
@@ -377,7 +377,7 @@ S.changed();S.refresh();drain();S.refresh();drain()
 assert(crowded:Num()==10 and crowded:Get(0)==second and crowded:Get(1)==third and crowded:Get(9)==first and #errors==0)
 assert(logged('reset complete: 5 chests at native size')==1)
 -- Growth resumes after the reset is switched off, around the slot that moved down.
-E.config.resetToVanilla=false;E.config.maxChestBonusSlots=20;S.refresh();drain()
+E.config.resetToVanilla=false;E.config.maxChestBonusSlots=18;S.refresh();drain()
 assert(grown:Num()==16 and grown:Get(0)==late and late.amount==5 and #errors==0)
 assert(#owner.ReferencedObjects==32 and owner.ReferencedObjects[2]==late,'five chests regain six slots each beside the kept one')
 -- A slot that cannot be read stops the packing before anything is written.
@@ -396,7 +396,7 @@ print('PASS: a full reset pass packs stacks into free native slots by exchanging
 -- deleting occupied overflow. The new 42-slot maximum must remain removable.
 do
     for i=#errors,1,-1 do errors[i]=nil end
-    tableLevels=35;base.level=35;E.config={maxChestBonusSlots=20,resetToVanilla=false}
+    tableLevels=35;base.level=35;E.config={chestStartLevel=1,maxChestBonusSlots=18,resetToVanilla=false}
     local guild54=saved('legacy guild54',74,{0,73})
     local first,last=guild54:Get(0),guild54:Get(73)
     lists.PalMapObjectItemChestModel={}
@@ -429,7 +429,7 @@ print('PASS: Guild Chest 54 -> 72/96, old20 -> 18 overflow preservation and rese
 do
     for i=#errors,1,-1 do errors[i]=nil end
     tableLevels=35;base.level=35;base.available=true;base.authority=true;base.bTemporary=false
-    E.config={maxChestBonusSlots=20,resetToVanilla=false}
+    E.config={chestStartLevel=1,maxChestBonusSlots=18,resetToVanilla=false}
     E.log=function()end
     local bonus=Range.storageBonus(35,Range.settings(E.config),35)
     assert(bonus==18)

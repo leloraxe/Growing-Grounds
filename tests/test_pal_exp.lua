@@ -32,9 +32,9 @@ local E={range=Range,config={resetToVanilla=false}}
 E.valid=function(o)return o and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
 E.log=function(m)logs[#logs+1]=m end
-local cap=70
+local cap,start=70,1
 E.runtime={isAuthority=function(b)return b.authority~=false end,levels=function()return 35 end,
-    policy=function()return {maxPalExpBonusPercent=cap} end}
+    policy=function()return {maxPalExpBonusPercent=cap,palExpStartLevel=start} end}
 E.objects={all=function(name)return lists[name] or {} end}
 local hooks={}
 RegisterHook=function(path,pre,post)hooks[path]=pre end
@@ -61,18 +61,22 @@ for _=1,10 do p2.SaveParameter.Exp=p2:GetExp()+1;pass() end
 assert(p2:GetExp()==5000+10+7,'ten +1 gains earn 7 in all, carried over, got '..p2:GetExp())
 print('PASS: baseline first, +70% of each gain at level 35, no compounding, fractions carry')
 
--- The bonus follows the base level: level 1 gives +2%, level 11 gives +22%.
+-- The bonus follows the base level and its start level (the defaults: +150% from level 10):
+-- level 10 gives nothing, level 11 gives +6%, level 12 gives +12%.
+cap,start=150,10
 local s3,p3=pal(0)
 local s4,p4=pal(0)
-lists.PalBaseCampModel={base(1,{s3}),base(11,{s4})}
-pass();p3.SaveParameter.Exp=100;p4.SaveParameter.Exp=100;pass()
-assert(p3:GetExp()==102 and p4:GetExp()==122,'+2% at level 1, +22% at level 11')
+local s5,p5=pal(0)
+lists.PalBaseCampModel={base(10,{s5}),base(11,{s3}),base(12,{s4})}
+pass();p3.SaveParameter.Exp=100;p4.SaveParameter.Exp=100;p5.SaveParameter.Exp=100;pass()
+assert(p5:GetExp()==100 and p3:GetExp()==106 and p4:GetExp()==112,'nothing at level 10, +6% at level 11, +12% at level 12')
 -- Off when the cap is 0, and on reset to vanilla; earned EXP stays.
-cap=0;p3.SaveParameter.Exp=200;pass();assert(p3:GetExp()==200,'cap 0 grants nothing');cap=70
+cap=0;p3.SaveParameter.Exp=200;pass();assert(p3:GetExp()==200,'cap 0 grants nothing');cap=150
 E.config.resetToVanilla=true;p3.SaveParameter.Exp=300;pass();assert(p3:GetExp()==300,'reset grants nothing')
 E.config.resetToVanilla=false
-p3.SaveParameter.Exp=400;pass();assert(p3:GetExp()==402,'back on: the next gain earns again, the time off does not')
-print('PASS: +2% per base level, cap 0 and reset grant nothing, earned EXP stays')
+p3.SaveParameter.Exp=400;pass();assert(p3:GetExp()==406,'back on: the next gain earns again, the time off does not')
+cap,start=70,1
+print('PASS: the bonus starts after its start level, +6% per level, cap 0 and reset grant nothing, earned EXP stays')
 
 -- Never the player's or a party Pal: only the slots of a base this machine owns.
 local s5,p5=pal(0)
@@ -102,11 +106,11 @@ home.WorkerDirector.CharacterContainer.SlotArray={s9};pass()
 assert(p9:GetExp()==5000,'back at the base: a new baseline, no bonus for party EXP')
 p9.SaveParameter.Exp=5100;pass();assert(p9:GetExp()==5170)
 -- A Pal moved between two bases keeps its record and takes the new base's level.
-local other=base(1,{})
+local other=base(2,{}) -- +2% at level 2 with start level 1
 lists.PalBaseCampModel={home,other}
 home.WorkerDirector.CharacterContainer.SlotArray={};other.WorkerDirector.CharacterContainer.SlotArray={s9}
 p9.SaveParameter.Exp=5270;pass()
-assert(p9:GetExp()==5272,'moved to a level-1 base in one pass: +2% of its gain')
+assert(p9:GetExp()==5272,'moved to a level-2 base in one pass: +2% of its gain')
 -- EXP that went down (a reset or a load) is a new baseline, never a negative grant.
 p9.SaveParameter.Exp=10;pass();assert(p9:GetExp()==10)
 p9.SaveParameter.Exp=60;pass();assert(p9:GetExp()==61)

@@ -5,8 +5,10 @@ local Range = {}
 
 -- The one source of the setting maxima: clamps, sliders and the preview decoder derive from it.
 Range.limits = {growthPercentPerLevel=20,maxRangeBonusPercent=300, maxChestBonusSlots=42, maxPalboxBoxes=96,
-    maxTorchBonusPercent=1000, maxPalExpBonusPercent=350, maxStructureHealthBonusPercent=1000}
-Range.chestSlotStep = 6
+    maxTorchBonusPercent=1000, maxPalExpBonusPercent=350, maxStructureHealthBonusPercent=1000,
+    startLevel=34}
+-- Any whole number of chest slots since 2026-12-10 (PK: 25 slots, one per level from level 10).
+Range.chestSlotStep = 1
 
 -- Canonical world settings in persistence/UI order. Historical migration and
 -- wire constants stay separate: a new default must never rewrite old meaning.
@@ -15,16 +17,20 @@ local definitions = {
         format='%.6g', display='+%g%%', title='rangeGrowthTitle', tip='rangeGrowthTip'},
     {key='maxRangeBonusPercent', default=100, min=0, limit='maxRangeBonusPercent', step=1,
         format='%.6g', display='+%g%%', title='rangeCapTitle', tip='rangeCapTip'},
-    {key='maxChestBonusSlots', default=18, min=0, limit='maxChestBonusSlots', stepKey='chestSlotStep',
+    {key='maxChestBonusSlots', default=25, min=0, limit='maxChestBonusSlots', stepKey='chestSlotStep',
         format='%d', title='chestCapTitle', tip='chestCapTip'},
+    {key='chestStartLevel', default=10, min=1, limit='startLevel', step=1,
+        format='%d', display='Lv %d', title='chestStartTitle', tip='chestStartTip'},
     {key='startingPalboxBoxes', default=32, min=1, limit='maxPalboxBoxes', step=1,
         format='%d', title='palboxStartTitle', tip='palboxStartTip'},
     {key='maxPalboxBoxes', default=64, min=1, limit='maxPalboxBoxes', step=1,
         format='%d', title='palboxCapTitle', tip='palboxCapTip'},
     {key='maxTorchBonusPercent', default=350, min=0, limit='maxTorchBonusPercent', step=10,
         format='%d', display='+%g%%', title='torchCapTitle', tip='torchCapTip'},
-    {key='maxPalExpBonusPercent', default=70, min=0, limit='maxPalExpBonusPercent', step=5,
+    {key='maxPalExpBonusPercent', default=150, min=0, limit='maxPalExpBonusPercent', step=5,
         format='%d', display='+%g%%', title='palExpCapTitle', tip='palExpCapTip'},
+    {key='palExpStartLevel', default=10, min=1, limit='startLevel', step=1,
+        format='%d', display='Lv %d', title='palExpStartTitle', tip='palExpStartTip'},
     {key='maxStructureHealthBonusPercent', default=350, min=0, limit='maxStructureHealthBonusPercent', step=10,
         format='%d', display='+%g%%', title='structureCapTitle', tip='structureCapTip'},
 }
@@ -95,9 +101,16 @@ function Range.settings(settings)
     if not finite(structure) then structure = byKey.maxStructureHealthBonusPercent.default end
     structure = math.floor(math.max(byKey.maxStructureHealthBonusPercent.min,
         math.min(limits.maxStructureHealthBonusPercent, structure)) + 0.5)
+    -- A whole number from its definition's minimum to its limit; anything unreadable takes the default.
+    local function whole(key)
+        local spec, value = byKey[key], settings[key]
+        if not finite(value) then value = spec.default end
+        return math.floor(math.max(spec.min, math.min(limits[spec.limit], value)) + 0.5)
+    end
     return {growthPercentPerLevel=growth, maxRangeBonusPercent=math.max(byKey.maxRangeBonusPercent.min, math.min(limits.maxRangeBonusPercent, cap)),
-        maxChestBonusSlots=slots, startingPalboxBoxes=start, maxPalboxBoxes=maximum, maxTorchBonusPercent=torch,
-        maxPalExpBonusPercent=exp, maxStructureHealthBonusPercent=structure}
+        maxChestBonusSlots=slots, chestStartLevel=whole('chestStartLevel'), startingPalboxBoxes=start, maxPalboxBoxes=maximum,
+        maxTorchBonusPercent=torch, maxPalExpBonusPercent=exp, palExpStartLevel=whole('palExpStartLevel'),
+        maxStructureHealthBonusPercent=structure}
 end
 
 -- A cap spread evenly over the game's base levels: level 1 gives 0, the last
@@ -121,16 +134,36 @@ function Range.percent(level, settings)
     return 100 + math.min(policy.maxRangeBonusPercent,math.floor(bonus+0.5))
 end
 
+-- A cap that starts after a chosen base level (PK, 2026-12-10: "start at a minimum base level",
+-- 10 for chest slots and Pal EXP): nothing up to and including the start level, then an even
+-- climb to the whole cap at the last level, each level rounded to the nearest whole unit. With
+-- a start of 1 this is exactly spread() above. A start at or past the last level gives the cap
+-- at the last level only.
+local function ramp(cap, level, maxLevel, start)
+    validLevel(level)
+    if not (finite(maxLevel) and maxLevel >= 2 and maxLevel % 1 == 0) then maxLevel = 35 end
+    assert(finite(start) and start >= 1 and start % 1 == 0, 'start level must be a positive integer')
+    start = math.min(start, maxLevel - 1)
+    if level <= start then return 0 end
+    if level >= maxLevel then return cap end
+    local span, done = maxLevel - start, level - start
+    -- Integer numerators keep an exact half rounding up.
+    return math.min(cap, math.floor((2 * cap * done + span) / (2 * span)))
+end
+Range.ramp = ramp
+
 -- A replicated cap is already server-authored. Do not round a legacy server's
 -- 20 or 40 to our new settings grid and display slots it did not grant.
-function Range.storageAtCap(level, cap, maxLevel)
+-- No start level (an older server) means level 1, the rule those servers used.
+function Range.storageAtCap(level, cap, maxLevel, start)
     assert(finite(cap) and cap >= 0 and cap % 1 == 0 and cap <= Range.limits.maxChestBonusSlots,
         'invalid chest bonus cap')
-    return spread(cap, level, maxLevel)
+    return ramp(cap, level, maxLevel, start or 1)
 end
 
 function Range.storageBonus(level, settings, maxLevel)
-    return Range.storageAtCap(level, Range.settings(settings).maxChestBonusSlots, maxLevel)
+    local policy = Range.settings(settings)
+    return Range.storageAtCap(level, policy.maxChestBonusSlots, maxLevel, policy.chestStartLevel)
 end
 
 -- Total regular Palbox boxes, including the game's original capacity.
@@ -158,9 +191,13 @@ function Range.torchBonus(level, cap, maxLevel)
     return share(level, cap, maxLevel, Range.limits.maxTorchBonusPercent, 'torch')
 end
 
--- EXP bonus in percent for the Pals working at a base of this level.
-function Range.palExpBonus(level, cap, maxLevel)
-    return share(level, cap, maxLevel, Range.limits.maxPalExpBonusPercent, 'Pal EXP')
+-- EXP bonus in percent for the Pals working at a base of this level. With a start level it climbs
+-- from the level after it (150 from level 10: +6% per level, +150% at 35); without one (an older
+-- server's preview) it keeps the torch rule those servers used.
+function Range.palExpBonus(level, cap, maxLevel, start)
+    if start == nil then return share(level, cap, maxLevel, Range.limits.maxPalExpBonusPercent, 'Pal EXP') end
+    assert(finite(cap) and cap >= 0 and cap % 1 == 0 and cap <= Range.limits.maxPalExpBonusPercent, 'invalid Pal EXP bonus cap')
+    return ramp(cap, level, maxLevel, start)
 end
 
 -- Extra HP in percent for the structures of a base of this level.

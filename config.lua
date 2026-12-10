@@ -7,10 +7,14 @@ return {
     -- Growth stops at this cap; a low per-level gain may not reach it at level 35.
     -- Whole-percent rewards. Legacy maxRangePercent totals remain supported.
     maxRangeBonusPercent = 100,
-    -- Bonus chest slots at the last base level (0..42, in steps of 6), spread
-    -- evenly over the levels: with 18, +1 at level 2, 5 at level 10, 18 at level 35.
-    -- Other values round to the nearest step (20 -> 18; 40 -> 42).
-    maxChestBonusSlots = 18,
+    -- Bonus chest slots at the last base level (0..42; default 25; 0 = off), for every chest and
+    -- feed box of a base. Nothing up to the start level below, then an even climb to this at level 35:
+    -- with 25 from level 10, +1 slot per level from level 11 (5 at level 15, 25 at level 35).
+    maxChestBonusSlots = 25,
+    -- Base level where the chest slots begin (1..34; default 10). 1 gives the 0.2.4 rule (from level 2).
+    -- A config.lua without this line (0.2.4 or older, kept on update) keeps its old rule: from level 1,
+    -- caps in steps of 6. Add the line to choose a start level. The same holds for palExpStartLevel.
+    chestStartLevel = 10,
     -- TOTAL regular Palbox boxes, not extra boxes or Global Palbox storage.
     -- Both settings: 1..96. Start cannot exceed maximum (it is lowered if needed).
     -- Spread whole boxes across all base levels, reaching the total cap at the last.
@@ -24,11 +28,14 @@ return {
     -- Torches inside a base burn longer, spread evenly over the levels from level 1:
     -- with 350, +10% at level 1 and +350% at level 35 (burn time x4.5).
     maxTorchBonusPercent = 350,
-    -- EXP bonus of the Pals working at a base, at the last base level (0..350%; default 70; 0 = off).
+    -- EXP bonus of the Pals working at a base, at the last base level (0..350%; default 150; 0 = off).
     -- Any whole percent here; the World Settings slider moves in steps of 5.
-    -- Spread evenly over the levels from level 1: with 70, +2% per level, +70% at level 35.
+    -- Nothing up to the start level below, then an even climb: with 150 from level 10,
+    -- +6% per level from level 11, +150% at level 35.
     -- Only the Pals assigned to a base: never the player, never the Pals in the party.
-    maxPalExpBonusPercent = 70,
+    maxPalExpBonusPercent = 150,
+    -- Base level where the Pal EXP bonus begins (1..34; default 10).
+    palExpStartLevel = 10,
     -- Extra HP of the structures of a base at the last base level (0..1000%; default 350; 0 = off).
     -- Any whole percent here; the World Settings slider moves in steps of 10.
     -- Spread evenly over the levels from level 1: with 350, +10% per level, +350% at level 35 (HP x4.5).

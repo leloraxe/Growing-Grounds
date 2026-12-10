@@ -53,6 +53,7 @@ return function(E)
         local policy=R.policy(model)
         return {totalPolicy=true,rangeEnabled=not E.config.resetToVanilla and policy.maxRangeBonusPercent>0 and policy.growthPercentPerLevel>0,
             chestCap=E.config.resetToVanilla and 0 or policy.maxChestBonusSlots,
+            chestStart=policy.chestStartLevel, palExpStart=policy.palExpStartLevel,
             palboxStart=not E.config.resetToVanilla and policy.startingPalboxBoxes or nil,
             palboxMaximum=not E.config.resetToVanilla and policy.maxPalboxBoxes or nil,
             torchCap=E.config.resetToVanilla and 0 or policy.maxTorchBonusPercent,
@@ -151,8 +152,13 @@ return function(E)
         end
         -- The server authors the cap; both sides spread it over the same table.
         local cap=bonuses and bonuses.chestCap
+        -- Start levels ride the preview's second record; a 0.2.4 server sends it without them (its
+        -- rules: from level 1). A server that sends the Pal EXP cap always sends that record too, so
+        -- until it arrives chest slots and Pal EXP wait rather than show a guess.
+        local chestStart=bonuses and bonuses.chestStart
+        local startsPending=not authority and bonuses and bonuses.palExpCap~=nil and bonuses.extraRevision==nil
         local function chest(at)
-            return cap and cap>0 and E.range.storageAtCap(at,cap,maximum) or nil
+            return not startsPending and cap and cap>0 and E.range.storageAtCap(at,cap,maximum,chestStart) or nil
         end
         local start=bonuses and bonuses.palboxStart
         local finish=bonuses and bonuses.palboxMaximum
@@ -167,8 +173,10 @@ return function(E)
         end
         -- The Pal EXP cap rides the scale field with the range maximum: gated alike.
         local palExpCap=bonuses and bonuses.palExpCap
+        local palExpStart=bonuses and bonuses.palExpStart
         local function palExp(at)
-            return not previewPending and palExpCap and palExpCap>0 and E.range.palExpBonus(at,palExpCap,maximum) or nil
+            return not previewPending and not startsPending and palExpCap and palExpCap>0
+                and E.range.palExpBonus(at,palExpCap,maximum,palExpStart) or nil
         end
         -- The structure health cap rides the preview's second record.
         local structureCap=bonuses and bonuses.structureCap

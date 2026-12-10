@@ -36,9 +36,10 @@ return function(E)
         if not (E.valid(base) and base:IsAvailable() and not base.bTemporary) then return end
         if not E.runtime.isAuthority(base) then return end
         if E.config.resetToVanilla then return 0 end
-        local cap = E.runtime.policy(base).maxPalExpBonusPercent
+        local policy = E.runtime.policy(base)
+        local cap = policy.maxPalExpBonusPercent
         if not cap or cap <= 0 then return 0 end
-        return E.range.palExpBonus(base:GetLevel(), cap, E.runtime.levels())
+        return E.range.palExpBonus(base:GetLevel(), cap, E.runtime.levels(), policy.palExpStartLevel or 1)
     end
     -- One worker: its id, parameter and current EXP, or nil while it cannot be read.
     local function worker(slot)

@@ -31,10 +31,14 @@ return function(E)
     end
     local componentPath='/Script/Engine.SceneComponent'
     -- Second record: one more hidden component on the same Palbox, for bonuses the first record
-    -- has no room for. Location = {X=structure health cap, Y=0, Z=EXTRA_BASE+revision}: a single
-    -- vector, so it never arrives split. Older decoders read this Z as no record at all
+    -- has no room for. Location = {X=structure health cap, Y=start levels, Z=EXTRA_BASE+revision}:
+    -- a single vector, so it never arrives split. Older decoders read this Z as no record at all
     -- (below LEGACY+1 and not negative), so they keep only their own record.
-    local EXTRA_BASE = 100000
+    -- Y = chest start level + START_RADIX * Pal EXP start level (2026-12-10); 0 from a 0.2.4 server,
+    -- which had no start levels. A 0.2.4 decoder wants Y = 0, so it drops this record (the structure
+    -- row) from a newer server: server and clients update together.
+    local EXTRA_BASE, START_RADIX = 100000, 64
+    assert(E.range.limits.startLevel < START_RADIX, 'start level does not fit the preview')
     local extraMarker, extraRecords = {}, {}
     local function find(path) return E.objects.find(path) end
     local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
@@ -85,9 +89,15 @@ return function(E)
         if not location then return end
         local x,y,z=location.X,location.Y,location.Z
         if not finite(x) or not finite(y) or not finite(z) then return end
-        if z%1~=0 or z<EXTRA_BASE or z>=EXTRA_BASE+REVISIONS or y~=0 then return end
+        if z%1~=0 or z<EXTRA_BASE or z>=EXTRA_BASE+REVISIONS or y%1~=0 or y<0 then return end
         if x%1~=0 or x<0 or x>E.range.limits.maxStructureHealthBonusPercent then return end
-        return {structureCap=x>0 and x or nil,revision=z-EXTRA_BASE}
+        local chestStart,palExpStart
+        if y>0 then
+            chestStart,palExpStart=y%START_RADIX,math.floor(y/START_RADIX)
+            local top=E.range.limits.startLevel
+            if chestStart<1 or chestStart>top or palExpStart<1 or palExpStart>top then return end
+        end
+        return {structureCap=x>0 and x or nil,revision=z-EXTRA_BASE,chestStart=chestStart,palExpStart=palExpStart}
     end
     local function ownerBase(component)
         local owner=component:GetOwner()
@@ -146,7 +156,10 @@ return function(E)
             local extra=extraRecords[id]
             local decoded=extra and E.valid(extra.component) and extra.component:GetFullName()==extra.path
                 and extraDecode(extra.component.RelativeLocation)
-            if decoded then value.structureCap,value.extraRevision=decoded.structureCap,decoded.revision end
+            if decoded then
+                value.structureCap,value.extraRevision=decoded.structureCap,decoded.revision
+                value.chestStart,value.palExpStart=decoded.chestStart,decoded.palExpStart
+            end
         end
         if value and value.totalRevision==nil and scale and finite(scale.X) and finite(scale.Y) and finite(scale.Z)
                 and math.abs(scale.Y-location.X)<=0.01 and scale.Z==location.Z
@@ -161,7 +174,8 @@ return function(E)
         return table.concat({value.level,value.current,tostring(value.nextPercent),
             tostring(value.rangeEnabled),tostring(value.chestCap),tostring(value.palboxCap),
             tostring(value.maximumPercent),tostring(value.palboxStart),tostring(value.palboxMaximum),tostring(value.torchCap),
-            tostring(value.palExpCap),tostring(value.structureCap),tostring(value.extraRevision)},':')
+            tostring(value.palExpCap),tostring(value.structureCap),tostring(value.extraRevision),
+            tostring(value.chestStart),tostring(value.palExpStart)},':')
     end
     function P.read(model,baseline,level,radius)
         -- Policy remains server-authored during split replication. The UI must
@@ -171,11 +185,11 @@ return function(E)
             return nil,value,true
         end
         local id=guid(model:GetId())
-        local signature=table.concat({level,value.current,tostring(value.nextPercent),tostring(value.maximumPercent),tostring(value.palboxStart),tostring(value.palboxMaximum),tostring(value.torchCap),tostring(value.palExpCap),tostring(value.structureCap)},':')
+        local signature=table.concat({level,value.current,tostring(value.nextPercent),tostring(value.maximumPercent),tostring(value.palboxStart),tostring(value.palboxMaximum),tostring(value.torchCap),tostring(value.palExpCap),tostring(value.structureCap),tostring(value.chestStart),tostring(value.palExpStart)},':')
         if reported[id]~=signature then
             reported[id]=signature
-            E.log(string.format('received server preview: level=%d current=%.2f next=%s maximum=%s Palbox=%s..%s torch=%s Pal EXP=%s structure health=%s',
-                level,value.current,tostring(value.nextPercent),tostring(value.maximumPercent),tostring(value.palboxStart),tostring(value.palboxMaximum),tostring(value.torchCap),tostring(value.palExpCap),tostring(value.structureCap)))
+            E.log(string.format('received server preview: level=%d current=%.2f next=%s maximum=%s Palbox=%s..%s torch=%s Pal EXP=%s structure health=%s start levels: chest=%s Pal EXP=%s',
+                level,value.current,tostring(value.nextPercent),tostring(value.maximumPercent),tostring(value.palboxStart),tostring(value.palboxMaximum),tostring(value.torchCap),tostring(value.palExpCap),tostring(value.structureCap),tostring(value.chestStart),tostring(value.palExpStart)))
         end
         return value.nextPercent,value
     end
@@ -235,8 +249,9 @@ return function(E)
         palbox:ForceNetUpdate()
         return component
     end
-    -- The second record of one base: the structure health cap, with its own 7-bit revision.
-    local function publishExtra(palbox,id,cap)
+    -- The second record of one base: the structure health cap and the start levels, with its own
+    -- 7-bit revision.
+    local function publishExtra(palbox,id,cap,starts)
         local state=extraMarker[id]
         local component=state and state.component
         if not E.valid(component) or component:GetFullName()~=state.path then
@@ -246,8 +261,10 @@ return function(E)
         end
         local prior=E.valid(component) and extraDecode(component.RelativeLocation)
         local revision=prior and prior.revision or 0
-        if prior and (prior.structureCap or 0)~=cap then revision=(revision+1)%REVISIONS end
-        local location={X=cap,Y=0,Z=EXTRA_BASE+revision}
+        local y=starts and starts.chest+START_RADIX*starts.palExp or 0
+        local priorY=prior and prior.chestStart and prior.chestStart+START_RADIX*prior.palExpStart or 0
+        if prior and ((prior.structureCap or 0)~=cap or priorY~=y) then revision=(revision+1)%REVISIONS end
+        local location={X=cap,Y=y,Z=EXTRA_BASE+revision}
         assert(extraDecode(location),'Invalid second preview record')
         if not E.valid(component) then
             component=newComponent(palbox,location,{X=1,Y=1,Z=1},extraOurs)
@@ -346,7 +363,15 @@ return function(E)
         if totalPolicy and bonuses.structureCap~=nil then
             local cap=bonuses.structureCap
             assert(finite(cap) and cap%1==0 and cap>=0 and cap<=E.range.limits.maxStructureHealthBonusPercent,'Invalid structure health cap')
-            publishExtra(palbox,id,cap)
+            local starts
+            if bonuses.chestStart~=nil and bonuses.palExpStart~=nil then
+                local top=E.range.limits.startLevel
+                for _,v in ipairs({bonuses.chestStart,bonuses.palExpStart}) do
+                    assert(finite(v) and v%1==0 and v>=1 and v<=top,'Invalid start level')
+                end
+                starts={chest=bonuses.chestStart,palExp=bonuses.palExpStart}
+            end
+            publishExtra(palbox,id,cap,starts)
         end
     end
     function P.finish()
