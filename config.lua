@@ -34,6 +34,22 @@ return {
     -- Spread evenly over the levels from level 1: with 350, +10% per level, +350% at level 35 (HP x4.5).
     -- Damage keeps its share: a structure at half HP stays at half HP when the bonus changes.
     maxStructureHealthBonusPercent = 350,
+    -- Monitoring Stand (server). Base Pals obey their stand; the stand's own panel comes later.
+    -- Every stand: base Pals leave wild Pals under this level alone (1..99; default 1 = fight every one).
+    -- A raid is always fought, and so is any wild Pal at or over this level, or any other foe.
+    standMinFightLevel = 1,
+    -- Every stand: base Pals leave Lucky Pals alone, so you can catch them. false is not recommended.
+    standIgnoreLuckyPals = true,
+    -- Every stand: break hours of the whole base, game clock, 1..24. Hour H covers H:00 to H+1:00 and
+    -- 24 is midnight to 1:00. During a break every work type of the base's Pals is off: they idle,
+    -- eat and rest on their own. Example: {12, 13} for a break from noon to 2:00 pm. Default: none.
+    standBreakHours = {},
+    -- Iron stand and up: a Pal under this SAN stops working until it is back to this + 30
+    -- (0..95; default 30, the game's own SAN warning; 0 = off).
+    standRestSanity = 30,
+    -- Ancient stand: break hours per group, A to F, so the base never stops all at once.
+    -- Every Pal is in group A until the stand's panel lets players choose. Example: A = {3}, B = {4}.
+    standGroupBreakHours = {A = {}, B = {}, C = {}, D = {}, E = {}, F = {}},
     -- To uninstall cleanly: set true on the SERVER, restart, load the world,
     -- wait for the chest reset in UE4SS.log; every player must also empty their
     -- bonus Palbox boxes and recover the native box count. See INSTALL.txt.

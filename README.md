@@ -203,6 +203,7 @@ lua tests/test_wave.lua ./
 lua tests/test_motion.lua ./
 lua tests/test_texts.lua ./
 lua tests/test_torch.lua ./
+lua tests/test_stand.lua ./
 lua tests/test_pal_exp.lua ./
 lua tests/test_structure_health.lua ./
 lua tests/test_reward_flow.lua ./

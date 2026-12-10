@@ -39,6 +39,7 @@ local Palbox = dofile(root .. 'src/palbox.lua')(env)
 local Torch = dofile(root .. 'src/torch.lua')(env)
 local PalExp = dofile(root .. 'src/pal_exp.lua')(env)
 local Structure = dofile(root .. 'src/structure_health.lua')(env)
+local Stand = dofile(root .. 'src/stand.lua')(env)
 local pending = false
 local function refresh()
     if pending then return end
@@ -89,5 +90,7 @@ guard('World Settings hooks',WorldSettings.installHooks)
 -- Keep all Lua timers on the game thread. Async scheduling shares the loader's
 -- Lua state with these callbacks and can corrupt its registry during execution.
 LoopInGameThreadWithDelay(5000,refresh)
+-- Monitoring Stand: wild Pals walk in and out, so its fight filter looks every second.
+LoopInGameThreadWithDelay(1000,function() guard('Monitoring Stand refresh', Stand.refresh) end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v0.2.4-beta loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))

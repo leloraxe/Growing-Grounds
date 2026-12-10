@@ -16,6 +16,11 @@ return function(E)
         PalMapObjectPalFoodBoxModel='/Script/Pal.PalMapObjectPalFoodBoxModel',
         PalGroupGuild='/Script/Pal.PalGroupGuild',
         PalPlayerState='/Script/Pal.PalPlayerState',
+        -- Monitoring Stand: the stands, characters near bases, raids and the game clock.
+        PalMapObjectBaseCampPassiveWorkHardModel='/Script/Pal.PalMapObjectBaseCampPassiveWorkHardModel',
+        PalCharacter='/Script/Pal.PalCharacter',
+        PalInvaderIncidentBase='/Script/Pal.PalInvaderIncidentBase',
+        PalTimeManager='/Script/Pal.PalTimeManager',
     }
     local sets,paths={},{}
     local function current(record)

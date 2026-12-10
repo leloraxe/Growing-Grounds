@@ -174,6 +174,10 @@ The "reset complete: N chests at native size" message covers chests and feeding
 boxes only.
 The reset also gives torches their native burn time back for their next lighting; a
 torch that is already lit keeps the time it had until it goes out.
+The reset also gives every base Pal the Monitoring Stand changed its own switches back:
+its fight switch and its work types (stand-state.txt beside config.lua keeps them meanwhile).
+Removed without the reset, a Pal on a stand break keeps every work type off until you
+turn them on in its menu.
 While reset is on, the Base Level Reward screen hides every Growing Grounds row:
 range, chest, Palbox boxes, torch, Pal EXP and structure health.
 Before removing GG, each player must also join with reset enabled and move
