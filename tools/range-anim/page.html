@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Growing Grounds — base range animation</title>
+<!--
+	The range card as an animation (PK, 2026-12-09): the base's range circle grows one base level at a time,
+	and the gain per level appears dead centre. No corner frame (an animation, not a card).
+	Drawn by three.js; tools/range_anim.py films it frame by frame through window.__seek(t).
+	Query: growth=<% per level>&max=<% max bonus>&base=<native radius in m>&bg=green|blue
+-->
+<style>
+	html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; }
+	body { background: #000; font-family: 'Fira Sans', sans-serif; }
+	canvas { position: absolute; inset: 0; display: block; }
+	#label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+		text-align: center; color: #fff; pointer-events: none; }
+	#gain { font-size: 112px; font-weight: 700; font-style: italic; line-height: 1; letter-spacing: -2px;
+		text-shadow: 0 0 28px rgba(30, 232, 194, .35); }
+	#what { margin-top: 6px; font-size: 34px; font-weight: 600; font-style: italic; color: #1ee8c2; }
+	#when { margin-top: 0; font-size: 26px; font-weight: 500; font-style: italic; color: #d9f3ee; }
+</style>
+<script>
+	window.__errors = [];
+	window.__ready = false;
+	addEventListener('error', (e) => window.__errors.push(String(e.message || e.type)));
+	addEventListener('unhandledrejection', (e) => window.__errors.push(String((e.reason && e.reason.message) || e.reason)));
+</script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="label"><div id="gain"></div><div id="what">Base Range</div><div id="when">every base level</div></div>
+<script type="module">
+import * as THREE from 'three';
+THREE.ColorManagement.enabled = false;   // the hex colours go to the screen as written, like the SVG cards
+
+const q = new URLSearchParams(location.search);
+const GROWTH = Number(q.get('growth') ?? 4);       // % of the native radius gained per base level (config.lua default)
+const MAX = Number(q.get('max') ?? 100);           // % cap of the bonus
+const BASE = Number(q.get('base') ?? 35);          // the game's native base radius, metres
+const STEPS = Math.ceil(MAX / GROWTH);             // level ups from level 1 to the cap
+const FAR = BASE * (1 + MAX / 100);
+// The cards' ground (tools/settings_board.py BG_IN, BG_MID, BG_OUT), as a radial gradient like theirs.
+const GROUNDS = { green: ['#254f56', '#142f34', '#071518'], blue: ['#22394b', '#14283a', '#0a1622'] };
+const [bgIn, bgMid, bgOut] = GROUNDS[q.get('bg') ?? 'green'];
+document.getElementById('gain').textContent = `+${GROWTH}%`;
+
+const TURQ = new THREE.Color('#1ee8c2');
+const MINT = new THREE.Color('#9af5de');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setSize(1280, 720);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // no conversion: the shaders write the colours as given
+renderer.autoClear = false;
+document.body.prepend(renderer.domElement);
+
+// The ground of the cards: their SVG radialGradient (cx .3, cy .2, r 1.05 of the frame; stops 0, .5, 1), drawn under the scene.
+const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+	depthTest: false, depthWrite: false,
+	uniforms: { a: { value: new THREE.Color(bgIn) }, b: { value: new THREE.Color(bgMid) }, c: { value: new THREE.Color(bgOut) } },
+	vertexShader: `varying vec2 uv0; void main() { uv0 = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+	fragmentShader: `uniform vec3 a, b, c; varying vec2 uv0;
+		void main() { float g = length((vec2(uv0.x, 1.0 - uv0.y) - vec2(0.3, 0.2)) / 1.05);
+			vec3 col = g < 0.5 ? mix(a, b, g / 0.5) : mix(b, c, clamp((g - 0.5) / 0.5, 0.0, 1.0));
+			gl_FragColor = vec4(col, 1.0); }`,
+}));
+const backScene = new THREE.Scene();
+backScene.add(backdrop);
+const backCamera = new THREE.Camera();
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(36, 1280 / 720, 1, 1000);
+// Looking down at the Palbox from the south, tilted, so the circle reads as ground and the wall as height.
+const TILT = THREE.MathUtils.degToRad(46);
+const DIST = 205;
+camera.position.set(0, Math.sin(TILT) * DIST, Math.cos(TILT) * DIST);
+camera.lookAt(0, 0, 0);
+
+// Ground: one disc whose shader draws the range ring, the level pulse, the faint fill inside the base and a polar grid.
+const ground = new THREE.Mesh(
+	new THREE.CircleGeometry(FAR * 1.6, 256).rotateX(-Math.PI / 2),
+	new THREE.ShaderMaterial({
+		transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+		uniforms: { r: { value: BASE }, start: { value: BASE }, pulseR: { value: 0 }, pulseA: { value: 0 },
+			fade: { value: 0 }, turq: { value: TURQ }, mint: { value: MINT } },
+		vertexShader: `varying vec2 p; void main() { p = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+		fragmentShader: `
+			uniform float r, start, pulseR, pulseA, fade; uniform vec3 turq, mint; varying vec2 p;
+			void main() {
+				float d = length(p);
+				float core = exp(-pow((d - r) / 0.45, 2.0));
+				float halo = exp(-pow((d - r) / 3.2, 2.0)) * 0.45;
+				float inside = smoothstep(r + 0.4, r - 0.4, d);
+				float fill = inside * (0.05 + 0.07 * smoothstep(0.0, r, d));
+				float spokes = inside * smoothstep(0.985, 1.0, cos(atan(p.y, p.x) * 24.0)) * 0.10 * smoothstep(4.0, 14.0, d);
+				float rings = inside * smoothstep(0.93, 1.0, cos(d / 7.0 * 6.2831853)) * 0.08;
+				float startRing = exp(-pow((d - start) / 0.35, 2.0)) * 0.22 * step(start + 0.5, r);
+				float pulse = exp(-pow((d - pulseR) / 1.1, 2.0)) * pulseA;
+				vec3 c = turq * (core * 1.25 + halo + fill + spokes + rings) + mint * (pulse * 0.9 + startRing);
+				gl_FragColor = vec4(c * fade, 1.0);
+			}`,
+	})
+);
+scene.add(ground);
+
+// The base's edge as a low wall of light rising from the ring.
+const WALL_H = 9;
+const wall = new THREE.Mesh(
+	new THREE.CylinderGeometry(1, 1, WALL_H, 256, 1, true).translate(0, WALL_H / 2, 0),
+	new THREE.ShaderMaterial({
+		transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+		uniforms: { fade: { value: 0 }, turq: { value: TURQ } },
+		vertexShader: `varying float h; void main() { h = position.y / ${WALL_H.toFixed(1)}; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+		fragmentShader: `uniform float fade; uniform vec3 turq; varying float h;
+			void main() { gl_FragColor = vec4(turq * pow(1.0 - h, 2.2) * 0.32 * fade, 1.0); }`,
+	})
+);
+scene.add(wall);
+
+// Timeline, seconds. The circle shows, the gain appears, then one step per level to the cap, a hold, and a fade for the loop.
+const T_IN = 0.5, T_TEXT = 0.6, T_GROW = 1.4, STEP = 0.2, T_HOLD = 1.3, T_OUT = 0.5;
+const T_END = T_GROW + STEPS * STEP + T_HOLD + T_OUT;
+window.__duration = T_END;
+const ease = (x) => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+const radiusAt = (level) => BASE * (1 + Math.min(level * GROWTH, MAX) / 100);
+
+const label = document.getElementById('label');
+function renderAt(t) {
+	const k = Math.min(Math.max((t - T_GROW) / STEP, 0), STEPS);   // level ups done, fractional
+	const done = Math.floor(k), part = k - done;
+	const r = done >= STEPS ? radiusAt(STEPS) : radiusAt(done) + (radiusAt(done + 1) - radiusAt(done)) * ease(part / 0.6);
+	const fade = Math.min(ease(t / T_IN), 1 - ease((t - (T_END - T_OUT)) / T_OUT));
+	const u = ground.material.uniforms;
+	u.r.value = r;
+	u.fade.value = fade;
+	// Each level up sends a thin wave a few metres out from the ring; the last one, at the cap, a wider one.
+	const sinceStep = k > 0 && k < STEPS ? part * STEP : t - (T_GROW + STEPS * STEP);
+	const wide = k >= STEPS;
+	const span = wide ? 0.9 : STEP;
+	const w = Math.min(Math.max(sinceStep / span, 0), 1);
+	u.pulseR.value = r + (wide ? 14 : 5) * ease(w);
+	u.pulseA.value = (k > 0 ? 1 : 0) * (1 - w) * (wide ? 1.0 : 0.55);
+	wall.scale.set(r, 1, r);
+	wall.material.uniforms.fade.value = fade;
+	label.style.opacity = String(Math.min(ease((t - T_TEXT) / 0.45), 1 - ease((t - (T_END - T_OUT)) / T_OUT)));
+	label.style.transform = `translateY(-50%) scale(${0.92 + 0.08 * ease((t - T_TEXT) / 0.45)})`;
+	renderer.clear();
+	renderer.render(backScene, backCamera);
+	renderer.render(scene, camera);
+}
+window.__seek = (t) => renderAt(t);
+
+const t0 = Number(q.get('t') ?? NaN);
+await document.fonts.ready;
+if (Number.isFinite(t0)) { renderAt(t0); requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; })); }
+else { const start = performance.now(); const loop = () => { renderAt(((performance.now() - start) / 1000) % T_END); requestAnimationFrame(loop); }; loop(); window.__ready = true; }
+</script>
+</body>
+</html>
