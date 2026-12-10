@@ -392,7 +392,13 @@ def settings_card(data):
 def compose_banner(panel, path, historical=False):
     # Preserve the original lettering and mark. PK requested a larger menu,
     # no surrounding frame, and no visible capture/provenance slogan.
-    tree=ET.fromstring((ROOT/"assets/showcase/source/legacy-20261110/banner-1920.svg").read_text())
+    source=(ROOT/"assets/showcase/source/legacy-20261110/banner-1920.svg").read_text()
+    # The template's slate ground and the mark's shadow take the cards' bluish green (PK, 2026-12-09, option E).
+    for old,new in (("#49627c",settings_board.BG_IN),("#293e54",settings_board.BG_MID),("#0c1c2b",settings_board.BG_OUT)):
+        if source.count(old)!=(2 if old=="#0c1c2b" else 1):
+            raise SystemExit("Review the changed original banner colours before composing.")
+        source=source.replace(old,new)
+    tree=ET.fromstring(source)
     original=list(tree)
     if len(original)!=21 or not original[17].tag.endswith("image"):
         raise SystemExit("Review the changed original banner template before composing.")
@@ -459,7 +465,7 @@ def build(manifest=None):
     approval_status={}
     for name,item in approvals.items():
         approval_status[name]="approved locally; not published" if all(sha(ROOT/p)==digest for p,digest in item["files"].items()) else "changed since approval; review required"
-    receipt={"state":"Listing refresh for 0.2.4-beta (corner frame); cards approved by PK 2026-12-05; not published", "approval_status":approval_status,
+    receipt={"state":"Listing refresh for 0.2.4-beta (corner frame); bluish-green ground (option E), cards approved by PK 2026-12-09; not published", "approval_status":approval_status,
              "policy_commit":subprocess.check_output(["git","log","-1","--format=%H","--","src/range.lua","config.lua"],cwd=ROOT,text=True).strip(),
              "source_hashes":{p:sha(ROOT/p) for p in ["src/range.lua","config.lua","assets/identity/wordmark.svg","assets/identity/icon.svg","assets/showcase/source/legacy-20261110/banner-1920.svg"]},
              "values":data,"native_manifest":str(manifest.relative_to(ROOT)) if manifest else None,

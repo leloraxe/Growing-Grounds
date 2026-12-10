@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
 <title>Growing Grounds — palbox</title>
 <desc>Illustrated default regular Palbox capacity: 32 starting boxes and 64 total at level 35. The cap includes the start; it is not 64 extra boxes. Not a game screenshot.</desc>
-<defs><radialGradient id="slate" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#22394b"/><stop offset="0.5" stop-color="#14283a"/><stop offset="1" stop-color="#0a1622"/></radialGradient></defs><rect width="1280" height="720" fill="url(#slate)"/>
+<defs><radialGradient id="slate" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#254f56"/><stop offset="0.5" stop-color="#142f34"/><stop offset="1" stop-color="#071518"/></radialGradient></defs><rect width="1280" height="720" fill="url(#slate)"/>
 <g transform="translate(640.0 360.0) scale(0.95) translate(-640.0 -360.0)">
 <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" x="66" y="60">
   <g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round">

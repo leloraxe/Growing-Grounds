@@ -18,7 +18,7 @@ from pathlib import Path
 
 W, H = 1280, 720
 INK, MUTED, REST, BAND = "#ffffff", "#9db4c4", "#7f93a1", "#06101a"
-BG_IN, BG_MID, BG_OUT = "#22394b", "#14283a", "#0a1622"
+BG_IN, BG_MID, BG_OUT = "#254f56", "#142f34", "#071518"   # bluish green, toward the menu's glow (PK, 2026-12-09, option E); was slate blue #22394b #14283a #0a1622
 
 BOARD = {
     "file": "reprisal-settings",

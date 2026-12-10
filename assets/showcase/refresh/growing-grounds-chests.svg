@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
 <title>Growing Grounds — chests</title>
 <desc>18 bonus slots spread across 35 levels; 10 bonus slots at level 19. The empty Metal Chest window is a game capture at base level 19 (24 + 10 slots, &quot;+10 slots&quot; in its title bar), cropped and scaled; a turquoise outline marks the 10 bonus slots.</desc>
-<defs><radialGradient id="slate" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#22394b"/><stop offset="0.5" stop-color="#14283a"/><stop offset="1" stop-color="#0a1622"/></radialGradient></defs><rect width="1280" height="720" fill="url(#slate)"/>
+<defs><radialGradient id="slate" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#254f56"/><stop offset="0.5" stop-color="#142f34"/><stop offset="1" stop-color="#071518"/></radialGradient></defs><rect width="1280" height="720" fill="url(#slate)"/>
 <g transform="translate(640.0 360.0) scale(0.95) translate(-640.0 -360.0)">
 <svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 24 24" x="66" y="60">
   <g transform="translate(12 12) scale(.9604) translate(-12 -12)">

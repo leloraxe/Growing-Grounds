@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="720" viewBox="0 0 1280 720">
 <title>Growing Grounds — range</title>
 <desc>Illustrated default radius: 35 m at level 1, 49 m at level 11, 70 m at level 26. No in-game boundary preview is depicted.</desc>
-<defs><radialGradient id="slate" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#22394b"/><stop offset="0.5" stop-color="#14283a"/><stop offset="1" stop-color="#0a1622"/></radialGradient></defs><rect width="1280" height="720" fill="url(#slate)"/>
+<defs><radialGradient id="slate" cx="0.3" cy="0.2" r="1.05"><stop offset="0" stop-color="#254f56"/><stop offset="0.5" stop-color="#142f34"/><stop offset="1" stop-color="#071518"/></radialGradient></defs><rect width="1280" height="720" fill="url(#slate)"/>
 <g transform="translate(640.0 360.0) scale(0.95) translate(-640.0 -360.0)">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="44" height="44" x="66" y="60">
   <title>Base range: circle with four integrated outward arrows</title>
