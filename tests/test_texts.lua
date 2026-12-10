@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','standFightTitle','standFightTip','standLuckyTitle','standLuckyTip','standRestTitle','standRestTip','on'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','standFightTitle','standFightTip','standLuckyTitle','standLuckyTip','standRestTitle','standRestTip','standGroupTip','on'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -53,6 +53,7 @@ assert(english.standLuckyTitle == 'Growing Grounds: Monitoring Stand, leave Luck
 assert(english.standLuckyTip == 'Base Pals do not attack Lucky Pals that wander into the base, so you can catch them. Default: On. Off is not recommended. Needs a Monitoring Stand in the base.')
 assert(english.standRestTitle == 'Growing Grounds: Monitoring Stand, rest below SAN')
 assert(english.standRestTip == "A base Pal whose SAN falls below this value stops working and rests until it is 30 higher. Default: 30, the game's own SAN warning. 0 disables it. Needs the High Quality Monitoring Stand or better in the base.")
+assert(english.standGroupTip == 'Break group: each group takes its own break hours, so the base never stops all at once. Click to change. Monitoring Stand: A to C; High Quality Monitoring Stand: A to D; Ancient Monitoring Stand: A to F.')
 assert(english.on == 'On')
 assert(english.off == 'Off')
 print('PASS: English is the final text, verbatim')
@@ -133,6 +134,17 @@ for _, culture in ipairs(cultures) do
 end
 print('PASS: "on" is the counterpart of "off" in every culture')
 
+-- Each culture's three group ranges, as its tip writes them (Monitoring Stand, High Quality, Ancient).
+local function abc(fmt) return {fmt:format('A', 'C'), fmt:format('A', 'D'), fmt:format('A', 'F')} end
+local groupRanges = {
+    ["en"] = abc('%s to %s'), ["ja"] = abc('%s～%s'), ["de"] = abc('%s bis %s'),
+    ["es"] = abc('de la %s a la %s'), ["es-MX"] = abc('de la %s a la %s'), ["fr"] = abc('de %s à %s'),
+    ["id"] = abc('%s sampai %s'), ["it"] = abc('da %s a %s'), ["ko"] = abc('%s~%s'), ["pl"] = abc('od %s do %s'),
+    ["pt-BR"] = abc('de %s a %s'), ["ru"] = abc('от %s до %s'), ["th"] = abc('%s ถึง %s'),
+    ["tr"] = {"A'dan C'ye", "A'dan D'ye", "A'dan F'ye"}, ["vi"] = abc('từ %s đến %s'),
+    ["zh-Hans"] = abc('%s至%s'), ["zh-Hant"] = abc('%s至%s'),
+}
+
 -- The new start-level and Monitoring Stand texts keep the mod name, their numbers and the new defaults.
 for _, culture in ipairs(cultures) do
     local texts = Texts.get(culture)
@@ -152,6 +164,15 @@ for _, culture in ipairs(cultures) do
     assert(has(texts.chestCapTip, '11'), culture .. ' chest tip lost level 11')
     assert(has(texts.standFightTip, '1'), culture .. ' fight tip lost its default')
     assert(has(texts.standRestTip, '30'), culture .. ' rest tip lost 30')
+    -- Groups per stand (PK, 2026-12-10): A to C, then A to D, then A to F, in the stands' order.
+    local ranges = groupRanges[culture]
+    assert(ranges, culture .. ' has no group ranges to check')
+    local at = 0
+    for _, range in ipairs(ranges) do
+        local found = texts.standGroupTip:find(range, at + 1, true)
+        assert(found, culture .. ' group tip lost or misordered ' .. range)
+        at = found
+    end
 end
 print('PASS: the start-level and Monitoring Stand texts keep their mod name and numbers')
 

@@ -40,6 +40,8 @@ local Torch = dofile(root .. 'src/torch.lua')(env)
 local PalExp = dofile(root .. 'src/pal_exp.lua')(env)
 local Structure = dofile(root .. 'src/structure_health.lua')(env)
 local Stand = dofile(root .. 'src/stand.lua')(env)
+env.stand = Stand
+local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
 local pending = false
 local function refresh()
     if pending then return end
@@ -91,6 +93,15 @@ guard('World Settings hooks',WorldSettings.installHooks)
 -- Lua state with these callbacks and can corrupt its registry during execution.
 LoopInGameThreadWithDelay(5000,refresh)
 -- Monitoring Stand: wild Pals walk in and out, so its fight filter looks every second.
-LoopInGameThreadWithDelay(1000,function() guard('Monitoring Stand refresh', Stand.refresh) end)
+-- Group requests from the stand's menu reach the server through the game's own RPC; its menu
+-- hooks go in once the game loads the menu's class.
+guard('Monitoring Stand group hook', Stand.installHook)
+guard('Monitoring Stand menu notification', function()
+    NotifyOnNewObject(StandUI.menuPath, function() guard('Monitoring Stand menu hooks', StandUI.installHooks) end)
+end)
+LoopInGameThreadWithDelay(1000,function()
+    guard('Monitoring Stand refresh', Stand.refresh)
+    guard('Monitoring Stand menu refresh', StandUI.refresh)
+end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v0.2.4-beta loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))

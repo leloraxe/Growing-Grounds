@@ -2,7 +2,7 @@ local root=assert(arg[1],'pass root with trailing slash')
 local realDofile=dofile
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0}
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -37,7 +37,11 @@ local function run()
             if name=='pal_exp' then return {refresh=count('pal_exp')} end
             if name=='structure_health' then return {refresh=count('structure'),changed=count('structureChanged')} end
             if name=='changes' then return {install=noop} end
-            if name=='stand' then return {refresh=count('stand')} end
+            if name=='stand' then return {refresh=count('stand'),installHook=count('standHook')} end
+            if name=='stand_ui' then
+                assert(env.stand and env.stand.refresh,'the stand menu is built on the stand module')
+                return {refresh=count('standUI'),installHooks=count('standMenuHooks'),menuPath='/Game/stand menu'}
+            end
             error('unexpected dependency '..path)
         end
     end
@@ -49,13 +53,17 @@ local function run()
     end
     LoopInGameThreadWithDelay=function(delay,callback) loops[delay]=callback end
     RegisterHook=function(path,_,post) hooks[path]=post end
-    NotifyOnNewObject=noop
+    local notified={}
+    NotifyOnNewObject=function(path,callback) notified[path]=callback end
     assert(loadfile(root..'Scripts/main.lua'))()
+    -- The group request hook goes in at load; the stand menu's hooks once the game builds the menu.
+    assert(counters.standHook==1 and counters.standMenuHooks==0,'the server hook at load, no menu hook yet')
+    notified['/Game/stand menu']();assert(counters.standMenuHooks==1,'the menu class arrived: its hooks go in')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
     assert(loops[1000],'the Monitoring Stand loop runs every second')
-    loops[1000]();assert(counters.stand==1,'its loop refreshes the stand module')
+    loops[1000]();assert(counters.stand==1 and counters.standUI==1,'its loop refreshes the stand and its menu')
     assert(#timers[1000]==1,'initial world discovery is still scheduled')
     loops[5000]()
     for _=1,20 do hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']() end

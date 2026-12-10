@@ -8,7 +8,7 @@ local Texts = {}
 Texts.cultures = {"en", "ja", "de", "es", "es-MX", "fr", "id", "it", "ko", "pl", "pt-BR", "ru", "th",
     "tr", "vi", "zh-Hans", "zh-Hant"}
 
-Texts.keys = {"rangeRow", "chestRow", "rangeGrowthTitle", "rangeGrowthTip", "rangeCapTitle", "rangeCapTip", "chestCapTitle", "chestCapTip", "palboxRow", "palboxCapTitle", "palboxCapTip", "palboxStartTitle", "palboxStartTip", "torchRow", "torchCapTitle", "torchCapTip", "palExpRow", "palExpCapTitle", "palExpCapTip", "structureRow", "structureCapTitle", "structureCapTip", "chestBonus", "off", "chestStartTitle", "chestStartTip", "palExpStartTitle", "palExpStartTip", "standFightTitle", "standFightTip", "standLuckyTitle", "standLuckyTip", "standRestTitle", "standRestTip", "on"}
+Texts.keys = {"rangeRow", "chestRow", "rangeGrowthTitle", "rangeGrowthTip", "rangeCapTitle", "rangeCapTip", "chestCapTitle", "chestCapTip", "palboxRow", "palboxCapTitle", "palboxCapTip", "palboxStartTitle", "palboxStartTip", "torchRow", "torchCapTitle", "torchCapTip", "palExpRow", "palExpCapTitle", "palExpCapTip", "structureRow", "structureCapTitle", "structureCapTip", "chestBonus", "off", "chestStartTitle", "chestStartTip", "palExpStartTitle", "palExpStartTip", "standFightTitle", "standFightTip", "standLuckyTitle", "standLuckyTip", "standRestTitle", "standRestTip", "standGroupTip", "on"}
 
 local data = {
     ["en"] = {
@@ -46,6 +46,7 @@ local data = {
         standLuckyTip = "Base Pals do not attack Lucky Pals that wander into the base, so you can catch them. Default: On. Off is not recommended. Needs a Monitoring Stand in the base.",
         standRestTitle = "Growing Grounds: Monitoring Stand, rest below SAN",
         standRestTip = "A base Pal whose SAN falls below this value stops working and rests until it is 30 higher. Default: 30, the game's own SAN warning. 0 disables it. Needs the High Quality Monitoring Stand or better in the base.",
+        standGroupTip = "Break group: each group takes its own break hours, so the base never stops all at once. Click to change. Monitoring Stand: A to C; High Quality Monitoring Stand: A to D; Ancient Monitoring Stand: A to F.",
         on = "On",
     },
     ["ja"] = {
@@ -83,6 +84,7 @@ local data = {
         standLuckyTip = "拠点のパルは、拠点に迷い込んだラッキーパルを攻撃しないので、捕まえられます。初期値: オン。オフは非推奨です。拠点に監視台が必要です。",
         standRestTitle = "Growing Grounds: 監視台、SAN値がこの値を下回ると休憩",
         standRestTip = "SAN値がこの値を下回った拠点のパルは作業をやめ、SAN値が30高くなるまで休みます。初期値: 30（ゲーム本来のSAN値警告）。0で無効。拠点に高品質な監視台以上が必要です。",
+        standGroupTip = "休憩グループ: グループごとに休憩時間が異なるため、拠点が一度にすべて止まることはありません。クリックで変更。監視台: A～C、高品質な監視台: A～D、古代の監視台: A～F。",
         on = "オン",
     },
     ["de"] = {
@@ -120,6 +122,7 @@ local data = {
         standLuckyTip = "Lager-Pals greifen Glückspals, die ins Lager wandern, nicht an, damit du sie fangen kannst. Standard: An. Aus wird nicht empfohlen. Benötigt einen Überwachungsposten im Lager.",
         standRestTitle = "Growing Grounds: Überwachungsposten, Ruhe unter SAN",
         standRestTip = "Ein Lager-Pal, dessen SAN unter diesen Wert fällt, hört auf zu arbeiten und ruht, bis es 30 höher liegt. Standard: 30, die eigene SAN-Warnung des Spiels. 0 deaktiviert es. Benötigt den hochwertigen Überwachungsposten oder besser im Lager.",
+        standGroupTip = "Pausengruppe: Jede Gruppe hat eigene Pausenzeiten, damit das Lager nie ganz auf einmal stillsteht. Zum Ändern anklicken. Überwachungsposten: A bis C, hochwertiger Überwachungsposten: A bis D, antiker Überwachungsposten: A bis F.",
         on = "An",
     },
     ["es"] = {
@@ -157,6 +160,7 @@ local data = {
         standLuckyTip = "Los Pals de la base no atacan a los Pals afortunados que entran en la base, así puedes capturarlos. Predeterminado: Activado. No se recomienda Desactivado. Requiere un puesto de vigilancia en la base.",
         standRestTitle = "Growing Grounds: Puesto de vigilancia, descansar con SAN inferior a",
         standRestTip = "Un Pal de la base cuyo SAN baja de este valor deja de trabajar y descansa hasta tener 30 más. Predeterminado: 30, el aviso de SAN del propio juego. 0 lo desactiva. Requiere el puesto de vigilancia de alta calidad o superior en la base.",
+        standGroupTip = "Grupo de descanso: cada grupo tiene sus propias horas de descanso, así la base nunca se detiene toda a la vez. Haz clic para cambiar. Puesto de vigilancia: de la A a la C; puesto de vigilancia de alta calidad: de la A a la D; puesto de vigilancia antiguo: de la A a la F.",
         on = "Activado",
     },
     ["es-MX"] = {
@@ -194,6 +198,7 @@ local data = {
         standLuckyTip = "Los Pals de la base no atacan a los Pals afortunados que entran a la base, para que puedas capturarlos. Predeterminado: Activado. No se recomienda Desactivado. Se necesita un puesto de vigilancia en la base.",
         standRestTitle = "Growing Grounds: Puesto de vigilancia, descansar con SAN menor a",
         standRestTip = "Un Pal de la base cuyo SAN baja de este valor deja de trabajar y descansa hasta tener 30 más. Predeterminado: 30, la advertencia de SAN del propio juego. 0 lo desactiva. Se necesita el puesto de vigilancia de alta calidad o uno mejor en la base.",
+        standGroupTip = "Grupo de descanso: cada grupo tiene sus propias horas de descanso, así que la base nunca se detiene toda a la vez. Haz clic para cambiar. Puesto de vigilancia: de la A a la C; puesto de vigilancia de alta calidad: de la A a la D; puesto de vigilancia antiguo: de la A a la F.",
         on = "Activado",
     },
     ["fr"] = {
@@ -231,6 +236,7 @@ local data = {
         standLuckyTip = "Les Pals de la base n'attaquent pas les Pals chanceux qui entrent dans la base, pour que tu puisses les capturer. Par défaut : Activé. Désactivé n'est pas recommandé. Nécessite un poste de surveillance dans la base.",
         standRestTitle = "Growing Grounds : Poste de surveillance, repos sous un SAN de",
         standRestTip = "Un Pal de la base dont le SAN passe sous cette valeur arrête de travailler et se repose jusqu'à avoir 30 de plus. Par défaut : 30, l'alerte de SAN du jeu. 0 le désactive. Nécessite le poste de surveillance de haute qualité ou mieux dans la base.",
+        standGroupTip = "Groupe de pause : chaque groupe a ses propres heures de pause, donc la base ne s'arrête jamais tout d'un coup. Clique pour changer. Poste de surveillance : de A à C ; poste de surveillance de haute qualité : de A à D ; poste de surveillance antique : de A à F.",
         on = "Activé",
     },
     ["id"] = {
@@ -268,6 +274,7 @@ local data = {
         standLuckyTip = "Pal markas tidak menyerang Pal Beruntung yang berkeliaran ke markas, sehingga kamu bisa menangkapnya. Bawaan: Hidup. Mati tidak disarankan. Membutuhkan Pos Pemantauan di markas.",
         standRestTitle = "Growing Grounds: Pos Pemantauan, istirahat di bawah SAN",
         standRestTip = "Pal markas yang SAN-nya turun di bawah nilai ini berhenti bekerja dan beristirahat sampai SAN-nya 30 lebih tinggi. Bawaan: 30, peringatan SAN bawaan game. 0 menonaktifkannya. Membutuhkan Pos Pemantauan Berkualitas Tinggi atau yang lebih baik di markas.",
+        standGroupTip = "Grup istirahat: tiap grup punya jam istirahat sendiri, jadi markas tidak pernah berhenti sekaligus. Klik untuk mengubah. Pos Pemantauan: A sampai C; Pos Pemantauan Berkualitas Tinggi: A sampai D; Pos Pemantauan Kuno: A sampai F.",
         on = "Hidup",
     },
     ["it"] = {
@@ -305,6 +312,7 @@ local data = {
         standLuckyTip = "I Pal della base non attaccano i Pal fortunati che entrano nella base, così puoi catturarli. Predefinito: Acceso. Spento non è consigliato. Richiede una postazione di sorveglianza nella base.",
         standRestTitle = "Growing Grounds: Postazione di sorveglianza, riposo sotto il SAN",
         standRestTip = "Un Pal della base il cui SAN scende sotto questo valore smette di lavorare e riposa finché non è di 30 più alto. Predefinito: 30, l'avviso SAN del gioco. 0 lo disattiva. Richiede la postazione di sorveglianza di alta qualità o migliore nella base.",
+        standGroupTip = "Gruppo pausa: ogni gruppo ha le sue ore di pausa, così la base non si ferma mai tutta insieme. Clicca per cambiare. Postazione di sorveglianza: da A a C; postazione di sorveglianza di alta qualità: da A a D; postazione di sorveglianza antica: da A a F.",
         on = "Acceso",
     },
     ["ko"] = {
@@ -342,6 +350,7 @@ local data = {
         standLuckyTip = "거점 팰이 거점에 들어온 럭키 팰을 공격하지 않아 붙잡을 수 있습니다. 기본값: 켜기. 끄기는 권장하지 않습니다. 거점에 감시대가 필요합니다.",
         standRestTitle = "Growing Grounds: 감시대, SAN이 이 값 미만이면 휴식",
         standRestTip = "SAN이 이 값 아래로 떨어진 거점 팰은 일을 멈추고 SAN이 30 높아질 때까지 쉽니다. 기본값: 30, 게임 자체의 SAN 경고 수치. 0이면 꺼집니다. 거점에 고품질 감시대 이상이 필요합니다.",
+        standGroupTip = "휴식 그룹: 그룹마다 휴식 시간이 달라 거점 전체가 한꺼번에 멈추지 않습니다. 클릭해서 변경. 감시대: A~C, 고품질 감시대: A~D, 고대 감시대: A~F.",
         on = "켜기",
     },
     ["pl"] = {
@@ -379,6 +388,7 @@ local data = {
         standLuckyTip = "Pale z bazy nie atakują Szczęśliwych Pali, które zabłądzą do bazy, więc możesz je złapać. Domyślnie: Włączone. Wyłączone nie jest zalecane. Wymaga stanowiska nadzoru w bazie.",
         standRestTitle = "Growing Grounds: Stanowisko nadzoru, odpoczynek poniżej SAN",
         standRestTip = "Pal z bazy, którego SAN spadnie poniżej tej wartości, przestaje pracować i odpoczywa, aż SAN będzie o 30 wyższy. Domyślnie: 30, własne ostrzeżenie gry o SAN. 0 wyłącza to. Wymaga stanowiska nadzoru wysokiej jakości lub lepszego w bazie.",
+        standGroupTip = "Grupa przerw: każda grupa ma własne godziny przerw, więc baza nigdy nie staje całkiem naraz. Kliknij, aby zmienić. Stanowisko nadzoru: od A do C; stanowisko nadzoru wysokiej jakości: od A do D; starożytne stanowisko nadzoru: od A do F.",
         on = "Włączone",
     },
     ["pt-BR"] = {
@@ -416,6 +426,7 @@ local data = {
         standLuckyTip = "Os Pals da base não atacam os Pals da sorte que entram na base, para que você possa capturá-los. Padrão: Ligado. Desligado não é recomendado. Requer um posto de monitoramento na base.",
         standRestTitle = "Growing Grounds: Posto de monitoramento, descansar abaixo de SAN",
         standRestTip = "Um Pal da base cujo SAN cai abaixo deste valor para de trabalhar e descansa até ficar 30 acima. Padrão: 30, o próprio aviso de SAN do jogo. 0 desativa. Requer o posto de monitoramento de alta qualidade ou melhor na base.",
+        standGroupTip = "Grupo de pausa: cada grupo tem seus próprios horários de pausa, assim a base nunca para toda de uma vez. Clique para mudar. Posto de monitoramento: de A a C; posto de monitoramento de alta qualidade: de A a D; posto de monitoramento antigo: de A a F.",
         on = "Ligado",
     },
     ["ru"] = {
@@ -453,6 +464,7 @@ local data = {
         standLuckyTip = "Палы базы не нападают на везучих Палов, забредших на базу, так что вы можете их поймать. По умолчанию: Вкл. Выкл. не рекомендуется. Нужен пост наблюдения на базе.",
         standRestTitle = "Growing Grounds: Пост наблюдения, отдых при SAN ниже",
         standRestTip = "Пал базы, чей SAN падает ниже этого значения, перестаёт работать и отдыхает, пока SAN не станет на 30 выше. По умолчанию: 30, собственное предупреждение игры о SAN. 0 отключает это. Нужен качественный пост наблюдения или лучше на базе.",
+        standGroupTip = "Группа перерыва: у каждой группы свои часы перерыва, так что база никогда не останавливается вся сразу. Нажмите, чтобы изменить. Пост наблюдения: от A до C; качественный пост наблюдения: от A до D; древний пост наблюдения: от A до F.",
         on = "Вкл.",
     },
     ["th"] = {
@@ -490,6 +502,7 @@ local data = {
         standLuckyTip = "พาลในฐานจะไม่โจมตีพาลนำโชคที่หลงเข้ามาในฐาน คุณจึงจับมันได้ ค่าเริ่มต้น: เปิด ไม่แนะนำให้ปิด ต้องมีแท่นเฝ้าระวังในฐาน",
         standRestTitle = "Growing Grounds: แท่นเฝ้าระวัง พักเมื่อ SAN ต่ำกว่า",
         standRestTip = "พาลในฐานที่ SAN ต่ำกว่าค่านี้จะหยุดทำงานและพักจนกว่า SAN จะสูงขึ้น 30 ค่าเริ่มต้น: 30 ซึ่งเป็นคำเตือน SAN ของเกมเอง ค่า 0 ปิดฟังก์ชันนี้ ต้องมีแท่นเฝ้าระวังคุณภาพสูงหรือดีกว่าในฐาน",
+        standGroupTip = "กลุ่มพัก: แต่ละกลุ่มมีชั่วโมงพักของตัวเอง ฐานจึงไม่หยุดพร้อมกันทั้งหมด คลิกเพื่อเปลี่ยน แท่นเฝ้าระวัง: A ถึง C, แท่นเฝ้าระวังคุณภาพสูง: A ถึง D, แท่นเฝ้าระวังโบราณ: A ถึง F",
         on = "เปิด",
     },
     ["tr"] = {
@@ -527,6 +540,7 @@ local data = {
         standLuckyTip = "Üs Pal'ları üsse dalan Şanslı Pal'lara saldırmaz, böylece onları yakalayabilirsin. Varsayılan: Açık. Kapalı önerilmez. Üste bir Gözetleme Standı gerekir.",
         standRestTitle = "Growing Grounds: Gözetleme Standı, SAN altındaysa dinlen",
         standRestTip = "SAN'ı bu değerin altına düşen bir üs Pal'ı çalışmayı bırakır ve SAN'ı 30 yükselene kadar dinlenir. Varsayılan: 30, oyunun kendi SAN uyarısı. 0 bunu kapatır. Üste Yüksek Kaliteli Gözetleme Standı veya daha iyisi gerekir.",
+        standGroupTip = "Mola grubu: her grubun kendi mola saatleri vardır, böylece üs hiçbir zaman bir anda durmaz. Değiştirmek için tıkla. Gözetleme Standı: A'dan C'ye; Yüksek Kaliteli Gözetleme Standı: A'dan D'ye; Kadim Gözetleme Standı: A'dan F'ye.",
         on = "Açık",
     },
     ["vi"] = {
@@ -564,6 +578,7 @@ local data = {
         standLuckyTip = "Pal căn cứ không tấn công Pal May Mắn lạc vào căn cứ, để bạn có thể bắt chúng. Mặc định: Bật. Không khuyến khích Tắt. Cần một Trạm giám sát trong căn cứ.",
         standRestTitle = "Growing Grounds: Trạm giám sát, nghỉ khi SAN dưới",
         standRestTip = "Pal căn cứ có SAN tụt xuống dưới giá trị này sẽ ngừng làm việc và nghỉ cho đến khi SAN cao hơn 30. Mặc định: 30, cảnh báo SAN của chính trò chơi. 0 tắt tính năng này. Cần Trạm giám sát Chất Lượng Cao hoặc tốt hơn trong căn cứ.",
+        standGroupTip = "Nhóm nghỉ: mỗi nhóm có giờ nghỉ riêng, nên căn cứ không bao giờ dừng hết cùng lúc. Nhấp để thay đổi. Trạm giám sát: từ A đến C; Trạm giám sát Chất Lượng Cao: từ A đến D; Trạm giám sát Cổ Đại: từ A đến F.",
         on = "Bật",
     },
     ["zh-Hans"] = {
@@ -601,6 +616,7 @@ local data = {
         standLuckyTip = "据点帕鲁不会攻击闯入据点的幸运帕鲁，方便你捕捉。默认值：开启。不建议关闭。据点中需要有监视台。",
         standRestTitle = "Growing Grounds: 监视台，SAN低于此值时休息",
         standRestTip = "SAN低于此值的据点帕鲁会停止工作并休息，直到SAN高出30。默认值：30，即游戏自带的SAN警告。0关闭。据点中需要有高品质监视台或更高级的监视台。",
+        standGroupTip = "休息分组：每组有各自的休息时段，据点不会一次全部停工。点击更改。监视台：A至C；高品质监视台：A至D；远古监视台：A至F。",
         on = "开启",
     },
     ["zh-Hant"] = {
@@ -638,6 +654,7 @@ local data = {
         standLuckyTip = "據點帕魯不會攻擊闖入據點的幸運帕魯，方便你捕捉。預設值：開啟。不建議關閉。據點中需要有監視台。",
         standRestTitle = "Growing Grounds: 監視台，SAN低於此值時休息",
         standRestTip = "SAN低於此值的據點帕魯會停止工作並休息，直到SAN高出30。預設值：30，即遊戲內建的SAN警告。0關閉。據點中需要有高品質監視台或更高級的監視台。",
+        standGroupTip = "休息分組：每組有各自的休息時段，據點不會一次全部停工。點擊更改。監視台：A至C；高品質監視台：A至D；遠古監視台：A至F。",
         on = "開啟",
     },
 }

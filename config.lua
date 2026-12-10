@@ -55,8 +55,9 @@ return {
     -- Iron stand and up: a Pal under this SAN stops working until it is back to this + 30
     -- (0..95; default 30, the game's own SAN warning; 0 = off).
     standRestSanity = 30,
-    -- Ancient stand: break hours per group, A to F, so the base never stops all at once.
-    -- Every Pal is in group A until the stand's panel lets players choose. Example: A = {3}, B = {4}.
+    -- Break hours per group, so the base never stops all at once. Groups by stand: A to C at the
+    -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal
+    -- in a group in the stand's menu (last column); a new Pal is in group A. Example: A = {3}, B = {4}.
     standGroupBreakHours = {A = {}, B = {}, C = {}, D = {}, E = {}, F = {}},
     -- To uninstall cleanly: set true on the SERVER, restart, load the world,
     -- wait for the chest reset in UE4SS.log; every player must also empty their

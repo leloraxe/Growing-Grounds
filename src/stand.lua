@@ -6,8 +6,11 @@
 --    (OffWorkSuitabilityList, the game's per-Pal work switches); they idle, eat and rest on their own.
 --  * SAN rest, iron stand (tier 2) and up: a Pal under the SAN threshold stops working until it is
 --    back to the threshold + 30 (100 at most).
---  * Groups A-F, ancient stand (tier 3): each group has its own break hours. Every Pal is in group A
---    until the stand's panel lets players choose.
+--  * Groups, every stand, more with a better one (PK, 2026-12-10: "A B C only on the first one, A B C D on
+--    the metal one and the last has them all"): A-C, A-D, A-F. Each group has its own break hours. Players
+--    choose a Pal's group in the stand's menu (src/stand_ui.lua); a client asks through the game's
+--    RequestRepair_ToServer with a GG-marked id, the server checks the sender's guild owns the base,
+--    keeps the group in stand-state.txt and shows it to every client on a hidden component of the Pal.
 -- Seen on PK's server, 2026-12-10 (Growing Grounds/.local/stand-probe-20261209/RESULT-ingame-20261210.txt):
 -- with the switches off no worker fought hit wild Pals inside the base; switched on, 19 fought within 2 s.
 -- The work list written element by element sticks; a whole Lua table does not (RESULT.txt, 2026-12-09).
@@ -70,19 +73,22 @@ return function(E)
         hour = math.floor(hour or 0) % 24
         return hour == 0 and 24 or hour
     end
-    -- The tier of a stand from its map object id: BaseCampWorkHard 1, _02 2, _03 3; 0 for anything else.
+    -- The tier of a stand from its map object id. The game names them BaseCampWorkHard, BaseCampWorkHard02 and
+    -- BaseCampWorkHard03 (DT_MapObjectMasterDataTable; the blueprints are _02 and _03): 1, 2, 3; 0 for anything
+    -- else, an enemy camp's stand included. Read with an underscore, the iron and ancient stands counted as
+    -- wooden ones until 2026-12-10 (PK saw no group column at his ancient stand).
     function X.tierOf(id)
-        if type(id) ~= 'string' or not id:find('WorkHard', 1, true) then return 0 end
-        local n = tonumber(id:match('WorkHard_0*(%d+)$'))
+        if type(id) ~= 'string' or not id:match('^BaseCampWorkHard') then return 0 end
+        if id == 'BaseCampWorkHard' then return 1 end
+        local n = tonumber(id:match('^BaseCampWorkHard_?0*(%d+)$'))
         if n and n >= 1 and n <= 3 then return n end
         return 1
     end
-    -- One wild Pal against the filter: true when the base may ignore it.
     function X.ignored(s, level, lucky)
         if lucky and s.ignoreLucky then return true end
         return type(level) == 'number' and level < s.minFightLevel
     end
-    -- One Pal's work this pass: off during a base break, its group's break (tier 3) or a SAN rest (tier 2+).
+    -- One Pal's work this pass: off during a base break, its group's break or a SAN rest (tier 2+).
     -- Returns off, resting (the new rest state).
     function X.workOff(s, tier, slot, group, sanity, resting)
         if tier < 1 then return false, nil end
@@ -94,13 +100,14 @@ return function(E)
                 rest = sanity < s.restSanity or nil
             end
         end
-        local brk = s.breakHours[slot] or (tier >= 3 and (s.groupHours[group or 'A'] or {})[slot]) or false
+        local brk = s.breakHours[slot] or (s.groupHours[group or 'A'] or {})[slot] or false
         return (brk or rest) and true or false, rest
     end
 
     -- Own values, on disk -------------------------------------------------------------------------
-    -- fight[id] = the Pal's own bAllowBaseCampBattle; work[id] = its own OffWorkSuitabilityList.
-    local own = {fight = {}, work = {}}
+    -- fight[id] = the Pal's own bAllowBaseCampBattle; work[id] = its own OffWorkSuitabilityList;
+    -- group[id] = its break group, B to F (A, the default, is not written).
+    local own = {fight = {}, work = {}, group = {}}
     local dirty = false
     function X.load()
         local file = fs.open(STATE, 'r')
@@ -110,6 +117,8 @@ return function(E)
             local kind, id, value = line:match('^(%a+) ([%-%d:]+) (%S+)$')   -- id parts are signed
             if kind == 'fight' and (value == '0' or value == '1') then
                 own.fight[id] = value == '1'
+            elseif kind == 'group' and value:match('^[B-F]$') then
+                own.group[id] = value
             elseif kind == 'work' then
                 local list = {}
                 if value ~= '-' then
@@ -122,15 +131,18 @@ return function(E)
     end
     function X.save()
         if not dirty then return true end
-        local lines = {'; Growing Grounds: the own switches of base Pals the Monitoring Stand changed. Keep while the mod runs.'}
+        local lines = {'; Growing Grounds: the own switches of base Pals the Monitoring Stand changed, and their break groups. Keep while the mod runs.'}
         local ids = {}
         for id in pairs(own.fight) do ids[#ids + 1] = 'fight ' .. id end
         for id in pairs(own.work) do ids[#ids + 1] = 'work ' .. id end
+        for id in pairs(own.group) do ids[#ids + 1] = 'group ' .. id end
         table.sort(ids)
         for _, key in ipairs(ids) do
             local kind, id = key:match('^(%a+) (.+)$')
             if kind == 'fight' then
                 lines[#lines + 1] = key .. ' ' .. (own.fight[id] and '1' or '0')
+            elseif kind == 'group' then
+                lines[#lines + 1] = key .. ' ' .. own.group[id]
             else
                 local list = own.work[id]
                 lines[#lines + 1] = key .. ' ' .. (#list > 0 and table.concat(list, ',') or '-')
@@ -263,8 +275,12 @@ return function(E)
             local handle = read(function() return slots[i].Handle end)
             if E.valid(handle) then
                 local param = read(function() return handle:TryGetIndividualParameter() end)
-                local id = read(function() return guid(handle.ID.InstanceId) end)
-                if id and E.valid(param) then out[#out + 1] = {id = id, param = param} end
+                local instance = read(function()
+                    local g = handle.ID.InstanceId
+                    return {A = g.A, B = g.B, C = g.C, D = g.D}
+                end)
+                local id = instance and guid(instance)
+                if id and E.valid(param) then out[#out + 1] = {id = id, param = param, handle = handle, instance = instance} end
             end
         end
         return out
@@ -302,6 +318,130 @@ return function(E)
         return ignoredCount, foe
     end
 
+    -- Groups ----------------------------------------------------------------------------------------
+    -- A player picks a Pal's group in the stand's work menu (src/stand_ui.lua). The client asks with the
+    -- game's RequestRepair_ToServer(FGuid), seen to reach the server intact on PK's server (2026-12-10):
+    -- A = MARK + group index (1..6), B..D = the Pal's InstanceId A..C. 96 bits of a random id name one Pal;
+    -- the server looks for it only among the workers of the sender's guild's bases with a stand, and takes
+    -- it only within that stand's groups. The game's own repair handler still runs and finds no map object
+    -- with that id. Every client sees the group on a hidden replicated component of the Pal's actor, as the
+    -- upgrade preview does on the Palbox: X = 0, Y = the stand's group count (3, 4 or 6, so a client cycles
+    -- within it), Z = GROUP_MAGIC + index (exact in a float).
+    local MARK, GROUP_MAGIC = 0x47475300, 4747000
+    local COUNTS = {3, 4, 6}   -- groups per stand tier: A-C, A-D, A-F
+    local INDEX, COUNTED = {}, {}
+    for i, g in ipairs(GROUPS) do INDEX[g] = i end
+    for _, n in ipairs(COUNTS) do COUNTED[n] = true end
+    X.GROUPS, X.MARK, X.GROUP_MAGIC = GROUPS, MARK, GROUP_MAGIC
+    function X.groupCount(tier) return COUNTS[tier] or 0 end
+    local function u32(v)
+        v = math.tointeger(v)
+        return v and (v & 0xFFFFFFFF)
+    end
+    function X.key(instance) return guid(instance) end
+    function X.encode(instance, index)
+        assert(GROUPS[index], 'group index 1..6')
+        return {A = MARK + index, B = instance.A, C = instance.B, D = instance.C}
+    end
+    -- index, {B, C, D} unsigned; nil for anything not ours.
+    function X.decode(g)
+        local a = u32(read(function() return g.A end))
+        if not a or (a & 0xFFFFFF00) ~= MARK then return end
+        local index = a & 0xFF
+        if not GROUPS[index] then return end
+        local b, c, d = u32(read(function() return g.B end)), u32(read(function() return g.C end)), u32(read(function() return g.D end))
+        if not (b and c and d) then return end
+        return index, {b, c, d}
+    end
+    -- The group index a scene component carries and its stand's group count, or nil.
+    function X.componentGroup(component)
+        local at = read(function() return component.RelativeLocation end)
+        if not at or at.X ~= 0 or type(at.Y) ~= 'number' or type(at.Z) ~= 'number' then return end
+        local count, index = math.tointeger(at.Y), math.tointeger(at.Z - GROUP_MAGIC)
+        if count and COUNTED[count] and index and index >= 1 and index <= count then return index, count end
+    end
+    function X.setGroup(id, letter)
+        assert(INDEX[letter], 'group A..F')
+        local value = letter ~= 'A' and letter or nil
+        if own.group[id] == value then return true end
+        own.group[id] = value
+        dirty = true
+        return X.save()
+    end
+    local published = {}   -- Pal id -> {component, path, actor}
+    local function sceneClass() return E.objects.find('/Script/Engine.SceneComponent') end
+    local function publish(w, letter, count)
+        local index = INDEX[letter]
+        local actor = read(function() return w.handle:TryGetIndividualActor() end)
+        local class = sceneClass()
+        if not E.valid(actor) or not E.valid(class) then return end
+        local actorName = actor:GetFullName()
+        local record = published[w.id]
+        local component = record and record.actor == actorName and E.valid(record.component)
+            and record.component:GetFullName() == record.path and record.component or nil
+        if not component then
+            for _, item in ipairs(read(function() return actor:K2_GetComponentsByClass(class) end) or {}) do
+                local c = read(function() return item:get() end)
+                if E.valid(c) and X.componentGroup(c) then component = c; break end
+            end
+        end
+        local location = {X = 0, Y = count, Z = GROUP_MAGIC + index}
+        if not component then
+            if not actor.bReplicates then return end
+            actor:FlushNetDormancy()
+            component = actor:AddComponentByClass(class, true, {
+                Rotation = {X = 0, Y = 0, Z = 0, W = 1}, Translation = {X = 0, Y = 0, Z = 0}, Scale3D = {X = 1, Y = 1, Z = 1},
+            }, false)
+            if not E.valid(component) then return end
+            component:SetMobility(2)
+            component:SetComponentTickEnabled(false)
+            component:SetVisibility(false, false)
+            component:SetHiddenInGame(true, false)
+            component:K2_SetRelativeLocation(location, false, {}, true)
+            component:SetIsReplicated(true)
+            actor:ForceNetUpdate()
+        else
+            local was, wasCount = X.componentGroup(component)
+            if was == index and wasCount == count then
+                published[w.id] = {component = component, path = component:GetFullName(), actor = actorName}
+                return
+            end
+            actor:FlushNetDormancy()
+            component:K2_SetRelativeLocation(location, false, {}, true)
+            actor:ForceNetUpdate()
+        end
+        published[w.id] = {component = component, path = component:GetFullName(), actor = actorName}
+    end
+    local function unpublish(id)
+        local record = published[id]
+        published[id] = nil
+        if record and E.valid(record.component) and record.component:GetFullName() == record.path then
+            local owner = read(function() return record.component:GetOwner() end)
+            pcall(function() record.component:K2_DestroyComponent(owner) end)
+        end
+    end
+    X.published = published
+    -- The guild of the player whose PalNetworkTransmitter sent the request.
+    local function senderGuild(component)
+        local transmitter = read(function() return component:GetOwner() end)
+        if not E.valid(transmitter) then return end
+        local controller = read(function() return transmitter:GetOwner() end)
+        if not E.valid(controller) then
+            -- Not seen in game: should the transmitter have no owner, the controller that holds it.
+            local name = transmitter:GetFullName()
+            for _, pc in ipairs(E.objects.all('PalPlayerController')) do
+                local own = read(function() return pc.Transmitter end)
+                if E.valid(own) and own:GetFullName() == name then controller = pc; break end
+            end
+        end
+        if not E.valid(controller) then return end
+        local state = read(function() return controller.PlayerState end)
+        if not E.valid(state) then return end
+        local guild = read(function() return state.GuildBelongTo end)
+        if not E.valid(guild) then return end
+        return read(function() return guid(guild:GetId()) end)
+    end
+
     -- Passes ----------------------------------------------------------------------------------------
     local lastFight, lastWork, resting, held = nil, nil, {}, {}
     -- A base's state goes to the log when it changes, at most once a minute per base and kind.
@@ -311,7 +451,7 @@ return function(E)
         if announced[key] == text then return end
         if loggedAt[key] and now >= loggedAt[key] and now - loggedAt[key] < 60 then return end
         announced[key], loggedAt[key] = text, now
-        E.log('Monitoring Stand: base ' .. base .. ': ' .. text)
+        E.log('Monitoring Stand: ' .. (kind == 'group' and 'guild ' or 'base ') .. base .. ': ' .. text)
     end
     -- Put back every Pal the mod changed that is still at hand (resetToVanilla, or a Pal gone from its base).
     local function restoreHeld(keep)
@@ -362,30 +502,42 @@ return function(E)
         local tm = E.objects.first('PalTimeManager')
         local hour = E.valid(tm) and read(function() return tm:GetCurrentPalWorldTime_Hour() end)
         local slot = hour and X.slot(hour)
-        local live = {}
+        local live, shown = {}, {}
         local owned = bases()
         local standing = stands(owned)
         for key, entry in pairs(standing) do
             local base = entry.base
             do
                 E.guard('Monitoring Stand work', function()
-                    local offCount = 0
+                    local offCount, marked = 0, 0
                     for _, w in ipairs(workers(base)) do
                         live[w.id] = true
                         local off, rest = false, nil
                         if not E.config.resetToVanilla and slot then
                             local sanity = read(function() return w.param:GetSanityValue() end)
-                            off, rest = X.workOff(s, entry.tier, slot, X.groupOf(key, w.id), sanity, resting[w.id])
+                            off, rest = X.workOff(s, entry.tier, slot, X.groupOf(key, w.id, entry.tier), sanity, resting[w.id])
                         end
                         resting[w.id] = rest
                         if off then held[w.id] = w.param; offCount = offCount + 1 end
                         X.work(w.id, w.param, off)
+                        if not E.config.resetToVanilla then
+                            shown[w.id] = true
+                            E.guard('Monitoring Stand group display', function()
+                                publish(w, X.groupOf(key, w.id, entry.tier), X.groupCount(entry.tier))
+                            end)
+                            if published[w.id] then marked = marked + 1 end
+                        end
                     end
                     note('work', key, offCount > 0 and string.format('%d Pal(s) on a break or resting', offCount) or 'Pals at work', now)
+                    if not E.config.resetToVanilla then
+                        note('groups', key, string.format('stand tier %d, groups A to %s, %d Pal(s) marked',
+                            entry.tier, GROUPS[X.groupCount(entry.tier)] or '?', marked), now)
+                    end
                 end)
             end
         end
         for id in pairs(resting) do if not live[id] then resting[id] = nil end end
+        for id in pairs(published) do if not shown[id] then unpublish(id) end end
         -- A base that lost its stand (or a restart since): its Pals with kept values get them back.
         if next(own.fight) or next(own.work) then
             for key, base in pairs(owned) do
@@ -402,8 +554,52 @@ return function(E)
         restoreHeld(live)
         X.save()
     end
-    -- The group of a Pal at a base. Every Pal is in group A until the stand's panel lets players choose.
-    function X.groupOf(baseKey, palId) return 'A' end
+    -- The group of a Pal: chosen in the stand's menu, A until then. With a tier, a group past that stand's
+    -- count counts as A (a base whose better stand is gone); the choice stays on disk for its return.
+    function X.groupOf(baseKey, palId, tier)
+        local letter = own.group[palId] or 'A'
+        if tier and INDEX[letter] > X.groupCount(tier) then return 'A' end
+        return letter
+    end
+    -- A group request from a client. True when a Pal of the sender's guild at a stand's base changed.
+    function X.request(component, g, now)
+        local index, inst = X.decode(g)
+        if not index then return false end
+        now = now or os.time()
+        local guild = senderGuild(component)
+        if not guild then
+            note('group', '?', 'a group request without a readable guild was refused', now)
+            return false
+        end
+        for key, entry in pairs(stands(bases())) do
+            if entry.tier >= 1 and read(function() return guid(entry.base:GetGroupIdBelongTo()) end) == guild then
+                for _, w in ipairs(workers(entry.base)) do
+                    local id = w.instance
+                    if u32(id.A) == inst[1] and u32(id.B) == inst[2] and u32(id.C) == inst[3] then
+                        local letter, count = GROUPS[index], X.groupCount(entry.tier)
+                        if index > count then
+                            note('group', guild, string.format('group %s is past the %d groups of this stand; refused', letter, count), now)
+                            return false
+                        end
+                        if E.config.resetToVanilla or not X.setGroup(w.id, letter) then return false end
+                        E.guard('Monitoring Stand group display', function() publish(w, letter, count) end)
+                        E.log('Monitoring Stand: base ' .. key .. ': Pal ' .. w.id .. ' is now in group ' .. letter)
+                        return true
+                    end
+                end
+            end
+        end
+        note('group', guild, 'a group request for a Pal outside a stand base of this guild was refused', now)
+        return false
+    end
+    local hooked = false
+    function X.installHook()
+        if hooked then return end
+        RegisterHook('/Script/Pal.PalNetworkMapObjectComponent:RequestRepair_ToServer', function(context, g)
+            E.guard('Monitoring Stand group request', function() X.request(context:get(), g:get()) end)
+        end)
+        hooked = true
+    end
     function X.refresh(now)
         X.fightPass(now)
         X.workPass(now)

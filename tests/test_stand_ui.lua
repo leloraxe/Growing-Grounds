@@ -1,0 +1,274 @@
+-- Monitoring Stand group column on a fake work menu: no game, no files.
+local root=assert(arg[1],'pass mod root with trailing slash')
+local errors,logs,serial={},{},0
+local function obj(name,t)
+    serial=serial+1;t=t or {};t.alive=true;t.name=name..serial
+    function t:IsValid()return self.alive end
+    function t:GetFullName()return self.name end
+    return t
+end
+-- Widgets: a parent, its children, the slot the parent gives back.
+local function widget(name,t)
+    local w=obj(name,t)
+    function w:GetParent()return self.parent end
+    function w:RemoveFromParent()
+        local p=self.parent
+        if not p then return end
+        for i,c in ipairs(p.children) do if c==self then table.remove(p.children,i) break end end
+        self.parent=nil
+    end
+    function w:SetVisibility(v)self.visibility=v end
+    function w:SetToolTipText(t)self.tip=t end
+    return w
+end
+local function slot()
+    local s={}
+    function s:SetHorizontalAlignment(v)self.h=v end
+    function s:SetVerticalAlignment(v)self.v=v end
+    return s
+end
+local function panel(name)
+    local p=widget(name,{children={}})
+    local function add(self,child)
+        child:RemoveFromParent();self.children[#self.children+1]=child;child.parent=self
+        child.slot=slot();return child.slot
+    end
+    p.AddChildToHorizontalBox,p.AddChildToOverlay,p.AddChild=add,add,add
+    function p:GetChildrenCount()return #self.children end
+    function p:GetChildAt(i)return self.children[i+1] end
+    function p:ClearChildren()for i=#self.children,1,-1 do self.children[i].parent=nil;self.children[i]=nil end end
+    return p
+end
+local function text(name)
+    local t=widget(name)
+    function t:SetFont(f)self.font=f end
+    function t:SetColorAndOpacity(c)self.color=c end
+    function t:SetShadowColorAndOpacity()end
+    function t:SetShadowOffset()end
+    function t:SetText(v)self.text=v;self.writes=(self.writes or 0)+1 end
+    return t
+end
+local function sizeBox(name)
+    local b=panel(name)
+    function b:SetWidthOverride(v)self.width=v end
+    function b:SetHeightOverride(v)self.height=v end
+    return b
+end
+-- Globals UE4SS gives the mod.
+local hooks,queue={},{}
+function RegisterHook(path,fn)assert(not hooks[path],'hooked twice: '..path);hooks[path]=fn end
+function ExecuteInGameThreadWithDelay(_,fn)queue[#queue+1]=fn end
+function FName(v)return v end
+function FText(v)return v end
+local function tick()local q=queue;queue={};for _,fn in ipairs(q) do fn() end end
+function StaticConstructObject(class,outer,name)
+    assert(outer and outer.tree,'widgets live in a widget tree')
+    assert(not outer.names[name],'a widget name is used once per tree: '..name);outer.names[name]=true
+    if class.kind=='SizeBox' then return sizeBox(name) end
+    if class.kind=='Overlay' then return panel(name) end
+    return text(name)
+end
+local folder='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/WorkSuitabilityPreference/'
+local cellPath=folder..'WBP_WorkSuitabilityPreference_CheckBox_0.WBP_WorkSuitabilityPreference_CheckBox_0_C'
+local iconPath='/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Pal/WBP_MainMenu_Pal_WorkIcon.WBP_MainMenu_Pal_WorkIcon_C'
+local sent={}
+local net=obj('net');function net:RequestRepair_ToServer(g)sent[#sent+1]=g end
+local controller=obj('controller',{Transmitter=obj('transmitter',{GetMapObject=function()return net end})})
+local library=obj('library')
+local created={cells={},icons={}}
+function library:Create(_,class)
+    if class.path==cellPath then
+        local c=widget('cell',{enabled=false})
+        function c:SetEnableClick(v)self.enabled=v;self.IsEnableCheckBox=v end
+        c.checked=true -- the blueprint's default state
+        function c:SetCheckedState(v)self.checked=v end
+        function c:SetOperationPermission(v)self.permission=v end
+        created.cells[#created.cells+1]=c
+        return c
+    end
+    assert(class.path==iconPath,'unexpected widget class')
+    local i=widget('icon')
+    i.WBP_IconPalWork={Icon={SetBrushFromTexture=function(self,t)self.texture=t end}}
+    created.icons[#created.icons+1]=i
+    return i
+end
+local imported={}
+local rendering=obj('rendering');function rendering:ImportFileAsTexture2D(_,path)imported[#imported+1]=path;return obj('texture') end
+local sceneClass=obj('SceneComponent')
+local classes={}
+local function class(path,kind)classes[path]=obj('class',{path=path,kind=kind});return classes[path] end
+for _,p in ipairs({cellPath,iconPath,
+    folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C:SetupSuitabilityIcon',
+    folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C:SetTargetContainer',
+    folder..'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C:SetupCheckBox',
+    folder..'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C:BindFromSlot',
+    cellPath..':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'}) do
+    class(p)
+end
+class('/Script/UMG.SizeBox','SizeBox');class('/Script/UMG.Overlay','Overlay');class('/Script/UMG.TextBlock','TextBlock')
+local loaded=true
+local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
+E.valid=function(o)return type(o)=='table' and o:IsValid()end
+E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
+E.log=function(m)logs[#logs+1]=m end
+E.runtime={isAuthority=function()return false end}
+E.texts=function()return {standGroupTip='Break group tip'} end
+E.objects={all=function()return {} end,first=function()end,find=function(path)
+    if path=='/Script/UMG.Default__WidgetBlueprintLibrary' then return library end
+    if path=='/Script/Engine.Default__KismetRenderingLibrary' then return rendering end
+    if path=='/Script/Engine.SceneComponent' then return sceneClass end
+    return loaded and classes[path] or nil
+end}
+local now=100
+E.clock=function()return now end
+E.stand=dofile(root..'src/stand.lua')(E)
+local X=E.stand
+local U=dofile(root..'src/stand_ui.lua')(E)
+assert(U.menuPath==folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C')
+
+-- A Pal and its actor; marker(index) puts the server's group on it.
+local function pal(a,b,c)
+    local actor=obj('actor',{components={}})
+    function actor:K2_GetComponentsByClass(cls)
+        assert(cls==sceneClass);local out={}
+        for i,comp in ipairs(self.components) do out[i]={get=function()return comp end} end
+        return out
+    end
+    local handle=obj('handle',{ID={InstanceId={A=a,B=b,C=c,D=4}},actor=actor})
+    function handle:TryGetIndividualActor()return self.actor end
+    local s=obj('slot',{handle=handle});function s:GetHandle()return self.handle end
+    return s,actor
+end
+-- The server's marker: Y = the stand's group count (6 at the ancient stand by default), Z = magic + group.
+local function marker(actor,index,count)
+    actor.components={obj('component',{RelativeLocation={X=0,Y=count or 6,Z=X.GROUP_MAGIC+index}})}
+end
+-- A row as the game builds it: 15 native cells in HorizontalBox_CheckBox.
+local function row()
+    local tree={tree=true,names={}}
+    local r=widget('row',{WidgetTree=tree,bEnableOperation=true,HorizontalBox_CheckBox=panel('cells'),
+        Text_Pal_LevelValue=obj('level',{Font={Size=20},ColorAndOpacity='white',ShadowColorAndOpacity='shadow',ShadowOffset={X=1,Y=1}})})
+    function r:GetOwningPlayer()return controller end
+    function r:ArrangeHorizontalSlot_ForCheckBox(s)s.arranged=true end
+    function r:SetupCheckBox()
+        for i=1,15 do self.HorizontalBox_CheckBox:AddChildToHorizontalBox(widget('native'..i)) end
+    end
+    return r
+end
+local function menu()
+    local m=widget('menu',{WidgetTree={tree=true,names={}},HorizontalBox_WorkIcon=panel('icons')})
+    function m:GetOwningPlayer()return controller end
+    function m:ArrangeHorizontalBoxSlot_ForSuitabilityIcon(s)s.arranged=true end
+    for i=1,15 do m.HorizontalBox_WorkIcon:AddChildToHorizontalBox(widget('icon'..i)) end
+    return m
+end
+local function call(path,...)
+    local args={...}
+    local wrapped={}
+    for i,v in ipairs(args) do wrapped[i]={get=function()return v end} end
+    hooks[path](table.unpack(wrapped))
+end
+local rowPath=folder..'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C'
+local menuPath=U.menuPath
+local clickPath=cellPath..':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
+
+-- Hooks wait for the menu's class, then go in once.
+loaded=false;U.installHooks();assert(next(hooks)==nil,'no class yet, no hook')
+loaded=true;U.installHooks();U.installHooks()
+assert(hooks[menuPath..':SetupSuitabilityIcon'] and hooks[rowPath..':SetupCheckBox'] and hooks[rowPath..':BindFromSlot'] and hooks[clickPath])
+
+-- The header icon and the cells go after the game's own, on the next tick, collapsed at first.
+local m=menu()
+call(menuPath..':SetupSuitabilityIcon',m);tick()
+local icons=m.HorizontalBox_WorkIcon.children
+assert(#icons==16 and icons[16].slot.arranged and icons[16].width==32 and icons[16].height==32,'header icon last, 32 x 32')
+assert(icons[16].visibility==1 and created.icons[1].WBP_IconPalWork.Icon.texture and imported[1]=='ROOT/assets/stand-group.png','collapsed, our icon')
+assert(created.icons[1].tip=='Break group tip')
+local r1,r2,r3=row(),row(),row()
+local s1,a1=pal(-5,7,9);local s2,a2=pal(11,12,13);local s3=obj('empty slot',{GetHandle=function()return nil end})
+for _,r in ipairs({r1,r2,r3}) do r:SetupCheckBox();call(rowPath..':SetupCheckBox',r) end
+call(rowPath..':BindFromSlot',r1,s1);call(rowPath..':BindFromSlot',r2,s2);call(rowPath..':BindFromSlot',r3,s3)
+tick()
+local function ours(r)return r.HorizontalBox_CheckBox.children[16] end
+assert(#r1.HorizontalBox_CheckBox.children==16 and ours(r1).slot.arranged,'one cell after the 15 native ones')
+local cell=created.cells[1]
+assert(cell.enabled and cell.IsEnableCheckBox==false and cell.checked==false and cell.tip=='Break group tip','an empty, unticked box with its tip')
+local overlay=ours(r1).children[1]
+assert(overlay.children[1]==cell and overlay.children[2].visibility==3 and overlay.children[2].slot.h==2,'letter centred over the box, click-through')
+assert(overlay.children[2].font.Size==20 and overlay.children[2].color=='white','letter styled like the level')
+assert(ours(r1).visibility==1 and ours(r2).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'nothing published: vanilla menu')
+-- The game sets the cells up again: ours goes back to the end, never twice.
+r1.HorizontalBox_CheckBox:ClearChildren();r1:SetupCheckBox();call(rowPath..':SetupCheckBox',r1);tick()
+assert(#r1.HorizontalBox_CheckBox.children==16 and #created.cells==3,'same cell, back at the end')
+call(rowPath..':SetupCheckBox',r1);tick()
+assert(#r1.HorizontalBox_CheckBox.children==16,'already last: unchanged')
+print('PASS: stand menu: hooks once, header icon and cells after the game\'s own, collapsed until the server publishes')
+
+-- The server's groups show; a row without a Pal keeps its place empty.
+marker(a1,2);marker(a2,1);U.refresh()
+assert(ours(r1).visibility==0 and ours(r1).children[1].children[2].text=='B','B shown')
+assert(ours(r2).visibility==0 and ours(r2).children[1].children[2].text=='A','A shown')
+assert(ours(r3).visibility==2,'an empty slot keeps its space hidden')
+assert(m.HorizontalBox_WorkIcon.children[16].visibility==0,'the header shows with the column')
+local writes=ours(r1).children[1].children[2].writes;now=101;U.refresh()
+assert(ours(r1).children[1].children[2].writes==writes,'no rewrite when nothing changed')
+local function logged(text) for _,l in ipairs(logs) do if l:find(text,1,true) then return true end end end
+assert(logged('Monitoring Stand menu: hooks ready'),'the hooks say they are in place')
+assert(logged('Monitoring Stand menu: 3 row(s), 2 with a Pal, 2 with its actor, 2 with a group'),'what the client sees, once')
+local count0=#logs;U.refresh();assert(#logs==count0,'said once per change')
+print('PASS: stand menu: published groups shown, empty slots keep the column straight, no idle rewrites, one diagnostic line per change')
+
+-- A click: the next group goes to the server and shows at once.
+call(clickPath,cell)
+assert(#sent==1 and sent[1].A==X.MARK+3 and sent[1].B==-5 and sent[1].C==7 and sent[1].D==9,'C requested for this Pal')
+assert(ours(r1).children[1].children[2].text=='C','shown at once')
+now=104;U.refresh();assert(ours(r1).children[1].children[2].text=='C','still C while the server answers')
+call(clickPath,cell);assert(sent[2].A==X.MARK+4,'a second click: D')
+now=110;U.refresh();assert(ours(r1).children[1].children[2].text=='B','no answer in 5 s: the server\'s B again')
+marker(a1,6);call(clickPath,cell);assert(sent[3].A==X.MARK+1,'F wraps to A')
+marker(a1,1);U.refresh();assert(ours(r1).children[1].children[2].text=='A','the server agrees')
+-- Another checkbox of the game is not ours; a row the player may not change sends nothing.
+call(clickPath,widget('native checkbox'));assert(#sent==3,'the game\'s own checkboxes are left alone')
+r2.bEnableOperation=false;U.refresh()
+assert(created.cells[2].permission==false,'a locked row dims its cell')
+call(clickPath,created.cells[2]);assert(#sent==3,'and sends nothing')
+print('PASS: stand menu: click cycles A to F, sends the right Pal, shows at once, falls back, respects locked rows')
+
+-- Fewer groups at a lesser stand: the click cycles within the count the server published.
+now=120;marker(a1,3,3);U.refresh();assert(ours(r1).children[1].children[2].text=='C','C at the Monitoring Stand')
+call(clickPath,cell);assert(sent[4].A==X.MARK+1,'C wraps to A there (A to C)')
+now=130;marker(a1,3,4);U.refresh();call(clickPath,cell);assert(sent[5].A==X.MARK+4,'C goes on to D at the High Quality one')
+now=131;call(clickPath,cell);assert(sent[6].A==X.MARK+1,'D wraps to A: the pending click keeps its count')
+now=140;marker(a1,1);U.refresh();assert(ours(r1).children[1].children[2].text=='A')
+-- A marker of another shape is not a group.
+a1.components={obj('component',{RelativeLocation={X=0,Y=5,Z=X.GROUP_MAGIC+1}})};U.refresh()
+assert(ours(r1).visibility==2,'a count of 5 is no stand: no group shown')
+a1.components={obj('component',{RelativeLocation={X=0,Y=3,Z=X.GROUP_MAGIC+4}})};U.refresh()
+assert(ours(r1).visibility==2,'group D of three: no group shown')
+marker(a1,1);U.refresh()
+print('PASS: stand menu: A to C and A to D cycle within the server\'s count; malformed markers ignored')
+
+-- Binding a whole menu refreshes once, after the binds.
+do
+    local probe=0;local realRefresh=U.refresh
+    U.refresh=function(...)probe=probe+1;return realRefresh(...)end
+    local extra={}
+    for i=1,5 do local r=row();r:SetupCheckBox();call(rowPath..':SetupCheckBox',r);extra[i]=r end
+    tick()
+    for i=1,5 do call(rowPath..':BindFromSlot',extra[i],(pal(100+i,0,0))) end
+    tick();U.refresh=realRefresh
+    assert(probe==1,'one refresh for five binds, got '..probe)
+end
+-- The menu opened again on another stand: the earlier rows no longer set the column.
+call(menuPath..':SetTargetContainer',m)
+local fresh=row();fresh:SetupCheckBox();call(rowPath..':SetupCheckBox',fresh);call(rowPath..':BindFromSlot',fresh,s3);tick()
+U.refresh()
+assert(ours(fresh).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'a menu without groups stays vanilla, earlier rows forgotten')
+call(clickPath,cell);assert(#sent==6,'a forgotten row sends nothing')
+print('PASS: stand menu: one refresh per opening, a reopened menu forgets the earlier rows')
+
+-- Closed menus: gone rows and headers are forgotten.
+r1.alive=false;m.alive=false;U.refresh()
+call(clickPath,cell);assert(#sent==6,'a cell of a closed menu sends nothing')
+assert(#errors==0,table.concat(errors,' | '))
+print('PASS: stand menu: closed rows and menus forgotten, no errors')
