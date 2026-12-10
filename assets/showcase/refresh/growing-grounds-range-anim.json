@@ -1,0 +1,11 @@
+{
+  "page": "tools/range-anim/page.html",
+  "query": "growth=4&max=100&bg=green",
+  "fps": 25,
+  "frames": 178,
+  "duration_s": 7.1,
+  "outputs": {
+    "assets/showcase/refresh/growing-grounds-range-anim.gif": 4522126,
+    "assets/showcase/refresh/growing-grounds-range-anim.webp": 1349538
+  }
+}
