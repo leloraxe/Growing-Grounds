@@ -33,7 +33,7 @@ return function(E)
     local PENDING = 5                                -- seconds a clicked value shows before the server's own word
     local ORANGE = {R = 1, G = 0.486, B = 0, A = 1}  -- the game's selection frame (#FF7C00)
     local DARK = {R = 0.196, G = 0.231, B = 0.239, A = 1}
-    local Visible, Collapsed, Hidden = 0, 1, 2
+    local Visible, Collapsed, Hidden, SelfHitTestInvisible = 0, 1, 2, 4
     local Fill, Center, Right = 0, 2, 3               -- EHorizontalAlignment / EVerticalAlignment
     local handles, hooks, screens, cells, sliders, wishes = {}, {}, {}, {}, {}, {}
     local serial, said = 0, {}
@@ -67,8 +67,9 @@ return function(E)
     function P.load()
         for _, path in ipairs({sliderPath, cellPath}) do
             if not have(path) then
-                LoadAsset(path)
-                local h = StaticFindObject(path)
+                -- LoadAsset gives the one in memory or loads it (0.2 ms); StaticFindObject on a /Game path
+                -- costs 17 to 27 ms (JEU.md).
+                local h = LoadAsset(path)
                 handles[path] = E.valid(h) and h or nil
             end
         end
@@ -104,8 +105,13 @@ return function(E)
     -- The layout: the game's widgets, moved --------------------------------------------------------
     local function slotOf(w) return read(function() return w.Slot end) end
     local function remember(S, slot)
-        S.saved[#S.saved + 1] = {slot = slot, anchors = slot:GetAnchors(), alignment = slot:GetAlignment(),
-            position = slot:GetPosition(), size = slot:GetSize(), auto = slot:GetAutoSize()}
+        -- Plain copies: a struct UE4SS returns is not kept for minutes (src/ui.lua does the same).
+        local function xy(v) return v ~= nil and {X = v.X, Y = v.Y} or nil end
+        local a = slot:GetAnchors()
+        S.saved[#S.saved + 1] = {slot = slot,
+            anchors = a ~= nil and {Minimum = xy(a.Minimum), Maximum = xy(a.Maximum)} or nil,
+            alignment = xy(slot:GetAlignment()), position = xy(slot:GetPosition()), size = xy(slot:GetSize()),
+            auto = slot:GetAutoSize() and true or false}
     end
     local function pin(slot, x, y, ax)
         slot:SetAutoSize(true)
@@ -149,6 +155,7 @@ return function(E)
             assert(E.valid(row2), 'Cannot create the second pace row')
         end
         local rowSlot = E.valid(S.row2) and slotOf(row2) or content:AddChildToCanvas(row2)
+        row2:SetVisibility(SelfHitTestInvisible)   -- P.restore collapsed it on a vanilla base
         slots[1]:SetSize({X = WIN_W, Y = WIN_H})
         slots[2]:SetSize({X = 1004, Y = CONTENT_H})
         -- The close button is centred: it follows the window's top edge.
@@ -226,7 +233,7 @@ return function(E)
         cells[fullName(cell)] = info
         return cell
     end
-    local function slider(S, field, low, high, step)
+    local function slider(S, field, low, high)
         local w = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(S.screen, have(sliderPath), S.screen:GetOwningPlayer())
         assert(E.valid(w), 'Cannot create the panel slider')
         w:SetValueInt(low, low, high)
@@ -238,7 +245,6 @@ return function(E)
                 slot:SetSize({X = size.X - SLIDER_SHRINK, Y = size.Y})
             end
         end
-        if step then read(function() w.Slider:SetStepSize(step) end) end
         read(function() w.BP_PalTextBlock_Value:SetFont(S.font) end)
         sliders[fullName(w)] = {screen = S.name, field = field, low = low, high = high}
         return w
@@ -299,7 +305,7 @@ return function(E)
         row(S, texts.standFightLevel, sized(S, S.items.level, SLIDER_W, 42), 4)
         S.items.lucky = newCell(S, 'lucky', {})
         row(S, texts.standFightLucky, sized(S, S.items.lucky, CELL, CELL))
-        S.items.rest = slider(S, 'restSanity', 0, 95, 5)
+        S.items.rest = slider(S, 'restSanity', 0, 95)
         S.items.restLine = row(S, texts.standRestSanity, sized(S, S.items.rest, SLIDER_W, 42), 4)
         -- Work hours: "All" then the letters, the group cells beside the label.
         local strip = native(S, 'HorizontalBox')
@@ -425,6 +431,8 @@ return function(E)
         local value = read(function() return slider.CurrentValue end)
         if type(value) ~= 'number' then return false end
         value = math.max(info.low, math.min(info.high, math.floor(value + 0.5)))
+        -- The game's number rounds half to even (12.5 shows 12): the bar, the number and what is sent agree.
+        read(function() slider:SetValueInt(value, info.low, info.high) end)
         S.shown[info.field == 'minFightLevel' and 'level' or 'rest'] = value
         return change(S, info.field, value, nil, now or clock())
     end
@@ -487,7 +495,8 @@ return function(E)
         if not E.valid(screen) then return end
         local S = record(screen)
         S.events[#S.events + 1] = 'Construct'
-        if P.served then P.layout(S) end
+        -- Only a screen this opening did not find vanilla: OnSetup may have run first (the order is open).
+        if P.served and not S.vanilla then P.layout(S) end
     end
     function P.sawSetup(screen)
         local S = record(screen)
@@ -528,6 +537,18 @@ return function(E)
     -- Every second (and once after a hook found a part missing): load the classes, hook them, draw what waits,
     -- keep the values in step with the records.
     function P.refresh(now)
+        -- A dedicated server never draws this screen: it neither loads nor holds the UI classes. The engine is
+        -- asked once, through the world's clock (a tracked object, no global search); not known yet, wait.
+        if P.dedicated == nil then
+            if not (E.runtime and E.runtime.isDedicated) then P.dedicated = false
+            else
+                local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
+                local context = list and list[1]
+                if not E.valid(context) then return end
+                P.dedicated = read(function() return E.runtime.isDedicated(context) end) == true
+            end
+        end
+        if P.dedicated then return end
         P.load()
         installControls()
         now = now or clock()

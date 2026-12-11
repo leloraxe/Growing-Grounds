@@ -49,8 +49,8 @@ function FName(v)return v end
 function FText(v)return v end
 local classes,loaded={}, {}
 local function class(path,kind)classes[path]=obj('class',{path=path,kind=kind});return classes[path] end
-function LoadAsset(path)assert(not inHook,'LoadAsset inside a hook: '..path);loadCalls[#loadCalls+1]=path;loaded[path]=true end
-function StaticFindObject(path)return loaded[path] and classes[path] or nil end
+function LoadAsset(path)assert(not inHook,'LoadAsset inside a hook: '..path);loadCalls[#loadCalls+1]=path;loaded[path]=true;return classes[path] end
+function StaticFindObject(path)assert(not classes[path],'StaticFindObject on a control class (17-27 ms): use LoadAsset\'s own return');return loaded[path] and classes[path] or nil end
 function StaticConstructObject(cls,outer,name)
     assert(outer and outer.tree,'widgets live in the screen\'s widget tree')
     outer.names=outer.names or {}
@@ -228,7 +228,8 @@ assert(hooks[cellPath..clicked] and hooks[sliderPath..released],'the control hoo
 local function slider(i)return created.sliders[i]end
 assert(#created.sliders==2 and slider(1).value==12 and slider(2).value==40,'values come from the records')
 assert(slider(1).Slider.Slot.v.Size.X==408-220 and slider(1).ProgressBar.Slot.v.Size.X==380-220 and slider(1).Slider.parent.Slot.v.Size.X==380-220,'the bars are narrowed to the column')
-assert(slider(2).Slider.v.StepSize==5,'SAN goes in steps of 5')
+-- No step size: the game's SetValueInt puts it back to 1 at every paint, and a mouse drag ignores it.
+assert(slider(2).Slider.v.StepSize==nil,'no step size of ours')
 -- Buttons: 2 x 2, selection back after the move, Normal stays the focus target.
 local b=screen.buttons
 assert(b[1].parent==screen.row0 and b[2].parent==screen.row0 and b[3].parent~=screen.row0 and b[3].parent==b[4].parent and b[3].parent.fname=='GG_PaceRow2','two buttons per row')
@@ -300,11 +301,15 @@ assert(#sent==n,'nothing is sent while dragging')
 fire(sliderPath..released,context(slider(1)))
 assert(#sent==n+1,'one message on release')
 d=decoded();assert(d.field=='minFightLevel' and d.value==37 and d.fingerprint==fingerprint,'the rounded value')
-assert(slider(1).value==12,'the drag moved the slider itself; the panel does not fight it')
+assert(slider(1).value==37,'the slider shows what was sent')
+-- A half step: the game's number rounds half to even (12.5 shows 12); the slider is set to what is sent.
+slider(1).CurrentValue=12.5;fire(sliderPath..released,context(slider(1)))
+d=decoded();assert(d.value==13 and slider(1).value==13,'12.5 sends 13 and shows 13')
+slider(1).CurrentValue=37;fire(sliderPath..released,context(slider(1)));d=decoded();assert(d.value==37)
 slider(2).CurrentValue=65
 fire(sliderPath..released,context(slider(2)))
 d=decoded();assert(d.field=='restSanity' and d.value==65,'SAN')
-assert(#sent==n+2)
+assert(#sent==n+4)
 -- The server's records agree: the wish is gone; before that it was shown.
 now=101
 serve(setting({minFightLevel=37,restSanity=65,breakHours=hourSet(24,1,13),ignoreLucky=false}),2,6)
@@ -431,3 +436,31 @@ P.refresh(now)
 assert(#loadCalls==before+1 and loadCalls[#loadCalls]==cellPath,'a vanished class is asked for again, from the timer')
 assert(#errors==0,'no hook raised: '..tostring(errors[1]))
 print('PASS: a vanished class is loaded again')
+
+-- A pooled screen put back to the game's own (a vanilla base), then reopened on a served base: both rows show.
+serve(setting(),2,1)
+fire(screenPath..':OnSetup',context(plain))
+local again=plain.buttons[3].parent
+assert(plain.window.Slot.v.Size.Y==888 and again.fname=='GG_PaceRow2' and again.v.Visibility~=1,'the second row is visible again')
+-- OnSetup before Construct on a vanilla base, once some base was served: Construct leaves it vanilla.
+parts={}
+local late=newScreen()
+fire(screenPath..':OnSetup',context(late))
+fire(screenPath..':Construct',context(late))
+assert(late.window.Slot.v.Size.Y==660 and late.buttons[3].parent==late.row0,'Construct after a vanilla OnSetup changes nothing')
+serve(setting(),2,1)
+assert(#errors==0,'no hook raised: '..tostring(errors[1]))
+print('PASS: a restored screen lays out whole again, and Construct after a vanilla OnSetup stays vanilla')
+
+-- A dedicated server: the panel neither loads nor holds the UI classes.
+do
+    local clock=obj('clock',{});P.dedicated=nil
+    E.runtime.isDedicated=function(c)assert(c==clock);return true end
+    E.objects.tracked=function(n)return n=='PalTimeManager' and {clock} or nil end
+    loaded[cellPath]=nil;classes[cellPath].alive=false
+    local before=#loadCalls
+    P.refresh(now);P.refresh(now)
+    assert(#loadCalls==before and P.dedicated==true,'a dedicated server loads no UI class')
+    E.runtime.isDedicated=nil;E.objects.tracked=nil;P.dedicated=nil
+end
+print('PASS: a dedicated server loads no UI class')
