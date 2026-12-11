@@ -41,25 +41,13 @@ return function(E)
         end
         return set, any
     end
-    -- config.lua values, checked; anything unreadable takes the default. The three single numbers are
-    -- also world settings (Range.settingFields): a world's own values win over config.lua there.
-    function X.current()
-        local merged = {}
-        for k, v in pairs(E.config or {}) do merged[k] = v end
-        local world = E.policy and read(E.policy)
-        if type(world) == 'table' then
-            for _, k in ipairs({'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity'}) do
-                if world[k] ~= nil then merged[k] = world[k] end
-            end
-        end
-        return X.settings(merged)
-    end
+    -- config.lua values, checked; anything unreadable takes the default.
     function X.settings(config)
         config = config or {}
         local s = {}
         local level = config.standMinFightLevel
         s.minFightLevel = (type(level) == 'number' and level == level) and math.max(1, math.min(99, math.floor(level))) or 1
-        s.ignoreLucky = config.standIgnoreLuckyPals ~= false and config.standIgnoreLuckyPals ~= 0
+        s.ignoreLucky = config.standIgnoreLuckyPals ~= false
         s.breakHours = hours(config.standBreakHours)
         local san = config.standRestSanity
         s.restSanity = (type(san) == 'number' and san == san) and math.max(0, math.min(95, math.floor(san))) or 30
@@ -469,7 +457,7 @@ return function(E)
         now = now or os.time()
         if lastFight and now >= lastFight and now - lastFight < FIGHT_PERIOD then return end
         lastFight = now
-        local s = X.current()
+        local s = X.settings(E.config)
         local hit, all = raids()
         for key, entry in pairs(stands(bases())) do
             local base = entry.base
@@ -498,7 +486,7 @@ return function(E)
         now = now or os.time()
         if lastWork and now >= lastWork and now - lastWork < WORK_PERIOD then return end
         lastWork = now
-        local s = X.current()
+        local s = X.settings(E.config)
         local tm = E.objects.first('PalTimeManager')
         local hour = E.valid(tm) and read(function() return tm:GetCurrentPalWorldTime_Hour() end)
         local slot = hour and X.slot(hour)
