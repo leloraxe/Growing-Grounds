@@ -2,44 +2,9 @@
   "state": "",
   "images": [
     {
-      "file": "growing-grounds-banner.png",
+      "file": "growing-grounds-range-anim.gif",
       "title": "Growing Grounds",
-      "caption": "Give your base room to grow. Base upgrades show your current and next rewards."
-    },
-    {
-      "file": "growing-grounds-range.png",
-      "title": "More room to build",
-      "caption": "Default radius illustrated to scale: 35 m at level 1, 49 m at level 11, 70 m at level 26."
-    },
-    {
-      "file": "growing-grounds-chests.png",
-      "title": "More room for supplies",
-      "caption": "Chest bonus: 18 bonus slots spread across the 35 base levels, 10 of them by level 19. The game's empty Metal Chest window at base level 19 shows +10 slots in its title bar, with its 10 bonus slots outlined."
-    },
-    {
-      "file": "growing-grounds-palbox.png",
-      "title": "More boxes for your Pals",
-      "caption": "Regular Palbox capacity illustrated: 32 starting boxes to 64 total boxes, with whole boxes unlocking gradually."
-    },
-    {
-      "file": "growing-grounds-torch.png",
-      "title": "Torches that last longer",
-      "caption": "Torch burn time: +350% at base level 35 by default, 4.5 times the native time, spread across the 35 base levels; +230% at level 23. The game's Base Level Reward screen at level 23 shows Torch Burn Time 230% to 240%."
-    },
-    {
-      "file": "growing-grounds-palexp.png",
-      "title": "Pals that learn on the job",
-      "caption": "Base Pal EXP bonus: +70% at base level 35 by default, spread across the 35 base levels; +48% at level 24. The game's Base Level Reward screen at level 24 shows Base Pal EXP 48% to 50%."
-    },
-    {
-      "file": "growing-grounds-structure.png",
-      "title": "Walls that hold",
-      "caption": "Structure HP bonus: +350% at base level 35 by default, 4.5 times the native HP, spread across the 35 base levels; +240% at level 24. The game's Base Level Reward screen at level 24 shows Structure Health 240% to 250%."
-    },
-    {
-      "file": "growing-grounds-settings.png",
-      "title": "Your world. Your pace.",
-      "caption": "The eight settings as World Settings sliders with their defaults and limits: range gain per upgrade +4% (off to +20%), maximum range bonus +100% (off to +300%), maximum bonus chest slots 18 (off to 42), starting Palbox boxes 32 and maximum total 64 (1 to 96 each), torch burn time bonus +350% (off to +1000%), base Pal EXP bonus +70% (off to +350%), structure health bonus +350% (off to +1000%)."
+      "caption": "A base's range growing level by level: the boundary sweeps outward from the Palbox, from the native radius to the +100% cap."
     }
   ]
 }

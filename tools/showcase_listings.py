@@ -10,35 +10,39 @@ DEST = ROOT / "publishing/refresh"
 
 
 def build(asset_base=None, sync_readme=False):
-    if sync_readme and not (ROOT/"assets/showcase/refresh/growing-grounds-banner.png").is_file():
-        raise SystemExit("Synchronize the README after the current native-menu banner is available.")
     data = json.loads((DEST / "content.json").read_text())
     base = (asset_base or "../../assets/showcase/refresh").rstrip("/")
-    md, web, bb, plain = [], [], [], []
+    md, web, bb, plain, readme = [], [], [], [], []
 
     def paragraph(value):
+        readme.append(value)
         md.append(value)
         web.append(f"<p>{html.escape(value)}</p>")
         bb.append(value)
         plain.append(value)
 
     def heading(value):
+        readme.append("## " + value)
         md.append("## " + value)
         web.append(f"<h2>{html.escape(value)}</h2>")
         bb.append("[b]" + value + "[/b]")
         plain.append(value)
 
-    def picture(filename, alt):
+    def picture(filename, alt, gif=None):
         url = base + "/" + filename
-        md.append(f"![{alt}]({url})")
+        # PK, 2026-12-11: one animation instead of the picture cards. Nexus shows a GIF as a still black
+        # frame, so its BBCode, the HTML and the README take the WebP; CurseForge's Markdown takes the GIF.
+        readme.append(f"![{alt}](assets/showcase/refresh/{filename})")
+        md.append(f"![{alt}]({base}/{gif or filename})")
         web.append(f'<p><img src="{html.escape(url,quote=True)}" alt="{html.escape(alt,quote=True)}" /></p>')
         bb.append(f"[img]{url}[/img]")
         plain.append(f"[Image: {filename} — {alt}]")
 
     if data.get("state"):
         paragraph(data["state"])
-    if (ROOT / "assets/showcase/refresh/growing-grounds-banner.png").is_file():
-        picture("growing-grounds-banner.png", "Growing Grounds with the game's actual Base Upgrade rewards.")
+    animation = data.get("animation")
+    if animation:
+        picture(animation["webp"], animation["alt"], animation.get("gif"))
     paragraph(data["intro"])
     for section in data["sections"]:
         # The image already contains its heading: avoid another wall of headings.
@@ -49,7 +53,7 @@ def build(asset_base=None, sync_readme=False):
         paragraph(section["text"])
         if section.get("note"):
             paragraph(section["note"])
-    readme_intro="# Growing Grounds\n\n"+"\n\n".join(md).replace("../../assets/","assets/")+"\n\n"
+    readme_intro="# Growing Grounds\n\n"+"\n\n".join(readme)+"\n\n"
     (DEST/"readme-intro.md").write_text(readme_intro)
     if sync_readme:
         path=ROOT/"README.md"
@@ -69,11 +73,16 @@ def build(asset_base=None, sync_readme=False):
     heading("Share your experience")
     before, after = data["feedback"].split("report a bug", 1)
     url=data["issues"]
+    github=data.get("github_issues")
+    # "GitHub" in the feedback line links the project's issues, beside the site's own comments.
+    gh_md=after.replace("GitHub",f"[GitHub]({github})",1) if github else after
+    gh_web=html.escape(after).replace("GitHub",f'<a href="{github}">GitHub</a>',1) if github else html.escape(after)
+    gh_bb=after.replace("GitHub",f"[url={github}]GitHub[/url]",1) if github else after
     # The Markdown description is CurseForge's: its readers comment on that page.
-    md.append(before+f'[report a bug]({data.get("issues_curseforge",url)})'+after)
-    web.append("<p>"+html.escape(before)+f'<a href="{url}">report a bug</a>'+html.escape(after)+"</p>")
-    bb.append(before+f"[url={url}]report a bug[/url]"+after)
-    plain.append(data["feedback"]+"\n"+url)
+    md.append(before+f'[report a bug]({data.get("issues_curseforge",url)})'+gh_md)
+    web.append("<p>"+html.escape(before)+f'<a href="{url}">report a bug</a>'+gh_web+"</p>")
+    bb.append(before+f"[url={url}]report a bug[/url]"+gh_bb)
+    plain.append(data["feedback"]+"\n"+url+("\n"+github if github else ""))
     paragraph(data["credits"])
     for extension, blocks in [("md",md),("html",web),("bbcode",bb),("txt",plain)]:
         (DEST/f"description.{extension}").write_text("\n\n".join(blocks)+"\n")
@@ -83,10 +92,7 @@ def build(asset_base=None, sync_readme=False):
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Growing Grounds — local draft</title>
 <style>body{margin:0;background:#141d27;color:#e8eef2;font:18px/1.65 sans-serif}main{max-width:896px;margin:0 auto;padding:32px 20px 64px}img{display:block;width:100%;height:auto}p{margin:20px 0 36px}h2{font-size:26px;margin-top:44px}a{color:#9af5de}main>p:first-child{padding:14px 18px;border-left:3px solid #1ee8c2;font-size:14px;color:#bfd5df}</style>
 <main>'''+"\n".join(web)+"</main></html>\n")
-    gallery=[]
-    if (ROOT / "assets/showcase/refresh/growing-grounds-banner.png").is_file():
-        gallery.append({"file":"growing-grounds-banner.png","title":"Growing Grounds","caption":"Give your base room to grow. Base upgrades show your current and next rewards."})
-    gallery += [{"file":s["image"],"title":s["title"],"caption":s["alt"]} for s in data["sections"] if s.get("image")]
+    gallery=[{"file":animation["gif"],"title":"Growing Grounds","caption":animation["alt"]}] if animation else []
     (DEST/"gallery.json").write_text(json.dumps({"state":data["state"],"images":gallery},indent=2)+"\n")
     word_count=sum(len(data.get(k,"").split()) for k in ["intro","install","feedback","credits"])
     word_count+=sum(len((s["text"]+" "+s.get("note","")).split()) for s in data["sections"])

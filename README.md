@@ -1,36 +1,40 @@
 # Growing Grounds
 
-![Growing Grounds with the game's actual Base Upgrade rewards.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-banner.png)
+![A base's range growing level by level: the boundary sweeps outward from the Palbox, from the native radius to the +100% cap.](assets/showcase/refresh/growing-grounds-range-anim.webp)
 
 Give your base room to grow—and enjoy the moment it does. Every base upgrade brings more range, more chest slots, more Palbox boxes, longer-burning torches, more EXP for the Pals working there and more HP for what you build, with current and next values shown in the game's own menu.
 
-![Default radius illustrated to scale: 35 m at level 1, 49 m at level 11, 70 m at level 26.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-range.png)
+## More room to build
 
 Choose your gain per upgrade and maximum bonus independently. Defaults give +4% per upgrade, capped at +100%. Nearby bases can limit expansion. Each upgrade celebrates with the blue wave and rising glow.
 
-![Chest bonus: 18 bonus slots spread across the 35 base levels, 10 of them by level 19. The game's empty Metal Chest window at base level 19 shows +10 slots in its title bar, with its 10 bonus slots outlined.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-chests.png)
+## More room for supplies
 
-Chests gain up to 18 bonus slots, spread across the base levels, and the Feed Box and Cold Food Box grow the same way. Guild Chests receive the bonus once for their shared inventory. Occupied extra slots stay until emptied when you lower the cap.
+Chests gain up to 25 bonus slots, one per base level from level 11 by default, and the Feed Box and Cold Food Box grow the same way. Choose the cap and the level it starts from. Guild Chests receive the bonus once for their shared inventory. Occupied extra slots stay until emptied when you lower the cap.
 
-![Regular Palbox capacity illustrated: 32 starting boxes to 64 total boxes, with whole boxes unlocking gradually.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-palbox.png)
+## More boxes for your Pals
 
 Start with 32 boxes and grow to 64 total—or choose your own start and maximum, such as 1 → 16. Your guild's progression applies once; extra bases do not multiply it. Occupied, locked or open boxes are kept. Global Palbox storage is unchanged.
 
-![Torch burn time: +350% at base level 35 by default, 4.5 times the native time, spread across the 35 base levels; +230% at level 23. The game's Base Level Reward screen at level 23 shows Torch Burn Time 230% to 240%.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-torch.png)
+## Torches that last longer
 
 Torches inside your base burn longer as it levels up: by default +10% at level 1 and +350% at level 35, so a torch lasts 4.5 times its native time. The Torch, Wall Torches, Candle Stand, Fire Stand and Fireplaces count; lamps and campfires do not. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off. The server decides it, so update the server and every client together.
 
-![Base Pal EXP bonus: +70% at base level 35 by default, spread across the 35 base levels; +48% at level 24. The game's Base Level Reward screen at level 24 shows Base Pal EXP 48% to 50%.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-palexp.png)
+## Pals that learn on the job
 
-The Pals working at a base earn more EXP as it levels up: by default +2% at level 1 and +70% at level 35, on top of what the game gives them for their work. EXP items give what the game gives, with no bonus. Set the bonus at the last level anywhere from 0 to +350%; 0 turns it off.
+The Pals working at a base earn more EXP as it levels up: by default +6% per base level from level 11, up to +150% at level 35, on top of what the game gives them for their work. EXP items give what the game gives, with no bonus. Set the bonus at the last level anywhere from 0 to +350%, and the level it starts from; 0 turns it off.
 
-![Structure HP bonus: +350% at base level 35 by default, 4.5 times the native HP, spread across the 35 base levels; +240% at level 24. The game's Base Level Reward screen at level 24 shows Structure Health 240% to 250%.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-structure.png)
+## Walls that hold
 
 What you build inside a base gets more HP as it levels up: by default +10% at level 1 and +350% at level 35, so a structure has 4.5 times its native HP. A damaged structure keeps its share of health when its maximum grows. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off.
 
-![The eight settings as World Settings sliders with their defaults and limits: range gain per upgrade +4% (off to +20%), maximum range bonus +100% (off to +300%), maximum bonus chest slots 18 (off to 42), starting Palbox boxes 32 and maximum total 64 (1 to 96 each), torch burn time bonus +350% (off to +1000%), base Pal EXP bonus +70% (off to +350%), structure health bonus +350% (off to +1000%).](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-settings.png)
+## A base that takes breaks
 
-Eight controls at the end of the game's custom World Settings: range gain, range cap, chest slots, starting and maximum Palbox boxes, and the torch, Pal EXP and structure health bonuses. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together.
+The Monitoring Stand's work menu gets a last column: click a Pal's letter to move it to the next break group, A to C at the Monitoring Stand, A to D at the High Quality one and A to F at the Ancient one. Each group takes its own break hours, so the base never stops all at once. From the High Quality stand up, a Pal whose SAN falls under 30 stops working until it is back to 60. The host can also leave wild Pals under a chosen level alone, or spare Lucky Pals; a raid is always fought. These choices and the break hours live in config.lua until the stand gets its own panel, and each starts at the game's own value. The group column works with the mouse for now.
+
+## Your world. Your pace.
+
+Ten controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes, the torch bonus, the Pal EXP bonus and the level it starts from, and the structure health bonus. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together.
 
 ## Install or update
 
@@ -38,7 +42,7 @@ Requires a compatible **UE4SS loader for Palworld**, installed separately.
 The loader must provide `ExecuteInGameThreadWithDelay` and
 `LoopInGameThreadWithDelay` (available in the tested Palworld fork **2281fa31**).
 Install Growing Grounds on the **host/server and clients**; update both sides
-for this version's settings and server-supplied next-range preview.
+together.
 
 1. Save and close the game/server, and keep a world backup.
 2. Copy the `BaseRangeGrowth` folder into your existing UE4SS `Mods` folder.
@@ -59,106 +63,79 @@ See [INSTALL.txt](INSTALL.txt) for configuration and removal.
 Use your existing loader installation; the mod does not bundle UE4SS or require
 PalSchema. Steam Workshop deployment of this mod remains unverified.
 
-## What changes in 0.2.4-beta
+## What changes in 0.2.5-beta
 
-- **Pals that learn on the job.** The Pals working at a base earn more EXP as it
-  levels up: +2% at base level 1, +70% at level 35 by default, on top of what the
-  game gives them for their work. EXP items give what the game gives, no bonus.
-  The new setting `maxPalExpBonusPercent` (0..350; the slider moves in steps of 5)
-  sets the bonus at the last level, and 0 turns it off.
-- **Walls that hold.** What you build inside a base gets more HP as it levels up:
-  +10% at base level 1, +350% at level 35 by default, 4.5 times the native HP at
-  the last level. A damaged structure keeps its share of health when its maximum
-  grows. The new setting `maxStructureHealthBonusPercent` (0..1000; steps of 10)
-  sets the bonus at the last level, and 0 turns it off.
-- **A pulse when you place a Palbox**, from the Palbox to its boundary over the
-  terrain (`placementPulse=false` turns it off). Every ground pulse is a little
-  more opaque. Away from your bases, the Palbox you hold shows your guild's boundary.
-- The reward screen shows eight cells in four rows. Growing Grounds' World Settings
-  rows now sit at the end of the custom list: moving them left the game's Random
-  Pal Mode blank when creating a new world.
+- **Bigger rewards, later.** Chests now gain up to 25 bonus slots and base Pals up
+  to +150% EXP, both starting after base level 10: one slot and +6% per level from
+  level 11. Two new settings, `chestStartLevel` and `palExpStartLevel` (1..34,
+  default 10), choose where each starts; 1 gives the 0.2.4 rule. Any whole number
+  of chest slots from 0 to 42 is accepted. In the reward grid, both cells sit side
+  by side on the last row and stay hidden until the upgrade that gives the first
+  slot or percent.
+- **Break groups at the Monitoring Stand.** The stand's work menu gets a last
+  column: click a Pal's letter to move it to the next group, A to C at the
+  Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Each
+  group has its own break hours (`standGroupBreakHours`), so the base never stops
+  all at once; during a break the group's Pals leave every job and idle, eat and
+  rest on their own. The server keeps each Pal's group across restarts.
+- **The stand looks after the base.** Base-wide break hours (`standBreakHours`);
+  from the High Quality stand, a Pal under 30 SAN rests until it is back to 60
+  (`standRestSanity`, 0 turns it off); wild Pals under `standMinFightLevel` and,
+  if you choose, Lucky Pals (`standIgnoreLuckyPals`) are left alone. A raid is
+  always fought. Each default is the game's own value; these settings live in
+  config.lua until the stand gets its own panel.
+- **Drawn with the game's screens.** The stand column, the reward grid and the
+  chest's "+N slots" label appear in the same frame as the game's own menu, no
+  longer a moment later.
 
-**Update the server and every client together.** A 0.2.3-beta client on a
-0.2.4-beta server shows neither new bonus and loses the outer boundary preview
-while the Pal EXP bonus is above 0; `maxPalExpBonusPercent=0` on the server avoids
-that until everyone has updated. Existing settings keep their values; each world
-gains the two new lines at its next save, which older versions ignore.
+**Update the server and every client together.** A 0.2.4-beta client on a
+0.2.5-beta server shows no stand column, loses the structure health row and shows
+chest slots and Pal EXP on the old schedule, from level 1. A config.lua or world section from 0.2.4 has no start levels and
+keeps its old rules (from level 1, chest caps in steps of 6), so an update takes
+nothing away and adds nothing until you choose a start level.
 
-If upgrading from 0.2.0-beta, first follow the
-[0.2.1-beta notes](publishing/release-0.2.1-beta.txt): preserve your settings,
-remove the GG launcher wrapper and replace the mod folder as explained in
-[INSTALL.txt](INSTALL.txt). The old `automaticBackups` option is ignored.
-
-See [release notes](publishing/release-0.2.4-beta.txt).
-Historical notes remain in [publishing/](publishing/).
+See [release notes](publishing/release-0.2.5-beta.txt). Historical notes remain in
+[publishing/](publishing/).
 
 ## Testing and current limits
 
-Tested with Palworld **v1.0.5.102999** and UE4SS Palworld fork **2281fa31**,
-using the Windows game and server executables through Proton/Wine, on a
-dedicated server with one client. Checked in game across the alpha versions: radius replication
-from server to client, the Base Upgrade rows, chest growth and shrinking with
-occupied slots kept across a restart, and the upgrade celebration.
+Tested with Palworld **v1.0.5.102999** and UE4SS Palworld fork **2281fa31**, using
+the Windows game and server executables through Proton/Wine, on a dedicated server
+with one client, in English.
 
-For the beta, the dedicated-server test checked Palbox growth, client slot
-replication, occupied boxes retained after lowering the cap, and empty-box
-shrinking and regrowth. An older solo world expanded to 50 boxes at base level
-19. Two Pals placed in box 50 remained in their slots after saving, restoring a
-verified archive and restarting the game. The English Base Upgrade panel's
-five rows were also checked in game.
+For 0.2.5, seen in game: a Guild Chest at +14 slots at base level 24, the chest
+label and the stand column drawn with their menus, and the stand's group clicks
+reaching the server, which kept the group in its file across restarts. The per-Pal fight
+switch the stand uses was tried in game; break hours were tried on a test copy of
+the server (11 Pals on break, their own work lists back after a restart). The
+fight filter with real passing wild Pals, a Lucky Pal, the SAN rest and the stand
+on a host or in solo, and an old config.lua kept on its old rules have not been
+seen in game yet.
 
-Default 0.2.1 rewards and the five World Settings controls were checked natively
-through Proton/Wine before the final audit refactor. Its centralized settings and
-widget-lifecycle fixes are covered by automated checks, and 0.2.2 to 0.2.4, built on
-them, ran in game on a dedicated server. Smaller starting Palbox capacities and
-their save/reload lifecycle remain unverified.
-
-For 0.2.4, seen in game on a dedicated server with one client, in English: the
-eight-cell reward grid at base level 24, the Pal EXP slider in World Settings, the
-server granting Pal EXP to base Pals, two EXP scrolls earning no bonus, 537 of 629
-structures set to their base bonus, and the pulse when a Palbox is placed. After the
-release, also in game: a damaged structure at its raised HP (8,488 / 8,500 at level
-24) offering Repair, raid EXP earning the bonus, and a new world's World Settings with
-Random Pal Mode working beside Growing Grounds' rows, and, with an electric Pal on a
-generator, every EXP step the base's Pals received earning the bonus.
-
-For 0.2.3, seen in game on a dedicated server with one client, in English: the
-reward grid at base level 23, and the server log reporting 3 torches written and
-2 lit torches extended at start (3 and 3 after later restarts). A Pal relighting a
-torch at night, the grid with two or three task rows and non-English layouts have
-not been seen in game yet: automated checks only. The longer burn itself was timed
-on a test copy of the server, not watched in game.
-
-For 0.2.2, seen in game on a dedicated server with one client, in English: the
-"+10 slots" label on a Metal Chest and on the Guild Chest, a Cold Food Box grown
-from 30 to 40 slots with a Pal eating from the last one, and the boundary of a
-Palbox being placed taking the guild's radius. Its timing when the Palbox is taken
-in hand, the placement boundary on a host or in solo, and translated or long chest
-names have not been seen in game yet.
+Earlier versions were seen in game for range replication, the reward screen,
+chest and feeding-box growth with occupied slots kept across a restart, Palbox
+growth and shrinking, torch burn time, base Pal EXP and structure HP; each
+version's notes in [publishing/](publishing/) say what was seen.
 
 ### Known limits
 
 This is a beta. These still need broader in-game verification:
 
 - larger guilds with multiple simultaneous clients;
-- other Palbox capacity mods installed alongside;
-- saving World Settings and starting a new world;
+- other Palbox capacity mods or range mods installed alongside;
 - placement rejection near another base;
 - Pal work and resource access throughout the expanded area;
 - carriers filling the extra slots of chests and feeding boxes;
 - the full reset and removal lifecycle;
-- other range mods installed alongside;
-- native Windows for this beta, long sessions and other hardware.
+- Palbox starts below 32 across a save and reload;
+- native Windows, long sessions and other hardware.
+
+The stand's group column works with the mouse only; a controller cannot reach it yet.
 
 The mod's texts follow the game's language, in the 17 languages Palworld
 ships. They were written with the game's own vocabulary but not reviewed by
-native speakers: corrections are welcome. The celebration can
-start late after closing the Palbox; the gameplay radius is already updated.
-
-On a client, while the server's preview is missing or out of date, Base Upgrade keeps
-its last complete Growing Grounds values, or shows no Growing Grounds row on a first open.
-At the maximum base level only the next value is hidden. With `resetToVanilla=true`
-all Growing Grounds rows are hidden.
+native speakers: corrections are welcome. The celebration can start late after
+closing the Palbox; the gameplay radius is already updated.
 
 The server owns gameplay radius. Animation changes the visible boundary only.
 Existing bases are not moved or deleted. Overlapping original base circles do
@@ -167,7 +144,10 @@ not receive extra growth; other nearby bases may reach a lower cap.
 ## Configuration
 
 Gameplay options: `growthPercentPerLevel`, `maxRangeBonusPercent`, `maxChestBonusSlots`,
-`startingPalboxBoxes`, `maxPalboxBoxes`, `maxTorchBonusPercent`, `maxPalExpBonusPercent`, `maxStructureHealthBonusPercent`, `resetToVanilla`.
+`chestStartLevel`, `startingPalboxBoxes`, `maxPalboxBoxes`, `maxTorchBonusPercent`,
+`maxPalExpBonusPercent`, `palExpStartLevel`, `maxStructureHealthBonusPercent`, `resetToVanilla`.
+Monitoring Stand (server): `standMinFightLevel`, `standIgnoreLuckyPals`, `standBreakHours`,
+`standRestSanity`, `standGroupBreakHours`.
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,
 `upgradeEffectHeight` (centimetres), `placementPulse`.
 
@@ -204,6 +184,7 @@ lua tests/test_motion.lua ./
 lua tests/test_texts.lua ./
 lua tests/test_torch.lua ./
 lua tests/test_stand.lua ./
+lua tests/test_stand_ui.lua ./
 lua tests/test_pal_exp.lua ./
 lua tests/test_structure_health.lua ./
 lua tests/test_reward_flow.lua ./
