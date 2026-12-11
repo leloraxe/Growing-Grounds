@@ -33,8 +33,9 @@ return function(E)
         -- picture: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"): the stand's panel
         -- (PK's capture of 2026-12-11) beside the work menu's group letters (capture of 2026-12-10), in the rows' order
         {title = 'modsStandTitle', keys = {'standPanel', 'standGroupColumn'}, picture = 'assets/settings-stand.png'},
-        -- the Base Upgrade screen at level 24, where the celebration starts (PK's game, 2026-12-11: "the screen with the base
-        -- upgrade which is blue"); the diamond and the reward grid, the empty middle left out
+        -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
+        -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118), at its own size; PK wanted the circle shown
+        -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'},
             picture = 'assets/settings-upgrade.png'},
     }
