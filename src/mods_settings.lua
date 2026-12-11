@@ -27,6 +27,7 @@ return function(E)
     local RENDERING = '/Script/Engine.Default__KismetRenderingLibrary'
     local IMAGE = '/Script/UMG.Image'
     local SWITCHER = '/Script/UMG.WidgetSwitcher'
+    local HBOX = '/Script/UMG.HorizontalBox'
     local CENTER, COLLAPSED = 2, 1 -- EHorizontalAlignment, ESlateVisibility
     local CLIP_LOADS, CLIP_IDLE = 3, 500 -- frames imported per step while the tab shows; ms between checks while it does not
     local UTILITY = '/Script/Pal.Default__PalUtility'
@@ -35,14 +36,19 @@ return function(E)
     local SECTIONS = {
         -- picture: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"): the stand's panel
         -- (PK's capture of 2026-12-11) beside the work menu's group letters (capture of 2026-12-10), in the rows' order
-        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, picture = 'assets/settings-stand.png'},
+        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, pictures = {{file = 'assets/settings-stand.png'}}},
         -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
         -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118), at its own size; PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
         -- clip: then 3.5 s of that animation, playing while the tab shows (PK, 2026-12-11: "put the gif ... like 3 to 4
-        -- seconds of it"): frames 96 to 164, one in two, 10 a second, cropped as the still
-        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'},
-            picture = 'assets/settings-upgrade.png', clip = {frames = 'assets/settings-upgrade/%02d.png', count = 35, ms = 100}},
+        -- seconds of it"): frames 96 to 164, one in two, 10 a second, cropped as the still.
+        -- Beside it, 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second; PK: "with
+        -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
+        -- screen closing, the level 25 badge; its still is frame 22.
+        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}, pictures = {
+            {file = 'assets/settings-upgrade.png', clip = {frames = 'assets/settings-upgrade/%02d.png', count = 35, ms = 100}},
+            {file = 'assets/settings-upgrade-game.png', clip = {frames = 'assets/settings-upgrade-game/%02d.png', count = 40, ms = 100}},
+        }},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse'}
@@ -265,31 +271,46 @@ return function(E)
         assert(valid(rowClass), 'The game\'s settings row class is not in memory')
         for si, section in ipairs(SECTIONS) do
             ModsTab.title(owner, box, 'GrowingGroundsSection' .. si, texts[section.title])
-            if section.picture then
-                local name = 'GrowingGroundsPicture' .. si
-                -- A clip's frames stack in a switcher, the still first (its index 0), the frames after it as they load.
-                local switcher = section.clip and ModsTab.make(owner, StaticFindObject(SWITCHER), name)
-                local image = ModsTab.make(owner, StaticFindObject(IMAGE), switcher and name .. 'Frame0' or name)
-                assert(valid(image) and (not section.clip or valid(switcher)), 'Could not make a Growing Grounds picture')
-                if switcher then switcher:AddChild(image) end
-                local slot = box:AddChildToVerticalBox(switcher or image)
-                slot:SetHorizontalAlignment(CENTER)
-                slot:SetPadding({Left = 0, Top = 2, Right = 0, Bottom = 8})
-                -- A picture that is missing or that the engine refuses leaves the rows alone: collapsed, said once.
-                local file = E.root .. section.picture
-                local f = io.open(file, 'rb')
-                local texture
-                if f then
-                    f:close()
-                    texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, file)
+            if section.pictures then
+                -- Several pictures stand in one row, centred, 12 apart; one stands alone.
+                local holder = box
+                if #section.pictures > 1 then
+                    holder = ModsTab.make(owner, StaticFindObject(HBOX), 'GrowingGroundsPictures' .. si)
+                    assert(valid(holder), 'Could not make a Growing Grounds picture row')
+                    local slot = box:AddChildToVerticalBox(holder)
+                    slot:SetHorizontalAlignment(CENTER)
+                    slot:SetPadding({Left = 0, Top = 2, Right = 0, Bottom = 8})
                 end
-                if valid(texture) then
-                    image:SetBrushFromTexture(texture, true)
-                    if switcher then play(owner, p, {switcher = switcher, path = switcher:GetFullName(), box = box, name = name,
-                        clip = section.clip, loaded = 0, frame = 0}) end
-                else
-                    image:SetVisibility(COLLAPSED)
-                    once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. section.picture)
+                for k, spec in ipairs(section.pictures) do
+                    local name = 'GrowingGroundsPicture' .. si .. (k > 1 and ('_' .. k) or '')
+                    -- A clip's frames stack in a switcher, the still first (its index 0), the frames after it as they load.
+                    local switcher = spec.clip and ModsTab.make(owner, StaticFindObject(SWITCHER), name)
+                    local image = ModsTab.make(owner, StaticFindObject(IMAGE), switcher and name .. 'Frame0' or name)
+                    assert(valid(image) and (not spec.clip or valid(switcher)), 'Could not make a Growing Grounds picture')
+                    if switcher then switcher:AddChild(image) end
+                    if holder == box then
+                        local slot = box:AddChildToVerticalBox(switcher or image)
+                        slot:SetHorizontalAlignment(CENTER)
+                        slot:SetPadding({Left = 0, Top = 2, Right = 0, Bottom = 8})
+                    else
+                        holder:AddChildToHorizontalBox(switcher or image):SetPadding({Left = k > 1 and 12 or 0, Top = 0, Right = 0, Bottom = 0})
+                    end
+                    -- A picture that is missing or that the engine refuses leaves the rows alone: collapsed, said once.
+                    local file = E.root .. spec.file
+                    local f = io.open(file, 'rb')
+                    local texture
+                    if f then
+                        f:close()
+                        texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, file)
+                    end
+                    if valid(texture) then
+                        image:SetBrushFromTexture(texture, true)
+                        if switcher then play(owner, p, {switcher = switcher, path = switcher:GetFullName(), box = box, name = name,
+                            clip = spec.clip, loaded = 0, frame = 0}) end
+                    else
+                        image:SetVisibility(COLLAPSED)
+                        once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. spec.file)
+                    end
                 end
             end
             for _, key in ipairs(section.keys) do

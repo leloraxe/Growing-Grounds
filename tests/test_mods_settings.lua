@@ -539,11 +539,12 @@ do
     assert(pic.texture and pic.texture.name=='settings-stand' and pic.visibility~=1,'shown with the imported picture')
     assert(E.imports[#E.imports]==dir..'/assets/settings-stand.png','imported from the mod folder')
     assert(pic.Slot.HorizontalAlignment==2,'centred')
-    -- the Effects picture: the Base Upgrade screen, between its title and its rows (absent here: collapsed, the rows stay)
+    -- the Effects pictures: two clips in one centred row between its title and its rows (absent here: collapsed, the rows stay)
     local up,at2
-    for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPicture2' then up,at2=c,i end end
-    assert(up and box.children[at2-1].name=='GrowingGroundsSection2' and rowsOf(box)[3]==box.children[at2+1],'the upgrade picture above the Effects rows')
-    assert(io.open(root..'assets/settings-upgrade.png','rb'),'the upgrade picture ships in assets/')
+    for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPictures2' then up,at2=c,i end end
+    assert(up and box.children[at2-1].name=='GrowingGroundsSection2' and rowsOf(box)[3]==box.children[at2+1] and up.Slot.HorizontalAlignment==2,'the upgrade row above the Effects rows')
+    assert(#up.children==2 and up.children[1].name=='GrowingGroundsPicture2' and up.children[2].name=='GrowingGroundsPicture2_2' and up.children[2].Slot.Padding.Left==12,'the glow, then the game footage, 12 apart')
+    assert(io.open(root..'assets/settings-upgrade.png','rb') and io.open(root..'assets/settings-upgrade-game.png','rb'),'both stills ship in assets/')
     assert(#rowsOf(box)==6,'six rows still')
     -- refused by the engine, then absent: collapsed, said once, the six rows there
     put(SHIPPED);start({refuse=true})
@@ -565,13 +566,15 @@ do
         local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
     end
     os.execute('mkdir -p "'..dir..'/assets/settings-upgrade"')
-    copy('assets/settings-upgrade.png')
+    copy('assets/settings-upgrade.png');copy('assets/settings-upgrade-game.png')
+    os.execute('mkdir -p "'..dir..'/assets/settings-upgrade-game"')
+    for i=1,40 do copy(string.format('assets/settings-upgrade-game/%02d.png',i)) end
     for i=1,35 do copy(string.format('assets/settings-upgrade/%02d.png',i)) end
-    local function clipOf(box) for _,c in ipairs(box.children) do if c.name=='GrowingGroundsPicture2' then return c end end end
+    local function clipOf(box,k) for _,r in ipairs(box.children) do if r.name=='GrowingGroundsPictures2' then return r.children[k or 1] end end end
     put(SHIPPED);start()
     local w=appear();local box=ours(w);local sw=clipOf(box)
     assert(sw and #sw.children==1 and sw.children[1].name=='GrowingGroundsPicture2Frame0' and sw.children[1].texture.name=='settings-upgrade' and sw.active==0,'the still first, in a switcher')
-    assert(sw.Slot.HorizontalAlignment==2,'centred')
+    assert(sw.parent.Slot.HorizontalAlignment==2,'its row centred')
     -- hidden: nothing loads
     local before=#E.imports;box:SetVisibility(1);run(100);run(500)
     assert(#E.imports==before and #sw.children==1,'hidden: no frame loads')
@@ -592,6 +595,7 @@ do
     put(SHIPPED);start();w=appear();box=ours(w);sw=clipOf(box);box:SetVisibility(4)
     for _=1,12 do run(100) end
     assert(#sw.children==20 and sw.active==0 and logged('picture not found: assets/settings-upgrade/20.png; the still stays')==1,'missing frame: the still stays, said: '..#sw.children)
-    local left=0;for _,j in ipairs(E.jobs) do if j.ms==100 then left=left+1 end end;assert(left==0,'and the clip ends')
+    for _=1,6 do run(100) end;assert(#sw.children==20 and sw.active==0,'and that clip ends');local other=clipOf(box,2)
+    assert(#other.children==41 and other.active>0,'the other plays on: '..#other.children)
     say('PASS: the Effects clip loads while shown, plays its 35 frames round, holds while hidden, ends with its window or a missing frame')
 end
