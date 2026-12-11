@@ -23,7 +23,8 @@ local function guard(label, fn)
     return ok, result
 end
 local function valid(object) return object and object:IsValid() end
-local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid}
+local VERSION = '0.2.5-beta'
+local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
 env.objects=dofile(root..'src/objects.lua')(env)
 env.texts=dofile(root..'src/language.lua')(env,dofile(root..'src/texts.lua'))
 env.settings = dofile(root .. 'src/settings.lua')(root, Range, Config, nil, log)
@@ -50,6 +51,7 @@ local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
 local StandPanel = dofile(root .. 'src/stand_panel.lua')(env)
+local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
 local pending = false
 local function refresh()
     if pending then return end
@@ -116,10 +118,13 @@ end)
 guard('Monitoring Stand panel notification', function()
     NotifyOnNewObject(StandPanel.menuPath, function() guard('Monitoring Stand panel hooks', StandPanel.installHooks) end)
 end)
+-- The player's own display choices, in the game's shared "Mod Settings" menu (Settings window). Its class is announced when a
+-- window is made; a dedicated server never makes one.
+guard('Mod Settings menu', ModsSettings.install)
 LoopInGameThreadWithDelay(1000,function()
     guard('Monitoring Stand refresh', Stand.refresh)
     guard('Monitoring Stand menu refresh', StandUI.refresh)
     guard('Monitoring Stand panel refresh', StandPanel.refresh)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
-log('v0.2.5-beta loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))
+log('v' .. VERSION .. ' loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))

@@ -1,0 +1,340 @@
+-- Growing Grounds' tab in the shared "Mod Settings" menu of the game's Settings window (Scripts/mods_tab.lua, contract
+-- version 2, copied unchanged from Palished: a left-column entry under Controls, a page with one tab for each of PK's mods).
+-- PK's choice, 2026-12-11: the menu is per player ("what each player sees"), so this tab holds display choices only and a
+-- row never changes a rule of the server or of a base (those stay in config.lua, World Settings and the stand's own panel):
+--   Monitoring Stand: standPanel         the stand screen's panel with the base's settings (off: the game's own screen)
+--                     standGroupColumn   the break-group column of the stand's work menu
+--   Effects:          upgradeAnimation   the whole upgrade celebration (boundary bounce, ground wave, glow)
+--                     upgradeRibbon      its rising glow; off turns the ground wave off with it
+--                     upgradeWave        its ground wave; shown only while the glow is on
+--                     placementPulse     the ground pulse of a Palbox just placed (independent of the three above)
+-- Values live in the player's own config.lua (kept across updates). The two stand keys are new in 0.2.5-beta and absent
+-- from older files: absent means on. Applying (the game's own "apply?" question, then ApplySettings of its Game Settings
+-- page) rewrites only these six keys' lines in place, adds a missing one inside the returned table, writes a new file and
+-- replaces config.lua with it, and refuses, changing nothing, if the file is not in the shape it expects. The live config
+-- table is updated at once: the panel and the column follow at the screen's or menu's next opening, effects at their next run.
+-- Nothing is made on a dedicated server (no Settings window there). JEU.md: no LoadAsset or RegisterHook inside a Blueprint
+-- hook, so both happen from a timer; an object kept for later is checked again before it is used.
+return function(E)
+    local M = {}
+    local ROOT = '/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Option/'
+    local WINDOW = ROOT .. 'WBP_OptionSettings.WBP_OptionSettings_C'
+    local PAGE = ROOT .. 'WBP_Control_Settings.WBP_Control_Settings_C' -- the window's Game Settings page: the game applies it, so we save then
+    local ROW = ROOT .. 'WBP_OptionSettings_ListContent.WBP_OptionSettings_ListContent_C'
+    local CHANGED = ROOT .. 'WBP_OptionSettings_ListContentSwitch.WBP_OptionSettings_ListContentSwitch_C:ExecuteUbergraph_WBP_OptionSettings_ListContentSwitch'
+    local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
+    local UTILITY = '/Script/Pal.Default__PalUtility'
+    local NAME = 'Growing Grounds'
+    M.KEYS = {'standPanel', 'standGroupColumn', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
+    local SECTIONS = {
+        {title = 'modsStandTitle', keys = {'standPanel', 'standGroupColumn'}},
+        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}},
+    }
+    local LABELS = {standPanel = 'modsStandPanel', standGroupColumn = 'modsGroupColumn', upgradeAnimation = 'modsCelebration',
+        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse'}
+
+    -- config.lua as a file ------------------------------------------------------------------------------------------
+    local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
+        local at = line:find('--', 1, true)
+        if not at then return line, '' end
+        return line:sub(1, at - 1), line:sub(at)
+    end
+    local function count(text, char)
+        local n = 0
+        for _ in text:gmatch(char) do n = n + 1 end
+        return n
+    end
+    -- The file's text with the six keys' values (name -> true or false) put in. Every other byte stays: comments, order,
+    -- spacing, the player's other values. A key with no line is added before the closing brace. Returns the new text, or nil
+    -- and the reason when the file is not a table of one key per line that this can edit.
+    function M.rewrite(text, values)
+        local lines, eols, pos = {}, {}, 1
+        while pos <= #text do
+            local nl = text:find('\n', pos, true)
+            if nl then
+                local line = text:sub(pos, nl - 1)
+                local cr = line:sub(-1) == '\r' and '\r' or ''
+                lines[#lines + 1], eols[#eols + 1], pos = line:sub(1, #line - #cr), cr .. '\n', nl + 1
+            else
+                lines[#lines + 1], eols[#eols + 1], pos = text:sub(pos), '', #text + 1
+            end
+        end
+        local wanted = {}
+        for _, name in ipairs(M.KEYS) do if values[name] ~= nil then wanted[name] = true end end
+        local depth, closeAt, at = 0, nil, {}
+        for i, line in ipairs(lines) do
+            local code = split(line)
+            if closeAt then
+                if code:match('%S') then return nil, 'text after the closing brace' end
+            elseif depth == 0 then
+                if code:match('%S') then
+                    if not code:match('^%s*return%s*{%s*$') then return nil, 'the file does not start with "return {"' end
+                    depth = 1
+                end
+            else
+                local head, name, mid, value, tail = code:match('^(%s*)([%a_][%w_]*)(%s*=%s*)(%S-)(%s*,?%s*)$')
+                -- A key written any other way (`not false`, two keys on one line, ["key"] = ...) is refused: else it
+                -- would count as missing and be added a second time, after the player's own line.
+                if depth == 1 then
+                    for other in pairs(wanted) do
+                        if other ~= name and code:find('%f[%w_]' .. other .. '%f[^%w_]') then
+                            return nil, other .. ' is not written as "' .. other .. ' = true" alone on its line'
+                        end
+                    end
+                end
+                if depth == 1 and name and wanted[name] then
+                    if at[name] then return nil, name .. ' is there twice' end
+                    if value ~= 'true' and value ~= 'false' then return nil, name .. ' is not true or false' end
+                    at[name] = {i = i, head = head, mid = mid, tail = tail}
+                end
+                if depth == 1 and code:match('^%s*}%s*$') then closeAt, depth = i, 0
+                else
+                    depth = depth + count(code, '{') - count(code, '}')
+                    if depth < 1 then return nil, 'unbalanced braces' end
+                end
+            end
+        end
+        if not closeAt then return nil, 'no closing brace' end
+        for name, found in pairs(at) do
+            local _, comment = split(lines[found.i])
+            lines[found.i] = found.head .. name .. found.mid .. tostring(values[name]) .. found.tail .. comment
+        end
+        local missing = {}
+        for _, name in ipairs(M.KEYS) do
+            if wanted[name] and not at[name] then missing[#missing + 1] = '    ' .. name .. ' = ' .. tostring(values[name]) .. ',' end
+        end
+        if #missing > 0 then
+            for i = closeAt - 1, 1, -1 do -- the entry before the brace needs its comma, or the added lines break the table
+                local code, comment = split(lines[i])
+                if code:match('%S') then
+                    if not code:match('[,{]%s*$') then
+                        local body, space = code:match('^(.-)(%s*)$')
+                        lines[i] = body .. ',' .. space .. comment
+                    end
+                    break
+                end
+            end
+        end
+        local eol = (eols[1] or ''):match('\r?\n') or '\n'
+        local out = {}
+        for i = 1, #lines do
+            if i == closeAt then for _, line in ipairs(missing) do out[#out + 1] = line .. eol end end
+            out[#out + 1] = lines[i] .. eols[i]
+        end
+        return table.concat(out)
+    end
+
+    -- Writes the values into config.lua: a new file first, checked by reading it back as the game will, then in config.lua's
+    -- place. Returns true, or nil and the reason; the old file stays whole on any failure.
+    function M.save(values)
+        local path = E.root .. 'config.lua'
+        local f = io.open(path, 'rb')
+        if not f then return nil, 'config.lua cannot be read' end
+        local text = f:read('a')
+        f:close()
+        local new, why = M.rewrite(text, values)
+        if not new then return nil, why end
+        local chunk = load(new, '=config.lua', 't', {})
+        local ok, table_ = false, nil
+        if chunk then ok, table_ = pcall(chunk) end
+        if not ok or type(table_) ~= 'table' then return nil, 'the new text is not a table' end
+        for name, v in pairs(values) do
+            if table_[name] ~= v then return nil, 'the new text does not read back as ' .. name .. ' = ' .. tostring(v) end
+        end
+        local temp = path .. '.new'
+        local out = io.open(temp, 'wb')
+        if not out then return nil, 'cannot write ' .. temp end
+        local written = out:write(new)
+        local closed = out:close()
+        if not written or not closed then os.remove(temp); return nil, 'cannot write ' .. temp end
+        if not os.rename(temp, path) then
+            os.remove(path) -- Windows' rename refuses an existing target
+            local renamed, err = os.rename(temp, path)
+            if not renamed then
+                local back = io.open(path, 'wb') -- the old file, whole again
+                if back then back:write(text); back:close() end
+                os.remove(temp)
+                return nil, tostring(err)
+            end
+        end
+        return true
+    end
+
+    -- The tab -------------------------------------------------------------------------------------------------------
+    local ModsTab
+    local pages, hooked, tries, said = {}, {}, {}, {}
+    local function valid(o) return E.valid(o) end
+    local function live(o) return valid(o) and not o:HasAnyFlags(0x30) end
+    local function once(message)
+        if not said[message] then said[message] = true; E.log(message) end
+    end
+    local function later(ms, fn) ExecuteInGameThreadWithDelay(ms, function() E.guard('Mod Settings tab timer', fn) end) end
+    local function child(panel, name)
+        for i = 0, panel:GetChildrenCount() - 1 do
+            local c = panel:GetChildAt(i)
+            if valid(c) and c:GetFName():ToString() == name then return c end
+        end
+    end
+    local function dedicated(context)
+        if not (E.runtime and E.runtime.isDedicated) then return false end
+        local ok, answer = pcall(E.runtime.isDedicated, context)
+        return ok and answer == true
+    end
+    local function value(row) return row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true end
+    local function fill(p)
+        p.filling = true
+        for _, row in ipairs(p.rows) do row.row:SetSwitcher(E.config[row.key] ~= false) end
+        p.filling = false
+        for _, row in ipairs(p.rows) do row.shown = value(row) end -- what the controls show now: a hover is not a change
+    end
+
+    -- Our panel in the Mod Settings page: the note in the tips box (mods_tab.lua makes it, with the name and version), then
+    -- each part with its title and its rows. False while the window or the Game Settings page it copies from is not built yet.
+    local function build(owner)
+        -- Not "the window's address is in pages, so done": a closed window's memory goes to a new one (PALISHED.md), and the
+        -- game can build its pages again. The record counts only while its panel is the one the page holds.
+        local address = owner:GetAddress()
+        local old = pages[address]
+        local texts = E.texts()
+        local box, created = ModsTab.section(owner, NAME, E.version, texts.modsNote)
+        if not box then return false end
+        if not created then
+            if old and valid(old.box) and old.box:GetAddress() == box:GetAddress() then return true end
+            pages[address] = nil
+            once('Mod Settings tab: already on this page, left as it is')
+            return true
+        end
+        local common = owner.GameSettings.VerticalBox_Common
+        local widgets = StaticFindObject(WIDGETS)
+        local pc = StaticFindObject(UTILITY):GetLocalPlayerController(owner)
+        local p = {owner = owner, box = box, rows = {}, byKey = {}}
+        local sample = child(common, 'WBP_OptionSettings_Common_HideCraftExpLog')
+        local rowClass = LoadAsset(ROW)
+        assert(valid(rowClass), 'The game\'s settings row class is not in memory')
+        for si, section in ipairs(SECTIONS) do
+            ModsTab.title(owner, box, 'GrowingGroundsSection' .. si, texts[section.title])
+            for _, key in ipairs(section.keys) do
+                local row = widgets:Create(owner, rowClass, pc)
+                assert(valid(row), 'Could not make a Growing Grounds row')
+                local slot = box:AddChildToVerticalBox(row)
+                if valid(sample) then slot:SetPadding(sample.Slot.Padding) end
+                row:SetInteractable(true)
+                row.BP_PalTextBlock_Name:SetText(FText(texts[LABELS[key]]))
+                local r = {key = key, row = row}
+                p.rows[#p.rows + 1] = r
+                p.byKey[key] = r
+            end
+        end
+        fill(p)
+        assert(ModsTab.ready(owner, box), 'could not add the Growing Grounds tab to the Mod Settings page')
+        pages[owner:GetAddress()] = p
+        -- once the rows have been built on screen, the values again (as Palished settles its own rows)
+        later(300, function()
+            if valid(owner) and not owner.GameSettings.SomethingChanged and pages[owner:GetAddress()] == p then fill(p) end
+        end)
+        E.log('Mod Settings tab: ready in the Mod Settings menu, ' .. #p.rows .. ' rows')
+        return true
+    end
+
+    -- One of our rows changed: the window has something to apply, as the game's own rows say (its Game Settings page, marked).
+    local function changed(context)
+        E.guard('Mod Settings tab change', function()
+            local control = context:get()
+            if not valid(control) then return end
+            local address = control:GetAddress()
+            for _, p in pairs(pages) do
+                if not p.filling and valid(p.owner) then
+                    for _, row in ipairs(p.rows) do
+                        local c = valid(row.row) and row.row.WBP_OptionSettings_ListContentSwitch
+                        if valid(c) and c:GetAddress() == address then
+                            -- the hook fires on hover too (Pak of Two's options.lua notes it): only a value that moved is a change
+                            local now = value(row)
+                            if now == row.shown then return end
+                            row.shown = now
+                            E.guard('Mod Settings menu', function() ModsTab.changed(p.owner) end)
+                            return
+                        end
+                    end
+                end
+            end
+        end)
+    end
+
+    -- The game applies its settings (the window calls ApplySettings on each of its pages when the player confirms; the Game
+    -- Settings page is the window's, found through it): ours go to config.lua and into the live table.
+    local function apply(context)
+        E.guard('Mod Settings tab apply', function()
+            local page = context:get()
+            local p
+            for _, q in pairs(pages) do
+                if valid(q.owner) and valid(page) and valid(q.owner.GameSettings) and q.owner.GameSettings:GetAddress() == page:GetAddress() then p = q end
+            end
+            if not p then return end
+            local values, same = {}, true
+            for _, row in ipairs(p.rows) do
+                values[row.key] = value(row)
+                if (E.config[row.key] ~= false) ~= values[row.key] then same = false end
+            end
+            if same then return end -- the game applied something else
+            local ok, why = M.save(values)
+            if not ok then E.log('Mod Settings tab: config.lua not saved (' .. tostring(why) .. '); nothing changed'); return end
+            local off = {}
+            for _, name in ipairs(M.KEYS) do
+                E.config[name] = values[name]
+                if values[name] == false then off[#off + 1] = name end
+            end
+            E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', ')))
+        end)
+    end
+
+    -- RegisterHook looks the function up itself and throws when it is missing (JEU.md: about 17 ms a /Game path): a try that
+    -- fails leaves the loader a reference to the callback, hence a few tries only.
+    local function hook(path, fn)
+        if hooked[path] then return true end
+        if (tries[path] or 0) >= 6 then return false end
+        tries[path] = (tries[path] or 0) + 1
+        hooked[path] = pcall(RegisterHook, path, fn) or nil
+        return hooked[path] == true
+    end
+
+    local adopt
+    -- The game builds its pages again (it clears the scroll list first): ours again after it. The hook may never fire (unproven).
+    local function reset(context)
+        local owner = context:get()
+        later(100, function() adopt(owner, true) end)
+    end
+    -- The window is built (or built again): the shared menu's hooks, its left button and page, then our panel. The hooks go in
+    -- from a timer, never from inside a hook (JEU.md), once the window's classes are loaded.
+    function adopt(owner, again)
+        if not live(owner) then return end
+        E.guard('Mod Settings menu', function() -- the shared menu does not depend on our panel being healthy
+            for _, h in ipairs(ModsTab.hooks()) do hook(h.path, h.fn) end
+            hook(WINDOW .. ':ResetInnerSettingWidgets', reset)
+            ModsTab.window(owner)
+        end)
+        E.guard('Mod Settings tab', function()
+            hook(PAGE .. ':ApplySettings', apply)
+            hook(CHANGED, changed)
+            if not build(owner) then
+                if again then later(500, function() adopt(owner, false) end) else once('Mod Settings tab: the Settings window was not ready') end
+            end
+        end)
+    end
+
+    -- Once, from main.lua. The window is announced by the engine as it is made; nothing happens on a dedicated server.
+    function M.install()
+        local loaded = E.guard('Mod Settings menu load', function()
+            ModsTab = dofile(E.root .. 'Scripts/mods_tab.lua')
+            assert(ModsTab.CONTRACT == 2, 'Scripts/mods_tab.lua is not contract version 2')
+        end)
+        if not loaded then ModsTab = nil; return false end
+        RegisterLoadMapPreHook(function() pages = {}; E.guard('Mod Settings menu', ModsTab.forget) end) -- handles of the world being left (JEU.md)
+        NotifyOnNewObject(WINDOW, function(owner)
+            if dedicated(owner) then return end
+            pages = {} -- one Settings window at a time: a record is of a window that is gone, its address may be this one's
+            later(100, function() adopt(owner, true) end) -- after the window ran its Construct and made its pages
+        end)
+        return true
+    end
+    return M
+end

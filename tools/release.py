@@ -9,10 +9,10 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = '0.2.5-beta'
 RUNTIME = [
-    'enabled.txt', 'config.lua', 'Scripts/main.lua',
+    'enabled.txt', 'config.lua', 'Scripts/main.lua', 'Scripts/mods_tab.lua',
     'src/range.lua', 'src/runtime.lua', 'src/ui.lua',
     'src/settings.lua', 'src/world_settings.lua',
-    'src/storage.lua', 'src/torch.lua', 'src/pal_exp.lua', 'src/structure_health.lua', 'src/stand.lua', 'src/stand_ui.lua', 'src/stand_panel.lua', 'src/palbox.lua', 'src/chest_ui.lua',
+    'src/storage.lua', 'src/torch.lua', 'src/pal_exp.lua', 'src/structure_health.lua', 'src/stand.lua', 'src/stand_ui.lua', 'src/stand_panel.lua', 'src/mods_settings.lua', 'src/palbox.lua', 'src/chest_ui.lua',
     'src/preview.lua', 'src/objects.lua', 'src/changes.lua',
     'src/motion.lua', 'src/boundary.lua', 'src/ring.lua', 'src/ribbon.lua', 'src/wave.lua',
     'src/texts.lua', 'src/language.lua',

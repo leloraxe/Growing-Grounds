@@ -182,6 +182,14 @@ Configuration
   Example: A = {3}, B = {4}. The server keeps the groups in stand-state.txt. The
   column works with the mouse only; a controller cannot reach it yet.
 - resetToVanilla=false: see removal instructions before changing this.
+- standPanel=true: the panel with the base's settings on the Monitoring Stand's screen,
+  on your game. false: the game's own stand screen (the base's settings still apply on
+  the server). A line you do not have means true.
+- standGroupColumn=true: the break-group column in the stand's work menu, on your game.
+  false: no column (the groups still apply). A line you do not have means true.
+  standPanel, standGroupColumn, upgradeAnimation, upgradeRibbon, upgradeWave and
+  placementPulse are also the rows of the Growing Grounds tab in Settings > Mod Settings;
+  the game's own "apply?" question saves them here.
 - upgradeAnimation=true: enables the automatic upgrade celebration.
 - upgradeRibbon=true: enables glow effects; false disables both wave and rise.
 - upgradeWave=true: enables the Palbox-to-boundary ground wave.

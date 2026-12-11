@@ -1,0 +1,519 @@
+local say=print -- the harness takes print over (the loader logs through it)
+-- Growing Grounds' tab in the shared Mod Settings menu of the Settings window, through the real src/mods_settings.lua and the real
+-- Scripts/mods_tab.lua on a fake engine that does what the game's Blueprints do (the harness below is Palished's, from its
+-- tests/test_settings_tab.lua, read in the game's files on 2026-12-11), with the game's own classes held to the names of the
+-- Blueprint dumps (tests/fixtures/game_widgets.lua: a name a class lacks gives a dead object in game, not nil).
+-- Values come from the live config table and go to config.lua when the game applies.
+local root=arg[1] or './'
+local SRC=root..'src/mods_settings.lua'
+local TEXTS=dofile(root..'src/texts.lua')
+local MODS=assert(io.open(root..'Scripts/mods_tab.lua')):read('a')
+local SHIPPED=assert(io.open(root..'config.lua')):read('a')
+local dir=os.tmpname();os.remove(dir);assert(os.execute('mkdir -p "'..dir..'/Scripts"'))
+local function put(text) local f=assert(io.open(dir..'/config.lua','wb'));f:write(text);f:close() end
+local function get() local f=io.open(dir..'/config.lua','rb');local t=f:read('a');f:close();return t end
+do local f=assert(io.open(dir..'/Scripts/mods_tab.lua','wb'));f:write(MODS);f:close() end
+-- The game's classes take only their own names: a stand-in that declares, reads or writes any other capitalized name is a guess.
+local gameNames=dofile(root..'tests/fixtures/game_widgets.lua')
+local NATIVE={Slot=true,WidgetTree=true}
+local unknownNames={}
+local function strict(w,class)
+    local names={}
+    for _,list in ipairs({gameNames[class].variables,gameNames[class].functions,gameNames[class].inherited or {}}) do for _,k in ipairs(list) do names[k]=true end end
+    local function foreign(k,v) return type(k)=='string' and k:match('^%u') and type(v)~='function' and not names[k] and not NATIVE[k] end
+    for k,v in pairs(w) do assert(not foreign(k,v),class..' has no variable '..tostring(k)) end
+    local mt=getmetatable(w) or {};local base=mt.__index
+    mt.__index=function(t,k)
+        if foreign(k) then unknownNames[#unknownNames+1]=class..'.'..k end
+        if type(base)=='function' then return base(t,k) elseif base then return base[k] end
+    end
+    mt.__newindex=function(t,k,v)
+        if foreign(k,v) then unknownNames[#unknownNames+1]=class..'.'..k..' (written)' end
+        rawset(t,k,v)
+    end
+    return setmetatable(w,mt)
+end
+-- HARNESS BEGIN: the fake game, as the game's Blueprints do it (WBP_OptionSettings, _Tab, _TabButton, _MenuButton, read in the
+-- game's files on 2026-12-11): the left column of five designer buttons, the scroll list the pages are added to, the five pages
+-- shown and hidden by visibility, the tab bar with its three designer tabs and its Q/E icons, 'Set Tab Action', the click of a
+-- left button (the animation and Switching when another page is shown), SetupTabs, NextTab and PreTab.
+local OPT='/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Option/'
+local WINDOW=OPT..'WBP_OptionSettings.WBP_OptionSettings_C'
+local MENU=OPT..'WBP_OptionSettings_MenuButton.WBP_OptionSettings_MenuButton_C'
+local TAB=OPT..'WBP_OptionSettings_Tab.WBP_OptionSettings_Tab_C'
+local TAB_BUTTON=OPT..'WBP_OptionSettings_TabButton.WBP_OptionSettings_TabButton_C'
+local MENU_CLICK=MENU..':BndEvt__WBP_OptionSettings_MenuButton_WBP_PalInvisibleButton_K2Node_ComponentBoundEvent_2_CommonButtonBaseClicked__DelegateSignature'
+local MENU_HOVER=MENU..':BndEvt__WBP_OptionSettings_MenuButton_WBP_PalInvisibleButton_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
+local TAB_CLICK=TAB_BUTTON..':BndEvt__WBP_OptionSettings_TabButton_WBP_PalCommonButton_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
+local LEFT={graphic={'Graphic',0},sound={'Sound',1},game={'Control',2},other={'Other',3},key={'Key',4}}
+local function leftPath(which) return WINDOW..':BndEvt__WBP_OptionSettings_WBP_OptionSettings_MenuButton_'..LEFT[which][1]..'_K2Node_ComponentBoundEvent_'..LEFT[which][2]..'_OnClicked__DelegateSignature' end
+
+local E,n
+local function obj(t) t=t or {};n=n+1;t.address=t.address or n;t.alive=true
+    function t:IsValid() return self.alive end
+    function t:GetAddress() return self.address end
+    function t:GetFName() local s=self.name or 'X';return {ToString=function() return s end} end
+    function t:HasAnyFlags(f) return self.flags and (self.flags&f)~=0 or false end
+    function t:SetVisibility(v) self.visibility=v end
+    function t:GetVisibility() return self.visibility or 0 end
+    function t:IsVisible() return (self.visibility or 0)~=1 and (self.visibility or 0)~=2 end
+    function t:GetParent() return self.parent end
+    function t:GetOuter() return self.outer end
+    function t:GetClass() return self.class end
+    function t:IsA(c) return self.kind==c end
+    function t:SetFocus() E.focused=self end
+    return t end
+local function array(items) -- a game array as UE4SS shows it: 1-based, # is its length
+    local data={};for i,v in ipairs(items or {}) do data[i]=v end
+    return setmetatable({},{__len=function() return #data end,__index=function(_,i) return data[i] end,
+        __newindex=function(_,i,v) if i<1 or i>#data+1 then error('array index out of range') end data[i]=v end,
+        __pairs=function() return next,data,nil end})
+end
+local function slot(kind) local s=obj({kind=kind,Padding={Left=0,Top=0,Right=0,Bottom=0},Size={Value=1,SizeRule=0},HorizontalAlignment=0,VerticalAlignment=0})
+    function s:SetLayout(v) assert(v.Offsets and v.Anchors and v.Alignment,'a whole layout');self.offsets=v.Offsets;self.anchors=v.Anchors;self.alignment=v.Alignment end
+    function s:GetLayout() return {Offsets=self.offsets,Anchors=self.anchors,Alignment=self.alignment} end
+    function s:SetAutoSize(v) self.auto=v end;function s:GetAutoSize() return self.auto end
+    function s:SetZOrder(v) self.z=v end;function s:GetZOrder() return self.z end
+    function s:SetPosition(v) self.Position=v end
+    function s:SetPadding(v) self.Padding=v end;function s:SetSize(v) self.Size=v end
+    function s:SetHorizontalAlignment(v) self.HorizontalAlignment=v end;function s:SetVerticalAlignment(v) self.VerticalAlignment=v end
+    return s end
+local function panel(name) local p=obj({name=name,children={}})
+    -- a widget put (back) into the tree has its Construct run, and its children's: the game's rows reset their label there
+    local function construct(w) if w.Construct then w:Construct();w.constructs=(w.constructs or 0)+1 end for _,c in ipairs(w.children or {}) do construct(c) end end
+    local function add(w,kind) p.children[#p.children+1]=w;w.parent=p;w.Slot=slot(kind);construct(w);return w.Slot end
+    function p:AddChild(w) return add(w,'generic') end
+    function p:AddChildToCanvas(w) return add(w,'canvas') end
+    function p:AddChildToVerticalBox(w) return add(w,'vertical') end
+    function p:AddChildToHorizontalBox(w) return add(w,'horizontal') end
+    function p:AddChildToOverlay(w) return add(w,'overlay') end
+    function p:GetChildrenCount() return #self.children end
+    function p:GetChildAt(i) return self.children[i+1] end
+    function p:RemoveFromParent() local par=self.parent;if not par then return end for i,c in ipairs(par.children) do if c==self then table.remove(par.children,i);break end end self.parent=nil end
+    function p:RemoveChildAt(i) local w=table.remove(self.children,i+1);if w then w.parent=nil;E.removed[#E.removed+1]=w end return w~=nil end
+    return p end
+local function text(name) local t=obj({name=name,Font={Size=18},ColorAndOpacity={R=1}})
+    function t:SetText(v) self.text=v end;function t:GetText() local s=self.text;return {ToString=function() return s end} end
+    function t:SetFont(f) self.font=f.Size;self.Font={Size=f.Size} end
+    function t:SetColorAndOpacity(c) self.color=c end
+    return t end
+local function image(name) local i=obj({name=name,kind='/Script/UMG.Image',Brush={id=name},ColorAndOpacity={R=1,G=0.8}})
+    function i:SetBrush(b) self.brush=b end
+    function i:SetBrushFromTexture(t,match) assert(match==true,'pictures at their own size');assert(t.alive,'a live texture');self.texture=t end
+    function i:SetColorAndOpacity(c) self.color=c end
+    return i end
+local function row(name) -- WBP_OptionSettings_ListContent: its Construct sets the label to the class's default text
+    local r=obj({name=name or 'row'});r.BP_PalTextBlock_Name=text('BP_PalTextBlock_Name');r.Button=obj({name='Button'})
+    r.WBP_OptionSettings_ListContentSwitch=obj({name='Switch'});r.WBP_OptionSettings_ListContentLR=obj({name='LR',Current=0})
+    function r:Construct() self.BP_PalTextBlock_Name.text='default' end
+    function r:SetInteractable(v) self.interactable=v end
+    function r:SetSwitcher(on) self.WBP_OptionSettings_ListContentSwitch.CurrentIsOn=on end
+    function r:SetSelecter_String(list,i) self.selections=list;self.WBP_OptionSettings_ListContentLR.Current=i end
+    return r end
+local function tabButton(name)
+    local b=obj({name=name,class=E.buttonClass,lit=0})
+    b.WidgetTree={RootWidget=panel('CanvasPanel_0')};b.WidgetTree.RootWidget:AddChildToCanvas(panel('CanvasPanel_69')).Size={X=280,Y=36}
+    function b:SetName(t,i) self.label=t;self.Index=i end
+    function b:SetTabActive(a) if a~=self.active then self.active=a;self.lit=self.lit+1 end end
+    function b:width() return self.WidgetTree.RootWidget.children[1].Slot.Size.X end
+    return b end
+local function menuButton(name,class)
+    local b=obj({name=name,class=class or E.menuClass,IsFocusing=false});b.BP_PalTextBlock_Name=text('BP_PalTextBlock_Name');b.WBP_PalInvisibleButton=obj({name='Invisible '..name})
+    function b:Construct() self.BP_PalTextBlock_Name.text='default' end
+    return b end
+
+local function fire(path,object)
+    for _,fn in ipairs(E.hooks[path] or {}) do E.inHook=true;fn({get=function() return object end});E.inHook=false end
+end
+local NAMES3={'Common','Keyboard','Controller Pad'}
+-- the Settings window, as the game builds it for an opening
+local function newWindow(opts)
+    opts=opts or {}
+    local w=obj({name='WBP_OptionSettings_C_1',Switching=false,qe=0,switches=0});local tree=obj({name='WidgetTree',outer=w});w.WidgetTree=tree
+    E.windows=(E.windows or 0)+1;local serial=E.windows;function tree:GetFullName() return 'WidgetTree /Transient.WBP_OptionSettings_C_'..serial..'.WidgetTree' end
+    if opts.address then w.address=opts.address end
+    w.Anm_List_OutToIn=obj({name='Anm_List_OutToIn'});function w:IsAnimationPlaying(a) return E.fading==true and a==self.Anm_List_OutToIn end
+    local col=panel('VerticalBox_0');w.column=col
+    w.leftButtons={}
+    for which,k in pairs({graphic='Graphic',sound='Sound',game='Game',other='Other',key='Key'}) do w.leftButtons[which]=menuButton('WBP_OptionSettings_MenuButton_'..k) end
+    for _,which in ipairs({'graphic','sound','game','other','key'}) do
+        local b=w.leftButtons[which];col:AddChildToVerticalBox(b);b.Slot.Padding={Left=0,Top=0,Right=0,Bottom=28}
+        w[b.name]=b
+    end
+    w.leftButtons.other:SetVisibility(1)
+    local lower=panel('VerticalBox_137');for _,nm in ipairs({'S_Mod','S_Form','S_EULA'}) do lower:AddChildToVerticalBox(menuButton('WBP_OptionSettings_MenuButton_'..nm,E.menuSClass)) end
+    -- the tab bar
+    local tab=obj({name='WBP_OptionSettings_Tab',outer=tree});tab.Slot=slot('vertical');tab.Slot.Size={Value=0.08,SizeRule=1};w.WBP_OptionSettings_Tab=tab;w.tab=tab
+    local cur=0;local writes=0
+    setmetatable(tab,{__index=function(t,k) if k=='Current' then return cur end if k=='writes' then return writes end end,
+        __newindex=function(t,k,v) if k=='Current' then cur=v;writes=writes+1 else rawset(t,k,v) end end})
+    local root=panel('CanvasPanel_0');local bar=panel('HorizontalBox_0');root:AddChildToCanvas(bar);tab.bar=bar;tab.root=root
+    local left,right=obj({name='WBP_PalKeyGuideIcon_Left',class=E.iconClass}),obj({name='WBP_PalKeyGuideIcon_Right',class=E.iconClass})
+    function left:GetDesiredSize() return {X=E.iconW,Y=36} end
+    local b0,b1,b2=tabButton('WBP_OptionSettings_TabButton'),tabButton('WBP_OptionSettings_TabButton_1'),tabButton('WBP_OptionSettings_TabButton_2')
+    for _,x in ipairs({left,b0,b1,b2,right}) do bar:AddChildToHorizontalBox(x) end
+    b0.Slot.Padding={Left=0,Top=0,Right=1,Bottom=0};b1.Slot.Padding={Left=0,Top=0,Right=1,Bottom=0};right.Slot.Padding={Left=20,Top=0,Right=0,Bottom=0};left.Slot.Padding={Left=0,Top=0,Right=20,Bottom=0}
+    tab.Tabs=array({b0,b1,b2});tab.ActiveTabs=array({})
+    function tab:SetupTabs(names) -- the game's SetupTabs, then the mods' hooks, then what an old-style mod does one moment after
+        local active={}
+        for i=1,#self.Tabs do self.Tabs[i]:SetTabActive(false);self.Tabs[i]:SetVisibility(1) end
+        for i,nm in ipairs(names) do if i<=#self.Tabs then local b=self.Tabs[i];b:SetName(nm,i-1);b:SetVisibility(4);active[#active+1]=b end end
+        self.ActiveTabs=array(active);self.ActiveTabs[1]:SetTabActive(true);self.Current=0
+        fire(TAB..':SetupTabs',self)
+        for _,f in ipairs(E.afterSetup) do f(self) end
+    end
+    function tab:SwitchTabTo(i) if i~=self.Current then self.ActiveTabs[self.Current+1]:SetTabActive(false);self.Current=i;self.ActiveTabs[i+1]:SetTabActive(true) end end
+    function tab:SwitchTab(nx) local c=self.Current
+        if nx and c<#self.ActiveTabs-1 then self:SwitchTabTo(c+1) elseif not nx and c>0 then self:SwitchTabTo(c-1) end end
+    -- the five pages, added to the scroll list, collapsed
+    local scroll=panel('ScrollBox_0');w.scroll=scroll
+    local list=obj({name='WBP_PalCommonScrollList'});w.WBP_PalCommonScrollList=list
+    function list:AddWidget(x) if E.addWidgetFails then error('AddWidget refused a plain VerticalBox') end
+        if E.wrapAdd then local wrap=panel('Wrapper');scroll:AddChildToVerticalBox(wrap);wrap:AddChildToVerticalBox(x) else scroll:AddChildToVerticalBox(x) end end
+    local game=panel('WBP_Control_Settings_C_1');game.SomethingChanged=false;game.Current=0;game.flags=opts.flags
+    game.WidgetTree=obj({name='WidgetTree',outer=game})
+    local base=panel('CanvasPanel_175');game.base=base
+    local common,km,gp=panel('VerticalBox_Common'),panel('VerticalBox_KM'),panel('VerticalBox_GP')
+    for _,b in ipairs({common,km,gp}) do base:AddChildToCanvas(b) end
+    game.VerticalBox_Common=common
+    if not opts.noHeader then local h=text('BP_PalTextBlock_C_1');h.class=E.textClass;common:AddChildToVerticalBox(h);h.Slot.Padding={Left=0,Top=6,Right=0,Bottom=6} end
+    if not opts.noTips then
+        local tips=panel('Overlay_Language_Tips');common:AddChildToVerticalBox(tips);tips.Slot.Padding={Left=30,Top=4,Right=30,Bottom=12}
+        local bg,tx,ic=image('Image_52'),text('Text_Language_tips'),image('Image_105')
+        tx.class=E.textClass;tx.Font={Size=E.tipsSize or 14};tx.ColorAndOpacity={yellow=true}
+        for _,x in ipairs({bg,tx,ic}) do tips:AddChildToOverlay(x) end
+        tx.Slot.Padding={Left=40,Top=0,Right=12,Bottom=0};ic.Slot.Padding={Left=6,Top=0,Right=0,Bottom=0};ic.Slot.HorizontalAlignment=1
+    end
+    local sample=row('WBP_OptionSettings_Common_HideCraftExpLog');common:AddChildToVerticalBox(sample);sample.Slot.Padding={Left=0,Top=0,Right=0,Bottom=4}
+    local boxes={common,km,gp}
+    game.VerticalBoxs=array(opts.notReady and {} or boxes)
+    function game:SwitchPanel(i) self.Current=i;for k=1,#self.VerticalBoxs do self.VerticalBoxs[k]:SetVisibility(1) end;self.VerticalBoxs[i+1]:SetVisibility(4) end
+    function game:SwitchTab(nx) local c=self.Current
+        if nx and c<#self.VerticalBoxs-1 then self:SwitchPanel(c+1) elseif not nx and c>0 then self:SwitchPanel(c-1) end end
+    w.GameSettings=game;w.base=base
+    w.GraphicSettings,w.AudioSettings,w.OtherSettings,w.KeySettings=panel('WBP_Graphic_Settings_C'),panel('WBP_Sound_Settings_C'),panel('WBP_Other_Settings_C'),panel('WBP_Key_Settings_C')
+    for _,x in ipairs({w.GraphicSettings,w.AudioSettings,game,w.OtherSettings,w.KeySettings}) do list:AddWidget(x);x:SetVisibility(1) end
+    w.CanvasPanel_Settings=obj({name='CanvasPanel_Settings'});w.CanvasPanel_Settings:SetVisibility(1);w.canvas=w.CanvasPanel_Settings
+    w.BP_PalTextBlock_Default,w.WBP_PalKeyGuideIcon_Default=obj({name='Default text'}),obj({name='Default icon'})
+    w.pageOf={graphic=w.GraphicSettings,sound=w.AudioSettings,game=game,other=w.OtherSettings,key=w.KeySettings}
+    w['Set Tab Action']=function(self,on) E.tabActions[#E.tabActions+1]=on;self.qe=on and self.qe+1 or 0 end
+    function w:ResetScroll() E.scrolls=E.scrolls+1 end
+    function w:SwitchTabTo(i) self.switches=self.switches+1;self.tab:SwitchTabTo(i);if self.GameSettings:IsVisible() then self.GameSettings:SwitchPanel(i) else E.keyCalls=E.keyCalls+1 end end
+    -- what a click on a left button shows, as the game's blocks do (Game Settings and Controls set up the tabs)
+    function w:showBlock(which)
+        for _,p in pairs(self.pageOf) do p:SetVisibility(1) end
+        self.canvas:SetVisibility(4);self.pageOf[which]:SetVisibility(4)
+        self.BP_PalTextBlock_Default:SetVisibility(which=='other' and 1 or 4);self.WBP_PalKeyGuideIcon_Default:SetVisibility(which=='other' and 1 or 4)
+        if which=='game' or which=='key' then
+            tab:SetVisibility(4);tab:SetupTabs(which=='key' and {'Common','Keyboard'} or NAMES3)
+            if which=='game' then game:SwitchPanel(0) end
+            self['Set Tab Action'](self,which=='game' or true)
+        else tab:SetVisibility(1);self['Set Tab Action'](self,false) end
+        self.LastFocus=self.leftButtons[which].WBP_PalInvisibleButton
+    end
+    function w:clickLeft(which) -- the window's own handler for the button, then the hooks of its function
+        if not (self.pageOf[which]:IsVisible() or self.Switching) then
+            if not self.canvas:IsVisible() then self:showBlock(which)
+            else self.Switching=true;self.pending=function() self.Switching=false;self:showBlock(which) end end
+        end
+        fire(leftPath(which),self)
+    end
+    function w:finish() local f=self.pending;self.pending=nil;if f then f() end end
+    function w:clickMenu(b) -- a click on a left button (the invisible button's click, then OnClicked for the game's own)
+        for which,x in pairs(self.leftButtons) do if x==b then self:clickLeft(which) end end
+        fire(MENU_CLICK,b)
+    end
+    function w:clickTab(b) -- the game's three tabs are bound to the window's SwitchTabTo; clones are not
+        for i=1,#self.tab.Tabs do if self.tab.Tabs[i]==b then self:SwitchTabTo(b.Index) end end
+        fire(TAB_CLICK,b)
+    end
+    function w:NextTab() if self.GameSettings:IsVisible() or self.KeySettings:IsVisible() then self.tab:SwitchTab(true);if self.GameSettings:IsVisible() then self.GameSettings:SwitchTab(true) end end fire(WINDOW..':NextTab',self) end
+    function w:PreTab() if self.GameSettings:IsVisible() or self.KeySettings:IsVisible() then self.tab:SwitchTab(false);if self.GameSettings:IsVisible() then self.GameSettings:SwitchTab(false) end end fire(WINDOW..':PreTab',self) end
+    function w:press(forward) E.frame=E.frame+1;for _=1,self.qe do if forward then self:NextTab() else self:PreTab() end end end -- one press, once for each registration
+    function w:back() fire(WINDOW..':BackAction',self) end
+    function w:hover(b) b.IsFocusing=true;fire(MENU_HOVER,b) end
+    w.afterIcons={left,right}
+    strict(game,'WBP_Control_Settings_C')
+    return strict(w,'WBP_OptionSettings_C')
+end
+
+-- the loader's globals and the game's objects; fresh for each test
+local function world(opts)
+    opts=opts or {};n=0
+    E={named={},inputType=0,logs={},hooks={},afterSetup={},tabActions={},removed={},scrolls=0,keyCalls=0,frame=100,iconW=opts.iconW or 40,vpw=opts.vpw or 1920,scale=opts.scale or 1,created=0,wrapAdd=opts.wrapAdd,tipsSize=opts.tipsSize,minFont=opts.minFont}
+    E.buttonClass=obj({name='WBP_OptionSettings_TabButton_C'});E.menuClass=obj({name='WBP_OptionSettings_MenuButton_C'});E.menuSClass=obj({name='WBP_OptionSettings_MenuButton_S_C'})
+    E.iconClass=obj({name='WBP_PalKeyGuideIcon_C'});E.textClass=obj({name='BP_PalTextBlock_C'});E.rowClass=obj({name='ListContent_C'})
+    E.vertical=obj({name='VerticalBox'});E.horizontal=obj({name='HorizontalBox'});E.imageClass=obj({name='Image'});E.overlayClass=obj({name='Overlay'});E.textblock=obj({name='TextBlock'})
+    FName=function(s) return s end;FText=function(s) return s end
+    print=function(s) E.logs[#E.logs+1]=tostring(s):gsub('\n$','') end
+    E.pc=obj({})
+    local widgets,utility,layout,statics,rendering,kismet,subsystems=obj({}),obj({}),obj({}),obj({}),obj({}),obj({}),obj({})
+    E.commonInput=obj({name='CommonInputSubsystem'})
+    function kismet:GetFrameCount() if E.noFrameCount then error('no GetFrameCount') end return E.frame end
+    function subsystems:GetLocalPlayerSubsystem(c,class) assert(c.alive and class==E.commonInput,'the common input subsystem');if E.noInput then error('no subsystem') end return {GetCurrentInputType=function() return E.inputType end} end
+    function utility:GetLocalPlayerController(c) assert(c.alive);return E.pc end
+    function utility:GetOptionSubsystem(c) assert(c.alive);return {GetUISettings=function() return {MinFontSize=E.minFont or 0} end} end
+    function layout:GetViewportSize(c) assert(c.alive);if E.noViewport then error('no viewport') end return {X=E.vpw,Y=1080} end
+    function layout:GetViewportScale(c) return E.scale end
+    function statics:GetRealTimeSeconds(c) assert(c.alive);if E.noRealTime then error('no real time') end return E.frame/10 end
+    function rendering:ImportFileAsTexture2D(c,file) assert(c.alive);E.imports=E.imports or {};E.imports[#E.imports+1]=file;if opts.refuse then return nil end return obj({name=file:match('([%w%-]+)%.png$')}) end
+    function widgets:Create(owner,class,pc)
+        assert(owner.alive and pc==E.pc,'made for the local player');E.created=E.created+1
+        if class==E.buttonClass then return tabButton('ours') end
+        if class==E.menuClass then return menuButton('menu clone') end
+        if class==E.rowClass then local r=row('row');strict(r.WBP_OptionSettings_ListContentSwitch,'WBP_OptionSettings_ListContentSwitch_C');return strict(r,'WBP_OptionSettings_ListContent_C') end
+        error('unexpected class '..tostring(class and class.name))
+    end
+    StaticFindObject=function(p)
+        if p=='/Script/UMG.Default__WidgetBlueprintLibrary' then return widgets end
+        if p=='/Script/Pal.Default__PalUtility' then return utility end
+        if p=='/Script/UMG.Default__WidgetLayoutLibrary' then return layout end
+        if p=='/Script/Engine.Default__GameplayStatics' then return statics end
+        if p=='/Script/Engine.Default__KismetSystemLibrary' then return kismet end
+        if p=='/Script/Engine.Default__SubsystemBlueprintLibrary' then return subsystems end
+        if p=='/Script/CommonInput.CommonInputSubsystem' then return E.commonInput end
+        if p:find('^/Transient%.') then return E.named[p] end -- an object of a window's tree, by path; nil when none
+        if p=='/Script/Engine.Default__KismetRenderingLibrary' then return rendering end
+        if p=='/Script/UMG.VerticalBox' then return E.vertical end
+        if p=='/Script/UMG.HorizontalBox' then return E.horizontal end
+        if p=='/Script/UMG.Image' then return E.imageClass end
+        if p=='/Script/UMG.Overlay' then return E.overlayClass end
+        if p=='/Script/UMG.TextBlock' then return E.textblock end
+        error('unexpected find '..p)
+    end
+    LoadAsset=function(p)
+        assert(not E.inHook,'no LoadAsset inside a hook: '..p)
+        if p==OPT..'WBP_OptionSettings_ListContent.WBP_OptionSettings_ListContent_C' then return E.rowClass end
+        if p=='/Game/Pal/Blueprint/UI/PalTextBlock/BP_PalTextBlock.BP_PalTextBlock_C' then E.textLoads=(E.textLoads or 0)+1;return E.textClass end
+        error('unexpected load '..p)
+    end
+    StaticConstructObject=function(class,outer,name)
+        assert(outer.alive)
+        local full=outer.GetFullName and outer:GetFullName():match('^%S+%s+(.+)$');local path=full and full..'.'..name
+        assert(not (path and E.named[path]),'a name taken in the window\'s tree is never constructed again (the engine would rebuild the old widget in place): '..tostring(path))
+        local o
+        if class==E.vertical or class==E.overlayClass or class==E.horizontal then o=panel(name)
+        elseif class==E.imageClass then o=image(name)
+        else assert(class==E.textClass or class==E.textblock,'a text');o=text(name) end
+        if path then E.named[path]=o end
+        return o
+    end
+    return E
+end
+local function logged(t) local c=0 for _,l in ipairs(E.logs) do if l:find(t,1,true) then c=c+1 end end return c end
+local function walk(box,fn) for _,c in ipairs(box.children or {}) do fn(c);if c.children then walk(c,fn) end end end
+local function named(box,name) local f;walk(box,function(c) if c.name==name and not f then f=c end end);return f end
+local function childNames(p) local t={} for _,c in ipairs(p.children) do t[#t+1]=c.name end return table.concat(t,',') end
+local function count(parent,name) local k=0 for _,c in ipairs(parent.children) do if c.name==name then k=k+1 end end return k end
+-- HARNESS END
+
+local PAGE=OPT..'WBP_Control_Settings.WBP_Control_Settings_C'
+local SWITCH=OPT..'WBP_OptionSettings_ListContentSwitch.WBP_OptionSettings_ListContentSwitch_C:ExecuteUbergraph_WBP_OptionSettings_ListContentSwitch'
+local APPLY,RESET,SETUP=PAGE..':ApplySettings',WINDOW..':ResetInnerSettingWidgets',TAB..':SetupTabs'
+local GG,Mod,errors
+local function start(opts)
+    opts=opts or {}
+    world(opts)
+    E.jobs={};E.registers={};E.dedicated=opts.dedicated;errors={}
+    RegisterHook=function(p,fn)
+        E.registers[p]=(E.registers[p] or 0)+1
+        E.hooks[p]=E.hooks[p] or {};assert(#E.hooks[p]==0,'one hook each: '..p);E.hooks[p][1]=fn
+    end
+    NotifyOnNewObject=function(p,fn) assert(p==WINDOW,'the window is the creation watched: '..p);E.notify=fn end
+    RegisterLoadMapPreHook=function(fn) E.mapHook=fn end
+    ExecuteInGameThreadWithDelay=function(ms,fn) E.jobs[#E.jobs+1]={ms=ms,fn=fn} end
+    local config={}
+    for k,v in pairs(opts.config or {}) do config[k]=v end
+    GG={root=dir..'/',config=config,version='0.2.5-beta',valid=function(o) return o and o:IsValid() end,
+        log=function(m) E.logs[#E.logs+1]='[GG] '..m end,
+        guard=function(label,fn) local ok,r=pcall(fn);if not ok then errors[#errors+1]=label..': '..tostring(r) end;return ok,r end,
+        runtime={isDedicated=function() return E.dedicated==true end},
+        texts=function() return TEXTS.get(opts.language or 'en') end}
+    Mod=dofile(SRC)(GG)
+    return assert(Mod.install(),'installs')
+end
+local function run(ms) local jobs=E.jobs;E.jobs={} for _,j in ipairs(jobs) do if j.ms==ms then j.fn() else E.jobs[#E.jobs+1]=j end end end
+local function page(w) return named(w.scroll,'ModSettingsPage') end
+local function ours(w) local p=page(w);return p and named(p,'ModPanel_GrowingGrounds') end
+local function button(w) for _,c in ipairs(w.column.children) do if c.name=='menu clone' then return c end end end
+local function row1(w) return named(w.tab.bar,'ModSettingsTabRow1') end
+local function rowsOf(box) local r={};walk(box,function(c) if c.name=='row' then r[#r+1]=c end end);return r end
+local function byLabel(box,start) for _,r in ipairs(rowsOf(box)) do if r.BP_PalTextBlock_Name.text:sub(1,#start)==start then return r end end end
+local function titles(box) local t={} for _,c in ipairs(box.children) do if c.name and c.name:find('^GrowingGroundsSection') then t[#t+1]=c.text end end return table.concat(t,',') end
+local function appear(opts) local w=newWindow(opts);E.notify(w);run(100);return w end
+local function switchOf(r) return r.WBP_OptionSettings_ListContentSwitch end
+local function noErrors(where) assert(#errors==0,where..': '..table.concat(errors,'; ')) end
+local function noGuesses(where) assert(#unknownNames==0,where..' used names no dump has: '..table.concat(unknownNames,', ')) end
+local function lines(text) local t={} for l in (text..'\n'):gmatch('(.-)\r?\n') do t[#t+1]=l end return t end
+
+-- 0. The shared menu file is Palished's contract 2, whole; the shipped config names the two new keys
+do
+    assert(MODS:find('local CONTRACT = 2\n',1,true) and MODS:find('The shared "Mod Settings" menu of the game\'s Settings window: contract version 2.',1,true),'contract version 2')
+    assert(SHIPPED:find('    standPanel = true,\n',1,true) and SHIPPED:find('    standGroupColumn = true,\n',1,true),'the shipped config.lua has both stand keys')
+    say('PASS: Scripts/mods_tab.lua is contract 2; the shipped config.lua names standPanel and standGroupColumn')
+end
+
+-- 1. Rewriting config.lua: only the six keys' lines change; a missing key is added; a file of another shape is refused
+do
+    start()
+    local on={standPanel=true,standGroupColumn=true,upgradeAnimation=true,upgradeRibbon=true,upgradeWave=true,placementPulse=true}
+    local function with(t) local v={} for k,x in pairs(on) do v[k]=x end for k,x in pairs(t) do v[k]=x end return v end
+    -- the shipped file, the six keys turned off: exactly those lines differ, and only by their value
+    local off=with({standPanel=false,standGroupColumn=false,upgradeAnimation=false,upgradeRibbon=false,upgradeWave=false,placementPulse=false})
+    local out=assert(Mod.rewrite(SHIPPED,off))
+    local a,b=lines(SHIPPED),lines(out);assert(#a==#b,'same number of lines')
+    local changed=0
+    for i=1,#a do if a[i]~=b[i] then changed=changed+1;assert(a[i]:gsub('true','false')==b[i],'only the value moved: '..a[i]) end end
+    assert(changed==6,'six lines changed, not '..changed)
+    assert(Mod.rewrite(SHIPPED,on)==SHIPPED,'the same values: the same bytes')
+    -- an older file: no stand keys, last entry without a comma, a comment of the player's, CRLF, no newline at the end
+    local old='-- mine\r\nreturn {\r\n    growthPercentPerLevel = 4, -- my gain\r\n    upgradeWave = true,   -- keep\r\n    placementPulse = true\r\n}'
+    local got=assert(Mod.rewrite(old,with({upgradeWave=false,standPanel=false})))
+    local expected='-- mine\r\nreturn {\r\n    growthPercentPerLevel = 4, -- my gain\r\n    upgradeWave = false,   -- keep\r\n    placementPulse = true,\r\n    standPanel = false,\r\n    standGroupColumn = true,\r\n    upgradeAnimation = true,\r\n    upgradeRibbon = true,\r\n}'
+    assert(got==expected,'the old file: its bytes kept, the missing keys added, the comma of the last entry, CRLF and the missing final newline kept\n'..got:gsub('\r','<CR>'))
+    assert(assert(load(got,'=t','t',{}))().standGroupColumn==true,'it still loads')
+    -- the last entry before the brace is a table; its comma goes before its comment
+    local nested=assert(Mod.rewrite('return {\n    standBreakHours = {12, 13} -- noon\n}\n',{standPanel=false}))
+    assert(nested=='return {\n    standBreakHours = {12, 13}, -- noon\n    standPanel = false,\n}\n','comma after a table, before its comment')
+    -- a key of a nested table is not ours
+    local deep='return {\n    standGroupBreakHours = {\n        A = {},\n        upgradeWave = false,\n    },\n    upgradeWave = true,\n}\n'
+    local moved=deep:gsub('    upgradeWave = true,','    upgradeWave = false,')
+    assert(Mod.rewrite(deep,{upgradeWave=false})==moved,'only the top-level line moves')
+    -- shapes it will not touch
+    for what,text in pairs({['one line']='return { upgradeWave = true }\n',['not a table']='local x = 1\nreturn {\n}\n',['twice']='return {\n  upgradeWave = true,\n  upgradeWave = false,\n}\n',
+        ['a value that is not a switch']='return {\n  upgradeWave = 1,\n}\n',['no brace']='return {\n  upgradeWave = true,\n',['text after']='return {\n}\nlocal x\n',['empty']='',
+        ['not a literal']='return {\n  upgradeWave = not false,\n}\n',['two keys on a line']='return {\n  upgradeRibbon = true, upgradeWave = true,\n}\n',
+        ['a bracketed key']='return {\n  ["upgradeWave"] = true,\n}\n'}) do
+        local r,why=Mod.rewrite(text,{upgradeWave=false});assert(r==nil and why,what..' is refused: '..tostring(r))
+    end
+    say('PASS: config.lua is rewritten in place: six lines, every other byte kept, a missing key added, a file of another shape refused')
+end
+
+-- 2. Saving: a new file read back, then in config.lua's place; a refused file stays whole and nothing is left beside it
+do
+    start()
+    put(SHIPPED);assert(Mod.save({standPanel=false,placementPulse=false}))
+    local t=get();assert(t:find('    standPanel = false,',1,true) and t:find('    placementPulse = false,',1,true) and t:find('    upgradeWave = true,',1,true),'written')
+    assert(not io.open(dir..'/config.lua.new'),'no new file left')
+    put('return {\n    upgradeWave = 7,\n}\n');local ok,why=Mod.save({upgradeWave=false});assert(not ok and why:find('upgradeWave'),'refused: '..tostring(why))
+    assert(get()=='return {\n    upgradeWave = 7,\n}\n' and not io.open(dir..'/config.lua.new'),'left whole')
+    -- the new text must read back as asked: a second spelling of the key (which wins in the table) is not trusted
+    local twice='return {\n    upgradeWave = true,\n    ["upgradeWave"] = true,\n}\n'
+    put(twice);ok,why=Mod.save({upgradeWave=false});assert(not ok and get()==twice,'a second spelling is refused: '..tostring(why))
+    -- a line that only looks like the key (inside a long string) is caught when the text is read back
+    local inString='return {\n    note = [[\nupgradeWave = true\n]],\n}\n'
+    put(inString);ok,why=Mod.save({upgradeWave=false});assert(not ok and why:find('read back') and get()==inString,'read back: '..tostring(why))
+    os.remove(dir..'/config.lua');ok,why=Mod.save({upgradeWave=false});assert(not ok and why,'no file: nothing written');assert(not io.open(dir..'/config.lua'),'and none made')
+    say('PASS: saving replaces config.lua atomically, refuses and leaves it whole when it cannot')
+end
+
+-- 3. The window made: the left button, the page and our panel with its note, two titles and six rows from the live config (an
+--    absent key is on); our tab in row 1; every hook once; nothing uses a name the dumps lack
+do
+    put(SHIPPED);start({config={upgradeWave=false,placementPulse=false}})
+    local w=appear()
+    local box=ours(w);assert(box and box.parent==page(w) and box.visibility==1 and button(w) and #w.column.children==6,'our panel in the shared page, the button under Controls')
+    local note=box.children[2].children[2]
+    assert(note.text=='Growing Grounds 0.2.5-beta: display choices for your own game only; the base\'s settings still apply on the server. They show at the next use.','the note in the tips box: '..tostring(note.text))
+    assert(titles(box)=='Monitoring Stand,Effects','two titles')
+    local rows=rowsOf(box);assert(#rows==6,'six rows, nothing else (no height row)')
+    local order={'Base settings panel','Break group column','Upgrade celebration','Rising glow','Ground wave','Pulse when a Palbox'}
+    for i,r in ipairs(rows) do
+        assert(r.BP_PalTextBlock_Name.text:find(order[i],1,true),'row '..i..' is '..order[i]..': '..r.BP_PalTextBlock_Name.text)
+        assert(r.interactable and r.Slot.Padding.Bottom==4 and r.constructs==1 and r.parent==box,'row '..i..' like the game\'s, its label kept')
+    end
+    local want={true,true,true,true,false,false}
+    for i,r in ipairs(rows) do assert(switchOf(r).CurrentIsOn==want[i],'row '..i..' shows the live config') end
+    assert(#row1(w).children==1 and row1(w).children[1].label=='Growing Grounds','our tab, named for the mod')
+    for _,p in ipairs({MENU_CLICK,MENU_HOVER,MENU..':Construct',SETUP,TAB_CLICK,WINDOW..':NextTab',WINDOW..':PreTab',WINDOW..':BackAction',RESET,APPLY,SWITCH}) do
+        assert(E.registers[p]==1,'hooked once: '..p) end
+    assert(E.registers[PAGE..':SetDefault']==nil,'Restore to Default is not hooked')
+    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 6 rows')==1)
+    -- 300 ms later the values again, unless something changed
+    local r5=rows[5];r5:SetSwitcher(true);run(300);assert(switchOf(r5).CurrentIsOn==false,'settled from the live config')
+    E.window,E.rows,E.box=w,rows,box
+    noErrors('the window made');noGuesses('the window made')
+    say('PASS: the window made: our panel, tab and six rows with the game\'s words; the hooks once; only the dumps\' names')
+end
+
+-- 4. A hover is not a change; a change marks the Game Settings page; Apply saves the six keys and updates the live table
+do
+    local w,rows,box=E.window,E.rows,E.box
+    w:clickLeft('game');w:clickMenu(button(w));assert(box:IsVisible() and row1(w).children[1].active,'our panel and tab shown')
+    local panel,column,celebration,glow,wave,pulse=table.unpack(rows)
+    w.GameSettings.SomethingChanged=false
+    fire(SWITCH,switchOf(panel));assert(w.GameSettings.SomethingChanged==false,'a hover: nothing to apply')
+    fire(SWITCH,obj({}));assert(w.GameSettings.SomethingChanged==false,'a game row is the game\'s')
+    panel:SetSwitcher(false);fire(SWITCH,switchOf(panel));assert(w.GameSettings.SomethingChanged==true,'a moved value is a change')
+    w.GameSettings.SomethingChanged=false;fire(SWITCH,switchOf(panel));assert(w.GameSettings.SomethingChanged==false,'the same value again is a hover')
+    wave:SetSwitcher(true);column:SetSwitcher(false)
+    local before=get()
+    fire(APPLY,w.KeySettings);assert(get()==before and GG.config.standPanel==nil,'not the Game Settings page: nothing written')
+    fire(APPLY,w.GameSettings)
+    local t=get()
+    assert(t:find('    standPanel = false,',1,true) and t:find('    standGroupColumn = false,',1,true) and t:find('    upgradeWave = true,',1,true) and t:find('    placementPulse = false,',1,true)
+        and t:find('    upgradeAnimation = true,',1,true) and t:find('    upgradeRibbon = true,',1,true),'the six values written: '..t:sub(-700))
+    local a,b=lines(before),lines(t);assert(#a==#b)
+    local n=0 for i=1,#a do if a[i]~=b[i] then n=n+1 end end
+    assert(n==3,'only the three lines that moved changed ('..n..')')
+    assert(GG.config.standPanel==false and GG.config.standGroupColumn==false and GG.config.upgradeWave==true and GG.config.placementPulse==false and GG.config.upgradeAnimation==true,'the live table follows at once')
+    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standGroupColumn, placementPulse')==1,'saved line')
+    -- applying again without a change writes nothing
+    put(t..'-- marker\n');fire(APPLY,w.GameSettings);assert(get():find('-- marker',1,true) and logged('config.lua saved')==1,'no change: no write')
+    -- a file it cannot edit: refused, said, and the live table keeps its values
+    put('return { standPanel = true }\n');pulse:SetSwitcher(true)
+    fire(APPLY,w.GameSettings);assert(get()=='return { standPanel = true }\n' and GG.config.placementPulse==false and logged('config.lua not saved')==1,'refused: nothing changed')
+    noErrors('apply');noGuesses('apply')
+    say('PASS: a hover is not a change; apply saves the six keys, updates the live table, refuses a file of another shape')
+end
+
+-- 5. A key absent from an older config.lua shows as on, and is added when the player applies
+do
+    local old='return {\n    growthPercentPerLevel = 4,\n    upgradeAnimation = true\n}\n'
+    put(old);start();local w=appear();local box=ours(w);local rows=rowsOf(box)
+    for i,r in ipairs(rows) do assert(switchOf(r).CurrentIsOn==true,'row '..i..' on without its line') end
+    assert(get()==old,'nothing written by looking')
+    rows[2]:SetSwitcher(false);fire(SWITCH,switchOf(rows[2]));fire(APPLY,w.GameSettings)
+    local t=get();assert(t:find('    standGroupColumn = false,',1,true) and t:find('    standPanel = true,',1,true) and t:find('    upgradeAnimation = true,',1,true) and t:find('growthPercentPerLevel = 4,',1,true),'added: '..t)
+    assert(assert(load(t,'=t','t',{}))().standGroupColumn==false,'and it loads')
+    noErrors('older config');noGuesses('older config')
+    say('PASS: a config.lua without the new keys shows them on, and gets them when the player applies')
+end
+
+-- 6. A dedicated server has no window: if one is announced all the same, nothing is made
+do
+    put(SHIPPED);start({dedicated=true});local w=newWindow();E.notify(w);run(100);run(500)
+    assert(not page(w) and #E.jobs==0 and E.created==0 and not E.registers[APPLY] and not E.registers[SWITCH],'a dedicated server makes nothing: no page, no widget, no hook, no timer')
+    noErrors('dedicated')
+    say('PASS: a dedicated server makes no tab, no hook and no timer')
+end
+
+-- 7. A window closed and another made at the same address (the engine reuses memory): the panel is built again in the new one
+do
+    put(SHIPPED);start();local w=appear();assert(ours(w))
+    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==6,'the new window has its panel and rows')
+    for _,r in ipairs(rowsOf(ours(w2))) do assert(r.constructs==1 and r.BP_PalTextBlock_Name.text~='default') end
+    -- the game builds its pages again: ours again after it, once
+    local made=E.created;fire(RESET,w2);run(100);assert(E.created==made,'a ResetInnerSettingWidgets that kept our panel builds nothing twice')
+    noErrors('reuse');noGuesses('reuse')
+    say('PASS: a new window at an old address gets its own panel; a reset that kept it builds nothing twice')
+end
+
+-- 8. The window not ready at 100 ms: tried again at 600; never ready: said once
+do
+    put(SHIPPED);start();local w=newWindow({notReady=true});E.notify(w);run(100)
+    assert(not ours(w),'not yet')
+    w.GameSettings.VerticalBoxs=array({panel('a'),panel('b'),panel('c')});run(500);assert(ours(w),'made on the second try')
+    start();w=newWindow({notReady=true});E.notify(w);run(100);run(500)
+    assert(not ours(w) and logged('Mod Settings tab: the Settings window was not ready')==1,'said once')
+    noErrors('not ready')
+    say('PASS: a window not ready is tried again, then said once')
+end
+
+-- 9. The words follow the game's language
+do
+    put(SHIPPED);start({language='fr'});local w=appear();local box=ours(w)
+    assert(titles(box)=='Poste de surveillance,Effets' and byLabel(box,'Panneau des réglages'),'French titles and labels')
+    noErrors('french')
+    say('PASS: the tab speaks the game\'s language')
+end

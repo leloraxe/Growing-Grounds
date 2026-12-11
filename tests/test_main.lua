@@ -3,7 +3,7 @@ local realDofile=dofile
 local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0}
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -48,6 +48,10 @@ local function run()
                 guardOf=env.guard
                 return {refresh=count('standPanel'),installHooks=count('standPanelHooks'),menuPath='/Game/stand screen'}
             end
+            if name=='mods_settings' then
+                assert(env.config==config and env.version and env.texts==noop and env.runtime,'the Mod Settings tab reads the live config, the version, the texts and the runtime')
+                return {install=count('modsSettings')}
+            end
             error('unexpected dependency '..path)
         end
     end
@@ -67,6 +71,7 @@ local function run()
     notified['/Game/stand menu']();assert(counters.standMenuHooks==1,'the menu class arrived: its hooks go in')
     assert((counters.standPanelHooks or 0)==0,'the stand screen waits for its class')
     notified['/Game/stand screen']();assert(counters.standPanelHooks==1,'the stand screen class arrived: its hooks go in')
+    assert(counters.modsSettings==1,'the Mod Settings tab is installed once at load')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
