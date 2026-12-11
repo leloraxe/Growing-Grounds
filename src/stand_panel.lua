@@ -11,7 +11,8 @@
 -- vanilla. The panel is drawn in the frame the game fills the screen (post-hooks on OnSetup and Construct);
 -- the game's slider and work cell are not in memory when the screen opens, so the 1 s timer loads them
 -- (LoadAsset never runs inside a hook) and a hook that finds one missing draws on the next tick.
--- Gamepad: the pace buttons keep the game's own navigation; GG's controls are mouse only, like the group column.
+-- Gamepad: the pace buttons keep the game's own navigation; GG's controls are built for the mouse. A focused
+-- slider moved by keys still sends its value (P.keyed), and a focused cell answers its button as a click.
 return function(E)
     local P = {}
     local X = E.stand
@@ -20,6 +21,8 @@ return function(E)
     local sliderPath = ui .. 'MainMenu/Option/WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C'
     local cellPath = ui .. 'IngameMenu/WorkSuitabilityPreference/WBP_WorkSuitabilityPreference_CheckBox_0.WBP_WorkSuitabilityPreference_CheckBox_0_C'
     local released = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_2_OnMouseCaptureEndEvent__DelegateSignature'
+    local grabbed = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
+    local stepped = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
     local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
     P.menuPath, P.sliderPath, P.cellPath = screenPath, sliderPath, cellPath
     -- Sizes, in the screen's own units (window coordinates: x right, y down from the window's top left).
@@ -37,6 +40,9 @@ return function(E)
     local Fill, Center, Right = 0, 2, 3               -- EHorizontalAlignment / EVerticalAlignment
     local handles, hooks, screens, cells, sliders, wishes = {}, {}, {}, {}, {}, {}
     local serial, said = 0, {}
+    -- Widget names carry this load's tag: after a Lua reload the serials restart, and a name already used in a
+    -- screen's widget tree would make the engine re-create that live widget in place.
+    local tag = string.format('%x%04x', os.time() % 0x10000, math.random(0, 0xFFFF))
     local clock = E.clock or os.time
 
     local function read(fn)
@@ -52,17 +58,20 @@ return function(E)
     local function object(path) return E.objects.find(path) end
     local function make(S, class, name)
         serial = serial + 1
-        local w = StaticConstructObject(class, S.screen.WidgetTree, FName('GG_StandPanel_' .. name .. '_' .. serial))
+        local w = StaticConstructObject(class, S.screen.WidgetTree, FName('GG_StandPanel_' .. tag .. '_' .. name .. '_' .. serial))
         assert(E.valid(w), 'Cannot create ' .. name)
         return w
     end
     local function native(S, name) return make(S, object('/Script/UMG.' .. name), name) end
+    local probe
 
     -- The game's slider and work cell, kept as handles; each is checked before every use and asked for again
     -- once gone (the engine drops a class nothing holds). Only from a timer: never from a hook.
+    -- A handle is kept with its full name: from one world to the next, IsValid says true again for some freed
+    -- objects whose memory now holds others (JEU.md), and a Create on such a pointer crashes beyond pcall.
     local function have(path)
         local h = handles[path]
-        if E.valid(h) then return h end
+        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object end
     end
     function P.load()
         for _, path in ipairs({sliderPath, cellPath}) do
@@ -70,7 +79,7 @@ return function(E)
                 -- LoadAsset gives the one in memory or loads it (0.2 ms); StaticFindObject on a /Game path
                 -- costs 17 to 27 ms (JEU.md).
                 local h = LoadAsset(path)
-                handles[path] = E.valid(h) and h or nil
+                handles[path] = E.valid(h) and {object = h, name = read(function() return h:GetFullName() end)} or nil
             end
         end
     end
@@ -121,11 +130,20 @@ return function(E)
     end
     local function buttons(S)
         local s = S.screen
-        return {s.WBP_IngameMenu_Monitoring_WorkButton, s.WorkButton1, s.WorkButton2, s.WorkButton3}
+        -- The screen's own variables (bpdump of WBP_IngameMenu_Monitoring_C; tests/fixtures/game_widgets.lua). A
+        -- name the class lacks gives a dead object in UE4SS, not nil: seen in game on 2026-12-11 with WorkInfo.
+        return {s.WBP_IngameMenu_Monitoring_WorkButton, s.WBP_IngameMenu_Monitoring_WorkButton1,
+            s.WBP_IngameMenu_Monitoring_WorkButton2, s.WBP_IngameMenu_Monitoring_WorkButton3}
     end
+    local function inRow2(b)
+        local p = read(function() return b:GetParent() end)
+        return E.valid(p) and (nameOf(p) or ''):find('^GG_PaceRow2') ~= nil
+    end
+    -- Done only when the layout reached its end and both buttons still sit in the second row: a layout stopped
+    -- part way, or one the game undid, is done again (every step of it is safe to repeat).
     local function laidOut(S)
-        local b = read(function() return S.screen.WorkButton2:GetParent() end)
-        return E.valid(b) and nameOf(b) == 'GG_PaceRow2'
+        local list = buttons(S)
+        return S.laidOut == true and inRow2(list[3]) and inRow2(list[4])
     end
     -- The game's own selection after a button was rebuilt by its move (Destruct collapses it, Construct does
     -- not bring it back): only once the model gave the screen its level.
@@ -141,7 +159,7 @@ return function(E)
         local row0 = list[1]:GetParent()
         local content = row0:GetParent()
         local window = content:GetParent()
-        local info, effects, close = screen.BP_PalRichTextBlock_WorkInfo, screen.WorkInfo:GetParent(), screen.WBP_Menu_btn
+        local info, effects, close = screen.BP_PalRichTextBlock_WorkInfo, screen.WBP_IngameMenu_Monitoring_WorkInfo:GetParent(), screen.WBP_Menu_btn
         local slots = {window, content, row0, info, effects, close}
         for i, w in ipairs(slots) do slots[i] = assert(slotOf(w), 'Monitoring Stand: no slot to move') end
         -- The game's own values are kept the first time only, for P.restore.
@@ -149,12 +167,22 @@ return function(E)
             S.saved, S.remembered = {}, true
             for _, slot in ipairs(slots) do remember(S, slot) end
         end
-        local row2 = S.row2
-        if not E.valid(row2) then
-            row2 = StaticConstructObject(object('/Script/UMG.HorizontalBox'), screen.WidgetTree, FName('GG_PaceRow2'))
-            assert(E.valid(row2), 'Cannot create the second pace row')
+        -- The second row: this screen's own, or one an earlier load left in its content frame (found by name, never
+        -- created twice), or a new one. Kept at once, so a failure further down is finished by the next try.
+        local row2 = E.valid(S.row2) and S.row2 or nil
+        if not row2 then
+            for i = 0, (read(function() return content:GetChildrenCount() end) or 0) - 1 do
+                local c = read(function() return content:GetChildAt(i) end)
+                if E.valid(c) and (nameOf(c) or ''):find('^GG_PaceRow2') then row2 = c; break end
+            end
         end
-        local rowSlot = E.valid(S.row2) and slotOf(row2) or content:AddChildToCanvas(row2)
+        local rowSlot = row2 and slotOf(row2)
+        if not row2 then
+            row2 = StaticConstructObject(object('/Script/UMG.HorizontalBox'), screen.WidgetTree, FName('GG_PaceRow2_' .. tag))
+            assert(E.valid(row2), 'Cannot create the second pace row')
+            rowSlot = content:AddChildToCanvas(row2)
+        end
+        S.row2 = row2
         row2:SetVisibility(SelfHitTestInvisible)   -- P.restore collapsed it on a vanilla base
         slots[1]:SetSize({X = WIN_W, Y = WIN_H})
         slots[2]:SetSize({X = 1004, Y = CONTENT_H})
@@ -163,30 +191,34 @@ return function(E)
         pin(slots[3], ROW_X, ROW_Y)
         pin(rowSlot, ROW_X, ROW_Y + BUTTON_H + GAP)
         for i = 3, 4 do
-            list[i]:RemoveFromParent()
-            row2:AddChildToHorizontalBox(list[i]):SetPadding({Left = 12, Top = 0, Right = 12, Bottom = 0})
+            if not inRow2(list[i]) then
+                list[i]:RemoveFromParent()
+                row2:AddChildToHorizontalBox(list[i]):SetPadding({Left = 12, Top = 0, Right = 12, Bottom = 0})
+            end
         end
         pin(slots[4], LEFT_CENTER, INFO_Y, 0.5)
         pin(slots[5], LEFT_CENTER, INFO_Y + 25 + TABLE_GAP, 0.5)
-        S.row2 = row2
         reselect(S)
+        S.laidOut, S.probe = true, true   -- the next tick logs what the game made of the moved buttons
         return true
     end
     -- Back to the game's own screen: a pooled screen reopened on a base the server does not serve.
     function P.restore(S)
-        if not laidOut(S) then return end
+        if not S.remembered then return end   -- never laid out: nothing of ours to undo
         local list = buttons(S)
+        S.laidOut = false
         local row0 = list[1]:GetParent()
-        local row2 = list[3]:GetParent()
         for i = 3, 4 do
-            list[i]:RemoveFromParent()
-            row0:AddChildToHorizontalBox(list[i]):SetPadding({Left = 12, Top = 0, Right = 12, Bottom = 0})
+            if inRow2(list[i]) then
+                list[i]:RemoveFromParent()
+                row0:AddChildToHorizontalBox(list[i]):SetPadding({Left = 12, Top = 0, Right = 12, Bottom = 0})
+            end
         end
         for _, r in ipairs(S.saved or {}) do
             r.slot:SetAnchors(r.anchors); r.slot:SetAlignment(r.alignment)
             r.slot:SetPosition(r.position); r.slot:SetSize(r.size); r.slot:SetAutoSize(r.auto)
         end
-        row2:SetVisibility(Collapsed)
+        if E.valid(S.row2) then S.row2:SetVisibility(Collapsed) end
         if E.valid(S.list) then S.list:SetVisibility(Collapsed) end
         if E.valid(S.title) then S.title:SetVisibility(Collapsed) end
         reselect(S)
@@ -194,7 +226,7 @@ return function(E)
 
     -- The right column -----------------------------------------------------------------------------
     local function text(S, words, wrap)
-        local t = StaticConstructObject(S.textClass, S.screen.WidgetTree, FName('GG_StandPanel_Text_' .. serial))
+        local t = StaticConstructObject(S.textClass, S.screen.WidgetTree, FName('GG_StandPanel_' .. tag .. '_Text_' .. serial))
         serial = serial + 1
         if not E.valid(t) then t = native(S, 'TextBlock') end
         t:SetFont(S.font)
@@ -202,7 +234,7 @@ return function(E)
         -- The game's large-text option rides on the class's own override, copied from the pace name.
         read(function() t.FontSizeOverride_VeryLarge = S.largeSize end)
         t:SetText(FText(words or ''))
-        if wrap then t:SetAutoWrapText(true) end
+        if wrap and not read(function() t:SetAutoWrapText(true); return true end) then read(function() t.AutoWrapText = true end) end
         return t
     end
     local function sized(S, child, w, h)
@@ -240,9 +272,8 @@ return function(E)
         -- Its bar is three fixed slots (380 / 408 / 380 wide): narrowed to fit the column.
         for _, part in ipairs({w.Slider, w.ProgressBar, read(function() return w.Slider:GetParent() end)}) do
             local slot = E.valid(part) and slotOf(part)
-            if slot and read(function() return slot.GetSize end) then
-                local size = slot:GetSize()
-                slot:SetSize({X = size.X - SLIDER_SHRINK, Y = size.Y})
+            if E.valid(slot) then
+                read(function() local size = slot:GetSize(); slot:SetSize({X = size.X - SLIDER_SHRINK, Y = size.Y}) end)
             end
         end
         read(function() w.BP_PalTextBlock_Value:SetFont(S.font) end)
@@ -281,16 +312,39 @@ return function(E)
         if not have(sliderPath) then return nil, 'slider class' end
         if not have(cellPath) then return nil, 'cell class' end
     end
+    local construct
+    -- All or nothing: a build that fails part way takes its title and list away again and says why, and the next
+    -- tick (or opening) builds it whole; a half-built column is never taken for a finished one.
     function P.build(S)
         if E.valid(S.list) and fullName(S.list) == S.listName then return true end
         local missing = select(2, ready(S))
         if missing then return false, missing end
+        local ok, err = pcall(construct, S)
+        if not ok then
+            for _, w in ipairs({S.list, S.title}) do
+                if E.valid(w) then read(function() w:RemoveFromParent() end) end
+            end
+            S.list, S.title, S.items, S.listName, S.shown = nil, nil, nil, nil, nil
+            -- The timer tries again, three times per opening at most; then the next opening does.
+            S.failures = (S.failures or 0) + 1
+            S.waiting = S.failures < 3 and 'build' or nil
+            error(err, 0)
+        end
+        S.listName, S.shown = fullName(S.list), {}
+        return true
+    end
+    construct = function(S)
         local screen = S.screen
         local work = screen.WBP_IngameMenu_Monitoring_WorkButton.Text_Work
         S.textClass, S.font = work:GetClass(), work.Font
         S.color = read(function() return work.ColorAndOpacity end)
         S.largeSize = read(function() return work.FontSizeOverride_VeryLarge end)
-        local window = (S.row2 or screen.WorkButton2:GetParent()):GetParent():GetParent()
+        local window = (S.row2 or screen.WBP_IngameMenu_Monitoring_WorkButton2:GetParent()):GetParent():GetParent()
+        -- What an earlier Lua load left in this window (a reload keeps the screen): taken away, never doubled.
+        for i = (read(function() return window:GetChildrenCount() end) or 0) - 1, 0, -1 do
+            local c = read(function() return window:GetChildAt(i) end)
+            if E.valid(c) and (nameOf(c) or ''):find('^GG_StandPanel_') then c:RemoveFromParent() end
+        end
         local texts = E.texts()
         S.title = text(S, texts.standPanelTitle)
         local ts = window:AddChildToCanvas(S.title)
@@ -299,7 +353,6 @@ return function(E)
         local ls = window:AddChildToCanvas(S.list)
         ls:SetAnchors({Minimum = {X = 0, Y = 0}, Maximum = {X = 0, Y = 0}}); ls:SetAlignment({X = 0, Y = 0})
         ls:SetPosition({X = RIGHT_X, Y = LIST_Y}); ls:SetSize({X = RIGHT_W, Y = WIN_H - LIST_Y - 28})
-        S.listName = fullName(S.list)
         S.items = {hours = {}, groups = {}}
         S.items.level = slider(S, 'minFightLevel', 1, 99)
         row(S, texts.standFightLevel, sized(S, S.items.level, SLIDER_W, 42), 4)
@@ -326,8 +379,6 @@ return function(E)
         end
         S.items.legend = text(S, '', true)
         S.list:AddChild(S.items.legend):SetPadding({Left = 0, Top = 6, Right = 8, Bottom = 0})
-        S.shown = {}
-        return true
     end
 
     -- Values: the records, the client's own pending wishes --------------------------------------------
@@ -426,6 +477,7 @@ return function(E)
     -- A slider let go: one message, with the number it shows.
     function P.release(slider, now)
         local info = sliders[fullName(slider)]
+        if info then info.dragging, info.keyed = false, nil end
         local S = info and screens[info.screen]
         if not S or not live(S) or not S.last then return false end
         local value = read(function() return slider.CurrentValue end)
@@ -433,8 +485,34 @@ return function(E)
         value = math.max(info.low, math.min(info.high, math.floor(value + 0.5)))
         -- The game's number rounds half to even (12.5 shows 12): the bar, the number and what is sent agree.
         read(function() slider:SetValueInt(value, info.low, info.high) end)
+        if value == S.shown[info.field == 'minFightLevel' and 'level' or 'rest'] then return false end   -- nothing moved
         S.shown[info.field == 'minFightLevel' and 'level' or 'rest'] = value
         return change(S, info.field, value, nil, now or clock())
+    end
+
+    -- The mouse took the slider: its steps wait for the release.
+    function P.grab(slider)
+        local info = sliders[fullName(slider)]
+        if info then info.dragging = true end
+    end
+    -- The slider moved without the mouse (keys or a gamepad on a focused slider): the next tick sends it, so a
+    -- held key sends once, when it stops.
+    function P.moved(slider, now)
+        local info = sliders[fullName(slider)]
+        if info and not info.dragging then info.keyed = {slider = slider} end
+    end
+    -- Ticks, not seconds (the game's clock here is whole seconds): a slider is sent at the second tick without a
+    -- new step, 1 to 2 s after the last one, once.
+    local function sendKeyed(now)
+        for _, info in pairs(sliders) do
+            local k = info.keyed
+            if k and k.seen then
+                info.keyed = nil
+                if E.valid(k.slider) then P.release(k.slider, now) end
+            elseif k then
+                k.seen = true
+            end
+        end
     end
 
     -- The screen's calls ---------------------------------------------------------------------------------
@@ -471,7 +549,7 @@ return function(E)
         if not E.valid(screen) then return end
         local S = record(screen)
         local model, key, fp = baseOf(S)
-        S.model, S.key, S.fp, S.group, S.opened = model, key, fp, nil, S.opened + 1
+        S.model, S.key, S.fp, S.group, S.opened, S.failures = model, key, fp, nil, S.opened + 1, 0
         if S.key ~= S.lastKey then S.palbox, S.last, S.lastKey, S.shown = nil, nil, S.key, {} end
         local s, why = records(S)
         local seen = table.concat(S.events, ',')
@@ -517,9 +595,18 @@ return function(E)
             end)
         end
         if have(sliderPath) then
+            -- World Settings hooks the same class: each hook acts only on this panel's own sliders.
             hook(sliderPath .. released, function(context)
                 local slider = context:get()
                 E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.release(slider) end end)
+            end)
+            hook(sliderPath .. grabbed, function(context)
+                local slider = context:get()
+                E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.grab(slider) end end)
+            end)
+            hook(sliderPath .. stepped, function(context)
+                local slider = context:get()
+                E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.moved(slider) end end)
             end)
         end
     end
@@ -533,6 +620,24 @@ return function(E)
             local screen = context:get()
             E.guard('Monitoring Stand panel OnSetup', function() P.sawSetup(screen); P.setup(screen) end)
         end)
+    end
+    -- One line, the tick after a layout: what the game made of the moved buttons (its Destruct collapses a moved
+    -- button's selection; reselect puts it back, unless the Destruct comes later) and how it gives its pace. If
+    -- no button shows the selection though the model is there, it is put back here, and the line says so.
+    function probe(S, active)
+        S.probe = false
+        local parts, selected = {}, 0
+        for _, b in ipairs(buttons(S)) do
+            local v = read(function() return b.Select:GetVisibility() end)
+            if v ~= nil and v ~= Collapsed and v ~= Hidden then selected = selected + 1 end
+            parts[#parts + 1] = string.format('%s in %s, mark %s', tostring(read(function() return b.WorkHardLevel end)),
+                tostring(nameOf(read(function() return b:GetParent() end))), tostring(v))
+        end
+        local level = read(function() return S.screen.WorkHardLevel end)
+        local fixed = selected == 0 and E.valid(read(function() return S.screen.PalWorkHardModel end))
+        if fixed then reselect(S) end
+        E.log(string.format('Monitoring Stand panel: buttons after the move: %s; screen pace %s (%s); activated %s%s',
+            table.concat(parts, '; '), tostring(level), type(level), tostring(active), fixed and '; no mark shown: selection put back' or ''))
     end
     -- Every second (and once after a hook found a part missing): load the classes, hook them, draw what waits,
     -- keep the values in step with the records.
@@ -552,13 +657,25 @@ return function(E)
         P.load()
         installControls()
         now = now or clock()
+        sendKeyed(now)
         for name, S in pairs(screens) do
             if not live(S) then screens[name] = nil
             elseif not S.vanilla and S.key and read(function() return S.screen:IsVisible() end) ~= false then
-                local s = records(S)
-                if s then P.served = true end
-                if s and S.waiting then draw(S, now)
-                elseif s then P.paint(S, now) end
+                -- A closed screen stays alive and Visible (the HUD keeps it): CommonUI deactivates it, and then
+                -- its Palbox is no longer read every second. Controls still waiting are drawn all the same.
+                local active = read(function() return S.screen:IsActivated() end)
+                if S.probe and not S.waiting then probe(S, active) end
+                if active == false and not S.waiting then
+                    once('closed', 'Monitoring Stand panel: a closed screen reads as deactivated; its records are read again at its next opening')
+                else
+                    -- One screen's failure is its own: logged, and the other screens still get their tick.
+                    E.guard('Monitoring Stand panel tick', function()
+                        local s = records(S)
+                        if s then P.served = true end
+                        if s and S.waiting then draw(S, now)
+                        elseif s then P.paint(S, now) end
+                    end)
+                end
             end
         end
     end

@@ -40,6 +40,32 @@ local function panel(name,t)
     function p:GetChildAt(i)return self.children[i+1] end
     return p
 end
+-- The game's classes take only their own names (tests/fixtures/game_widgets.lua, from the Blueprint dumps): a
+-- stand-in that declares, reads or writes any other capitalized name is a guess the game would answer with a dead
+-- object. Slot and WidgetTree are UMG's own properties of every widget.
+local gameNames=dofile(root..'tests/fixtures/game_widgets.lua')
+local NATIVE={Slot=true,WidgetTree=true}
+local unknownNames={}
+local function strict(w,class)
+    local names={}
+    for _,n in ipairs(gameNames[class].variables) do names[n]=true end
+    for _,n in ipairs(gameNames[class].functions) do names[n]=true end
+    for _,n in ipairs(gameNames[class].inherited or {}) do names[n]=true end
+    local function foreign(k,v)
+        return type(k)=='string' and k:match('^%u') and type(v)~='function' and not names[k] and not NATIVE[k]
+    end
+    for k,v in pairs(w) do assert(not foreign(k,v),class..' has no variable '..tostring(k)) end
+    local mt=getmetatable(w);local base=mt.__index
+    mt.__index=function(t,k)
+        if foreign(k) then unknownNames[#unknownNames+1]=class..'.'..k end
+        return base(t,k)
+    end
+    mt.__newindex=function(t,k,v)
+        if foreign(k,v) then unknownNames[#unknownNames+1]=class..'.'..k..' (written)' end
+        rawset(t,k,v)
+    end
+    return w
+end
 -- Globals UE4SS gives the mod.
 local hooks,queue,loadCalls={},{},{}
 function RegisterHook(path,fn)assert(not inHook,'RegisterHook inside a hook: '..path);assert(not hooks[path],'hooked twice: '..path);hooks[path]=fn end
@@ -70,6 +96,8 @@ local screenPath='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Monitoring/WBP
 local sliderPath='/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Option/WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C'
 local cellPath='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/WorkSuitabilityPreference/WBP_WorkSuitabilityPreference_CheckBox_0.WBP_WorkSuitabilityPreference_CheckBox_0_C'
 local released=':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_2_OnMouseCaptureEndEvent__DelegateSignature'
+local grabbed=':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
+local stepped=':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
 local clicked=':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
 class(screenPath);class(sliderPath);class(cellPath)
 for _,kind in ipairs({'HorizontalBox','VerticalBox','Overlay','Image','SizeBox','ScrollBox','TextBlock'}) do class('/Script/UMG.'..kind,kind) end
@@ -77,12 +105,15 @@ local textClass=obj('textclass',{kind='Text'})
 local sceneClass=obj('SceneComponent')
 local library=obj('library')
 local created={cells={},sliders={}}
+local failCreate=0   -- the next N Create calls fail, as a game call that throws part way through a build
 function library:Create(outer,cls)
     assert(cls and cls.alive,'a class that is in memory')
+    if failCreate>0 then failCreate=failCreate-1;error('Create failed (test)') end
     if cls.path==cellPath then
         local c=widget('cell',{PalCheckBox=widget('tick')})
         function c:SetCheckedState(v)self.checked=v end
         function c:SetEnableClick(v)self.enabled=v end
+        strict(c,'WBP_WorkSuitabilityPreference_CheckBox_0_C')
         created.cells[#created.cells+1]=c
         return c
     end
@@ -94,6 +125,7 @@ function library:Create(outer,cls)
     canvas.children[1]=w.Slider;w.Slider.parent=canvas
     w.BP_PalTextBlock_Value=widget('value')
     function w:SetValueInt(v,low,high)self.value,self.low,self.high=v,low,high end
+    strict(w,'WBP_OptionSettings_ListContentSlider_C')
     created.sliders[#created.sliders+1]=w
     return w
 end
@@ -169,22 +201,26 @@ local function newScreen()
         function b:ActiveSelect(v)self.selected=v end
         b.onDestruct=function(self)self.selected=nil end   -- a moved button is rebuilt: its selection is lost
         row0:AddChildToHorizontalBox(b)
+        strict(b,'WBP_IngameMenu_Monitoring_WorkButton_C')
         screen[field]=b;screen.buttons[level+1]=b
     end
-    button(0,'WBP_IngameMenu_Monitoring_WorkButton');button(1,'WorkButton1');button(2,'WorkButton2');button(3,'WorkButton3')
+    button(0,'WBP_IngameMenu_Monitoring_WorkButton');button(1,'WBP_IngameMenu_Monitoring_WorkButton1')
+    button(2,'WBP_IngameMenu_Monitoring_WorkButton2');button(3,'WBP_IngameMenu_Monitoring_WorkButton3')
     screen.BP_PalRichTextBlock_WorkInfo=widget('info')
     window:AddChildToCanvas(screen.BP_PalRichTextBlock_WorkInfo)
     local effects=panel('effects');window:AddChildToCanvas(effects)
-    screen.WorkInfo=widget('workInfo');effects:AddChild(screen.WorkInfo)
+    screen.WBP_IngameMenu_Monitoring_WorkInfo=strict(widget('workInfo'),'WBP_IngameMenu_Monitoring_WorkInfo_C');effects:AddChild(screen.WBP_IngameMenu_Monitoring_WorkInfo)
     screen.WBP_Menu_btn=widget('close');window:AddChildToCanvas(screen.WBP_Menu_btn);screen.WBP_Menu_btn.Slot.v.Position={X=532,Y=-330}
     screen.window,screen.content,screen.row0,screen.effects=window,content,row0,effects
     function screen:GetOwningPlayer()return controller end
+    screen.active=true
+    function screen:IsActivated()return self.active end
     local model=obj('model',{WorkHardLevel=1})
     function model:GetBaseCampIdBelongTo()return baseId end
     function model:HasBasePalOperationPermissionByLocalPlayer()return permission end
     screen.PalWorkHardModel=model
     screen.WorkHardLevel=1
-    return screen
+    return strict(screen,'WBP_IngameMenu_Monitoring_C')
 end
 local function find(widgetRoot,pred,out)
     out=out or {}
@@ -232,7 +268,7 @@ assert(slider(1).Slider.Slot.v.Size.X==408-220 and slider(1).ProgressBar.Slot.v.
 assert(slider(2).Slider.v.StepSize==nil,'no step size of ours')
 -- Buttons: 2 x 2, selection back after the move, Normal stays the focus target.
 local b=screen.buttons
-assert(b[1].parent==screen.row0 and b[2].parent==screen.row0 and b[3].parent~=screen.row0 and b[3].parent==b[4].parent and b[3].parent.fname=='GG_PaceRow2','two buttons per row')
+assert(b[1].parent==screen.row0 and b[2].parent==screen.row0 and b[3].parent~=screen.row0 and b[3].parent==b[4].parent and b[3].parent.fname:find('^GG_PaceRow2'),'two buttons per row')
 local row2=b[3].parent
 assert(row2.children[1]==b[3] and row2.children[2]==b[4] and screen.row0.children[2]==b[2],'Hard, Super Hard on the second row; Normal still in the first')
 assert(row2.Slot.v.Position.Y-screen.row0.Slot.v.Position.Y>=240+24 and row2.Slot.v.Position.Y-screen.row0.Slot.v.Position.Y<=240+28,'a 24 to 28 px gap between the rows')
@@ -355,14 +391,47 @@ print('PASS: hours: All and groups, stored hours, two quick clicks both survive,
 -- Foreign objects: another slider or cell (World Settings, the group menu) is ignored.
 n=#sent
 local stranger=widget('stranger',{CurrentValue=50})
-fire(sliderPath..released,context(stranger))
+fire(sliderPath..grabbed,context(stranger));fire(sliderPath..stepped,context(stranger));fire(sliderPath..released,context(stranger))
 fire(cellPath..clicked,context(widget('foreignCell')))
+now=now+2;P.refresh(now)
 assert(#sent==n,'only our own controls send')
+-- World Settings keeps its own hooks on this class; the panel adds callbacks that act on its own sliders only.
 for path in pairs(hooks) do
-    assert(not path:find('AddConstantValue',1,true) and not path:find('AddPercent',1,true) and not path:find('OnFloatValueChanged',1,true),
-        'the World Settings slider hooks are left alone: '..path)
+    assert(not path:find('AddConstantValue',1,true) and not path:find('AddPercent',1,true),'the World Settings slider hooks are left alone: '..path)
 end
 print('PASS: World Settings hooks untouched; foreign controls ignored')
+
+-- Keys or a gamepad on a focused slider: no mouse capture, the value is sent by the timer once the keys stop.
+n=#sent
+slider(1).CurrentValue=38;fire(sliderPath..stepped,context(slider(1)))
+slider(1).CurrentValue=39;fire(sliderPath..stepped,context(slider(1)))
+assert(#sent==n,'nothing sent on each key step')
+P.refresh(now)
+assert(#sent==n,'not at the first tick')
+-- A key still held: another step between two ticks of the same whole second starts the wait again.
+slider(1).CurrentValue=40;fire(sliderPath..stepped,context(slider(1)))
+P.refresh(now)
+assert(#sent==n,'a new step waits again')
+slider(1).CurrentValue=39;fire(sliderPath..stepped,context(slider(1)))
+P.refresh(now)
+assert(#sent==n,'still held')
+now=now+1;P.refresh(now)
+assert(#sent==n+1 and decoded().value==39 and decoded().field=='minFightLevel','one message with the last value, at the second tick without a step')
+now=now+1;P.refresh(now)
+assert(#sent==n+1,'sent once')
+-- A mouse drag: its steps wait for the release, which sends once.
+fire(sliderPath..grabbed,context(slider(1)))
+slider(1).CurrentValue=41;fire(sliderPath..stepped,context(slider(1)))
+now=now+2;P.refresh(now)
+assert(#sent==n+1,'nothing sent during a drag')
+fire(sliderPath..released,context(slider(1)))
+assert(#sent==n+2 and decoded().value==41,'the release sends')
+now=now+2;P.refresh(now)
+assert(#sent==n+2,'the drag is not sent twice')
+-- A release without a change sends nothing.
+fire(sliderPath..grabbed,context(slider(1)));fire(sliderPath..released,context(slider(1)))
+assert(#sent==n+2,'nothing moved, nothing sent')
+print('PASS: a slider moved by keys sends once when they stop; a drag sends on release only')
 
 -- Without permission: 0.3, nothing sent.
 permission=false
@@ -441,7 +510,7 @@ print('PASS: a vanished class is loaded again')
 serve(setting(),2,1)
 fire(screenPath..':OnSetup',context(plain))
 local again=plain.buttons[3].parent
-assert(plain.window.Slot.v.Size.Y==888 and again.fname=='GG_PaceRow2' and again.v.Visibility~=1,'the second row is visible again')
+assert(plain.window.Slot.v.Size.Y==888 and again.fname:find('^GG_PaceRow2') and again.v.Visibility~=1,'the second row is visible again')
 -- OnSetup before Construct on a vanilla base, once some base was served: Construct leaves it vanilla.
 parts={}
 local late=newScreen()
@@ -464,3 +533,150 @@ do
     E.runtime.isDedicated=nil;E.objects.tracked=nil;P.dedicated=nil
 end
 print('PASS: a dedicated server loads no UI class')
+
+-- A closed screen (deactivated by CommonUI, still alive and Visible): its Palbox is no longer read every second.
+do
+    local reads=0
+    local function counting()
+        local original=palbox.K2_GetComponentsByClass
+        palbox.K2_GetComponentsByClass=function(...)reads=reads+1;return original(...)end
+        return function()palbox.K2_GetComponentsByClass=original end
+    end
+    classes[cellPath]=obj('class',{path=cellPath});P.refresh(now)   -- the class the dedicated-server step took away
+    local open=newScreen()
+    serve(setting(),2,1)
+    fire(screenPath..':OnSetup',context(open))
+    local undo=counting()
+    -- Other screens of earlier steps are still alive: compare one tick with this one closed, then open.
+    open.active=false
+    now=now+1;P.refresh(now);reads=0;now=now+1;P.refresh(now)
+    local closed=reads
+    assert(count('a closed screen reads as deactivated')==1,'said once')
+    open.active=true;reads=0;now=now+1;P.refresh(now)
+    assert(reads==closed+1,'the open screen reads its Palbox once a tick, the closed one not at all')
+    undo()
+end
+print('PASS: a closed screen stops reading its Palbox')
+
+-- A build that fails part way is taken away whole and done again at the next opening; nothing half-built stays.
+do
+    local s1=newScreen()
+    serve(setting(),2,1)
+    failCreate=1
+    local before=#errors
+    fire(screenPath..':OnSetup',context(s1))
+    assert(#errors==before+1 and errors[#errors]:find('Create failed',1,true),'the failure is reported')
+    local function lists()return #find(s1.window,function(c)return c.fname and c.fname:find('ScrollBox',1,true)end) end
+    assert(lists()==0,'no half-built list left in the window')
+    assert(#find(s1.window,function(c)return c.text and c.v.Text=='This base' end)==0,'no title left either')
+    now=now+1;P.refresh(now)   -- the next tick builds it whole
+    assert(lists()==1 and #find(s1.window,function(c)return c.text and c.v.Text=='This base' end)==1,'the next tick builds it whole, once')
+    assert(#errors==before+1,'no error the second time')
+    fire(screenPath..':OnSetup',context(s1))
+    assert(lists()==1,'a later opening keeps the one list')
+    -- A failure that lasts: three tries in an opening (the hook, two ticks), then it waits for the next opening.
+    local s4=newScreen()
+    failCreate=1000
+    fire(screenPath..':OnSetup',context(s4))
+    for _=1,5 do now=now+1;P.refresh(now) end
+    local left=failCreate
+    assert(1000-left==3,'three tries, not one a second: '..(1000-left))
+    failCreate=0
+    fire(screenPath..':OnSetup',context(s4))
+    assert(#find(s4.window,function(c)return c.fname and c.fname:find('ScrollBox',1,true)end)==1,'the next opening builds it')
+end
+print('PASS: a failed build leaves nothing half-built and is done again whole, three tries an opening at most')
+
+-- A class handle from an earlier world: IsValid says true, but the memory holds another object now. It is refused
+-- and the class asked for again (JEU.md: such a pointer crashes the game beyond pcall).
+do
+    local old=classes[cellPath]
+    local before=#loadCalls
+    old.name='SomethingElse_reusing_the_memory'
+    classes[cellPath]=obj('class',{path=cellPath})
+    P.refresh(now)
+    assert(#loadCalls==before+1 and loadCalls[#loadCalls]==cellPath,'a handle whose name changed is loaded again')
+end
+print('PASS: a class handle is trusted only under its own name')
+
+-- A layout stopped part way (the row created, the buttons not moved yet): the next try finishes it with the same
+-- row, never a second one, and a vanilla base afterwards gets the game's window back.
+do
+    local s2=newScreen()
+    serve(setting(),2,1)
+    local move=s2.buttons[3].RemoveFromParent
+    s2.buttons[3].RemoveFromParent=function()error('move failed (test)') end
+    local before=#errors
+    fire(screenPath..':OnSetup',context(s2))
+    assert(#errors==before+1,'the failure is reported')
+    s2.buttons[3].RemoveFromParent=move
+    local rows=function()return #find(s2.content,function(c)return c.fname and c.fname:find('^GG_PaceRow2')end) end
+    assert(rows()==1,'one row so far')
+    fire(screenPath..':OnSetup',context(s2))
+    assert(rows()==1 and s2.buttons[3].parent.fname:find('^GG_PaceRow2'),'finished with the same row')
+    parts={}
+    fire(screenPath..':OnSetup',context(s2))
+    assert(s2.window.Slot.v.Size.Y==660 and s2.buttons[3].parent==s2.row0,'a vanilla base gets the game\'s screen back')
+    serve(setting(),2,1)
+end
+-- Stopped after Hard moved, before Super Hard: the next try moves Super Hard and pins the rest.
+do
+    local s5=newScreen()
+    serve(setting(),2,1)
+    local move=s5.buttons[4].RemoveFromParent
+    s5.buttons[4].RemoveFromParent=function()error('move failed (test)') end
+    fire(screenPath..':OnSetup',context(s5))
+    s5.buttons[4].RemoveFromParent=move
+    assert(s5.buttons[3].parent.fname:find('^GG_PaceRow2') and s5.buttons[4].parent==s5.row0,'half moved')
+    fire(screenPath..':OnSetup',context(s5))
+    assert(s5.buttons[4].parent==s5.buttons[3].parent and s5.buttons[3].parent.children[1]==s5.buttons[3],'Super Hard joins Hard, Hard first')
+    assert(s5.buttons[2].selected==true,'and the selection is put back')
+end
+print('PASS: a layout stopped part way is finished with the same row, and undone on a vanilla base')
+
+-- A Lua reload with the screen alive: the new load adopts the second row, takes the old column away, and
+-- reuses no widget name (the stand-in tree refuses a repeated name).
+do
+    local s6=newScreen()
+    serve(setting(),2,1)
+    fire(screenPath..':OnSetup',context(s6))
+    local P2=dofile(root..'src/stand_panel.lua')(E)
+    P2.load()      -- its timer's first tick: the classes (its hooks would double the old load's in this stand-in)
+    P2.setup(s6)   -- the reloaded module's first opening of the same screen
+    local rows=#find(s6.content,function(c)return c.fname and c.fname:find('^GG_PaceRow2')end)
+    local lists=#find(s6.window,function(c)return c.fname and c.fname:find('ScrollBox',1,true)end)
+    local titles=#find(s6.window,function(c)return c.text and c.v.Text=='This base' end)
+    assert(rows==1 and lists==1 and titles==1,'one row, one list, one title after the reload: '..rows..' '..lists..' '..titles)
+    assert(s6.buttons[3].parent.fname:find('^GG_PaceRow2') and s6.window.Slot.v.Size.Y==888,'still laid out')
+end
+print('PASS: a Lua reload reuses the row and replaces the column, no name used twice')
+
+-- The probe: the tick after a layout logs each button's level, row and mark; no mark shown -> selection put back.
+do
+    local s3=newScreen()
+    serve(setting(),2,1)
+    for _,b in ipairs(s3.buttons) do b.Select=widget('select');b.Select.v.Visibility=1 end
+    fire(screenPath..':OnSetup',context(s3))
+    for _,b in ipairs(s3.buttons) do b.selected=nil end   -- a Destruct that came after our reselect
+    now=now+1;P.refresh(now)
+    local line=lastLog('buttons after the move')
+    assert(line and line:find('screen pace 1 (number)',1,true) and line:find('selection put back',1,true),'the probe says it and fixes it')
+    assert(s3.buttons[2].selected==true,'Normal shows its mark again')
+    local said=count('buttons after the move')
+    now=now+1;P.refresh(now)
+    assert(count('buttons after the move')==said,'once per layout')
+    -- A mark that shows is left alone, and the line says the screen is activated.
+    local s7=newScreen()
+    for _,b in ipairs(s7.buttons) do b.Select=widget('select');b.Select.v.Visibility=1 end
+    s7.buttons[2].Select.v.Visibility=4
+    fire(screenPath..':OnSetup',context(s7))
+    for _,b in ipairs(s7.buttons) do b.selected=nil end
+    now=now+1;P.refresh(now)
+    local line7=lastLog('buttons after the move')
+    assert(not line7:find('put back',1,true) and line7:find('activated true',1,true) and s7.buttons[2].selected==nil,'a shown mark is left alone')
+end
+print('PASS: the tick after a layout logs the buttons and puts a lost selection back')
+
+-- Every name the panel read or wrote on the game's classes is one the dumps show.
+assert(#unknownNames==0,'names the game\'s classes do not have: '..table.concat(unknownNames,', '))
+print('PASS: the panel uses only the game\'s own names on its classes')
