@@ -257,16 +257,17 @@ end
 do
     local extra=extraComponent.RelativeLocation
     extraComponent.RelativeLocation={X=0,Y=0,Z=0};E.preview.refresh();UI.refresh()
-    structure(nil,nil);palExp(nil,nil);torch(63,69)
-    assert(E.runtime.snapshot(remote).chestCurrent==nil,'chest slots wait for the start levels')
+    structure(nil,nil);palExp(nil,nil);torch(nil,nil)
+    assert(E.runtime.snapshot(remote).chestCurrent==nil and E.runtime.snapshot(remote).palboxCurrent==nil,
+        'chest slots, torches and the Palbox wait for the start levels')
     assert(row('structureRow').visibility==1,'no second record hides the structure row')
     extraComponent.RelativeLocation=extra;E.preview.refresh();UI.refresh();structure(63,69);structureRow(63,69)
-    palExp(6,11);values('chestRow',2,3)
+    palExp(6,11);values('chestRow',2,3);torch(63,69);values('palboxRow',24,26)
 end
 -- A 0.2.4 server: the second record without start levels (Y = 0) gives that version's rules.
 do
     local extra=extraComponent.RelativeLocation
-    extraComponent.RelativeLocation={X=extra.X,Y=0,Z=extra.Z};E.preview.refresh();UI.refresh()
+    extraComponent.RelativeLocation={X=extra.X%1024,Y=0,Z=extra.Z};E.preview.refresh();UI.refresh()
     palExp(44,48);values('chestRow',12,14) -- 140*11/35, 140*12/35; 42 over levels 1..35
     extraComponent.RelativeLocation=extra;E.preview.refresh();UI.refresh();palExp(6,11)
 end
@@ -282,17 +283,58 @@ complete(publish());assert(component.RelativeScale3D.X<46080,'Pal EXP 0 is off o
 store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=200,maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=0})
 store=settingsFactory('',Range,shippedStarts,fs)
-complete(publish());assert(extraComponent.RelativeLocation.X==0,'structure health 0 is off on the wire');structure(nil,nil);palExp(6,11)
+complete(publish());assert(extraComponent.RelativeLocation.X%1024==0,'structure health 0 is off on the wire');structure(nil,nil);palExp(6,11)
 store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
     startingPalboxBoxes=8,maxPalboxBoxes=64,maxTorchBonusPercent=200,maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=200})
 store=settingsFactory('',Range,shippedStarts,fs)
 complete(publish());torch(63,69)
 
+-- Start levels of the Palbox, torches and structure health: all three at 5. Nothing is given up to level 5,
+-- so their cells stay hidden at level 4 and appear at level 5, the upgrade that gives the first bonus.
+do
+    store.save(worldId,{chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+        startingPalboxBoxes=8,maxPalboxBoxes=64,palboxStartLevel=5,maxTorchBonusPercent=350,torchStartLevel=5,
+        maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=350,structureStartLevel=5})
+    store=settingsFactory('',Range,shippedStarts,fs)
+    host.level=4;complete(publish())
+    local starts=extraComponent.RelativeLocation
+    assert(starts.Y==10+64*10+4096*5 and starts.X==350+1024*(5+64*5),'the second record carries all five start levels')
+    local snapshot=E.runtime.snapshot(remote)
+    assert(snapshot.torchStart==nil and snapshot.palboxStartLevel==5)
+    torch(0,0);structure(0,0)
+    assert(snapshot.palboxCurrent==8 and snapshot.palboxNext==8)
+    for _,key in ipairs({'palboxRow','torchRow','structureRow'}) do assert(row(key).visibility==1,key..' hidden at level 4') end
+    host.level=5;complete(publish())
+    torch(0,12);structure(0,12);values('palboxRow',8,10);torchRow(0,12);structureRow(0,12)
+    host.level=6;complete(publish())
+    torch(12,23);structure(12,23);values('palboxRow',10,12)
+    host.level=35;complete(publish())
+    torch(350,350);structure(350,350);values('palboxRow',64,64)
+    -- A fixed capacity (starting = maximum boxes) shows from level 1 whatever its start level, as at start 1.
+    local saved={chestStartLevel=10,palExpStartLevel=10,growthPercentPerLevel=7,maxRangeBonusPercent=140,maxChestBonusSlots=42,
+        startingPalboxBoxes=8,maxPalboxBoxes=64,palboxStartLevel=5,maxTorchBonusPercent=350,torchStartLevel=5,
+        maxPalExpBonusPercent=140,maxStructureHealthBonusPercent=350,structureStartLevel=5}
+    local fixed={};for k,v in pairs(saved) do fixed[k]=v end;fixed.startingPalboxBoxes=64
+    store.save(worldId,fixed);store=settingsFactory('',Range,shippedStarts,fs)
+    host.level=3;complete(publish())
+    assert(row('palboxRow').visibility~=1,'a fixed capacity shows at level 3 with start level 5');values('palboxRow',64,64)
+    store.save(worldId,saved);store=settingsFactory('',Range,shippedStarts,fs)
+    host.level=35;complete(publish())
+    -- A 0.2.4 server: no start levels on the wire, the old rules from level 1.
+    host.level=11;complete(publish())
+    local extra=extraComponent.RelativeLocation
+    extraComponent.RelativeLocation={X=extra.X%1024,Y=0,Z=extra.Z};E.preview.refresh();UI.refresh()
+    torch(Range.torchBonus(11,350,35),Range.torchBonus(12,350,35))
+    structure(Range.structureHealthBonus(11,350,35),Range.structureHealthBonus(12,350,35))
+    values('palboxRow',Range.palboxTotal(11,{startingPalboxBoxes=8,maxPalboxBoxes=64},35),Range.palboxTotal(12,{startingPalboxBoxes=8,maxPalboxBoxes=64},35))
+    host.level=11
+end
+
 server.config.resetToVanilla=true
 complete(publish())
 assert(component.RelativeScale3D.Y<9409,'reset publishes no torch cap');torch(nil,nil)
 assert(component.RelativeScale3D.X<46080,'reset publishes no Pal EXP cap');palExp(nil,nil)
-assert(extraComponent.RelativeLocation.X==0,'reset publishes no structure health cap');structure(nil,nil)
+assert(extraComponent.RelativeLocation.X%1024==0,'reset publishes no structure health cap');structure(nil,nil)
 for _,key in ipairs({'rangeRow','chestRow','palboxRow','torchRow','palExpRow','structureRow'}) do assert(row(key).visibility==1,'reset hides '..key) end
 assert(remote.AreaRange==3500 and server.runtime.apply(remote)==false,'client never gains authority')
 print('PASS: persisted server policy through real runtime/preview/UI, 24 delivery orders, reopen, localization, idle and reset')

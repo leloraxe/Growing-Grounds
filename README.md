@@ -14,11 +14,11 @@ Chests gain up to 25 bonus slots, one per base level from level 11 by default, a
 
 ## More boxes for your Pals
 
-Start with 32 boxes and grow to 64 total—or choose your own start and maximum, such as 1 → 16. Your guild's progression applies once; extra bases do not multiply it. Occupied, locked or open boxes are kept. Global Palbox storage is unchanged.
+Start with 32 boxes and grow to 64 total—or choose your own start and maximum, such as 1 → 16. By default the climb starts at level 2; choose the base level it starts from. Your guild's progression applies once; extra bases do not multiply it. Occupied, locked or open boxes are kept. Global Palbox storage is unchanged.
 
 ## Torches that last longer
 
-Torches inside your base burn longer as it levels up: by default +10% at level 1 and +350% at level 35, so a torch lasts 4.5 times its native time. The Torch, Wall Torches, Candle Stand, Fire Stand and Fireplaces count; lamps and campfires do not. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off. The server decides it, so update the server and every client together.
+Torches inside your base burn longer as it levels up: by default nothing up to level 5, then an even climb to +350% at level 35, so a torch lasts 4.5 times its native time. The Torch, Wall Torches, Candle Stand, Fire Stand and Fireplaces count; lamps and campfires do not. Set the bonus at the last level anywhere from 0 to +1000%, and the level it starts from; 0 turns it off. The server decides it, so update the server and every client together.
 
 ## Pals that learn on the job
 
@@ -26,7 +26,7 @@ The Pals working at a base earn more EXP as it levels up: by default +6% per bas
 
 ## Walls that hold
 
-What you build inside a base gets more HP as it levels up: by default +10% at level 1 and +350% at level 35, so a structure has 4.5 times its native HP. A damaged structure keeps its share of health when its maximum grows. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off.
+What you build inside a base gets more HP as it levels up: by default nothing up to level 5, then an even climb to +350% at level 35, so a structure has 4.5 times its native HP. A damaged structure keeps its share of health when its maximum grows. Set the bonus at the last level anywhere from 0 to +1000%, and the level it starts from; 0 turns it off.
 
 ## A base that takes breaks
 
@@ -34,7 +34,7 @@ The Monitoring Stand's work menu gets a last column: click a Pal's letter to mov
 
 ## Your world. Your pace.
 
-Ten controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes, the torch bonus, the Pal EXP bonus and the level it starts from, and the structure health bonus. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together.
+Thirteen controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes and the level they start from, the torch bonus and the level it starts from, the Pal EXP bonus and the level it starts from, and the structure health bonus and the level it starts from. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together.
 
 ## Install or update
 
@@ -72,6 +72,14 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   of chest slots from 0 to 50 is accepted. In the reward grid, both cells sit side
   by side on the last row and stay hidden until the upgrade that gives the first
   slot or percent.
+- **A start level for every bonus.** Torches, structure health and the Palbox get
+  one too: nothing up to it, then an even climb to the cap at the last base level.
+  Three new settings (1..34): `palboxStartLevel` (default 1, the Palbox schedule of
+  0.2.4), `torchStartLevel` and `structureStartLevel` (default 5: with the default
+  +350%, torches and structures begin at level 6, about +11.7% a level). A start
+  level of 1 gives that bonus its 0.2.4 rule. The torch and structure health cells
+  stay hidden until the upgrade that gives their first bonus, and so does the
+  Palbox cell when its start level is above 1.
 - **Break groups at the Monitoring Stand.** The stand's work menu gets a last
   column: click a Pal's letter to move it to the next group, A to C at the
   Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Each
@@ -90,8 +98,8 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 
 **Update the server and every client together.** A 0.2.4-beta client on a
 0.2.5-beta server shows no stand column, loses the structure health row and shows
-chest slots and Pal EXP on the old schedule, from level 1. With a chest cap above 42 it loses its whole Growing Grounds preview. A config.lua or world section from 0.2.4 has no start levels and
-keeps its old rules (from level 1, chest caps in steps of 6), so an update takes
+chest slots, Pal EXP, torches and the Palbox on the old schedule, from level 1. With a chest cap above 42 it loses its whole Growing Grounds preview. A config.lua or world section from 0.2.4 has no start levels and
+keeps its old rules (every bonus from level 1, chest caps in steps of 6), so an update takes
 nothing away and adds nothing until you choose a start level.
 
 See [release notes](publishing/release-0.2.5-beta.txt). Historical notes remain in
@@ -144,8 +152,9 @@ not receive extra growth; other nearby bases may reach a lower cap.
 ## Configuration
 
 Gameplay options: `growthPercentPerLevel`, `maxRangeBonusPercent`, `maxChestBonusSlots`,
-`chestStartLevel`, `startingPalboxBoxes`, `maxPalboxBoxes`, `maxTorchBonusPercent`,
-`maxPalExpBonusPercent`, `palExpStartLevel`, `maxStructureHealthBonusPercent`, `resetToVanilla`.
+`chestStartLevel`, `startingPalboxBoxes`, `maxPalboxBoxes`, `palboxStartLevel`,
+`maxTorchBonusPercent`, `torchStartLevel`, `maxPalExpBonusPercent`, `palExpStartLevel`,
+`maxStructureHealthBonusPercent`, `structureStartLevel`, `resetToVanilla`.
 Monitoring Stand (server): `standMinFightLevel`, `standIgnoreLuckyPals`, `standBreakHours`,
 `standRestSanity`, `standGroupBreakHours`.
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,

@@ -54,6 +54,8 @@ return function(E)
         return {totalPolicy=true,rangeEnabled=not E.config.resetToVanilla and policy.maxRangeBonusPercent>0 and policy.growthPercentPerLevel>0,
             chestCap=E.config.resetToVanilla and 0 or policy.maxChestBonusSlots,
             chestStart=policy.chestStartLevel, palExpStart=policy.palExpStartLevel,
+            torchStart=policy.torchStartLevel, structureStart=policy.structureStartLevel,
+            palboxStartLevel=policy.palboxStartLevel,
             palboxStart=not E.config.resetToVanilla and policy.startingPalboxBoxes or nil,
             palboxMaximum=not E.config.resetToVanilla and policy.maxPalboxBoxes or nil,
             torchCap=E.config.resetToVanilla and 0 or policy.maxTorchBonusPercent,
@@ -154,22 +156,24 @@ return function(E)
         local cap=bonuses and bonuses.chestCap
         -- Start levels ride the preview's second record; a 0.2.4 server sends it without them (its
         -- rules: from level 1). A server that sends the Pal EXP cap always sends that record too, so
-        -- until it arrives chest slots and Pal EXP wait rather than show a guess.
+        -- until it arrives every bonus with a start level waits rather than shows a guess.
         local chestStart=bonuses and bonuses.chestStart
         local startsPending=not authority and bonuses and bonuses.palExpCap~=nil and bonuses.extraRevision==nil
         local function chest(at)
             return not startsPending and cap and cap>0 and E.range.storageAtCap(at,cap,maximum,chestStart) or nil
         end
         local start=bonuses and bonuses.palboxStart
+        local palboxLevel=bonuses and bonuses.palboxStartLevel or 1
         local finish=bonuses and bonuses.palboxMaximum
         local function palbox(at)
-            return not previewPending and start and finish and E.range.palboxTotal(at,
-                {startingPalboxBoxes=start,maxPalboxBoxes=finish},maximum) or nil
+            return not previewPending and not startsPending and start and finish and E.range.palboxTotal(at,
+                {startingPalboxBoxes=start,maxPalboxBoxes=finish,palboxStartLevel=palboxLevel},maximum) or nil
         end
         -- The torch cap rides the same scale field as the Palbox totals: gated alike.
         local torchCap=bonuses and bonuses.torchCap
         local function torch(at)
-            return not previewPending and torchCap and torchCap>0 and E.range.torchBonus(at,torchCap,maximum) or nil
+            return not previewPending and not startsPending and torchCap and torchCap>0
+                and E.range.torchBonus(at,torchCap,maximum,bonuses.torchStart) or nil
         end
         -- The Pal EXP cap rides the scale field with the range maximum: gated alike.
         local palExpCap=bonuses and bonuses.palExpCap
@@ -181,7 +185,8 @@ return function(E)
         -- The structure health cap rides the preview's second record.
         local structureCap=bonuses and bonuses.structureCap
         local function structure(at)
-            return not previewPending and structureCap and structureCap>0 and E.range.structureHealthBonus(at,structureCap,maximum) or nil
+            return not previewPending and not startsPending and structureCap and structureCap>0
+                and E.range.structureHealthBonus(at,structureCap,maximum,bonuses.structureStart) or nil
         end
         return {
             level=level, maximum=maximum, radius=radius, baseline=baseline,
@@ -189,6 +194,8 @@ return function(E)
             nextPercent=nextPercent,
             maximumPercent=maximumPercent,
             previewPending=previewPending,
+            -- The Palbox total has no zero to hide: the grid compares it with the boxes before any bonus.
+            palboxFirst=start, palboxLast=finish, palboxStartLevel=palboxLevel,
             rangeEnabled=bonuses and bonuses.rangeEnabled,
             chestCurrent=chest(level),
             chestNext=chest(math.min(level+1,maximum)),

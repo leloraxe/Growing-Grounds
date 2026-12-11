@@ -141,6 +141,24 @@ b34.level=34
 cap=0;local zero=torch(b34,240,true);set(zero);T=new();T.refresh()
 assert(zero.ExtinctionDateTime.Ticks==279339160000000,'cap 0 leaves a lit torch alone');cap=350
 
+-- A start level: nothing up to it, then an even climb; start 1 is the rule above, level by level.
+do
+    local start
+    E.runtime.policy=function() return {maxTorchBonusPercent=cap,torchStartLevel=start} end
+    for _,case in ipairs({{1,1},{1,35},{5,5},{5,6},{5,20},{5,35},{34,34},{34,35}}) do
+        start=case[1]
+        local lit=base(case[2]);local one=torch(lit,240)
+        set(one);T=new();T.refresh()
+        assert(one.IgnitionMinutes==math.floor(240*(100+Range.torchBonus(case[2],350,35,case[1]))/100+0.5),'torch start '..case[1]..' level '..case[2])
+    end
+    start=5
+    local early,late=base(5),base(6)
+    local x,y=torch(early,240),torch(late,240)
+    set(x,y);T=new();T.refresh()
+    assert(x.IgnitionMinutes==240 and y.IgnitionMinutes==269,'no bonus at the start level itself, the first one after it')
+    E.runtime.policy=function()return {maxTorchBonusPercent=cap} end
+end
+
 -- A write that does not stick is reported, not trusted.
 local stuck=torch(b34,240)
 setmetatable(stuck,{__index=function(_,k)if k=='IgnitionMinutes' then return 240 end end,__newindex=function(t,k,v)

@@ -124,7 +124,7 @@ return function(E)
         local total=E.config.resetToVanilla and native or E.range.palboxTotal(level,policy,levels)
         return {player=player,storage=storage,container=container,native=native,size=size,
             before=before,desired=total*size,level=level,
-            name=container:GetFullName(),signature=table.concat({level,policy.startingPalboxBoxes,policy.maxPalboxBoxes,tostring(levels),tostring(E.config.resetToVanilla)},':')}
+            name=container:GetFullName(),signature=table.concat({level,policy.startingPalboxBoxes,policy.maxPalboxBoxes,policy.palboxStartLevel,tostring(levels),tostring(E.config.resetToVanilla)},':')}
     end
     local function announce(job,target)
         local storage,container=job.storage,job.container

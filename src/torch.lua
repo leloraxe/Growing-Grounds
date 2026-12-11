@@ -48,9 +48,10 @@ return function(E)
         end
         if not E.runtime.isAuthority(base) then return nil end
         if E.config.resetToVanilla then return 0,base end
-        local cap=E.runtime.policy(base).maxTorchBonusPercent
+        local policy=E.runtime.policy(base)
+        local cap=policy.maxTorchBonusPercent
         if not cap or cap<=0 then return 0,base end
-        return E.range.torchBonus(base:GetLevel(),cap,E.runtime.levels()),base
+        return E.range.torchBonus(base:GetLevel(),cap,E.runtime.levels(),policy.torchStartLevel),base
     end
     -- Write the burn time the next ignition of this torch will use. Returns false for
     -- a torch that is not ours (client), nil while its native time cannot be read.

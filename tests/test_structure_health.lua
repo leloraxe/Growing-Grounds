@@ -125,3 +125,26 @@ for _=1,5 do X.changed();pass() end
 assert(s.Hp.MaxValue==6300,'repeated passes never compound')
 assert(#errors==0,table.concat(errors,' | '))
 print('PASS: native is each structure\'s loaded max, recorded once and reused; passes never compound')
+
+-- A start level: nothing up to it, then an even climb to the cap at the last level; start 1 is the old rule.
+do
+    local start
+    E.runtime.policy=function() return {maxStructureHealthBonusPercent=cap,structureStartLevel=start} end
+    for _,case in ipairs({{1,1},{1,35},{5,5},{5,6},{5,20},{5,35},{34,34},{34,35}}) do
+        start=case[1]
+        X=new();logs={}
+        local owner=base(7,case[2]);local fence=structure(owner,2500,2500,'Wood_Fence')
+        lists.PalBaseCampModel={owner};lists.PalMapObjectModel={fence}
+        pass()
+        assert(fence.Hp.MaxValue==math.floor(2500*(100+Range.structureHealthBonus(case[2],350,35,case[1]))/100+0.5),'structure start '..case[1]..' level '..case[2])
+    end
+    start=5
+    X=new()
+    local early,late=base(8,5),base(9,6)
+    local a1,a2=structure(early,2500,2500,'Wood_Fence'),structure(late,2500,2500,'Wood_Fence')
+    lists.PalBaseCampModel={early,late};lists.PalMapObjectModel={a1,a2}
+    pass()
+    assert(a1.Hp.MaxValue==2500 and a2.Hp.MaxValue==2800,'no bonus at the start level itself, the first one after it')
+    E.runtime.policy=function()return {maxStructureHealthBonusPercent=cap} end
+end
+
