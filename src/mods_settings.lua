@@ -26,7 +26,9 @@ return function(E)
     local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
     local RENDERING = '/Script/Engine.Default__KismetRenderingLibrary'
     local IMAGE = '/Script/UMG.Image'
+    local SWITCHER = '/Script/UMG.WidgetSwitcher'
     local CENTER, COLLAPSED = 2, 1 -- EHorizontalAlignment, ESlateVisibility
+    local CLIP_LOADS, CLIP_IDLE = 3, 500 -- frames imported per step while the tab shows; ms between checks while it does not
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
@@ -37,8 +39,10 @@ return function(E)
         -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
         -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118), at its own size; PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
+        -- clip: then 3.5 s of that animation, playing while the tab shows (PK, 2026-12-11: "put the gif ... like 3 to 4
+        -- seconds of it"): frames 96 to 164, one in two, 10 a second, cropped as the still
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'},
-            picture = 'assets/settings-upgrade.png'},
+            picture = 'assets/settings-upgrade.png', clip = {frames = 'assets/settings-upgrade/%02d.png', count = 35, ms = 100}},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse'}
@@ -173,6 +177,7 @@ return function(E)
     -- The tab -------------------------------------------------------------------------------------------------------
     local ModsTab
     local pages, hooked, tries, said = {}, {}, {}, {}
+    local play
     local function valid(o) return E.valid(o) end
     local function live(o) return valid(o) and not o:HasAnyFlags(0x30) end
     local function once(message)
@@ -191,6 +196,43 @@ return function(E)
         return ok and answer == true
     end
     local function value(row) return row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true end
+    -- A clip plays while our panel shows: its frames are imported a few per step (the still stays until all are in), then
+    -- one shows every clip.ms. It ends when the window is gone or built anew (pages emptied, or the switcher's name no
+    -- longer read at its handle: closed widgets' memory goes to new objects). A frame missing or refused leaves the still.
+    function play(owner, p, c)
+        local function alive()
+            if pages[owner:GetAddress()] ~= p or not live(owner) or not valid(c.switcher) or not valid(c.box) then return false end
+            local ok, path = pcall(function() return c.switcher:GetFullName() end)
+            return ok and path == c.path
+        end
+        local function step()
+            if not alive() then return end
+            if not c.box:IsVisible() then return later(CLIP_IDLE, step) end
+            if c.loaded < c.clip.count then
+                for _ = 1, CLIP_LOADS do
+                    if c.loaded >= c.clip.count then break end
+                    local i = c.loaded + 1
+                    local rel = string.format(c.clip.frames, i)
+                    local f = io.open(E.root .. rel, 'rb')
+                    local texture
+                    if f then f:close(); texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, E.root .. rel) end
+                    if not valid(texture) then
+                        return once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. rel .. '; the still stays')
+                    end
+                    local frame = ModsTab.make(owner, StaticFindObject(IMAGE), c.name .. 'Frame' .. i)
+                    assert(valid(frame), 'Could not make a Growing Grounds clip frame')
+                    frame:SetBrushFromTexture(texture, true)
+                    c.switcher:AddChild(frame)
+                    c.loaded = i
+                end
+            else
+                c.frame = c.frame % c.clip.count + 1
+                c.switcher:SetActiveWidgetIndex(c.frame)
+            end
+            later(c.clip.ms, step)
+        end
+        later(c.clip.ms, step)
+    end
     local function fill(p)
         p.filling = true
         for _, row in ipairs(p.rows) do row.row:SetSwitcher(E.config[row.key] ~= false) end
@@ -224,9 +266,13 @@ return function(E)
         for si, section in ipairs(SECTIONS) do
             ModsTab.title(owner, box, 'GrowingGroundsSection' .. si, texts[section.title])
             if section.picture then
-                local image = ModsTab.make(owner, StaticFindObject(IMAGE), 'GrowingGroundsPicture' .. si)
-                assert(valid(image), 'Could not make a Growing Grounds picture')
-                local slot = box:AddChildToVerticalBox(image)
+                local name = 'GrowingGroundsPicture' .. si
+                -- A clip's frames stack in a switcher, the still first (its index 0), the frames after it as they load.
+                local switcher = section.clip and ModsTab.make(owner, StaticFindObject(SWITCHER), name)
+                local image = ModsTab.make(owner, StaticFindObject(IMAGE), switcher and name .. 'Frame0' or name)
+                assert(valid(image) and (not section.clip or valid(switcher)), 'Could not make a Growing Grounds picture')
+                if switcher then switcher:AddChild(image) end
+                local slot = box:AddChildToVerticalBox(switcher or image)
                 slot:SetHorizontalAlignment(CENTER)
                 slot:SetPadding({Left = 0, Top = 2, Right = 0, Bottom = 8})
                 -- A picture that is missing or that the engine refuses leaves the rows alone: collapsed, said once.
@@ -239,6 +285,8 @@ return function(E)
                 end
                 if valid(texture) then
                     image:SetBrushFromTexture(texture, true)
+                    if switcher then play(owner, p, {switcher = switcher, path = switcher:GetFullName(), box = box, name = name,
+                        clip = section.clip, loaded = 0, frame = 0}) end
                 else
                     image:SetVisibility(COLLAPSED)
                     once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. section.picture)

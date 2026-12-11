@@ -243,7 +243,7 @@ local function world(opts)
     E={named={},inputType=0,logs={},hooks={},afterSetup={},tabActions={},removed={},scrolls=0,keyCalls=0,frame=100,iconW=opts.iconW or 40,vpw=opts.vpw or 1920,scale=opts.scale or 1,created=0,wrapAdd=opts.wrapAdd,tipsSize=opts.tipsSize,minFont=opts.minFont}
     E.buttonClass=obj({name='WBP_OptionSettings_TabButton_C'});E.menuClass=obj({name='WBP_OptionSettings_MenuButton_C'});E.menuSClass=obj({name='WBP_OptionSettings_MenuButton_S_C'})
     E.iconClass=obj({name='WBP_PalKeyGuideIcon_C'});E.textClass=obj({name='BP_PalTextBlock_C'});E.rowClass=obj({name='ListContent_C'})
-    E.vertical=obj({name='VerticalBox'});E.horizontal=obj({name='HorizontalBox'});E.imageClass=obj({name='Image'});E.overlayClass=obj({name='Overlay'});E.textblock=obj({name='TextBlock'})
+    E.vertical=obj({name='VerticalBox'});E.horizontal=obj({name='HorizontalBox'});E.imageClass=obj({name='Image'});E.overlayClass=obj({name='Overlay'});E.switcherClass=obj({name='WidgetSwitcher'});E.textblock=obj({name='TextBlock'})
     FName=function(s) return s end;FText=function(s) return s end
     print=function(s) E.logs[#E.logs+1]=tostring(s):gsub('\n$','') end
     E.pc=obj({})
@@ -278,6 +278,7 @@ local function world(opts)
         if p=='/Script/UMG.HorizontalBox' then return E.horizontal end
         if p=='/Script/UMG.Image' then return E.imageClass end
         if p=='/Script/UMG.Overlay' then return E.overlayClass end
+        if p=='/Script/UMG.WidgetSwitcher' then return E.switcherClass end
         if p=='/Script/UMG.TextBlock' then return E.textblock end
         error('unexpected find '..p)
     end
@@ -292,7 +293,11 @@ local function world(opts)
         local full=outer.GetFullName and outer:GetFullName():match('^%S+%s+(.+)$');local path=full and full..'.'..name
         assert(not (path and E.named[path]),'a name taken in the window\'s tree is never constructed again (the engine would rebuild the old widget in place): '..tostring(path))
         local o
-        if class==E.vertical or class==E.overlayClass or class==E.horizontal then o=panel(name)
+        if class==E.switcherClass then
+            o=panel(name);o.active=0
+            function o:SetActiveWidgetIndex(i) assert(i>=0 and i<#self.children,'an index the switcher has: '..i);self.active=i end
+            function o:GetFullName() return 'WidgetSwitcher '..name end
+        elseif class==E.vertical or class==E.overlayClass or class==E.horizontal then o=panel(name)
         elseif class==E.imageClass then o=image(name)
         else assert(class==E.textClass or class==E.textblock,'a text');o=text(name) end
         if path then E.named[path]=o end
@@ -549,4 +554,44 @@ do
     box=ours(appear());pic=pictureOf(box)
     assert(pic and pic.visibility==1 and #rowsOf(box)==6 and logged('picture not found: assets/settings-stand.png')==1,'absent: collapsed, said')
     say('PASS: the stand picture sits between its title and its rows; missing or refused, the rows stay and the log says it')
+end
+
+-- 3c. The Effects clip (PK: "put the gif ... like 3 to 4 seconds of it"): the still first; while our panel shows, the 35
+--     frames load three a step, then one shows every 100 ms, round and round; hidden, nothing loads or moves; a window
+--     built anew ends it; a missing frame leaves the still, said once
+do
+    local function copy(rel)
+        local f=assert(io.open(root..rel,'rb'),'shipped: '..rel);local b=f:read('a');f:close()
+        local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
+    end
+    os.execute('mkdir -p "'..dir..'/assets/settings-upgrade"')
+    copy('assets/settings-upgrade.png')
+    for i=1,35 do copy(string.format('assets/settings-upgrade/%02d.png',i)) end
+    local function clipOf(box) for _,c in ipairs(box.children) do if c.name=='GrowingGroundsPicture2' then return c end end end
+    put(SHIPPED);start()
+    local w=appear();local box=ours(w);local sw=clipOf(box)
+    assert(sw and #sw.children==1 and sw.children[1].name=='GrowingGroundsPicture2Frame0' and sw.children[1].texture.name=='settings-upgrade' and sw.active==0,'the still first, in a switcher')
+    assert(sw.Slot.HorizontalAlignment==2,'centred')
+    -- hidden: nothing loads
+    local before=#E.imports;box:SetVisibility(1);run(100);run(500)
+    assert(#E.imports==before and #sw.children==1,'hidden: no frame loads')
+    box:SetVisibility(4)
+    run(500);for _=1,10 do run(100) end
+    assert(#sw.children==34 and sw.active==0,'three a step: 33 after eleven steps')
+    run(100)
+    assert(#sw.children==36 and sw.active==0,'all 35 frames in, three a step, the still showing meanwhile: '..#sw.children)
+    for i=1,35 do assert(sw.children[i+1].name=='GrowingGroundsPicture2Frame'..i and sw.children[i+1].texture.name==string.format('%02d',i),'frame '..i..' in order') end
+    run(100);assert(sw.active==1,'then frame 1');for _=1,34 do run(100) end;assert(sw.active==35,'to frame 35');run(100);assert(sw.active==1,'and round')
+    box:SetVisibility(1);run(100);local held=sw.active;run(500);run(500);assert(sw.active==held,'hidden: it holds')
+    box:SetVisibility(4);run(500);assert(sw.active==held%35+1,'shown again: it moves on')
+    -- a new window empties the records: the old clip stops
+    E.notify(newWindow())
+    run(100);local at=sw.active;run(100);run(500);assert(sw.active==at,'a window built anew ends the old clip')
+    -- a missing frame: the still stays, said once
+    os.remove(dir..'/assets/settings-upgrade/20.png')
+    put(SHIPPED);start();w=appear();box=ours(w);sw=clipOf(box);box:SetVisibility(4)
+    for _=1,12 do run(100) end
+    assert(#sw.children==20 and sw.active==0 and logged('picture not found: assets/settings-upgrade/20.png; the still stays')==1,'missing frame: the still stays, said: '..#sw.children)
+    local left=0;for _,j in ipairs(E.jobs) do if j.ms==100 then left=left+1 end end;assert(left==0,'and the clip ends')
+    say('PASS: the Effects clip loads while shown, plays its 35 frames round, holds while hidden, ends with its window or a missing frame')
 end
