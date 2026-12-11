@@ -3,7 +3,8 @@
 -- Pal to the next group and back to A: A to C at the Monitoring Stand, A to D at the High Quality one, A to
 -- F at the Ancient one (the count rides the server's marker). The column shows only where the server
 -- publishes groups (src/stand.lua), so a base without a stand keeps the vanilla menu. The cell is the
--- game's own work checkbox with its box hidden, the letter in Bold over the game's square; its click
+-- game's own work checkbox with its box hidden, the letter in Bold over the game's square, at the
+-- game's 32 x 32; its click
 -- event is the one the game's checkboxes use, hooked and filtered to our cells. Gamepad focus does not
 -- reach the cell (it is not in the row's checkbox map): mouse only.
 return function(E)
@@ -18,6 +19,9 @@ return function(E)
     local ICON = 'assets/stand-group.png'
     local BOX = 'assets/stand-group-box.png'  -- the game's work box without its X (T_prt_checkbox_filter_off)
     local SIZE = 32                      -- the game's cell and icon size (SizeBoxSize in both blueprints)
+    -- The game draws its 24 x 24 box texture over the whole 32 x 32 cell (PalCheckBox fills a 32 x 32
+    -- canvas slot); the square does the same, and the letter grows with it from the level's size.
+    local GROW = SIZE / 24
     local PENDING = 5                    -- seconds a clicked group shows before the server's own word
     -- ESlateVisibility and EHorizontalAlignment/EVerticalAlignment values.
     local Visible, Collapsed, Hidden, HitTestInvisible = 0, 1, 2, 3
@@ -105,28 +109,30 @@ return function(E)
                 boxTexture = object('/Script/Engine.Default__KismetRenderingLibrary'):ImportFileAsTexture2D(row, E.root .. BOX)
                 assert(E.valid(boxTexture), 'Cannot load ' .. BOX)
             end
-            frame:SetBrushFromTexture(boxTexture, true)   -- its own 24 x 24, the game's box size
+            frame:SetBrushFromTexture(boxTexture, true)
             frame:SetVisibility(HitTestInvisible)
             local box = sizeBox(row.WidgetTree)
             box:AddChild(overlay)
             local a = overlay:AddChildToOverlay(cell)
             a:SetHorizontalAlignment(Fill)
             a:SetVerticalAlignment(Fill)
-            local f = overlay:AddChildToOverlay(frame)
-            f:SetHorizontalAlignment(Center)
-            f:SetVerticalAlignment(Center)
+            local f = overlay:AddChildToOverlay(frame)   -- the whole cell, as the game's box
+            f:SetHorizontalAlignment(Fill)
+            f:SetVerticalAlignment(Fill)
             local b = overlay:AddChildToOverlay(label)
             b:SetHorizontalAlignment(Center)
             b:SetVerticalAlignment(Center)
             label:SetVisibility(HitTestInvisible)
             -- The letter takes the face, colour and shadow of the row's level number, in Bold (PK, 2026-12-10:
-            -- "more bold"; the level number is Medium, and the game's font has a Bold face its widgets use).
+            -- "more bold"; the level number is Medium, and the game's font has a Bold face its widgets use),
+            -- grown with the square ("size is not the same": 24 to 32, about the height of the game's tick).
             local level = read(function() return row.Text_Pal_LevelValue end)
             if E.valid(level) then
                 label:SetFont(level.Font)
                 if not read(function()
                     local font = label.Font
                     font.TypefaceFontName = FName('Bold')
+                    font.Size = math.floor(font.Size * GROW + 0.5)
                     label:SetFont(font)
                     return true
                 end) and not boldSaid then

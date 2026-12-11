@@ -197,11 +197,11 @@ local cell=created.cells[1]
 assert(cell.enabled and cell.IsEnableCheckBox==false and cell.PalCheckBox.visibility==2 and cell.tip=='Break group tip','no box, neither tick nor X, with its tip')
 local overlay=ours(r1).children[1]
 local square,letter=overlay.children[2],overlay.children[3]
-assert(overlay.children[1]==cell and square.texture and square.matched==true and square.visibility==3 and square.slot.h==2 and square.slot.v==2,
-    'the game square, its own size, centred, click-through')
+assert(overlay.children[1]==cell and square.texture and square.visibility==3 and square.slot.h==0 and square.slot.v==0,
+    'the game square over the whole 32 x 32 cell, as the game draws its box, click-through')
 assert(imported[2]=='ROOT/assets/stand-group-box.png' and #imported==2,'the square loaded once')
 assert(letter.visibility==3 and letter.slot.h==2,'letter centred over the square, click-through')
-assert(letter.font.Size==20 and letter.font.TypefaceFontName=='Bold' and letter.color=='white','letter styled like the level, in Bold')
+assert(letter.font.Size==27 and letter.font.TypefaceFontName=='Bold' and letter.color=='white','letter styled like the level, in Bold, grown 32/24 with the square')
 assert(ours(r1).visibility==1 and ours(r2).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'nothing published: vanilla menu')
 -- The game sets the cells up again: ours goes back to the end, never twice.
 r1.HorizontalBox_CheckBox:ClearChildren();r1:SetupCheckBox();call(rowPath..':SetupCheckBox',r1);tick()
