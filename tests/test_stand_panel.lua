@@ -521,6 +521,34 @@ serve(setting(),2,1)
 assert(#errors==0,'no hook raised: '..tostring(errors[1]))
 print('PASS: a restored screen lays out whole again, and Construct after a vanilla OnSetup stays vanilla')
 
+-- The player turned the panel off in the Mod Settings menu (config.lua standPanel = false): the next opening leaves the screen the
+-- game's own and puts back a layout an earlier opening made; a screen never laid out stays vanilla even before Construct is
+-- answered; turned on again, the next opening lays it out whole.
+do
+    local cellsBefore,slidersBefore=#created.cells,#created.sliders
+    serve(setting(),2,1)
+    assert(plain.window.Slot.v.Size.Y==888 and plain.buttons[3].parent~=plain.row0,'laid out by an earlier opening')
+    E.config.standPanel=false
+    fire(screenPath..':OnSetup',context(plain))
+    assert(plain.window.Slot.v.Size.Y==660 and plain.buttons[3].parent==plain.row0 and plain.buttons[4].parent==plain.row0,'the earlier layout is undone')
+    assert(plain.buttons[2].selected==true,'and the selection is back')
+    assert(count('turned off in the Mod Settings menu')==1,'said once')
+    local fresh=newScreen()
+    fire(screenPath..':Construct',context(fresh));fire(screenPath..':OnSetup',context(fresh))
+    assert(fresh.window.Slot.v.Size.Y==660 and fresh.buttons[3].parent==fresh.row0 and #fresh.window.children==4,'a new screen stays the game\'s own, Construct included')
+    tick();P.refresh(now)
+    assert(#created.cells==cellsBefore and #created.sliders==slidersBefore,'no control is drawn while it is off')
+    assert(count('turned off in the Mod Settings menu')==1 and #errors==0,'still said once, nothing raised')
+    E.config.standPanel=true
+    fire(screenPath..':OnSetup',context(plain))
+    assert(plain.window.Slot.v.Size.Y==888 and plain.buttons[3].parent~=plain.row0,'on again: laid out at the next opening')
+    E.config.standPanel=nil
+    fire(screenPath..':OnSetup',context(fresh))
+    assert(fresh.window.Slot.v.Size.Y==888,'no line in config.lua: on')
+    assert(#errors==0,'no hook raised: '..tostring(errors[1]))
+end
+print('PASS: standPanel = false leaves the stand vanilla and undoes an earlier layout; on again, the next opening lays it out')
+
 -- A dedicated server: the panel neither loads nor holds the UI classes.
 do
     local clock=obj('clock',{});P.dedicated=nil

@@ -198,7 +198,10 @@ return function(E)
 
     -- A row's group now and its stand's group count: the server's, or a click it has not answered yet
     -- (5 s at most).
+    -- The player's own choice (Mod Settings menu, config.lua standGroupColumn): false shows no column, no header.
+    local function columnOff() return E.config.standGroupColumn == false end
     local function current(r, now)
+        if columnOff() then return nil end
         local instance, actor = palOf(r)
         local index, count = served(actor)
         local key = instance and X.key(instance)
@@ -233,7 +236,7 @@ return function(E)
     local function paintHeaders(any)
         for name, h in pairs(headers) do
             if not E.valid(h.menu) or h.menu:GetFullName() ~= name then headers[name] = nil
-            elseif built(h) then show(h, any and Visible or Collapsed) end
+            elseif built(h) then show(h, any and not columnOff() and Visible or Collapsed) end
         end
     end
     -- Every cell and header, from what the server published and what was just clicked. Called from hooks
@@ -280,7 +283,7 @@ return function(E)
         now = now or clock()
         local index = current(r, now)
         if index and not anyShown then return paintAll(now) end
-        paint(r, index, anyShown)
+        paint(r, index, anyShown and not columnOff())
     end
     -- A click on one of our cells: the next group, sent to the server, shown at once.
     function U.click(cell, now)

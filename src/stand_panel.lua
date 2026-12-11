@@ -548,6 +548,14 @@ return function(E)
     function P.setup(screen)
         if not E.valid(screen) then return end
         local S = record(screen)
+        -- The player's own choice (Mod Settings menu, config.lua standPanel): the game's own screen, and any layout an earlier
+        -- opening made undone. Read at each opening, so a change shows at the next one.
+        if E.config.standPanel == false then
+            S.vanilla, S.events = true, {}
+            once('panel off', 'Monitoring Stand panel: turned off in the Mod Settings menu (standPanel = false): the screen stays the game\'s own')
+            P.restore(S)
+            return
+        end
         local model, key, fp = baseOf(S)
         S.model, S.key, S.fp, S.group, S.opened, S.failures = model, key, fp, nil, S.opened + 1, 0
         if S.key ~= S.lastKey then S.palbox, S.last, S.lastKey, S.shown = nil, nil, S.key, {} end
@@ -574,7 +582,7 @@ return function(E)
         local S = record(screen)
         S.events[#S.events + 1] = 'Construct'
         -- Only a screen this opening did not find vanilla: OnSetup may have run first (the order is open).
-        if P.served and not S.vanilla then P.layout(S) end
+        if P.served and not S.vanilla and E.config.standPanel ~= false then P.layout(S) end
     end
     function P.sawSetup(screen)
         local S = record(screen)

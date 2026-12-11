@@ -79,6 +79,11 @@ return {
     -- bonus Palbox boxes and recover the native box count. See INSTALL.txt.
     -- Save, then remove the mod.
     resetToVanilla = false,
+    -- Monitoring Stand, what YOU see (also in Settings > Mod Settings > Growing Grounds; a line you do not have means true).
+    -- The panel with the base's settings on the stand's screen. false: the game's own screen (the base's settings still apply).
+    standPanel = true,
+    -- The break-group column in the stand's work menu. false: no column (the groups still apply).
+    standGroupColumn = true,
     -- Presentation only. Master switch for the whole celebration: Palbox wave,
     -- brief boundary bounce and rising glow. false turns all of it off.
     upgradeAnimation = true,
