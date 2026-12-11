@@ -20,14 +20,17 @@ shortcuts entirely; an old debug=true option is ignored. No test hotkey is neede
 
 Updating to 0.2.5-beta: chests now gain up to 25 bonus slots and base Pals up to
 +150% EXP, both starting after base level 10 (chestStartLevel and palExpStartLevel,
-1..34, default 10). A config.lua or world section from 0.2.4 or older has no start
-levels and keeps its old rules (from level 1, chest caps in steps of 6), so the
-update takes nothing away and adds nothing until you choose a start level. The
-Monitoring Stand gains break groups in its work menu and the stand settings below.
+1..34, default 10). Torches, structure health and the Palbox have start levels too
+(torchStartLevel and structureStartLevel, default 5; palboxStartLevel, default 1).
+A config.lua or world section from 0.2.4 or older has no start levels and keeps its
+old rules (every bonus from level 1, chest caps in steps of 6), so the update takes
+nothing away and adds nothing until you choose a start level; the shipped config.lua
+names all five. The Monitoring Stand gains break groups in its work menu and the
+stand settings below.
 UPDATE THE SERVER AND EVERY CLIENT TOGETHER: a 0.2.4-beta client on a 0.2.5-beta
-server shows no stand column, loses the structure health row and shows chest slots
-and Pal EXP on the old schedule, from level 1. With a chest cap above 42 it loses
-its whole Growing Grounds preview.
+server shows no stand column, loses the structure health row and shows chest slots,
+Pal EXP, torches and the Palbox on the old schedule, from level 1. With a chest cap
+above 42 it loses its whole Growing Grounds preview.
 
 Updating to 0.2.4-beta: two more bonuses. The Pals working at a base earn more
 EXP (up to +70% by default, maxPalExpBonusPercent) and what you build inside a
@@ -94,19 +97,26 @@ Configuration
 - chestStartLevel=10: base level where the chest slots begin (1..34). 1 gives the
   0.2.4 rule, from level 2. A config.lua without this line (0.2.4 or older, kept on
   update) keeps its old rule: from level 1, caps in steps of 6. The same holds for
-  palExpStartLevel.
+  palExpStartLevel, palboxStartLevel, torchStartLevel and structureStartLevel.
 - startingPalboxBoxes=32: TOTAL boxes at base level 1, minimum 1, maximum 96.
 - maxPalboxBoxes=64: TOTAL boxes at the final base level, including starting boxes.
   Limit 1..96; start is lowered to the maximum if larger. Whole boxes are spread
-  across all base levels. Example: start 1 / maximum 16 gives 1 at level 1,
-  9 at level 18 and 16 at level 35. Equal values give a fixed capacity.
+  evenly from palboxStartLevel to the last base level. Example: start 1 / maximum 16
+  gives 1 at level 1, 9 at level 18 and 16 at level 35. Equal values give a fixed
+  capacity.
   Legacy maxPalboxBonusPages migrates to start 32 / total 32 + old bonus unless
   an explicit maxPalboxBoxes is present. The old +1-per-upgrade rule is replaced.
   Each player follows their guild level once; extra bases do not multiply it.
   Global Palbox storage is unchanged. Occupied/locked/open boxes are retained.
+- palboxStartLevel=1: base level where the extra Palbox boxes begin (1..34). Up to
+  this level the Palbox keeps its starting boxes; from the next level the boxes
+  climb evenly to the maximum at the last base level. 1 is the rule of 0.2.4 (the
+  climb starts at level 2). With 5, a 32 / 64 Palbox stays at 32 up to level 5 and
+  gains about one box a level after that. The reward cell stays hidden until the
+  upgrade that gives the first extra box, unless the start level is 1.
 - maxTorchBonusPercent=350: burn-time bonus of torches at the last base level
-  (0..1000%; 0 turns it off). The bonus is spread evenly from level 1: with 350,
-  +10% at level 1, +100% at level 10 and +350% at level 35 (burn time x4.5). A torch
+  (0..1000%; 0 turns it off). Nothing up to torchStartLevel, then an even climb: with
+  350 from level 5, about +11.7% a level from level 6, +350% at level 35 (burn time x4.5). A torch
   lit inside one of your bases burns its native time x (100 + bonus) / 100; the bonus
   follows the level of the base the torch belongs to. Torches outside a base keep
   their native time. Counted as torches: Torch, Wall Torch (two kinds), Candle Stand,
@@ -114,6 +124,11 @@ Configuration
   decides it. A torch the game restores lit after a restart is extended once to the
   bonus time. config.lua takes any whole percent from 0 to 1000; the World Settings
   slider moves in steps of 10. A config.lua without this line uses 350.
+- torchStartLevel=5: base level where the torch bonus begins (1..34). 1 gives the
+  0.2.4 rule: +cap/35 per level from level 1 (+10% at level 1 with 350). A
+  config.lua without this line keeps start 1, as does a world section that names a
+  torch cap but no start level. The reward cell stays hidden until the upgrade that
+  gives the first bonus.
 - maxPalExpBonusPercent=150: EXP bonus of the Pals working at a base, at the last
   base level (0..350%; 0 turns it off). Nothing up to palExpStartLevel, then an even
   climb: with 150 from level 10, +6% per level from level 11, +150% at level 35. Each time a Pal
@@ -127,15 +142,20 @@ Configuration
 - palExpStartLevel=10: base level where the Pal EXP bonus begins (1..34). 1 gives the
   0.2.4 rule: +cap/35 per level from level 1.
 - maxStructureHealthBonusPercent=350: extra HP of the structures of a base at the last
-  base level (0..1000%; 0 turns it off). The bonus is spread evenly from level 1: with
-  350, +10% at level 1, +100% at level 10 and +350% at level 35 (HP x4.5). Every
-  structure that belongs to one of your bases gets native max HP x (100 + bonus) / 100,
-  following the level of its base; its current HP keeps the same share, so a structure
+  base level (0..1000%; 0 turns it off). Nothing up to structureStartLevel, then an even
+  climb: with 350 from level 5, about +11.7% a level from level 6, +350% at level 35
+  (HP x4.5). Every structure that belongs to one of your bases gets native max HP x
+  (100 + bonus) / 100, following the level of its base; its current HP keeps the same share, so a structure
   at half HP stays at half HP when the bonus changes. Structures outside a base keep
   their native HP. The server alone decides it; the game saves HP as a share of the
   maximum, so removing the mod or resetting gives every structure its native HP at the
   same share. config.lua takes any whole percent from 0 to 1000; the World Settings
   slider moves in steps of 10. A config.lua without this line uses 350.
+- structureStartLevel=5: base level where the structure health bonus begins (1..34).
+  1 gives the 0.2.4 rule: +cap/35 per level from level 1 (+10% at level 1 with 350).
+  A config.lua without this line keeps start 1, as does a world section that names a
+  structure health cap but no start level. The reward cell stays hidden until the
+  upgrade that gives the first bonus.
 - Monitoring Stand (server; each default is the game's own value; set here until
   the stand gets its own panel):
   standMinFightLevel=1: base Pals leave wild Pals under this level alone (1..99;

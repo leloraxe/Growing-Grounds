@@ -1,6 +1,6 @@
 {
   "state": "",
-  "summary": "Give your base room to grow: range, chest slots, Palbox boxes, longer-burning torches, Pal EXP and sturdier structures as you level up, plus break groups at the Monitoring Stand. Ten world settings. For host/server and clients.",
+  "summary": "Give your base room to grow: range, chest slots, Palbox boxes, longer-burning torches, Pal EXP and sturdier structures as you level up, each starting at the base level you choose, plus break groups at the Monitoring Stand. Thirteen world settings. For host/server and clients.",
   "intro": "Give your base room to grow—and enjoy the moment it does. Every base upgrade brings more range, more chest slots, more Palbox boxes, longer-burning torches, more EXP for the Pals working there and more HP for what you build, with current and next values shown in the game's own menu.",
   "sections": [
     {
@@ -13,11 +13,11 @@
     },
     {
       "title": "More boxes for your Pals",
-      "text": "Start with 32 boxes and grow to 64 total—or choose your own start and maximum, such as 1 → 16. Your guild's progression applies once; extra bases do not multiply it. Occupied, locked or open boxes are kept. Global Palbox storage is unchanged."
+      "text": "Start with 32 boxes and grow to 64 total—or choose your own start and maximum, such as 1 → 16. By default the climb starts at level 2; choose the base level it starts from. Your guild's progression applies once; extra bases do not multiply it. Occupied, locked or open boxes are kept. Global Palbox storage is unchanged."
     },
     {
       "title": "Torches that last longer",
-      "text": "Torches inside your base burn longer as it levels up: by default +10% at level 1 and +350% at level 35, so a torch lasts 4.5 times its native time. The Torch, Wall Torches, Candle Stand, Fire Stand and Fireplaces count; lamps and campfires do not. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off. The server decides it, so update the server and every client together."
+      "text": "Torches inside your base burn longer as it levels up: by default nothing up to level 5, then an even climb to +350% at level 35, so a torch lasts 4.5 times its native time. The Torch, Wall Torches, Candle Stand, Fire Stand and Fireplaces count; lamps and campfires do not. Set the bonus at the last level anywhere from 0 to +1000%, and the level it starts from; 0 turns it off. The server decides it, so update the server and every client together."
     },
     {
       "title": "Pals that learn on the job",
@@ -25,7 +25,7 @@
     },
     {
       "title": "Walls that hold",
-      "text": "What you build inside a base gets more HP as it levels up: by default +10% at level 1 and +350% at level 35, so a structure has 4.5 times its native HP. A damaged structure keeps its share of health when its maximum grows. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off."
+      "text": "What you build inside a base gets more HP as it levels up: by default nothing up to level 5, then an even climb to +350% at level 35, so a structure has 4.5 times its native HP. A damaged structure keeps its share of health when its maximum grows. Set the bonus at the last level anywhere from 0 to +1000%, and the level it starts from; 0 turns it off."
     },
     {
       "title": "A base that takes breaks",
@@ -33,7 +33,7 @@
     },
     {
       "title": "Your world. Your pace.",
-      "text": "Ten controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes, the torch bonus, the Pal EXP bonus and the level it starts from, and the structure health bonus. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together."
+      "text": "Thirteen controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes and the level they start from, the torch bonus and the level it starts from, the Pal EXP bonus and the level it starts from, and the structure health bonus and the level it starts from. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together."
     }
   ],
   "install": "Install on the host/server and on every client with a compatible Palworld UE4SS loader, and keep both sides on the same version. When updating, keep your config.lua and world-settings files: a world set up before 0.2.5 keeps its chest and Pal EXP rules. Coming from 0.2.0-beta? Follow the installation guide. Checked in game through Proton/Wine; native Windows and Palbox starts below 32 are not tested yet.",

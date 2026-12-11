@@ -165,6 +165,17 @@ lg.level=35;P.refresh();drain();assert(ls.PageNum==16)
 -- Reset restores the original game count even when configured below vanilla.
 E.config.resetToVanilla=true;P.refresh();drain();assert(ls.PageNum==32)
 E.config.resetToVanilla=false;P.refresh();drain();assert(ls.PageNum==16)
+-- A Palbox start level: the starting boxes up to it, then an even climb; a changed start level is a changed policy.
+do
+    local sp,ss,sc,sg=newPlayer(1,true)
+    sp.policy={startingPalboxBoxes=8,maxPalboxBoxes=64,palboxStartLevel=5}
+    sg.level=5;P.refresh();drain();assert(ss.PageNum==8,'still the starting boxes at the start level')
+    sg.level=6;P.refresh();drain();assert(ss.PageNum==10,'the first boxes the level after it')
+    sg.level=35;P.refresh();drain();assert(ss.PageNum==64,'the maximum at the last level')
+    sg.level=20;P.refresh();drain();assert(ss.PageNum==Range.palboxTotal(20,{startingPalboxBoxes=8,maxPalboxBoxes=64,palboxStartLevel=5},35))
+    sp.policy={startingPalboxBoxes=8,maxPalboxBoxes=64,palboxStartLevel=1}
+    P.refresh();drain();assert(ss.PageNum==Range.palboxTotal(20,{startingPalboxBoxes=8,maxPalboxBoxes=64},35),'a new start level is applied')
+end
 -- A changed level table is part of reconciliation/retry policy.
 lg.level=18;E.runtime.levels=function() return 18 end
 P.refresh();drain();assert(ls.PageNum==16)

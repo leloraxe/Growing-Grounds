@@ -572,6 +572,119 @@ do
 end
 print('PASS: second record for the structure health cap: round-trip, older server absence, malformed values, revision, adoption, removal and 0.2.3 clients')
 
+-- The five start levels (chest, Pal EXP, torch, structure health, Palbox) ride the second record:
+-- Y = chest + 64*(Pal EXP + 64*torch), X = structure cap + 1024*(structure start + 64*Palbox start).
+do
+    server=true;local startHost=box('startPublisher');boxes={startHost}
+    -- A client Palbox of its own: the earlier blocks left components on the shared one.
+    local remote=box('startClient')
+    local cc=remote:AddComponentByClass(class,true,{Translation={X=0,Y=0,Z=0}},false)
+    local cap,starts=350,{chestStart=10,palExpStart=10,torchStart=5,structureStart=5,palboxStartLevel=1}
+    E.runtime.bonuses=function()
+        local b={totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=70,structureCap=cap}
+        for k,v in pairs(starts) do b[k]=v end
+        return b
+    end
+    local pub=make(E)
+    local function publishStarts() server=true;boxes={startHost};pub.refresh();pub.publish(startHost,base,145,200);pub.finish() end
+    publishStarts()
+    local main,second=startHost.components[1],startHost.components[2]
+    local location=second.RelativeLocation
+    assert(location.Y==10+64*10+4096*5 and location.X==350+1024*(5+64*1) and location.Z==100000,'the packing')
+    local ec=remote:AddComponentByClass(class,true,{Translation={X=0,Y=0,Z=0}},false)
+    function ec:GetClass() return class end
+    local function readBoth(secondLocation)
+        cc.RelativeLocation=main.RelativeLocation;cc.RelativeScale3D=main.RelativeScale3D;ec.RelativeLocation=secondLocation
+        server=false;boxes={remote};client.refresh()
+        local _,value=client.read(base,3500,9,4900)
+        return value
+    end
+    local function same(v,expected)
+        for k,want in pairs(expected) do assert(v[k]==want,k..' is '..tostring(v[k])..', expected '..tostring(want)) end
+    end
+    same(readBoth(location),{structureCap=350,chestStart=10,palExpStart=10,torchStart=5,structureStart=5,palboxStartLevel=1,
+        palExpCap=70,torchCap=350,palboxStart=32,maximumPercent=200})
+    -- The extremes: every value an exact integer under 2^24, every field back as sent.
+    for _,case in ipairs({{1000,34,34,34,34,34},{0,1,1,1,1,1},{1000,1,34,1,34,1},{0,34,1,34,1,34},{1,3,7,11,13,17},{1000,34,1,1,1,34},{0,1,1,34,34,1}}) do
+        cap=case[1];starts={chestStart=case[2],palExpStart=case[3],torchStart=case[4],structureStart=case[5],palboxStartLevel=case[6]}
+        publishStarts()
+        local at=second.RelativeLocation
+        assert(at.X%1==0 and at.Y%1==0 and at.X<2^24 and at.Y<2^24 and at.X>=0 and at.Y>0,'exact integers below 2^24')
+        same(readBoth(at),{structureCap=cap>0 and cap or nil,chestStart=case[2],palExpStart=case[3],torchStart=case[4],
+            structureStart=case[5],palboxStartLevel=case[6]})
+    end
+    cap,starts=1000,{chestStart=34,palExpStart=34,torchStart=34,structureStart=34,palboxStartLevel=34}
+    publishStarts()
+    assert(second.RelativeLocation.X==1000+1024*(34+64*34) and second.RelativeLocation.Y==34+64*34+4096*34 and second.RelativeLocation.X<2^24)
+    -- Refused: any start outside 1..34, a cap past 1000 in the low digits, a Y past its three digits, a fraction.
+    local function put(x,y) return readBoth({X=x,Y=y,Z=100000}) end
+    local goodX,goodY=350+1024*(5+64*7),10+64*11+4096*13
+    same(put(goodX,goodY),{structureCap=350,chestStart=10,palExpStart=11,torchStart=13,structureStart=5,palboxStartLevel=7})
+    local refused=0
+    local function refuse(x,y,what)
+        local v=put(x,y)
+        assert(v.structureCap==nil and v.chestStart==nil and v.torchStart==nil and v.palboxStartLevel==nil,'refused: '..what)
+        refused=refused+1
+    end
+    for _,bad in ipairs({0,35,63}) do
+        refuse(goodX,bad+64*11+4096*13,'chest start '..bad)
+        refuse(goodX,10+64*bad+4096*13,'Pal EXP start '..bad)
+        refuse(goodX,10+64*11+4096*bad,'torch start '..bad)
+        refuse(350+1024*(bad+64*7),goodY,'structure start '..bad)
+        refuse(350+1024*(5+64*bad),goodY,'Palbox start level '..bad)
+    end
+    refuse(350,goodY,'no Palbox or structure start with a Y');refuse(1001+1024*(5+64*7),goodY,'cap 1001')
+    refuse(1023+1024*(5+64*7),goodY,'cap 1023');refuse(goodX,64*64*64+goodY,'a fourth digit in Y')
+    refuse(goodX+0.5,goodY,'fractional X');refuse(goodX,goodY+0.5,'fractional Y');refuse(-1,goodY,'negative X')
+    refuse(goodX,-1,'negative Y');refuse(2^24,goodY,'X past 2^24');refuse(goodX,0/0,'NaN');refuse(math.huge,goodY,'infinite X')
+    refuse(1001,0,'the 0.2.4 shape with a cap past 1000');refuse(2000,0,'the 0.2.4 shape with an X past 1000')
+    -- The publisher refuses out-of-range start levels instead of sending them.
+    for _,key in ipairs({'chestStart','palExpStart','torchStart','structureStart','palboxStartLevel'}) do
+        for _,bad in ipairs({0,35,1.5,0/0,math.huge}) do
+            cap,starts={}
+            starts={chestStart=10,palExpStart=10,torchStart=5,structureStart=5,palboxStartLevel=1};cap=350
+            starts[key]=bad
+            assert(not pcall(publishStarts),key..' '..tostring(bad)..' is not published')
+        end
+    end
+    cap,starts=350,{chestStart=10,palExpStart=10,torchStart=5,structureStart=5,palboxStartLevel=1}
+    publishStarts()
+    -- A start level change alone moves the revision and wakes the watcher; an unchanged publish writes nothing.
+    local revision=second.RelativeLocation.Z
+    readBoth(second.RelativeLocation);local before=client.revision(base)
+    for _,key in ipairs({'chestStart','palExpStart','torchStart','structureStart','palboxStartLevel'}) do
+        local old=starts[key];starts[key]=old+1;publishStarts()
+        assert(second.RelativeLocation.Z~=revision,key..' moves the revision');revision=second.RelativeLocation.Z
+        readBoth(second.RelativeLocation)
+        assert(client.revision(base)~=before,key..' wakes the UI watcher');before=client.revision(base)
+        starts[key]=old;publishStarts();revision=second.RelativeLocation.Z;readBoth(second.RelativeLocation);before=client.revision(base)
+    end
+    local writes=updates
+    publishStarts();publishStarts()
+    assert(updates==writes,'no idle writes of the start levels')
+    -- A policy that names no start levels (an older runtime) sends the cap alone, as 0.2.4 did.
+    starts={}
+    publishStarts()
+    assert(second.RelativeLocation.X==350 and second.RelativeLocation.Y==0,'no start levels: the 0.2.4 shape')
+    same(readBoth(second.RelativeLocation),{structureCap=350})
+    assert(readBoth(second.RelativeLocation).chestStart==nil,'and no start levels read back')
+    -- What a 0.2.4 client reads: its own record whole; the second record is refused whole (Y is not 0), so only
+    -- the structure health row is lost, as with the 0.2.5 server before this change. Nothing else goes with it.
+    starts={chestStart=10,palExpStart=10,torchStart=5,structureStart=5,palboxStartLevel=1};publishStarts()
+    cc.RelativeLocation=main.RelativeLocation;cc.RelativeScale3D=main.RelativeScale3D;ec.RelativeLocation=second.RelativeLocation
+    local oldReader=dofile(root..'tests/fixtures/preview_0_2_4.lua')(E)
+    server=false;boxes={remote};oldReader.refresh()
+    local nextPercent,policy,pending=oldReader.read(base,3500,9,4900)
+    assert(nextPercent==145 and not pending and policy.torchCap==350 and policy.palExpCap==70 and policy.palboxStart==32
+        and policy.palboxMaximum==64 and policy.maximumPercent==200 and policy.chestCap==18 and policy.rangeEnabled,
+        'a 0.2.4 client keeps its whole first record beside the new second record')
+    assert(policy.structureCap==nil and policy.extraRevision==nil,'and loses the structure health row, as before')
+    -- A 0.2.4 server's second record (the cap alone, Y = 0) still reads on this client.
+    same(readBoth({X=350,Y=0,Z=100003}),{structureCap=350,extraRevision=3})
+    server=true
+end
+print('PASS: the five start levels ride the second record: packing, extremes under 2^24, strict refusals, revision, 0.2.4 shape both ways')
+
 -- The Monitoring Stand's settings records (src/stand.lua) ride on the same Palbox: four hidden components with
 -- Z = 12,000,000 + k*128 + revision. Every preview decoder from 0.2.0 on drops a Z whose Palbox cap passes 64
 -- (a Z over 9,328,320), so the records are no preview record; they must also leave the preview's own alone.

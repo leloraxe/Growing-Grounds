@@ -64,13 +64,18 @@ return function(root, Range, defaults, filesystem, log, clock)
     -- A file written before the start levels (0.2.4 or older) keeps the rules its caps were chosen for: from
     -- level 1, chest caps in steps of 6. That holds for config.lua, which an update keeps, and for a world
     -- section alike, so an update neither takes slots or EXP away nor adds any. The shipped config.lua names
-    -- both start levels, so only an older file lacks them. A config.lua without either start level is an old
+    -- every start level, so only an older file lacks them. A config.lua without either start level is an old
     -- one through and through: a cap it does not name (the EXP cap before 0.2.4) or cannot be read takes the
     -- old default (18 slots, +70% EXP), as it did then. A world section without a cap follows the installation.
     -- A new default must never rewrite an old world's meaning.
     -- 0.2.4 clamped its chest cap to 42 before rounding to six: an old file keeps the cap it was granted.
     local LEGACY_CHEST_STEP, LEGACY_CHEST_DEFAULT, LEGACY_CHEST_LIMIT, LEGACY_EXP_DEFAULT = 6, 18, 42, 70
     local function finite(v) return type(v)=='number' and v==v and v~=math.huge and v~=-math.huge end
+    local LATER_STARTS = {
+        {start='palboxStartLevel', caps={'startingPalboxBoxes','maxPalboxBoxes','maxPalboxBonusPages'}},
+        {start='torchStartLevel', caps={'maxTorchBonusPercent'}},
+        {start='structureStartLevel', caps={'maxStructureHealthBonusPercent'}},
+    }
     local function keepOldRule(source, merged, isInstallation)
         if type(source)~='table' then return end
         local old = isInstallation and source.chestStartLevel==nil and source.palExpStartLevel==nil
@@ -83,6 +88,16 @@ return function(root, Range, defaults, filesystem, log, clock)
         if source.palExpStartLevel==nil and (source.maxPalExpBonusPercent~=nil or old) then
             merged.palExpStartLevel=1
             if not finite(source.maxPalExpBonusPercent) then merged.maxPalExpBonusPercent=LEGACY_EXP_DEFAULT end
+        end
+        -- The Palbox, torch and structure health start levels came after 0.2.4 (and after the first two
+        -- start levels): a file that lacks one keeps that bonus's old rule, start 1, whatever else it names.
+        -- A world section only counts as old for a bonus it names a cap of; one without follows the installation.
+        for _,rule in ipairs(LATER_STARTS) do
+            if source[rule.start]==nil then
+                local named=isInstallation
+                for _,cap in ipairs(rule.caps) do named=named or source[cap]~=nil end
+                if named then merged[rule.start]=1 end
+            end
         end
     end
     local installation = {}

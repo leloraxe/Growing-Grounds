@@ -16,7 +16,7 @@ do
     local defaults=Range.settings()
     local Texts=dofile(root..'src/texts.lua')
     local fields=Range.settingFields()
-    assert(#fields==10,'ten canonical world settings')
+    assert(#fields==13,'thirteen canonical world settings')
     for _,spec in ipairs(fields) do
         assert(shipped[spec.key]==spec.default and defaults[spec.key]==spec.default,
             'editable config and runtime defaults disagree for '..spec.key)
@@ -897,7 +897,9 @@ do
     assert(snap.palboxCurrent==9 and snap.palboxNext==9)
     local policy=runtime.bonuses(base)
     assert(policy.totalPolicy and policy.palboxStart==1 and policy.palboxMaximum==16)
-    assert(policy.torchCap==350 and snap.torchCurrent==180 and snap.torchNext==190,'torch from the policy cap and the level table')
+    assert(policy.torchCap==350 and policy.torchStart==5 and snap.torchCurrent==152 and snap.torchNext==163,
+        'torch from the policy cap, its start level and the level table')
+    assert(policy.structureStart==5 and policy.palboxStartLevel==1,'the other start levels go out with the policy')
     assert(policy.palExpCap==150 and policy.palExpStart==10 and snap.palExpCurrent==48 and snap.palExpNext==54,
         'Pal EXP from the policy cap, its start level and the level table')
     assert(policy.chestStart==10,'the chest start level goes out with the policy')
@@ -908,6 +910,18 @@ do
     assert(runtime.snapshot(base).torchCurrent==nil,'no replicated torch cap: absent, never the local one')
     E.preview={read=function() return 156,{palboxStart=1,palboxMaximum=16,torchCap=50} end}
     assert(runtime.snapshot(base).torchCurrent==26 and runtime.snapshot(base).torchNext==27,'client uses the replicated torch cap')
+    -- The wire's start levels: the client climbs from them, an absent one is start 1 (an older server).
+    E.preview={read=function() return 156,{palboxStart=1,palboxMaximum=16,torchCap=50,torchStart=5} end}
+    assert(runtime.snapshot(base).torchCurrent==Range.torchBonus(18,50,35,5) and runtime.snapshot(base).torchCurrent==22,
+        'client climbs from the replicated torch start level')
+    E.preview={read=function() return 156,{palboxStart=1,palboxMaximum=16,palboxStartLevel=5} end}
+    assert(runtime.snapshot(base).palboxCurrent==Range.palboxTotal(18,{startingPalboxBoxes=1,maxPalboxBoxes=16,palboxStartLevel=5},35)
+        and runtime.snapshot(base).palboxStartLevel==5 and runtime.snapshot(base).palboxFirst==1,'client climbs from the replicated Palbox start level')
+    E.preview={read=function() return 156,{structureCap=100,structureStart=5,extraRevision=0} end}
+    assert(runtime.snapshot(base).structureCurrent==Range.structureHealthBonus(18,100,35,5),'client climbs from the replicated structure start level')
+    E.preview={read=function() return 156,{palboxStart=1,palboxMaximum=16,torchCap=50,palExpCap=35} end}
+    assert(runtime.snapshot(base).torchCurrent==nil and runtime.snapshot(base).palboxCurrent==nil,
+        'a server that sends the Pal EXP cap sends its start levels: torches and Palbox wait for them too')
     E.preview={read=function() return nil,{torchCap=50},true end}
     assert(runtime.snapshot(base).torchCurrent==nil,'pending level/radius does not show a torch value')
     assert(runtime.snapshot(base).palExpCurrent==nil,'no replicated Pal EXP cap: absent, never the local one')
@@ -942,8 +956,8 @@ do
     local keys={}
     for i,spec in ipairs(Range.settingFields()) do keys[i]=spec.key end
     assert(table.concat(keys,',')=='growthPercentPerLevel,maxRangeBonusPercent,maxChestBonusSlots,chestStartLevel,'..
-        'startingPalboxBoxes,maxPalboxBoxes,maxTorchBonusPercent,maxPalExpBonusPercent,palExpStartLevel,'..
-        'maxStructureHealthBonusPercent','menu order')
+        'startingPalboxBoxes,maxPalboxBoxes,palboxStartLevel,maxTorchBonusPercent,torchStartLevel,'..
+        'maxPalExpBonusPercent,palExpStartLevel,maxStructureHealthBonusPercent,structureStartLevel','menu order')
 end
 assert(Range.settings().maxPalExpBonusPercent==150)
 assert(Range.settings({maxPalExpBonusPercent=0}).maxPalExpBonusPercent==0,'0 switches the Pal EXP bonus off')
@@ -983,7 +997,7 @@ do
     local field
     for _,spec in ipairs(Range.settingFields()) do if spec.key=='maxStructureHealthBonusPercent' then field=spec end end
     assert(field and field.default==350 and field.min==0 and field.max==1000 and field.step==10 and field.display=='+%g%%')
-    assert(Range.settingFields()[10].key=='maxStructureHealthBonusPercent','the last bonus row of the menu')
+    assert(Range.settingFields()[12].key=='maxStructureHealthBonusPercent','the structure bonus row of the menu')
 end
 assert(Range.settings().maxStructureHealthBonusPercent==350)
 assert(Range.settings({maxStructureHealthBonusPercent=0}).maxStructureHealthBonusPercent==0)
@@ -1000,3 +1014,71 @@ assert(Range.structureHealthBonus(11,200,35)==63 and Range.structureHealthBonus(
 for _,bad in ipairs({-1,1001,1.5,math.huge,0/0,'350'}) do assert(not pcall(Range.structureHealthBonus,1,bad,35)) end
 for _,bad in ipairs({0,-1,1.5,'8'}) do assert(not pcall(Range.structureHealthBonus,bad,350,35)) end
 print('PASS: structure health setting bounds, +10% per level to +350%, rounding, limits and bad input')
+
+-- Start levels of the Palbox, torches and structure health (PK, 2026-12-11).
+do
+    local defaults=Range.settings()
+    assert(defaults.palboxStartLevel==1 and defaults.torchStartLevel==5 and defaults.structureStartLevel==5)
+    for _,key in ipairs({'palboxStartLevel','torchStartLevel','structureStartLevel'}) do
+        assert(Range.settings({[key]=0})[key]==1 and Range.settings({[key]=-5})[key]==1,key..' clamps up to 1')
+        assert(Range.settings({[key]=99})[key]==34 and Range.settings({[key]=34})[key]==34,key..' clamps down to 34')
+        assert(Range.settings({[key]=7.4})[key]==7 and Range.settings({[key]=7.5})[key]==8,key..' rounds')
+        assert(Range.settings({[key]='x'})[key]==defaults[key] and Range.settings({[key]=0/0})[key]==defaults[key],key..' unreadable')
+    end
+    -- Start level 1 is today's rule, level by level, on every level table.
+    for _,levels in ipairs({35,10,2,60}) do
+        for _,span in ipairs({{32,64},{1,96},{10,10},{5,6}}) do
+            local policy={startingPalboxBoxes=span[1],maxPalboxBoxes=span[2],palboxStartLevel=1}
+            for level=1,levels+3 do
+                assert(Range.palboxTotal(level,policy,levels)==span[1]+spreadRef(math.min(level,levels),span[2]-span[1],levels),
+                    'Palbox start 1, '..levels..' levels, level '..level)
+                assert(Range.palboxTotal(level,{startingPalboxBoxes=span[1],maxPalboxBoxes=span[2]},levels)
+                    ==Range.palboxTotal(level,policy,levels),'Palbox start defaults to 1')
+            end
+        end
+    end
+    for _,cap in ipairs({0,1,10,350,777,1000}) do
+        for level=1,40 do
+            assert(Range.torchBonus(level,cap,35,1)==Range.torchBonus(level,cap,35),'torch start 1, level '..level)
+            assert(Range.structureHealthBonus(level,cap,35,1)==Range.structureHealthBonus(level,cap,35),'structure start 1, level '..level)
+        end
+    end
+    -- Defaults 5/5/1: nothing up to the start, then an even climb to the cap at the last level.
+    for level=1,35 do
+        local expected=level<=5 and 0 or math.min(350,math.floor((2*350*(level-5)+30)/60))
+        assert(Range.torchBonus(level,350,35,5)==expected,'torch from 5, level '..level)
+        assert(Range.structureHealthBonus(level,350,35,5)==expected,'structure from 5, level '..level)
+    end
+    assert(Range.torchBonus(5,350,35,5)==0 and Range.torchBonus(6,350,35,5)==12 and Range.torchBonus(35,350,35,5)==350)
+    assert(Range.structureHealthBonus(5,350,35,5)==0 and Range.structureHealthBonus(35,350,35,5)==350)
+    local previous=-1
+    for level=1,35 do
+        local value=Range.torchBonus(level,350,35,5)
+        assert(value>=previous and value-previous<=12,'torch climbs evenly');previous=value
+    end
+    local palbox={startingPalboxBoxes=32,maxPalboxBoxes=64,palboxStartLevel=5}
+    for level=1,5 do assert(Range.palboxTotal(level,palbox,35)==32,'Palbox keeps its starting boxes to level 5') end
+    assert(Range.palboxTotal(6,palbox,35)==33 and Range.palboxTotal(35,palbox,35)==64 and Range.palboxTotal(50,palbox,35)==64)
+    previous=32
+    for level=1,35 do
+        local total=Range.palboxTotal(level,palbox,35)
+        assert(total>=previous and total-previous<=2,'Palbox climbs evenly');previous=total
+    end
+    assert(Range.palboxTotal(34,{startingPalboxBoxes=32,maxPalboxBoxes=64,palboxStartLevel=34},35)==32
+        and Range.palboxTotal(35,{startingPalboxBoxes=32,maxPalboxBoxes=64,palboxStartLevel=34},35)==64,'a late start still reaches the cap')
+    for _,bad in ipairs({0,-1,1.5,math.huge,0/0,'5'}) do
+        assert(not pcall(Range.torchBonus,6,350,35,bad),'torch start '..tostring(bad))
+        assert(not pcall(Range.structureHealthBonus,6,350,35,bad),'structure start '..tostring(bad))
+    end
+    for _,bad in ipairs({-1,1001,1.5,math.huge,0/0,'350'}) do
+        assert(not pcall(Range.torchBonus,6,bad,35,5),'torch cap '..tostring(bad))
+        assert(not pcall(Range.structureHealthBonus,6,bad,35,5),'structure cap '..tostring(bad))
+    end
+    -- Rows sit right after their own bonus in World Settings order.
+    local order={}
+    for i,spec in ipairs(Range.settingFields()) do order[spec.key]=i end
+    assert(order.palboxStartLevel==order.maxPalboxBoxes+1 and order.torchStartLevel==order.maxTorchBonusPercent+1
+        and order.structureStartLevel==order.maxStructureHealthBonusPercent+1 and order.chestStartLevel==order.maxChestBonusSlots+1
+        and order.palExpStartLevel==order.maxPalExpBonusPercent+1)
+end
+print('PASS: Palbox, torch and structure health start levels: start 1 is the old schedule, 5/5/1 give nothing then an even climb, bad input')

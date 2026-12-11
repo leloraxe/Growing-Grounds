@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','standGroupTip'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -47,6 +47,11 @@ assert(english.chestStartTitle == 'Growing Grounds: Chest slot bonus start level
 assert(english.chestStartTip == 'Base level where the bonus chest slots begin. Up to this level chests keep their native size; from the next level they gain slots evenly, up to the maximum at the last base level. Default: 10 (with 25 slots, +1 slot per level from level 11). Range: 1–34.')
 assert(english.palExpStartTitle == 'Growing Grounds: Base Pal EXP bonus start level')
 assert(english.palExpStartTip == 'Base level where the EXP bonus of base Pals begins. Up to this level there is no bonus; from the next level it grows evenly, up to the maximum at the last base level. Default: 10 (with +150%, +6% per level from level 11). Range: 1–34.')
+assert(english.palboxStartLevelTitle == 'Growing Grounds: Palbox boxes start level')
+assert(english.torchStartTitle == 'Growing Grounds: Torch burn time bonus start level')
+assert(english.structureStartTitle == 'Growing Grounds: Structure health bonus start level')
+assert(has(english.palboxStartLevelTip, 'Default: 1 (the climb starts at level 2)') and has(english.torchStartTip, 'Default: 5')
+    and has(english.structureStartTip, 'Default: 5') and has(english.torchStartTip, 'Range: 1–34.'))
 assert(english.standGroupTip == 'Break group: each group takes its own break hours, so the base never stops all at once. Click to change. Monitoring Stand: A to C; High Quality Monitoring Stand: A to D; Ancient Monitoring Stand: A to F.')
 assert(english.off == 'Off')
 print('PASS: English is the final text, verbatim')
@@ -78,6 +83,19 @@ for _, culture in ipairs(cultures) do
     assert(texts.rangeCapTip:find('%+%%?100') and texts.rangeCapTip:find('%+%%?300'),
         culture .. ' range tip lost the signs of +100 and +300')
 end
+-- The three later start levels name their default and their range in every culture.
+for _, culture in ipairs(cultures) do
+    local texts = Texts.get(culture)
+    for _, key in ipairs({'palboxStartLevelTitle', 'torchStartTitle', 'structureStartTitle'}) do
+        assert(has(texts[key], 'Growing Grounds'), culture .. '.' .. key .. ' lost the mod name')
+    end
+    assert(has(texts.palboxStartLevelTip, '1') and has(texts.palboxStartLevelTip, '34'), culture .. ' Palbox start tip lost its numbers')
+    for _, key in ipairs({'torchStartTip', 'structureStartTip'}) do
+        assert(has(texts[key], '5') and has(texts[key], '34') and has(texts[key], '350'), culture .. '.' .. key .. ' lost its numbers')
+    end
+end
+print('PASS: the Palbox, torch and structure health start-level texts name their defaults and range in all 17 cultures')
+
 print('PASS: both titles keep "Growing Grounds" and the tips keep their numbers in every culture')
 
 -- Row labels sit next to the game's two rows of the Base Upgrade screen: they must not run much longer.

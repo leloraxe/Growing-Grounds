@@ -52,9 +52,10 @@ return function(E)
         if not (E.valid(base) and base:IsAvailable() and not base.bTemporary) then return end
         if not E.runtime.isAuthority(base) then return end
         if E.config.resetToVanilla then return 0 end
-        local cap = E.runtime.policy(base).maxStructureHealthBonusPercent
+        local policy = E.runtime.policy(base)
+        local cap = policy.maxStructureHealthBonusPercent
         if not cap or cap <= 0 then return 0 end
-        return E.range.structureHealthBonus(base:GetLevel(), cap, E.runtime.levels())
+        return E.range.structureHealthBonus(base:GetLevel(), cap, E.runtime.levels(), policy.structureStartLevel)
     end
     function H.refresh(now)
         now = now or os.time()

@@ -13,7 +13,8 @@ return {
     maxChestBonusSlots = 25,
     -- Base level where the chest slots begin (1..34; default 10). 1 gives the 0.2.4 rule (from level 2).
     -- A config.lua without this line (0.2.4 or older, kept on update) keeps its old rule: from level 1,
-    -- caps in steps of 6. Add the line to choose a start level. The same holds for palExpStartLevel.
+    -- caps in steps of 6. Add the line to choose a start level. The same holds for every start level
+    -- below: a line you do not have keeps that bonus's old rule, from level 1.
     chestStartLevel = 10,
     -- TOTAL regular Palbox boxes, not extra boxes or Global Palbox storage.
     -- Both settings: 1..96. Start cannot exceed maximum (it is lowered if needed).
@@ -23,11 +24,19 @@ return {
     -- Legacy maxPalboxBonusPages is read as 32 + bonus when no total cap is set.
     startingPalboxBoxes = 32,
     maxPalboxBoxes = 64,
+    -- Base level where the extra Palbox boxes begin (1..34; default 1). Up to this level the Palbox keeps
+    -- its starting boxes; from the next level the boxes climb evenly to the maximum at the last base level.
+    -- 1 is the rule of 0.2.4: the climb starts at level 2.
+    palboxStartLevel = 1,
     -- Torch burn-time bonus at the last base level (0..1000%; default 350; 0 = off).
     -- Any whole percent here; the World Settings slider moves in steps of 10.
-    -- Torches inside a base burn longer, spread evenly over the levels from level 1:
-    -- with 350, +10% at level 1 and +350% at level 35 (burn time x4.5).
+    -- Torches inside a base burn longer: nothing up to the start level below, then an even climb to
+    -- the cap at level 35 (burn time x4.5 with 350).
     maxTorchBonusPercent = 350,
+    -- Base level where the torch bonus begins (1..34; default 5). Nothing up to this level, then an even
+    -- climb: with 350 from level 5, about +11.7% per level from level 6, +350% at level 35. 1 gives the
+    -- rule of 0.2.4 (+10% at level 1, then +10% per level).
+    torchStartLevel = 5,
     -- EXP bonus of the Pals working at a base, at the last base level (0..350%; default 150; 0 = off).
     -- Any whole percent here; the World Settings slider moves in steps of 5.
     -- Nothing up to the start level below, then an even climb: with 150 from level 10,
@@ -38,9 +47,12 @@ return {
     palExpStartLevel = 10,
     -- Extra HP of the structures of a base at the last base level (0..1000%; default 350; 0 = off).
     -- Any whole percent here; the World Settings slider moves in steps of 10.
-    -- Spread evenly over the levels from level 1: with 350, +10% per level, +350% at level 35 (HP x4.5).
+    -- Nothing up to the start level below, then an even climb to the cap at level 35 (HP x4.5 with 350).
     -- Damage keeps its share: a structure at half HP stays at half HP when the bonus changes.
     maxStructureHealthBonusPercent = 350,
+    -- Base level where the structure health bonus begins (1..34; default 5). Nothing up to this level, then
+    -- an even climb to the cap at level 35. 1 gives the rule of 0.2.4 (+10% per level from level 1).
+    structureStartLevel = 5,
     -- Monitoring Stand (server). Base Pals obey their stand. The values below are the SERVER'S DEFAULTS:
     -- players set each base at its stand, the server keeps that per base, and a value a player set for a
     -- base wins over the one here. A base nobody has set uses these. Every default below is the game's own value.

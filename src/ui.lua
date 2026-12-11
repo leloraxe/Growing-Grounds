@@ -470,11 +470,18 @@ return function(E, Runtime)
         state.canLevelup=screen.CanLevelup
         local rows,signatures={pal=screen.WBP_IngameMenu_MissionLevelEffect,base=example},{}
         -- A bonus that has not started yet stays hidden (PK, 2026-12-10: "mask them until level 9"):
-        -- chest slots and Pal EXP show from the level whose upgrade gives the first one, 0 -> 1.
+        -- chest slots, Pal EXP, torches and structure health show from the level whose upgrade gives the
+        -- first one, 0 -> 1. The Palbox row holds a total of boxes, not a bonus: it starts when the total
+        -- first grows. At Palbox start level 1 it is always there, as before the start levels, and so is a
+        -- fixed capacity (starting = maximum boxes), which a start level cannot delay.
         local function started(current,nextValue) return current~=nil and not (current==0 and (nextValue or 0)==0) end
+        local first=state.palboxFirst
+        local palbox=state.palboxCurrent~=nil and (state.palboxStartLevel==nil or state.palboxStartLevel<=1
+            or (first~=nil and first==state.palboxLast)
+            or started(state.palboxCurrent-(first or 0),(state.palboxNext or 0)-(first or 0)))
         local enabled={pal=true,base=true,range=state.rangeEnabled~=false,chest=started(state.chestCurrent,state.chestNext),
-            palbox=state.palboxCurrent~=nil,torch=state.torchCurrent~=nil,palExp=started(state.palExpCurrent,state.palExpNext),
-            structure=state.structureCurrent~=nil}
+            palbox=palbox,torch=started(state.torchCurrent,state.torchNext),palExp=started(state.palExpCurrent,state.palExpNext),
+            structure=started(state.structureCurrent,state.structureNext)}
         for _,spec in ipairs(specs) do
             local row=findRow(grid,attached[key][spec.key])
             if not E.valid(row) then

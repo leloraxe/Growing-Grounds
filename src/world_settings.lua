@@ -132,7 +132,7 @@ return function(E)
         screens[name] = state
         W.attach(menu,state)
         E.log(state.initializing and 'World Settings: waiting for native widgets'
-            or 'World Settings: range growth/cap, chest cap/start level, Palbox start/total, torch, Pal EXP cap/start level and structure health sliders ready')
+            or 'World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level and structure health cap/start level sliders ready')
     end
     function W.change(row, value)
         local entry = owned[row:GetFullName()]
