@@ -3,8 +3,8 @@
 -- Pal to the next group and back to A: A to C at the Monitoring Stand, A to D at the High Quality one, A to
 -- F at the Ancient one (the count rides the server's marker). The column shows only where the server
 -- publishes groups (src/stand.lua), so a base without a stand keeps the vanilla menu. The cell is the
--- game's own work checkbox with its box hidden, the letter in Bold over the game's square, at the
--- game's 32 x 32; its click
+-- game's own work checkbox with its box hidden, the letter in Bold over the game's square, all at the
+-- game's 32 x 32 and in the frame the game builds the row; its click
 -- event is the one the game's checkboxes use, hooked and filtered to our cells. Gamepad focus does not
 -- reach the cell (it is not in the row's checkbox map): mouse only.
 return function(E)
@@ -28,6 +28,7 @@ return function(E)
     local Fill, Center = 0, 2
     local rows, cells, headers, hooks, pending = {}, {}, {}, {}, {}
     local serial, texture, boxTexture, queued, said, ready, boldSaid = 0, nil, nil, false, nil, false, false
+    local anyShown = false               -- a row of the open menu shows a group: the column and header show
     local clock = E.clock or os.time
 
     local function object(path) return E.objects.find(path) end
@@ -84,13 +85,13 @@ return function(E)
     -- The cell at the end of a row, after the combat checkbox.
     function U.addCell(row)
         local parent = read(function() return row.HorizontalBox_CheckBox end)
-        if not E.valid(parent) or parent:GetChildrenCount() == 0 then return end   -- the game's cells first
+        if not E.valid(parent) or parent:GetChildrenCount() == 0 then return false end   -- the game's cells first
         local name = row:GetFullName()
         local r = rows[name] or {}
         rows[name] = r
         r.row = row
         if E.valid(r.box) and r.box:GetFullName() == r.path then
-            if keepLast(parent, r.box) then return end
+            if keepLast(parent, r.box) then return true end
         else
             local cell = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(row, object(cellPath), row:GetOwningPlayer())
             assert(E.valid(cell), 'Cannot create the group cell')
@@ -151,12 +152,13 @@ return function(E)
             cells[r.cell] = name
         end
         row:ArrangeHorizontalSlot_ForCheckBox(parent:AddChildToHorizontalBox(r.box))
+        return true
     end
     function U.bind(row, slot)
         local name = row:GetFullName()
         rows[name] = rows[name] or {row = row}
         rows[name].slot = slot
-        U.addCell(row)
+        return U.addCell(row)
     end
     -- The header icon, after the combat icon.
     function U.addHeader(menu)
@@ -165,7 +167,7 @@ return function(E)
         local name = menu:GetFullName()
         local h = headers[name]
         if h and E.valid(h.box) and h.box:GetFullName() == h.path then
-            if keepLast(parent, h.box) then return end
+            if keepLast(parent, h.box) then return true end
         else
             local icon = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(menu, object(iconPath), menu:GetOwningPlayer())
             assert(E.valid(icon), 'Cannot create the group header icon')
@@ -185,6 +187,7 @@ return function(E)
             headers[name] = h
         end
         menu:ArrangeHorizontalBoxSlot_ForSuitabilityIcon(parent:AddChildToHorizontalBox(h.box))
+        return true
     end
 
     -- A row's group now and its stand's group count: the server's, or a click it has not answered yet
@@ -206,6 +209,27 @@ return function(E)
             record.visibility = visibility
         end
     end
+    local function live(r, name) return E.valid(r.row) and r.row:GetFullName() == name end
+    local function built(record) return E.valid(record.box) and record.box:GetFullName() == record.path end
+    -- One row as its group says: the letter, its permission, shown; without a group, hidden while
+    -- another row shows one (the column stays straight), else collapsed (the vanilla menu).
+    local function paint(r, index, any)
+        show(r, index and Visible or (any and Hidden or Collapsed))
+        if index and r.text ~= X.GROUPS[index] then
+            r.label:SetText(FText(X.GROUPS[index]))
+            r.text = X.GROUPS[index]
+        end
+        if index then
+            local allowed = read(function() return r.row.bEnableOperation end) ~= false
+            if r.allowed ~= allowed then r.cellObject:SetOperationPermission(allowed); r.allowed = allowed end
+        end
+    end
+    local function paintHeaders(any)
+        for name, h in pairs(headers) do
+            if not E.valid(h.menu) or h.menu:GetFullName() ~= name then headers[name] = nil
+            elseif built(h) then show(h, any and Visible or Collapsed) end
+        end
+    end
     -- Every cell and header, from what the server published and what was just clicked.
     function U.refresh(now)
         U.installHooks()
@@ -213,10 +237,10 @@ return function(E)
         local shown, any = {}, false
         local total, withPal, withActor, withGroup = 0, 0, 0, 0
         for name, r in pairs(rows) do
-            if not E.valid(r.row) or r.row:GetFullName() ~= name then
+            if not live(r, name) then
                 if r.cell then cells[r.cell] = nil end
                 rows[name] = nil
-            elseif E.valid(r.box) and r.box:GetFullName() == r.path then
+            elseif built(r) then
                 local index = current(r, now)
                 shown[name] = index or false
                 any = any or index ~= nil
@@ -232,22 +256,20 @@ return function(E)
             total, withPal, withActor, withGroup) or nil
         if summary and summary ~= said then E.log('Monitoring Stand menu: ' .. summary) end
         said = summary or said
-        for name, index in pairs(shown) do
-            local r = rows[name]
-            show(r, index and Visible or (any and Hidden or Collapsed))
-            if index and r.text ~= X.GROUPS[index] then
-                r.label:SetText(FText(X.GROUPS[index]))
-                r.text = X.GROUPS[index]
-            end
-            if index then
-                local allowed = read(function() return r.row.bEnableOperation end) ~= false
-                if r.allowed ~= allowed then r.cellObject:SetOperationPermission(allowed); r.allowed = allowed end
-            end
-        end
-        for name, h in pairs(headers) do
-            if not E.valid(h.menu) or h.menu:GetFullName() ~= name then headers[name] = nil
-            elseif E.valid(h.box) and h.box:GetFullName() == h.path then show(h, any and Visible or Collapsed) end
-        end
+        anyShown = any
+        for name, index in pairs(shown) do paint(rows[name], index, any) end
+        paintHeaders(any)
+    end
+    -- One row, at once, as the game binds it: the menu paints its first frame with the group in place.
+    -- The first row with a group brings the column and header for every row (one whole refresh).
+    function U.touch(row, now)
+        local name = row:GetFullName()
+        local r = rows[name]
+        if not r or not live(r, name) or not built(r) then return end
+        now = now or clock()
+        local index = current(r, now)
+        if index and not anyShown then return U.refresh(now) end
+        paint(r, index, anyShown)
     end
     -- A click on one of our cells: the next group, sent to the server, shown at once.
     function U.click(cell, now)
@@ -273,10 +295,15 @@ return function(E)
         RegisterHook(path, callback)
         hooks[path] = true
     end
-    -- The game adds its own cells and icons in these functions; ours go after them on the next tick,
-    -- whether the hook runs before or after the function's body.
-    local function later(label, fn) ExecuteInGameThreadWithDelay(0, function() E.guard(label, fn) end) end
-    -- One refresh after a menu's rows are bound, not one per row.
+    -- The game adds its own cells and icons in these functions. A hook on a Blueprint function runs after
+    -- its body (GG's World Settings and reward rows rely on it), so ours go in at once, in the same frame,
+    -- and the menu paints with them (PK, 2026-12-10: the vanilla renders instantly, GG's part "loads up").
+    -- Were the game's cells not there yet, the next tick tries again.
+    local function now(label, fn)
+        local ok, done = E.guard(label, fn)
+        if ok and not done then ExecuteInGameThreadWithDelay(0, function() E.guard(label, fn) end) end
+    end
+    -- One whole refresh after a menu's rows are bound: the diagnostic line and anything a row missed.
     local function refreshSoon()
         if queued then return end
         queued = true
@@ -289,20 +316,34 @@ return function(E)
             if r.cell then cells[r.cell] = nil end
             rows[name] = nil
         end
+        anyShown = false
+        paintHeaders(false)   -- a base without groups shows the vanilla header at once
     end
     function U.installHooks()
         hook(menuPath .. ':SetTargetContainer', function() U.forget() end)
         hook(menuPath .. ':SetupSuitabilityIcon', function(context)
             local menu = context:get()
-            later('Monitoring Stand group header', function() if E.valid(menu) then U.addHeader(menu) end end)
+            now('Monitoring Stand group header', function()
+                if not E.valid(menu) or not U.addHeader(menu) then return false end
+                paintHeaders(anyShown)
+                return true
+            end)
         end)
         hook(rowPath .. ':SetupCheckBox', function(context)
             local row = context:get()
-            later('Monitoring Stand group cell', function() if E.valid(row) then U.addCell(row) end end)
+            now('Monitoring Stand group cell', function()
+                if not E.valid(row) or not U.addCell(row) then return false end
+                U.touch(row)
+                return true
+            end)
         end)
         hook(rowPath .. ':BindFromSlot', function(context, slot)
             local row, value = context:get(), slot:get()
-            later('Monitoring Stand group cell', function() if E.valid(row) then U.bind(row, value) end end)
+            now('Monitoring Stand group cell', function()
+                if not E.valid(row) or not U.bind(row, value) then return false end
+                U.touch(row)
+                return true
+            end)
             refreshSoon()
         end)
         hook(cellPath .. clicked, function(context)

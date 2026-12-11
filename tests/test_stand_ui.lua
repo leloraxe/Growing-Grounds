@@ -111,7 +111,7 @@ class('/Script/UMG.SizeBox','SizeBox');class('/Script/UMG.Overlay','Overlay');cl
 local loaded=true
 local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
-E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
+E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
 E.runtime={isAuthority=function()return false end}
 E.texts=function()return {standGroupTip='Break group tip'} end
@@ -179,9 +179,9 @@ loaded=false;U.installHooks();assert(next(hooks)==nil,'no class yet, no hook')
 loaded=true;U.installHooks();U.installHooks()
 assert(hooks[menuPath..':SetupSuitabilityIcon'] and hooks[rowPath..':SetupCheckBox'] and hooks[rowPath..':BindFromSlot'] and hooks[clickPath])
 
--- The header icon and the cells go after the game's own, on the next tick, collapsed at first.
+-- The header icon and the cells go after the game's own, at once (no tick), collapsed at first.
 local m=menu()
-call(menuPath..':SetupSuitabilityIcon',m);tick()
+call(menuPath..':SetupSuitabilityIcon',m)
 local icons=m.HorizontalBox_WorkIcon.children
 assert(#icons==16 and icons[16].slot.arranged and icons[16].width==32 and icons[16].height==32,'header icon last, 32 x 32')
 assert(icons[16].visibility==1 and created.icons[1].WBP_IconPalWork.Icon.texture and imported[1]=='ROOT/assets/stand-group.png','collapsed, our icon')
@@ -190,9 +190,9 @@ local r1,r2,r3=row(),row(),row()
 local s1,a1=pal(-5,7,9);local s2,a2=pal(11,12,13);local s3=obj('empty slot',{GetHandle=function()return nil end})
 for _,r in ipairs({r1,r2,r3}) do r:SetupCheckBox();call(rowPath..':SetupCheckBox',r) end
 call(rowPath..':BindFromSlot',r1,s1);call(rowPath..':BindFromSlot',r2,s2);call(rowPath..':BindFromSlot',r3,s3)
-tick()
 local function ours(r)return r.HorizontalBox_CheckBox.children[16] end
-assert(#r1.HorizontalBox_CheckBox.children==16 and ours(r1).slot.arranged,'one cell after the 15 native ones')
+assert(#r1.HorizontalBox_CheckBox.children==16 and ours(r1).slot.arranged,'one cell after the 15 native ones, before any tick')
+tick()
 local cell=created.cells[1]
 assert(cell.enabled and cell.IsEnableCheckBox==false and cell.PalCheckBox.visibility==2 and cell.tip=='Break group tip','no box, neither tick nor X, with its tip')
 local overlay=ours(r1).children[1]
@@ -272,6 +272,27 @@ U.refresh()
 assert(ours(fresh).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'a menu without groups stays vanilla, earlier rows forgotten')
 call(clickPath,cell);assert(#sent==6,'a forgotten row sends nothing')
 print('PASS: stand menu: one refresh per opening, a reopened menu forgets the earlier rows')
+
+-- A menu opened on a stand: each row shows its group as the game binds it, in the same frame (no tick).
+do
+    call(menuPath..':SetTargetContainer',m)
+    assert(m.HorizontalBox_WorkIcon.children[16].visibility==1,'a reopened menu starts with the vanilla header')
+    local m2=menu();call(menuPath..':SetupSuitabilityIcon',m2)
+    local h2=m2.HorizontalBox_WorkIcon.children[16]
+    assert(h2 and h2.visibility==1,'header in place at once, collapsed before any group')
+    local plain,grouped=row(),row()
+    local sp=pal(201,0,0)
+    local sg,ag=pal(202,0,0);marker(ag,2,3)
+    for _,r in ipairs({plain,grouped}) do r:SetupCheckBox();call(rowPath..':SetupCheckBox',r) end
+    call(rowPath..':BindFromSlot',plain,sp)
+    assert(ours(plain).visibility==1,'no group yet in this menu: collapsed')
+    call(rowPath..':BindFromSlot',grouped,sg)
+    assert(ours(grouped).visibility==0 and ours(grouped).children[1].children[3].text=='B','its group at once, before any tick')
+    assert(ours(plain).visibility==2 and h2.visibility==0,'the column and header follow in the same frame')
+    tick()
+    assert(ours(grouped).visibility==0 and ours(plain).visibility==2 and h2.visibility==0,'the next tick agrees')
+end
+print('PASS: stand menu: groups, column and header in the frame the game binds the rows')
 
 -- Closed menus: gone rows and headers are forgotten.
 r1.alive=false;m.alive=false;U.refresh()
