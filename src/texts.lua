@@ -8,7 +8,7 @@ local Texts = {}
 Texts.cultures = {"en", "ja", "de", "es", "es-MX", "fr", "id", "it", "ko", "pl", "pt-BR", "ru", "th",
     "tr", "vi", "zh-Hans", "zh-Hant"}
 
-Texts.keys = {"rangeRow", "chestRow", "rangeGrowthTitle", "rangeGrowthTip", "rangeCapTitle", "rangeCapTip", "chestCapTitle", "chestCapTip", "palboxRow", "palboxCapTitle", "palboxCapTip", "palboxStartTitle", "palboxStartTip", "torchRow", "torchCapTitle", "torchCapTip", "palExpRow", "palExpCapTitle", "palExpCapTip", "structureRow", "structureCapTitle", "structureCapTip", "chestBonus", "off", "chestStartTitle", "chestStartTip", "palExpStartTitle", "palExpStartTip", "standGroupTip"}
+Texts.keys = {"rangeRow", "chestRow", "rangeGrowthTitle", "rangeGrowthTip", "rangeCapTitle", "rangeCapTip", "chestCapTitle", "chestCapTip", "palboxRow", "palboxCapTitle", "palboxCapTip", "palboxStartTitle", "palboxStartTip", "torchRow", "torchCapTitle", "torchCapTip", "palExpRow", "palExpCapTitle", "palExpCapTip", "structureRow", "structureCapTitle", "structureCapTip", "chestBonus", "off", "chestStartTitle", "chestStartTip", "palExpStartTitle", "palExpStartTip", "standGroupTip", "standPanelTitle", "standFightLevel", "standFightLucky", "standRestSanity", "standWorkHours", "standGroupAll", "standLegend"}
 
 local data = {
     ["en"] = {
@@ -41,6 +41,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Base Pal EXP bonus start level",
         palExpStartTip = "Base level where the EXP bonus of base Pals begins. Up to this level there is no bonus; from the next level it grows evenly, up to the maximum at the last base level. Default: 10 (with +150%, +6% per level from level 11). Range: 1–34.",
         standGroupTip = "Break group: each group takes its own break hours, so the base never stops all at once. Click to change. Monitoring Stand: A to C; High Quality Monitoring Stand: A to D; Ancient Monitoring Stand: A to F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "This base",
+        standFightLevel = "Fight wild Pals from level",
+        standFightLucky = "Fight Lucky Pals",
+        standRestSanity = "Rest below SAN",
+        standWorkHours = "Work hours",
+        standGroupAll = "All",
+        standLegend = "Tick: work. X: break. All: the whole base. %s: each group.",
     },
     ["ja"] = {
         chestBonus = "+%d スロット",
@@ -72,6 +80,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: 拠点パル経験値ボーナスの開始レベル",
         palExpStartTip = "拠点パルの経験値ボーナスが始まる拠点レベル。このレベルまではボーナスなしで、次のレベルから均等に増え、最大拠点レベルで上限に達します。初期値: 10（+150%なら、レベル11から1レベルごとに+6%）。範囲: 1～34。",
         standGroupTip = "休憩グループ: グループごとに休憩時間が異なるため、拠点が一度にすべて止まることはありません。クリックで変更。監視台: A～C、高品質な監視台: A～D、古代の監視台: A～F。",
+        -- Monitoring Stand panel
+        standPanelTitle = "この拠点",
+        standFightLevel = "このレベル以上の野生パルと戦う",
+        standFightLucky = "ラッキーパルと戦う",
+        standRestSanity = "SAN値がこれ未満で休む",
+        standWorkHours = "作業時間",
+        standGroupAll = "すべて",
+        standLegend = "チェック: 作業。X: 休憩。すべて: 拠点全体。%s: 各グループ。",
     },
     ["de"] = {
         chestBonus = "+%d Plätze",
@@ -103,6 +119,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Startlevel des EP-Bonus der Lager-Pals",
         palExpStartTip = "Lagerlevel, ab dem der EP-Bonus der Lager-Pals beginnt. Bis zu diesem Level gibt es keinen Bonus; ab dem nächsten Level wächst er gleichmäßig an, bis zum Maximum auf dem letzten Lagerlevel. Standard: 10 (bei +150% +6% pro Level ab Level 11). Bereich: 1–34.",
         standGroupTip = "Pausengruppe: Jede Gruppe hat eigene Pausenzeiten, damit das Lager nie ganz auf einmal stillsteht. Zum Ändern anklicken. Überwachungsposten: A bis C, hochwertiger Überwachungsposten: A bis D, antiker Überwachungsposten: A bis F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Dieses Lager",
+        standFightLevel = "Wilde Pals ab Level bekämpfen",
+        standFightLucky = "Glückspals bekämpfen",
+        standRestSanity = "Rasten unter SAN",
+        standWorkHours = "Arbeitszeiten",
+        standGroupAll = "Alle",
+        standLegend = "Haken: Arbeit. X: Pause. Alle: das ganze Lager. %s: jede Gruppe.",
     },
     ["es"] = {
         chestBonus = "+%d espacios",
@@ -134,6 +158,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Nivel inicial de la bonificación de EXP de los Pals de la base",
         palExpStartTip = "Nivel de base en el que empieza la bonificación de EXP de los Pals de la base. Hasta este nivel no hay bonificación; desde el siguiente crece por igual, hasta el máximo en el último nivel de base. Predeterminado: 10 (con +150%, +6% por nivel desde el nivel 11). Rango: 1–34.",
         standGroupTip = "Grupo de descanso: cada grupo tiene sus propias horas de descanso, así la base nunca se detiene toda a la vez. Haz clic para cambiar. Puesto de vigilancia: de la A a la C; puesto de vigilancia de alta calidad: de la A a la D; puesto de vigilancia antiguo: de la A a la F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Esta base",
+        standFightLevel = "Luchar contra Pals salvajes desde el nivel",
+        standFightLucky = "Luchar contra Pals afortunados",
+        standRestSanity = "Descansar por debajo de SAN",
+        standWorkHours = "Horas de trabajo",
+        standGroupAll = "Todos",
+        standLegend = "Marca: trabajo. X: descanso. Todos: toda la base. %s: cada grupo.",
     },
     ["es-MX"] = {
         chestBonus = "+%d ranuras",
@@ -165,6 +197,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Nivel inicial de la bonificación de EXP de los Pals de la base",
         palExpStartTip = "Nivel de base en el que comienza la bonificación de EXP de los Pals de la base. Hasta este nivel no hay bonificación; desde el siguiente crece de forma pareja, hasta el máximo en el último nivel de base. Predeterminado: 10 (con +150%, +6% por nivel desde el nivel 11). Rango: 1–34.",
         standGroupTip = "Grupo de descanso: cada grupo tiene sus propias horas de descanso, así que la base nunca se detiene toda a la vez. Haz clic para cambiar. Puesto de vigilancia: de la A a la C; puesto de vigilancia de alta calidad: de la A a la D; puesto de vigilancia antiguo: de la A a la F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Esta base",
+        standFightLevel = "Combatir Pals salvajes desde el nivel",
+        standFightLucky = "Combatir Pals afortunados",
+        standRestSanity = "Descansar por debajo de SAN",
+        standWorkHours = "Horas de trabajo",
+        standGroupAll = "Todos",
+        standLegend = "Palomita: trabajo. X: descanso. Todos: toda la base. %s: cada grupo.",
     },
     ["fr"] = {
         chestBonus = "+%d emplacements",
@@ -196,6 +236,14 @@ local data = {
         palExpStartTitle = "Growing Grounds : niveau de départ du bonus d'EXP des Pals de la base",
         palExpStartTip = "Niveau de base où commence le bonus d'EXP des Pals de la base. Jusqu'à ce niveau, il n'y a pas de bonus ; dès le niveau suivant, il augmente régulièrement, jusqu'au maximum au dernier niveau de base. Par défaut : 10 (avec +150 %, +6 % par niveau dès le niveau 11). Plage : 1–34.",
         standGroupTip = "Groupe de pause : chaque groupe a ses propres heures de pause, donc la base ne s'arrête jamais tout d'un coup. Clique pour changer. Poste de surveillance : de A à C ; poste de surveillance de haute qualité : de A à D ; poste de surveillance antique : de A à F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Cette base",
+        standFightLevel = "Combattre les Pals sauvages dès le niveau",
+        standFightLucky = "Combattre les Pals chanceux",
+        standRestSanity = "Repos sous la SAN",
+        standWorkHours = "Heures de travail",
+        standGroupAll = "Tous",
+        standLegend = "Coche : travail. X : pause. Tous : toute la base. %s : chaque groupe.",
     },
     ["id"] = {
         chestBonus = "+%d slot",
@@ -227,6 +275,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Level awal bonus EXP Pal markas",
         palExpStartTip = "Level markas tempat bonus EXP Pal markas mulai berlaku. Sampai level ini tidak ada bonus; mulai level berikutnya bonus naik secara merata, hingga maksimum di level markas terakhir. Bawaan: 10 (dengan +150%, +6% per level mulai level 11). Rentang: 1–34.",
         standGroupTip = "Grup istirahat: tiap grup punya jam istirahat sendiri, jadi markas tidak pernah berhenti sekaligus. Klik untuk mengubah. Pos Pemantauan: A sampai C; Pos Pemantauan Berkualitas Tinggi: A sampai D; Pos Pemantauan Kuno: A sampai F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Markas ini",
+        standFightLevel = "Lawan Pal liar dari level",
+        standFightLucky = "Lawan Pal Beruntung",
+        standRestSanity = "Istirahat di bawah SAN",
+        standWorkHours = "Jam kerja",
+        standGroupAll = "Semua",
+        standLegend = "Centang: kerja. X: istirahat. Semua: seluruh markas. %s: tiap grup.",
     },
     ["it"] = {
         chestBonus = "+%d slot",
@@ -258,6 +314,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Livello iniziale del bonus EXP dei Pal della base",
         palExpStartTip = "Livello base da cui inizia il bonus EXP dei Pal della base. Fino a questo livello non c'è alcun bonus; dal livello successivo cresce in modo uniforme, fino al massimo all'ultimo livello base. Predefinito: 10 (con +150%, +6% per livello dal livello 11). Intervallo: 1–34.",
         standGroupTip = "Gruppo pausa: ogni gruppo ha le sue ore di pausa, così la base non si ferma mai tutta insieme. Clicca per cambiare. Postazione di sorveglianza: da A a C; postazione di sorveglianza di alta qualità: da A a D; postazione di sorveglianza antica: da A a F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Questa base",
+        standFightLevel = "Combatti i Pal selvatici dal livello",
+        standFightLucky = "Combatti i Pal fortunati",
+        standRestSanity = "Riposa sotto SAN",
+        standWorkHours = "Ore di lavoro",
+        standGroupAll = "Tutti",
+        standLegend = "Spunta: lavoro. X: pausa. Tutti: l'intera base. %s: ogni gruppo.",
     },
     ["ko"] = {
         chestBonus = "+%d칸",
@@ -289,6 +353,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: 거점 팰 경험치 보너스 시작 레벨",
         palExpStartTip = "거점 팰의 경험치 보너스가 시작되는 거점 레벨입니다. 이 레벨까지는 보너스가 없고, 다음 레벨부터 균등하게 늘어나 마지막 거점 레벨에서 최대가 됩니다. 기본값: 10 (+150%일 때 레벨 11부터 레벨당 +6%). 범위: 1~34.",
         standGroupTip = "휴식 그룹: 그룹마다 휴식 시간이 달라 거점 전체가 한꺼번에 멈추지 않습니다. 클릭해서 변경. 감시대: A~C, 고품질 감시대: A~D, 고대 감시대: A~F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "이 거점",
+        standFightLevel = "다음 레벨부터 야생 팰과 전투",
+        standFightLucky = "행운 팰과 전투",
+        standRestSanity = "SAN 미만이면 휴식",
+        standWorkHours = "작업 시간",
+        standGroupAll = "전체",
+        standLegend = "체크: 작업. X: 휴식. 전체: 거점 전체. %s: 각 그룹.",
     },
     ["pl"] = {
         chestBonus = "+%d miejsc",
@@ -320,6 +392,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Poziom startowy premii PD Pali bazy",
         palExpStartTip = "Poziom bazy, od którego zaczyna się premia PD Pali bazy. Do tego poziomu premii nie ma; od następnego poziomu rośnie równomiernie, aż do maksimum na ostatnim poziomie bazy. Domyślnie: 10 (przy +150% +6% na poziom od poziomu 11). Zakres: 1–34.",
         standGroupTip = "Grupa przerw: każda grupa ma własne godziny przerw, więc baza nigdy nie staje całkiem naraz. Kliknij, aby zmienić. Stanowisko nadzoru: od A do C; stanowisko nadzoru wysokiej jakości: od A do D; starożytne stanowisko nadzoru: od A do F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Ta baza",
+        standFightLevel = "Walcz z dzikimi Palami od poziomu",
+        standFightLucky = "Walcz ze szczęśliwymi Palami",
+        standRestSanity = "Odpoczynek poniżej SAN",
+        standWorkHours = "Godziny pracy",
+        standGroupAll = "Wszystkie",
+        standLegend = "Ptaszek: praca. X: przerwa. Wszystkie: cała baza. %s: każda grupa.",
     },
     ["pt-BR"] = {
         chestBonus = "+%d espaços",
@@ -351,6 +431,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Nível inicial do bônus de EXP dos Pals da base",
         palExpStartTip = "Nível da base em que o bônus de EXP dos Pals da base começa. Até esse nível não há bônus; a partir do nível seguinte ele cresce igualmente, até o máximo no último nível da base. Padrão: 10 (com +150%, +6% por nível a partir do nível 11). Intervalo: 1–34.",
         standGroupTip = "Grupo de pausa: cada grupo tem seus próprios horários de pausa, assim a base nunca para toda de uma vez. Clique para mudar. Posto de monitoramento: de A a C; posto de monitoramento de alta qualidade: de A a D; posto de monitoramento antigo: de A a F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Esta base",
+        standFightLevel = "Lutar contra Pals selvagens a partir do nível",
+        standFightLucky = "Lutar contra Pals da sorte",
+        standRestSanity = "Descansar abaixo de SAN",
+        standWorkHours = "Horas de trabalho",
+        standGroupAll = "Todos",
+        standLegend = "Marcado: trabalho. X: pausa. Todos: a base inteira. %s: cada grupo.",
     },
     ["ru"] = {
         chestBonus = "+%d ячеек",
@@ -382,6 +470,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Стартовый уровень бонуса опыта Палов базы",
         palExpStartTip = "Уровень базы, с которого начинается бонус опыта Палов базы. До этого уровня бонуса нет; со следующего уровня он растёт равномерно, до максимума на последнем уровне базы. По умолчанию: 10 (при +150% +6% за уровень начиная с 11-го). Диапазон: 1–34.",
         standGroupTip = "Группа перерыва: у каждой группы свои часы перерыва, так что база никогда не останавливается вся сразу. Нажмите, чтобы изменить. Пост наблюдения: от A до C; качественный пост наблюдения: от A до D; древний пост наблюдения: от A до F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Эта база",
+        standFightLevel = "Сражаться с дикими Палами с уровня",
+        standFightLucky = "Сражаться с удачливыми Палами",
+        standRestSanity = "Отдых при SAN ниже",
+        standWorkHours = "Рабочие часы",
+        standGroupAll = "Все",
+        standLegend = "Галочка: работа. X: перерыв. Все: вся база. %s: каждая группа.",
     },
     ["th"] = {
         chestBonus = "+%d ช่อง",
@@ -413,6 +509,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: ระดับเริ่มต้นของโบนัส EXP พาลในฐาน",
         palExpStartTip = "ระดับฐานที่โบนัส EXP ของพาลในฐานเริ่มต้น ถึงระดับนี้จะไม่มีโบนัส ตั้งแต่ระดับถัดไปโบนัสจะเพิ่มขึ้นเท่าๆ กัน จนถึงสูงสุดที่ระดับฐานสุดท้าย ค่าเริ่มต้น: 10 (เมื่อ +150% จะ +6% ต่อระดับตั้งแต่ระดับ 11) ช่วงค่า: 1–34",
         standGroupTip = "กลุ่มพัก: แต่ละกลุ่มมีชั่วโมงพักของตัวเอง ฐานจึงไม่หยุดพร้อมกันทั้งหมด คลิกเพื่อเปลี่ยน แท่นเฝ้าระวัง: A ถึง C, แท่นเฝ้าระวังคุณภาพสูง: A ถึง D, แท่นเฝ้าระวังโบราณ: A ถึง F",
+        -- Monitoring Stand panel
+        standPanelTitle = "ฐานนี้",
+        standFightLevel = "สู้กับพัลป่าตั้งแต่เลเวล",
+        standFightLucky = "สู้กับพัลนำโชค",
+        standRestSanity = "พักเมื่อ SAN ต่ำกว่า",
+        standWorkHours = "ชั่วโมงทำงาน",
+        standGroupAll = "ทั้งหมด",
+        standLegend = "ติ๊ก: ทำงาน X: พัก ทั้งหมด: ทั้งฐาน %s: แต่ละกลุ่ม",
     },
     ["tr"] = {
         chestBonus = "+%d yuva",
@@ -444,6 +548,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Üs Pal'ı EXP bonusu başlangıç seviyesi",
         palExpStartTip = "Üs Pal'larının EXP bonusunun başladığı üs seviyesi. Bu seviyeye kadar bonus yoktur; sonraki seviyeden itibaren eşit şekilde artar ve son üs seviyesinde en yüksek değere ulaşır. Varsayılan: 10 (+%150 ile 11. seviyeden itibaren seviye başına +%6). Aralık: 1–34.",
         standGroupTip = "Mola grubu: her grubun kendi mola saatleri vardır, böylece üs hiçbir zaman bir anda durmaz. Değiştirmek için tıkla. Gözetleme Standı: A'dan C'ye; Yüksek Kaliteli Gözetleme Standı: A'dan D'ye; Kadim Gözetleme Standı: A'dan F'ye.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Bu üs",
+        standFightLevel = "Vahşi Pal'larla şu seviyeden itibaren savaş",
+        standFightLucky = "Şanslı Pal'larla savaş",
+        standRestSanity = "SAN şunun altındaysa dinlen",
+        standWorkHours = "Çalışma saatleri",
+        standGroupAll = "Tümü",
+        standLegend = "Tik: çalışma. X: mola. Tümü: tüm üs. %s: her grup.",
     },
     ["vi"] = {
         chestBonus = "+%d ô",
@@ -475,6 +587,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: Cấp bắt đầu của thưởng EXP Pal căn cứ",
         palExpStartTip = "Cấp căn cứ mà thưởng EXP của Pal căn cứ bắt đầu. Đến cấp này không có thưởng; từ cấp kế tiếp thưởng tăng đều đặn, đạt tối đa ở cấp căn cứ cuối cùng. Mặc định: 10 (với +150%, +6% mỗi cấp từ cấp 11). Phạm vi: 1–34.",
         standGroupTip = "Nhóm nghỉ: mỗi nhóm có giờ nghỉ riêng, nên căn cứ không bao giờ dừng hết cùng lúc. Nhấp để thay đổi. Trạm giám sát: từ A đến C; Trạm giám sát Chất Lượng Cao: từ A đến D; Trạm giám sát Cổ Đại: từ A đến F.",
+        -- Monitoring Stand panel
+        standPanelTitle = "Căn cứ này",
+        standFightLevel = "Chiến đấu với Pal hoang dã từ cấp",
+        standFightLucky = "Chiến đấu với Pal May Mắn",
+        standRestSanity = "Nghỉ khi SAN dưới",
+        standWorkHours = "Giờ làm việc",
+        standGroupAll = "Tất cả",
+        standLegend = "Dấu tích: làm việc. X: nghỉ. Tất cả: cả căn cứ. %s: từng nhóm.",
     },
     ["zh-Hans"] = {
         chestBonus = "+%d 格",
@@ -506,6 +626,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: 据点帕鲁经验加成起始等级",
         palExpStartTip = "据点帕鲁经验加成开始生效的据点等级。到此等级为止没有加成；从下一级起均匀增长，在最高据点等级达到上限。默认值：10（+150%时，从11级起每级+6%）。范围：1–34。",
         standGroupTip = "休息分组：每组有各自的休息时段，据点不会一次全部停工。点击更改。监视台：A至C；高品质监视台：A至D；远古监视台：A至F。",
+        -- Monitoring Stand panel
+        standPanelTitle = "此据点",
+        standFightLevel = "从该等级起与野生帕鲁战斗",
+        standFightLucky = "与幸运帕鲁战斗",
+        standRestSanity = "SAN低于此值时休息",
+        standWorkHours = "工作时间",
+        standGroupAll = "全部",
+        standLegend = "勾：工作。X：休息。全部：整个据点。%s：每个分组。",
     },
     ["zh-Hant"] = {
         chestBonus = "+%d 格",
@@ -537,6 +665,14 @@ local data = {
         palExpStartTitle = "Growing Grounds: 據點帕魯經驗加成起始等級",
         palExpStartTip = "據點帕魯經驗加成開始生效的據點等級。到此等級為止沒有加成；從下一級起均勻增長，在最高據點等級達到上限。預設值：10（+150%時，從11級起每級+6%）。範圍：1–34。",
         standGroupTip = "休息分組：每組有各自的休息時段，據點不會一次全部停工。點擊更改。監視台：A至C；高品質監視台：A至D；遠古監視台：A至F。",
+        -- Monitoring Stand panel
+        standPanelTitle = "此據點",
+        standFightLevel = "從該等級起與野生帕魯戰鬥",
+        standFightLucky = "與幸運帕魯戰鬥",
+        standRestSanity = "SAN低於此值時休息",
+        standWorkHours = "工作時間",
+        standGroupAll = "全部",
+        standLegend = "勾：工作。X：休息。全部：整個據點。%s：每個分組。",
     },
 }
 
