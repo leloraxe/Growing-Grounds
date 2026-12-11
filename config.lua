@@ -82,8 +82,9 @@ return {
     -- Monitoring Stand, what YOU see (also in Settings > Mod Settings > Growing Grounds; a line you do not have means true).
     -- The panel with the base's settings on the stand's screen. false: the game's own screen (the base's settings still apply).
     standPanel = true,
-    -- The break-group column in the stand's work menu. false: no column (the groups still apply).
-    standGroupColumn = true,
+    -- The break feature on your screen: the work menu's group column and the stand panel's work hours.
+    -- false: neither shows (the base's hours and groups still apply).
+    standBreaks = true,
     -- Presentation only. Master switch for the whole celebration: Palbox wave,
     -- brief boundary bounce and rising glow. false turns all of it off.
     upgradeAnimation = true,

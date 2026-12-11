@@ -198,8 +198,8 @@ return function(E)
 
     -- A row's group now and its stand's group count: the server's, or a click it has not answered yet
     -- (5 s at most).
-    -- The player's own choice (Mod Settings menu, config.lua standGroupColumn): false shows no column, no header.
-    local function columnOff() return E.config.standGroupColumn == false end
+    -- The player's own choice (Mod Settings menu, config.lua standBreaks): false shows no column, no header.
+    local function columnOff() return E.config.standBreaks == false end
     local function current(r, now)
         if columnOff() then return nil end
         local instance, actor = palOf(r)

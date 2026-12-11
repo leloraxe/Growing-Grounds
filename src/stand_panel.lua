@@ -367,7 +367,10 @@ return function(E)
             strip:AddChildToHorizontalBox(box):SetPadding({Left = 2, Top = 0, Right = 2, Bottom = 0})
             S.items.groups[i] = item
         end
-        row(S, texts.standWorkHours, strip)
+        -- The break part (work hours, their group letters, the hour cells and the legend) is what the player's
+        -- standBreaks choice hides with the work menu's group column (PK, 2026-12-11: "if this is disable, the
+        -- whole break feature is also masked").
+        S.items.breaks = {row(S, texts.standWorkHours, strip)}
         for r = 0, 1 do
             local line = native(S, 'HorizontalBox')
             for c = 0, 11 do
@@ -376,8 +379,10 @@ return function(E)
                 S.items.hours[r * 12 + c] = cell
             end
             S.list:AddChild(line):SetPadding({Left = 0, Top = 0, Right = 8, Bottom = 6})
+            S.items.breaks[#S.items.breaks + 1] = line
         end
         S.items.legend = text(S, '', true)
+        S.items.breaks[#S.items.breaks + 1] = S.items.legend
         S.list:AddChild(S.items.legend):SetPadding({Left = 0, Top = 6, Right = 8, Bottom = 0})
     end
 
@@ -433,6 +438,11 @@ return function(E)
             local bit = X.slot(clockHour) - 1
             set(S, 'hour' .. clockHour, (mask >> bit) & 1 == 0, function(v) S.items.hours[clockHour]:SetCheckedState(v) end)
         end
+        -- The player's own choice (Mod Settings menu, config.lua standBreaks): false hides the break part; the
+        -- base's hours still apply on the server.
+        set(S, 'breaks', E.config.standBreaks ~= false, function(v)
+            for _, w in ipairs(S.items.breaks) do w:SetVisibility(v and Visible or Collapsed) end
+        end)
         local range = count > 1 and ('A-' .. X.GROUPS[count]) or 'A'
         set(S, 'legend', range, function(v) S.items.legend:SetText(FText(string.format(texts.standLegend, v))) end)
     end

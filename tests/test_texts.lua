@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsGroupColumn','modsCelebration','modsGlow','modsWave','modsPulse'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -346,10 +346,10 @@ print("PASS: chest bonus labels start with the extra count in all 17 cultures")
 -- The Mod Settings tab (Growing Grounds' part of the game's shared Settings menu): nine words in every culture, short enough for
 -- one line, with the Monitoring Stand under the game's own name for it (the one the group tip already names).
 do
-    local mods = {'modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsGroupColumn','modsCelebration','modsGlow','modsWave','modsPulse'}
+    local mods = {'modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse'}
     local en = Texts.get('en')
     assert(en.modsStandTitle == 'Monitoring Stand' and en.modsEffectsTitle == 'Effects')
-    assert(en.modsStandPanel == 'Base settings panel on the stand screen' and en.modsGroupColumn == 'Break group column in the work menu')
+    assert(en.modsStandPanel == 'Base settings panel on the stand screen' and en.modsBreaks == 'Work hours and break groups')
     assert(en.modsCelebration == 'Upgrade celebration' and en.modsGlow == 'Rising glow (needs the celebration)')
     assert(en.modsWave == 'Ground wave (needs the glow)' and en.modsPulse == 'Pulse when a Palbox is placed')
     assert(has(en.modsNote, 'your own game only') and has(en.modsNote, 'still apply on the server'))

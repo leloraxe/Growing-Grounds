@@ -305,6 +305,23 @@ local legend=find(screen.window,function(c)return c.v.Text and c.v.Text:find('le
 assert(legend.v.Text=='legend A-D','the legend names the tier\'s letters')
 print('PASS: tier 2 shows the SAN line and groups A to D')
 
+-- The player turned the break feature off (Mod Settings, config.lua standBreaks = false; PK, 2026-12-11: "if this is
+-- disable, the whole break feature is also masked"): the work hours, their letters, the hour cells and the legend
+-- collapse; the fight and SAN lines stay; on again, they show.
+do
+    local list=restLine.parent
+    local function lineOf(w) while w.parent and w.parent~=list do w=w.parent end return w end
+    local breakLines={lineOf(sizeBoxes[1]),lineOf(hour(0)),lineOf(hour(12)),lineOf(legend)}
+    assert(breakLines[1]~=breakLines[2] and breakLines[2]~=breakLines[3] and breakLines[3]~=breakLines[4],'four break lines')
+    for _,l in ipairs(breakLines) do assert(vis(l)~=1,'shown while on') end
+    E.config.standBreaks=false;P.refresh(now)
+    for i,l in ipairs(breakLines) do assert(vis(l)==1,'break line '..i..' collapsed') end
+    assert(vis(restLine)==0 and vis(lineOf(created.sliders[1]))~=1,'the fight and SAN lines stay')
+    E.config.standBreaks=nil;P.refresh(now)
+    for i,l in ipairs(breakLines) do assert(vis(l)==0,'break line '..i..' shown again') end
+end
+print('PASS: standBreaks = false hides the work hours, letters, cells and legend; the rest stays')
+
 -- Opening 2 on a pooled screen: OnSetup alone, nothing doubled; a rebuilt screen is moved again.
 local children=#screen.window.children
 fire(screenPath..':OnSetup',context(screen))

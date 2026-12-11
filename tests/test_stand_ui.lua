@@ -323,14 +323,14 @@ do
 end
 print('PASS: stand menu: groups, column and header in the frame the game binds the rows')
 
--- The player turned the column off in the Mod Settings menu (config.lua standGroupColumn = false): no cell and no header show, at
+-- The player turned the column off in the Mod Settings menu (config.lua standBreaks = false): no cell and no header show, at
 -- once in a menu being opened and at the next tick in one open; a click sends nothing; on again, the groups show again.
 do
     local m3=menu();call(menuPath..':SetupSuitabilityIcon',m3)
     local h3=m3.HorizontalBox_WorkIcon.children[16]
     local sp3=pal(301,0,0)
     local sg3,ag3=pal(302,0,0);marker(ag3,2,3)
-    E.config.standGroupColumn=false
+    E.config.standBreaks=false
     local made=open(m3,{sp3,sg3})
     local plain3,grouped3=made[1],made[2]
     assert(ours(grouped3).visibility==1 and ours(plain3).visibility==1 and h3.visibility==1,'off: no letter, no kept space, no header, in the frame the rows are bound')
@@ -338,12 +338,12 @@ do
     call(clickPath,ours(grouped3).children[1].children[1]);assert(#sent==sentBefore,'off: a click sends nothing')
     tick();U.refresh()
     assert(ours(grouped3).visibility==1 and ours(plain3).visibility==1 and h3.visibility==1,'off: the next tick agrees')
-    E.config.standGroupColumn=nil
+    E.config.standBreaks=nil
     U.refresh()
     assert(ours(grouped3).visibility==0 and ours(plain3).visibility==2 and h3.visibility==0,'no line in config.lua: the column shows again')
     assert(#errors==0,table.concat(errors,' | '))
 end
-print('PASS: standGroupColumn = false shows no column and no header, and a click sends nothing; on again, it shows')
+print('PASS: standBreaks = false shows no column and no header, and a click sends nothing; on again, it shows')
 
 -- Closed menus: gone rows and headers are forgotten.
 r1.alive=false;m.alive=false;U.refresh()

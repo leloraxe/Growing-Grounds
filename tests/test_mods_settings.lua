@@ -349,17 +349,17 @@ local function lines(text) local t={} for l in (text..'\n'):gmatch('(.-)\r?\n') 
 -- 0. The shared menu file is Palished's contract 2, whole; the shipped config names the two new keys
 do
     assert(MODS:find('local CONTRACT = 2\n',1,true) and MODS:find('The shared "Mod Settings" menu of the game\'s Settings window: contract version 2.',1,true),'contract version 2')
-    assert(SHIPPED:find('    standPanel = true,\n',1,true) and SHIPPED:find('    standGroupColumn = true,\n',1,true),'the shipped config.lua has both stand keys')
-    say('PASS: Scripts/mods_tab.lua is contract 2; the shipped config.lua names standPanel and standGroupColumn')
+    assert(SHIPPED:find('    standPanel = true,\n',1,true) and SHIPPED:find('    standBreaks = true,\n',1,true),'the shipped config.lua has both stand keys')
+    say('PASS: Scripts/mods_tab.lua is contract 2; the shipped config.lua names standPanel and standBreaks')
 end
 
 -- 1. Rewriting config.lua: only the six keys' lines change; a missing key is added; a file of another shape is refused
 do
     start()
-    local on={standPanel=true,standGroupColumn=true,upgradeAnimation=true,upgradeRibbon=true,upgradeWave=true,placementPulse=true}
+    local on={standPanel=true,standBreaks=true,upgradeAnimation=true,upgradeRibbon=true,upgradeWave=true,placementPulse=true}
     local function with(t) local v={} for k,x in pairs(on) do v[k]=x end for k,x in pairs(t) do v[k]=x end return v end
     -- the shipped file, the six keys turned off: exactly those lines differ, and only by their value
-    local off=with({standPanel=false,standGroupColumn=false,upgradeAnimation=false,upgradeRibbon=false,upgradeWave=false,placementPulse=false})
+    local off=with({standPanel=false,standBreaks=false,upgradeAnimation=false,upgradeRibbon=false,upgradeWave=false,placementPulse=false})
     local out=assert(Mod.rewrite(SHIPPED,off))
     local a,b=lines(SHIPPED),lines(out);assert(#a==#b,'same number of lines')
     local changed=0
@@ -369,9 +369,9 @@ do
     -- an older file: no stand keys, last entry without a comma, a comment of the player's, CRLF, no newline at the end
     local old='-- mine\r\nreturn {\r\n    growthPercentPerLevel = 4, -- my gain\r\n    upgradeWave = true,   -- keep\r\n    placementPulse = true\r\n}'
     local got=assert(Mod.rewrite(old,with({upgradeWave=false,standPanel=false})))
-    local expected='-- mine\r\nreturn {\r\n    growthPercentPerLevel = 4, -- my gain\r\n    upgradeWave = false,   -- keep\r\n    placementPulse = true,\r\n    standPanel = false,\r\n    standGroupColumn = true,\r\n    upgradeAnimation = true,\r\n    upgradeRibbon = true,\r\n}'
+    local expected='-- mine\r\nreturn {\r\n    growthPercentPerLevel = 4, -- my gain\r\n    upgradeWave = false,   -- keep\r\n    placementPulse = true,\r\n    standPanel = false,\r\n    standBreaks = true,\r\n    upgradeAnimation = true,\r\n    upgradeRibbon = true,\r\n}'
     assert(got==expected,'the old file: its bytes kept, the missing keys added, the comma of the last entry, CRLF and the missing final newline kept\n'..got:gsub('\r','<CR>'))
-    assert(assert(load(got,'=t','t',{}))().standGroupColumn==true,'it still loads')
+    assert(assert(load(got,'=t','t',{}))().standBreaks==true,'it still loads')
     -- the last entry before the brace is a table; its comma goes before its comment
     local nested=assert(Mod.rewrite('return {\n    standBreakHours = {12, 13} -- noon\n}\n',{standPanel=false}))
     assert(nested=='return {\n    standBreakHours = {12, 13}, -- noon\n    standPanel = false,\n}\n','comma after a table, before its comment')
@@ -417,7 +417,7 @@ do
     assert(note.text=='Growing Grounds 0.2.5-beta: display choices for your own game only; the base\'s settings still apply on the server. They show at the next use.','the note in the tips box: '..tostring(note.text))
     assert(titles(box)=='Monitoring Stand,Effects','two titles')
     local rows=rowsOf(box);assert(#rows==6,'six rows, nothing else (no height row)')
-    local order={'Base settings panel','Break group column','Upgrade celebration','Rising glow','Ground wave','Pulse when a Palbox'}
+    local order={'Base settings panel','Work hours and break groups','Upgrade celebration','Rising glow','Ground wave','Pulse when a Palbox'}
     for i,r in ipairs(rows) do
         assert(r.BP_PalTextBlock_Name.text:find(order[i],1,true),'row '..i..' is '..order[i]..': '..r.BP_PalTextBlock_Name.text)
         assert(r.interactable and r.Slot.Padding.Bottom==4 and r.constructs==1 and r.parent==box,'row '..i..' like the game\'s, its label kept')
@@ -451,13 +451,13 @@ do
     fire(APPLY,w.KeySettings);assert(get()==before and GG.config.standPanel==nil,'not the Game Settings page: nothing written')
     fire(APPLY,w.GameSettings)
     local t=get()
-    assert(t:find('    standPanel = false,',1,true) and t:find('    standGroupColumn = false,',1,true) and t:find('    upgradeWave = true,',1,true) and t:find('    placementPulse = false,',1,true)
+    assert(t:find('    standPanel = false,',1,true) and t:find('    standBreaks = false,',1,true) and t:find('    upgradeWave = true,',1,true) and t:find('    placementPulse = false,',1,true)
         and t:find('    upgradeAnimation = true,',1,true) and t:find('    upgradeRibbon = true,',1,true),'the six values written: '..t:sub(-700))
     local a,b=lines(before),lines(t);assert(#a==#b)
     local n=0 for i=1,#a do if a[i]~=b[i] then n=n+1 end end
     assert(n==3,'only the three lines that moved changed ('..n..')')
-    assert(GG.config.standPanel==false and GG.config.standGroupColumn==false and GG.config.upgradeWave==true and GG.config.placementPulse==false and GG.config.upgradeAnimation==true,'the live table follows at once')
-    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standGroupColumn, placementPulse')==1,'saved line')
+    assert(GG.config.standPanel==false and GG.config.standBreaks==false and GG.config.upgradeWave==true and GG.config.placementPulse==false and GG.config.upgradeAnimation==true,'the live table follows at once')
+    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standBreaks, placementPulse')==1,'saved line')
     -- applying again without a change writes nothing
     put(t..'-- marker\n');fire(APPLY,w.GameSettings);assert(get():find('-- marker',1,true) and logged('config.lua saved')==1,'no change: no write')
     -- a file it cannot edit: refused, said, and the live table keeps its values
@@ -474,8 +474,8 @@ do
     for i,r in ipairs(rows) do assert(switchOf(r).CurrentIsOn==true,'row '..i..' on without its line') end
     assert(get()==old,'nothing written by looking')
     rows[2]:SetSwitcher(false);fire(SWITCH,switchOf(rows[2]));fire(APPLY,w.GameSettings)
-    local t=get();assert(t:find('    standGroupColumn = false,',1,true) and t:find('    standPanel = true,',1,true) and t:find('    upgradeAnimation = true,',1,true) and t:find('growthPercentPerLevel = 4,',1,true),'added: '..t)
-    assert(assert(load(t,'=t','t',{}))().standGroupColumn==false,'and it loads')
+    local t=get();assert(t:find('    standBreaks = false,',1,true) and t:find('    standPanel = true,',1,true) and t:find('    upgradeAnimation = true,',1,true) and t:find('growthPercentPerLevel = 4,',1,true),'added: '..t)
+    assert(assert(load(t,'=t','t',{}))().standBreaks==false,'and it loads')
     noErrors('older config');noGuesses('older config')
     say('PASS: a config.lua without the new keys shows them on, and gets them when the player applies')
 end

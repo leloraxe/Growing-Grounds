@@ -109,12 +109,13 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   (left column of the game's Settings, under Controls; the author's other mods
   that have one share it) holds a Growing Grounds tab with six on/off rows: the stand's panel
   (off: the game's own stand screen on your game; the base's settings still apply
-  on the server), the break-group column of the stand's work menu, the upgrade
+  on the server), the break feature (the work menu's group column and the
+  panel's work hours; off hides both, the base's hours still apply), the upgrade
   celebration, its rising glow (off also turns the ground wave off), its ground
   wave, and the Palbox placement pulse. They change only what you see in your own
   game, never a rule of the server or of a base, and a dedicated server has no
   Settings window. Confirming in the game's own "apply?" question saves them in
-  your config.lua (`standPanel`, `standGroupColumn`, `upgradeAnimation`,
+  your config.lua (`standPanel`, `standBreaks`, `upgradeAnimation`,
   `upgradeRibbon`, `upgradeWave`, `placementPulse`; a missing line means on) and
   they show at the next opening of the stand or the next upgrade. **Not seen in
   game yet:** the tab was written from the game's files and tested on a stand-in

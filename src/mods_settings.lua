@@ -3,7 +3,8 @@
 -- PK's choice, 2026-12-11: the menu is per player ("what each player sees"), so this tab holds display choices only and a
 -- row never changes a rule of the server or of a base (those stay in config.lua, World Settings and the stand's own panel):
 --   Monitoring Stand: standPanel         the stand screen's panel with the base's settings (off: the game's own screen)
---                     standGroupColumn   the break-group column of the stand's work menu
+--                     standBreaks        the break feature on this screen: the work menu's group column and the
+--                                        panel's work hours, group letters and legend (the base's hours still apply)
 --   Effects:          upgradeAnimation   the whole upgrade celebration (boundary bounce, ground wave, glow)
 --                     upgradeRibbon      its rising glow; off turns the ground wave off with it
 --                     upgradeWave        its ground wave; shown only while the glow is on
@@ -28,18 +29,18 @@ return function(E)
     local CENTER, COLLAPSED = 2, 1 -- EHorizontalAlignment, ESlateVisibility
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
-    M.KEYS = {'standPanel', 'standGroupColumn', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
+    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
     local SECTIONS = {
         -- picture: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"): the stand's panel
         -- (PK's capture of 2026-12-11) beside the work menu's group letters (capture of 2026-12-10), in the rows' order
-        {title = 'modsStandTitle', keys = {'standPanel', 'standGroupColumn'}, picture = 'assets/settings-stand.png'},
+        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, picture = 'assets/settings-stand.png'},
         -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
         -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118), at its own size; PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'},
             picture = 'assets/settings-upgrade.png'},
     }
-    local LABELS = {standPanel = 'modsStandPanel', standGroupColumn = 'modsGroupColumn', upgradeAnimation = 'modsCelebration',
+    local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
