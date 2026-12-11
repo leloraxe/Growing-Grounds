@@ -117,9 +117,9 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   Settings window. Confirming in the game's own "apply?" question saves them in
   your config.lua (`standPanel`, `standBreaks`, `upgradeAnimation`,
   `upgradeRibbon`, `upgradeWave`, `placementPulse`; a missing line means on) and
-  they show at the next opening of the stand or the next upgrade. **Not seen in
-  game yet:** the tab was written from the game's files and tested on a stand-in
-  of the Settings window only.
+  they show at the next opening of the stand or the next upgrade. Seen in game:
+  the tab with its rows, its picture and its upgrade clip playing; a switch saved
+  from it and the break switch at a stand were not tried yet.
 
 **Update the server and every client together.** A 0.2.4-beta client on a
 0.2.5-beta server shows no stand column or stand panel, loses the structure health row and shows
