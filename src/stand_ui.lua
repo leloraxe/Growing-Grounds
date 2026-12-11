@@ -236,9 +236,9 @@ return function(E)
             elseif built(h) then show(h, any and Visible or Collapsed) end
         end
     end
-    -- Every cell and header, from what the server published and what was just clicked.
-    function U.refresh(now)
-        U.installHooks()
+    -- Every cell and header, from what the server published and what was just clicked. Called from hooks
+    -- too, so it never registers one (JEU.md); U.refresh, the timer's entry, installs them first.
+    local function paintAll(now)
         now = now or clock()
         local shown, any = {}, false
         local total, withPal, withActor, withGroup = 0, 0, 0, 0
@@ -266,6 +266,11 @@ return function(E)
         for name, index in pairs(shown) do paint(rows[name], index, any) end
         paintHeaders(any)
     end
+    -- The 1 s timer: hooks for classes that appeared since, then every cell.
+    function U.refresh(now)
+        U.installHooks()
+        paintAll(now)
+    end
     -- One row, at once, as the game binds it: the menu paints its first frame with the group in place.
     -- The first row with a group brings the column and header for every row (one whole refresh).
     function U.touch(row, now)
@@ -274,7 +279,7 @@ return function(E)
         if not r or not live(r, name) or not built(r) then return end
         now = now or clock()
         local index = current(r, now)
-        if index and not anyShown then return U.refresh(now) end
+        if index and not anyShown then return paintAll(now) end
         paint(r, index, anyShown)
     end
     -- A click on one of our cells: the next group, sent to the server, shown at once.
@@ -292,7 +297,7 @@ return function(E)
         net:RequestRepair_ToServer(X.encode(instance, nextIndex))
         pending[X.key(instance)] = {index = nextIndex, count = count, at = now}
         E.log(string.format('Monitoring Stand menu: group %s asked for a Pal (%d groups here)', X.GROUPS[nextIndex], count))
-        U.refresh(now)
+        paintAll(now)
         return true
     end
 
@@ -329,7 +334,7 @@ return function(E)
                 rows[name] = nil
             end
         end
-        U.refresh()
+        paintAll()
     end
     function U.installHooks()
         hook(menuPath .. ':SetTargetContainer', function(context)

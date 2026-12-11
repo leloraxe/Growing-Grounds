@@ -56,8 +56,8 @@ local function sizeBox(name)
     return b
 end
 -- Globals UE4SS gives the mod.
-local hooks,queue={},{}
-function RegisterHook(path,fn)assert(not hooks[path],'hooked twice: '..path);hooks[path]=fn end
+local hooks,queue,inHook={},{},false
+function RegisterHook(path,fn)assert(not inHook,'RegisterHook inside a hook: '..path);assert(not hooks[path],'hooked twice: '..path);hooks[path]=fn end
 function ExecuteInGameThreadWithDelay(_,fn)queue[#queue+1]=fn end
 function FName(v)return v end
 function FText(v)return v end
@@ -170,7 +170,10 @@ local function call(path,...)
     local args={...}
     local wrapped={}
     for i,v in ipairs(args) do wrapped[i]={get=function()return v end} end
-    hooks[path](table.unpack(wrapped))
+    inHook=true
+    local ok,err=pcall(hooks[path],table.unpack(wrapped))
+    inHook=false
+    assert(ok,err)
 end
 local rowPath=folder..'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C'
 local menuPath=U.menuPath
@@ -178,7 +181,14 @@ local clickPath=cellPath..':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP
 
 -- Hooks wait for the menu's class, then go in once.
 loaded=false;U.installHooks();assert(next(hooks)==nil,'no class yet, no hook')
-loaded=true;U.installHooks();U.installHooks()
+loaded=true
+-- The cell's class comes later: the menu opens (a hook) before the timer sees it, and registers nothing then.
+local clickFn=classes[clickPath];classes[clickPath]=nil
+U.installHooks();assert(hooks[menuPath..':SetTargetContainer'] and not hooks[clickPath])
+classes[clickPath]=clickFn
+call(menuPath..':SetTargetContainer',obj('early menu',{}))
+assert(not hooks[clickPath],'no hook goes in from inside the menu\'s opening')
+U.refresh();U.installHooks()
 assert(hooks[menuPath..':SetupSuitabilityIcon'] and hooks[rowPath..':SetupCheckBox'] and hooks[rowPath..':BindFromSlot'] and hooks[clickPath])
 
 -- The header icon and the cells go after the game's own, at once (no tick), collapsed at first.
