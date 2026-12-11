@@ -97,6 +97,13 @@ foodClass=widget('FoodBoxParameters','class')
 foodModelClass=widget('FoodBoxModel','class')
 local guildModelClass=widget('GuildChestModel','class')
 local utility={GetGameSetting=function() return guildSettings end}
+local screenClass=widget('ItemChestScreenClass','class')
+local hooks={}
+RegisterHook=function(path,fn) assert(not hooks[path],'hooked twice: '..path);hooks[path]=fn end
+local function call(path,screen) hooks[path]({get=function() return screen end}) end
+local queue={}
+ExecuteInGameThreadWithDelay=function(_,fn) queue[#queue+1]=fn end
+local function tick() local q=queue;queue={};for _,fn in ipairs(q) do fn() end end
 local E={valid=function(o) return o and o:IsValid() end,texts=function() return texts.get(culture) end,
     log=function(s) logs[#logs+1]=s end,guard=function(_,fn) local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end,
     objects={find=function(s)
@@ -105,6 +112,7 @@ local E={valid=function(o) return o and o:IsValid() end,texts=function() return 
         if s=='/Script/Pal.PalMapObjectPalFoodBoxModel' then return foodModelClass end
         if s=='/Script/Pal.PalMapObjectGuildChestModel' then return guildModelClass end
         if s=='/Script/Pal.Default__PalUtility' then return utility end
+        if s=='/Game/Pal/Blueprint/UI/MapObject/ItemChest/WBP_ItemChest.WBP_ItemChest_C' then return screenClass end
         return s
     end,all=function(name) assert(name=='WBP_ItemChest_C');scans=scans+1;return screens end,
         tracked=function(name) assert(name=='WBP_ItemChest_C');return tracked end}}
@@ -252,3 +260,49 @@ do
     assert(n2==54 and b2==10,'the Guild Chest model reads the guild setting')
 end
 print('PASS: extra count before the native buttons, grid untouched, long names hidden, Guild Chest on host and client, late replication, overflow, no idle writes/scans, cleanup and failed attach')
+
+-- The game's own opening draws the label in the same frame, before CommonUI activates the screen.
+do
+    culture='en'
+    local before=#errors
+    local P='/Game/Pal/Blueprint/UI/MapObject/ItemChest/WBP_ItemChest.WBP_ItemChest_C'
+    C.installHooks();C.installHooks()
+    assert(hooks[P..':Setup'] and hooks[P..':OnReadyItemContainer'] and hooks[P..':OnClose'] and not hooks[P..':Construct'],
+        'Setup, its ready event and OnClose, once; not Construct')
+    local opened,oview,_,_,oheader=chest('Opened',24,34)
+    opened.active=false
+    screens={opened};tracked=screens
+    call(P..':Setup',opened)
+    local olabel=oheader.children[2]
+    assert(olabel and olabel.text=='+10 slots' and olabel.visibility==4,'drawn by the opening itself, not yet activated')
+    local w=writes;call(P..':OnReadyItemContainer',opened);assert(writes==w,'the ready event after Setup repaints nothing')
+    opened.active=true
+    call(P..':OnClose',opened);assert(olabel.visibility==1,'closing hides it at once')
+    -- The cached screen opens another chest: its Setup brings the new count.
+    oview.TargetContainer=container(3,40);opened.TargetContainerId=oview.TargetContainer:GetId()
+    call(P..':Setup',opened);assert(olabel.text=='+16 slots' and olabel.visibility==4,'the next chest, at once')
+    assert(#queue==0,'a measured opening asks for nothing more')
+    -- An opening before Slate lays the header out (a host's own chest): kept hidden, not drawn
+    -- unmeasured over the name, and measured on the next frame.
+    local early,eview,_,_,eheader=chest('Early',24,34)
+    eview.Text_TargetContainerName.desiredX=0
+    screens={early};tracked=screens
+    call(P..':Setup',early)
+    local elabel=eheader.children[2]
+    assert(elabel.visibility==2 and #queue==1,'hidden until laid out, looked at again next frame')
+    eview.Text_TargetContainerName.desiredX=138;tick()
+    assert(elabel.visibility==4 and logs[#logs]=='chest capacity label: 24 + 10 slots (title 138, label 50)','measured and drawn on the next frame')
+    -- Still not laid out on the next frame: drawn unmeasured as the look always did, said once, measured later.
+    local late,lview,_,_,lheader=chest('Late',24,34)
+    lview.Text_TargetContainerName.desiredX=0
+    screens={late};tracked=screens
+    call(P..':Setup',late);tick()
+    local llabel=lheader.children[2]
+    assert(llabel.visibility==4 and logged('chest capacity label: 24 + 10 slots (width unmeasured)'),'drawn unmeasured')
+    local count=#logs;C.check();assert(#logs==count,'not said again while unmeasured')
+    lview.Text_TargetContainerName.desiredX=138;C.check()
+    assert(logs[#logs]=='chest capacity label: 24 + 10 slots (title 138, label 50)','measured on a later look')
+    local w2=writes;C.check();assert(writes==w2 and #queue==0,'then idle')
+    assert(#errors==before,table.concat(errors,';'))
+end
+print('PASS: chest label drawn by the screen\'s own Setup before activation, hidden on close, next chest at once, a host\'s unlaid header waits one frame')
