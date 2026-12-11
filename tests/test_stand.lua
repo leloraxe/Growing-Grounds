@@ -97,7 +97,8 @@ local function pass()clock=clock+5;X.refresh(clock)end
 
 -- Settings: defaults and checks.
 local s=X.settings({})
-assert(s.minFightLevel==1 and s.ignoreLucky==true and s.restSanity==30 and next(s.breakHours)==nil,'defaults')
+assert(s.minFightLevel==1 and s.ignoreLucky==false and s.restSanity==30 and next(s.breakHours)==nil,'defaults: the game\'s own values')
+assert(X.settings({standIgnoreLuckyPals=true}).ignoreLucky and X.settings({standIgnoreLuckyPals=1}).ignoreLucky,'Lucky Pals left alone when set')
 s=X.settings({standMinFightLevel=500,standRestSanity=120,standIgnoreLuckyPals=false,standBreakHours={0,1,24,25,3.5,'x'}})
 assert(s.minFightLevel==99 and s.restSanity==95 and s.ignoreLucky==false,'limits')
 assert(s.breakHours[1] and s.breakHours[24] and not s.breakHours[0] and not s.breakHours[25] and not s.breakHours[3.5],'hours 1..24 only')
@@ -106,8 +107,9 @@ assert(X.slot(0)==24 and X.slot(13)==13 and X.slot(23)==23 and X.slot(24)==24,'m
 assert(X.tierOf('BaseCampWorkHard')==1 and X.tierOf('BaseCampWorkHard02')==2 and X.tierOf('BaseCampWorkHard03')==3,'tiers, as the game names them')
 assert(X.tierOf('BaseCampWorkHard02')==2 and X.tierOf('BaseCampWorkHard03')==3,'the blueprint spelling too')
 assert(X.tierOf('PalBoxV2')==0 and X.tierOf(nil)==0 and X.tierOf('EnemyCamp_BaseCampWorkHard')==0,'not a stand of a base')
-s=X.settings({standMinFightLevel=10})
+s=X.settings({standMinFightLevel=10,standIgnoreLuckyPals=true})
 assert(X.ignored(s,5,false) and not X.ignored(s,10,false) and X.ignored(s,30,true),'under the level, or Lucky')
+assert(not X.ignored(X.settings({}),30,true) and not X.ignored(X.settings({}),1,false),'by default every wild Pal is fought')
 assert(not X.ignored(X.settings({standIgnoreLuckyPals=false}),30,true),'Lucky fought when the option is off')
 s=X.settings({standBreakHours={12},standGroupBreakHours={A={3},B={4}}})
 assert(X.workOff(s,0,12,'A',100,nil)==false,'no stand, no break')
@@ -142,9 +144,11 @@ local high=character('wild',20,40)
 lists.PalCharacter={low,high};pass()
 assert(allows()=='true,true,false','a foe worth fighting: own switches back, got '..allows())
 assert(not files['MEM/stand-state.txt']:find('fight',1,true),'nothing kept once back')
--- Lucky Pals are left alone by default, at any level.
+-- Lucky Pals are fought by default, as in the game; left alone at any level once set.
 lists.PalCharacter={character('wild',40,20,true)};pass()
-assert(allows()=='false,false,false','a Lucky Pal: hold, got '..allows())
+assert(allows()=='true,true,false','a Lucky Pal by default: fight, got '..allows())
+E.config.standIgnoreLuckyPals=true;pass()
+assert(allows()=='false,false,false','a Lucky Pal once set: hold, got '..allows())
 -- A raid on this base is always fought; a negotiator's visit is not a raid.
 lists.PalInvaderIncidentBase={incident(b1,1)};pass()
 assert(allows()=='true,true,false','a raid: fight, got '..allows())

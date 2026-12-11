@@ -42,11 +42,13 @@ return {
     -- Damage keeps its share: a structure at half HP stays at half HP when the bonus changes.
     maxStructureHealthBonusPercent = 350,
     -- Monitoring Stand (server). Base Pals obey their stand; the stand's own panel comes later.
+    -- Every default below is the game's own value.
     -- Every stand: base Pals leave wild Pals under this level alone (1..99; default 1 = fight every one).
     -- A raid is always fought, and so is any wild Pal at or over this level, or any other foe.
     standMinFightLevel = 1,
-    -- Every stand: base Pals leave Lucky Pals alone, so you can catch them. false is not recommended.
-    standIgnoreLuckyPals = true,
+    -- Every stand: true makes base Pals leave Lucky Pals alone, so you can catch them.
+    -- Default false: they attack them, as in the game.
+    standIgnoreLuckyPals = false,
     -- Every stand: break hours of the whole base, game clock, 1..24. Hour H covers H:00 to H+1:00 and
     -- 24 is midnight to 1:00. During a break every work type of the base's Pals is off: they idle,
     -- eat and rest on their own. Example: {12, 13} for a break from noon to 2:00 pm. Default: none.

@@ -41,13 +41,15 @@ return function(E)
         end
         return set, any
     end
-    -- config.lua values, checked; anything unreadable takes the default.
+    -- config.lua values, checked; anything unreadable takes the default. Every default is the game's own
+    -- value (PK, 2026-12-10): the base fights every wild Pal, Lucky Pals included, and the iron stand and up rest a
+    -- Pal under the game's own SAN warning, 30 (BaseCampWorkerSanityWarningThreshold).
     function X.settings(config)
         config = config or {}
         local s = {}
         local level = config.standMinFightLevel
         s.minFightLevel = (type(level) == 'number' and level == level) and math.max(1, math.min(99, math.floor(level))) or 1
-        s.ignoreLucky = config.standIgnoreLuckyPals ~= false
+        s.ignoreLucky = config.standIgnoreLuckyPals == true or config.standIgnoreLuckyPals == 1
         s.breakHours = hours(config.standBreakHours)
         local san = config.standRestSanity
         s.restSanity = (type(san) == 'number' and san == san) and math.max(0, math.min(95, math.floor(san))) or 30
