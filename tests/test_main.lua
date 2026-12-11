@@ -2,7 +2,7 @@ local root=assert(arg[1],'pass root with trailing slash')
 local realDofile=dofile
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0}
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -42,6 +42,10 @@ local function run()
                 assert(env.stand and env.stand.refresh,'the stand menu is built on the stand module')
                 return {refresh=count('standUI'),installHooks=count('standMenuHooks'),menuPath='/Game/stand menu'}
             end
+            if name=='stand_panel' then
+                assert(env.stand and env.stand.refresh,'the stand screen is built on the stand module')
+                return {refresh=count('standPanel'),installHooks=count('standPanelHooks'),menuPath='/Game/stand screen'}
+            end
             error('unexpected dependency '..path)
         end
     end
@@ -59,11 +63,13 @@ local function run()
     -- The group request hook goes in at load; the stand menu's hooks once the game builds the menu.
     assert(counters.standHook==1 and counters.standMenuHooks==0,'the server hook at load, no menu hook yet')
     notified['/Game/stand menu']();assert(counters.standMenuHooks==1,'the menu class arrived: its hooks go in')
+    assert((counters.standPanelHooks or 0)==0,'the stand screen waits for its class')
+    notified['/Game/stand screen']();assert(counters.standPanelHooks==1,'the stand screen class arrived: its hooks go in')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
     assert(loops[1000],'the Monitoring Stand loop runs every second')
-    loops[1000]();assert(counters.stand==1 and counters.standUI==1,'its loop refreshes the stand and its menu')
+    loops[1000]();assert(counters.stand==1 and counters.standUI==1 and counters.standPanel==1,'its loop refreshes the stand, its menu and its screen')
     assert(#timers[1000]==1,'initial world discovery is still scheduled')
     loops[5000]()
     for _=1,20 do hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']() end

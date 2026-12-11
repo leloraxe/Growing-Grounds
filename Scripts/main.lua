@@ -42,6 +42,7 @@ local Structure = dofile(root .. 'src/structure_health.lua')(env)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
+local StandPanel = dofile(root .. 'src/stand_panel.lua')(env)
 local pending = false
 local function refresh()
     if pending then return end
@@ -103,9 +104,15 @@ guard('Monitoring Stand group hook', Stand.installHook)
 guard('Monitoring Stand menu notification', function()
     NotifyOnNewObject(StandUI.menuPath, function() guard('Monitoring Stand menu hooks', StandUI.installHooks) end)
 end)
+-- The stand's own screen: its post-hooks go in when the game loads its class; the timer loads the game's
+-- slider and work cell and keeps the panel's values in step.
+guard('Monitoring Stand panel notification', function()
+    NotifyOnNewObject(StandPanel.menuPath, function() guard('Monitoring Stand panel hooks', StandPanel.installHooks) end)
+end)
 LoopInGameThreadWithDelay(1000,function()
     guard('Monitoring Stand refresh', Stand.refresh)
     guard('Monitoring Stand menu refresh', StandUI.refresh)
+    guard('Monitoring Stand panel refresh', StandPanel.refresh)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v0.2.5-beta loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))
