@@ -45,6 +45,7 @@ local function text(name)
     function t:SetColorAndOpacity(c)self.color=c end
     function t:SetShadowColorAndOpacity()end
     function t:SetShadowOffset()end
+    function t:SetRenderTranslation(v)self.translation={X=v.X,Y=v.Y} end
     function t:SetText(v)self.text=v;self.writes=(self.writes or 0)+1 end
     return t
 end
@@ -203,6 +204,7 @@ assert(overlay.children[1]==cell and square.texture and square.visibility==3 and
 assert(imported[2]=='ROOT/assets/stand-group-box.png' and #imported==2,'the square loaded once')
 assert(letter.visibility==3 and letter.slot.h==2,'letter centred over the square, click-through')
 assert(letter.font.Size==27 and letter.font.TypefaceFontName=='Bold' and letter.color=='white','letter styled like the level, in Bold, grown 32/24 with the square')
+assert(letter.translation and letter.translation.X==0 and math.abs(letter.translation.Y+27*0.225)<1e-9,'the capital lifted to the square\'s middle')
 assert(ours(r1).visibility==1 and ours(r2).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'nothing published: vanilla menu')
 -- The game sets the cells up again: ours goes back to the end, never twice.
 r1.HorizontalBox_CheckBox:ClearChildren();r1:SetupCheckBox();call(rowPath..':SetupCheckBox',r1);tick()

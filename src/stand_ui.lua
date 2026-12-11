@@ -22,6 +22,10 @@ return function(E)
     -- The game draws its 24 x 24 box texture over the whole 32 x 32 cell (PalCheckBox fills a 32 x 32
     -- canvas slot); the square does the same, and the letter grows with it from the level's size.
     local GROW = SIZE / 24
+    -- The game's font sets a capital low in its line box: centred by the box, the letter sat 4 px of 30
+    -- below the square's middle on PK's capture (2026-12-10, size 19: "the letters need to be centered
+    -- better"; .local/stand-groups-20261210/in-game/center-230739.png). It is lifted by this share of its size.
+    local LIFT = 0.225
     local PENDING = 5                    -- seconds a clicked group shows before the server's own word
     -- ESlateVisibility and EHorizontalAlignment/EVerticalAlignment values.
     local Visible, Collapsed, Hidden, HitTestInvisible = 0, 1, 2, 3
@@ -140,6 +144,8 @@ return function(E)
                     boldSaid = true
                     E.log('Monitoring Stand menu: the letter stays in the level\'s weight (Bold not set)')
                 end
+                local size = read(function() return label.Font.Size end)
+                if type(size) == 'number' and size > 0 then label:SetRenderTranslation({X = 0, Y = -size * LIFT}) end
                 label:SetColorAndOpacity(level.ColorAndOpacity)
                 label:SetShadowColorAndOpacity(level.ShadowColorAndOpacity)
                 label:SetShadowOffset(level.ShadowOffset)
