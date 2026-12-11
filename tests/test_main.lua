@@ -1,5 +1,6 @@
 local root=assert(arg[1],'pass root with trailing slash')
 local realDofile=dofile
+local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0}
@@ -44,6 +45,7 @@ local function run()
             end
             if name=='stand_panel' then
                 assert(env.stand and env.stand.refresh,'the stand screen is built on the stand module')
+                guardOf=env.guard
                 return {refresh=count('standPanel'),installHooks=count('standPanelHooks'),menuPath='/Game/stand screen'}
             end
             error('unexpected dependency '..path)
@@ -97,3 +99,19 @@ for _,api in ipairs({'ExecuteInGameThreadWithDelay','LoopInGameThreadWithDelay'}
     _G[api]=previous
 end
 print('PASS: native timers only; coalesced upgrade/reconciliation; missing-API guard; no release hotkeys')
+
+-- The guard logs each different error once, up to eight per label: a second kind of failure is not hidden.
+do
+    local printed={}
+    local realPrint=print
+    print=function(m)printed[#printed+1]=m end
+    for _=1,3 do guardOf('label',function()error('first',0)end) end
+    guardOf('label',function()error('second',0)end)
+    for i=1,20 do guardOf('label',function()error('other '..i,0)end) end
+    local ok=guardOf('label',function()return 1 end)
+    print=realPrint
+    assert(ok and #printed==8,'eight lines at most for one label, got '..#printed)
+    assert(printed[1]:find('label: first',1,true) and printed[2]:find('label: second',1,true),'the second kind is logged too')
+    for i=3,#printed do assert(not printed[i]:find('first',1,true),'the first error is logged once') end
+end
+print('PASS: the guard logs each different error once, eight per label at most')

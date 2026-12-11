@@ -7,11 +7,18 @@ local Range = dofile(root .. 'src/range.lua')
 local Config = dofile(root .. 'config.lua')
 local logOnce = {}
 local function log(message) print('[BaseRangeGrowth] ' .. tostring(message) .. '\n') end
+-- Each different error is logged once, up to eight per label: a second failure of another kind under the same
+-- label must not hide behind the first (2026-12-11, the stand panel's first in-game try).
 local function guard(label, fn)
     local ok, result = pcall(fn)
-    if not ok and not logOnce[label] then
-        logOnce[label] = true
-        log(label .. ': ' .. tostring(result))
+    if not ok then
+        local seen = logOnce[label] or {count = 0}
+        logOnce[label] = seen
+        local text = tostring(result)
+        if not seen[text] and seen.count < 8 then
+            seen[text], seen.count = true, seen.count + 1
+            log(label .. ': ' .. text)
+        end
     end
     return ok, result
 end
