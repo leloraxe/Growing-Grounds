@@ -99,8 +99,7 @@ return function(E)
         end
         return {structureCap=x>0 and x or nil,revision=z-EXTRA_BASE,chestStart=chestStart,palExpStart=palExpStart}
     end
-    local function ownerBase(component)
-        local owner=component:GetOwner()
+    local function baseOf(owner)
         if not E.valid(owner) then return end
         if not owner:IsA(find('/Script/Pal.PalBuildObjectBaseCampPoint')) then return end
         local model=owner:GetModel()
@@ -108,6 +107,9 @@ return function(E)
         local concrete=model:GetConcreteModel(false)
         if not E.valid(concrete) or concrete.bForRaidBossArea then return end
         return guid(concrete.BaseCampId),owner
+    end
+    local function ownerBase(component)
+        return baseOf(component:GetOwner())
     end
     local function ours(component)
         if not E.valid(component) then return end
@@ -373,6 +375,21 @@ return function(E)
             end
             publishExtra(palbox,id,cap,starts)
         end
+    end
+    -- For the Monitoring Stand (src/stand.lua), which shows its settings on the same Palbox: every
+    -- Palbox of a base, by base id, and one more hidden component made with the same recipe. This file's
+    -- own records stay its own: a stand record's Z is out of every decoder here, and finish() below
+    -- destroys only the markers this file made.
+    function P.palboxes()
+        local out={}
+        for _,box in ipairs(E.objects.all('BP_BuildObject_PalBoxV2_C')) do
+            local id=baseOf(box)
+            if id then out[id]=box end
+        end
+        return out
+    end
+    function P.attach(palbox,location,check)
+        return newComponent(palbox,location,{X=1,Y=1,Z=1},check)
     end
     function P.finish()
         for id,state in pairs(marker) do

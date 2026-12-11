@@ -14,6 +14,10 @@
 -- Seen on PK's server, 2026-12-10 (Growing Grounds/.local/stand-probe-20261209/RESULT-ingame-20261210.txt):
 -- with the switches off no worker fought hit wild Pals inside the base; switched on, 19 fought within 2 s.
 -- The work list written element by element sticks; a whole Lua table does not (RESULT.txt, 2026-12-09).
+-- Settings per base (PK, 2026-12-11): the level, Lucky, SAN and break hours above are chosen by the players
+--  at each base's stand and kept by the server, a player's value over config.lua's, over the game's own.
+--  A client asks with the same RequestRepair_ToServer (ops 0x10..0x14) and sees the answer on four hidden
+--  components of the base's Palbox; the pure helpers both sides share are on this module.
 -- Each Pal's own values are kept in stand-state.txt before any change and put back from it, after a
 -- restart too. resetToVanilla puts every value back and changes nothing more.
 return function(E)
@@ -96,9 +100,12 @@ return function(E)
 
     -- Own values, on disk -------------------------------------------------------------------------
     -- fight[id] = the Pal's own bAllowBaseCampBattle; work[id] = its own OffWorkSuitabilityList;
-    -- group[id] = its break group, B to F (A, the default, is not written).
-    local own = {fight = {}, work = {}, group = {}}
+    -- group[id] = its break group, B to F (A, the default, is not written);
+    -- base[key] = what players set at that base: minFightLevel, ignoreLucky, restSanity, breakHours (a set,
+    -- empty when set empty), groupHours[A..F]; a field never set is nil.
+    local own = {fight = {}, work = {}, group = {}, base = {}}
     local dirty = false
+    local loadBase, baseLines   -- the per-base lines of the file, below with the base settings
     function X.load()
         local file = fs.open(STATE, 'r')
         if not file then file = fs.open(STATE .. '.bak', 'r') end
@@ -115,13 +122,15 @@ return function(E)
                     for v in value:gmatch('%d+') do list[#list + 1] = tonumber(v) end
                 end
                 own.work[id] = list
+            elseif kind then
+                loadBase(kind, id, value)
             end
         end
         file:close()
     end
     function X.save()
         if not dirty then return true end
-        local lines = {'; Growing Grounds: the own switches of base Pals the Monitoring Stand changed, and their break groups. Keep while the mod runs.'}
+        local lines = {'; Growing Grounds: the own switches of base Pals the Monitoring Stand changed, and their break groups, and what players set at each base. Keep while the mod runs.'}
         local ids = {}
         for id in pairs(own.fight) do ids[#ids + 1] = 'fight ' .. id end
         for id in pairs(own.work) do ids[#ids + 1] = 'work ' .. id end
@@ -138,6 +147,7 @@ return function(E)
                 lines[#lines + 1] = key .. ' ' .. (#list > 0 and table.concat(list, ',') or '-')
             end
         end
+        baseLines(lines)
         local temp, backup = STATE .. '.tmp', STATE .. '.bak'
         local file = fs.open(temp, 'w')
         if not file then return false end
@@ -358,6 +368,235 @@ return function(E)
         dirty = true
         return X.save()
     end
+
+    -- Settings per base ---------------------------------------------------------------------------------
+    -- What a player sets at a base's stand is kept for that base: a player's value > config.lua's > the game's
+    -- own (X.settings). A client asks with the same RequestRepair_ToServer FGuid, one setting's whole value
+    -- per message (a repeat or a reordering does no harm):
+    --   A = MARK + op   0x10 minFightLevel 1..99, 0x11 ignoreLucky 0/1, 0x12 restSanity 0..95 (stand tier 2
+    --                   and up), 0x13 break hours of the base, 0x14 break hours of the group named in D
+    --   B = the base's fingerprint, u32(A) ~ u32(B) ~ u32(C) ~ u32(D) of its id
+    --   C = the value; hours are a 24-bit mask, bit H-1 for hour H
+    --   D = the group index 1..6 for 0x14, else 0
+    -- Today's X.decode reads none of these. The server shows the base's values on four hidden components of
+    -- its Palbox, one RelativeLocation each (X.records): Z = RECORDS + k*128 + revision (k 0 = head, 1 = groups
+    -- A/B, 2 = C/D, 3 = E/F); X and Y are exact integers below 2^24. The head's X packs the level (7 bits),
+    -- Lucky (1), SAN rest (7) and the stand tier (2), its Y is the base break hours; a group record's X and Y
+    -- are two groups' hours. The revision is bumped on any change, and a reader waits until all four agree.
+    -- RECORDS is out of every older decoder's range: the preview's Palbox records stop at a Z whose
+    -- Palbox cap passes 64 (Z over 9,328,320), and its other records sit at 100000..100127 and 4747001..4747006.
+    local OPS = {minFightLevel = 0x10, ignoreLucky = 0x11, restSanity = 0x12, breakHours = 0x13, groupHours = 0x14}
+    local FIELDS = {}
+    for field, op in pairs(OPS) do FIELDS[op] = field end
+    local RECORDS, REVISIONS, MASK24 = 12000000, 128, 0xFFFFFF
+    X.OPS, X.RECORDS, X.REVISIONS = OPS, RECORDS, REVISIONS
+    local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
+    local function signed(v)
+        v = v & 0xFFFFFFFF
+        return v >= 0x80000000 and v - 0x100000000 or v
+    end
+    -- The base id (A, B, C, D) as a 32-bit fingerprint; nil if a part is unreadable.
+    function X.fingerprint(id)
+        local a, b, c, d = u32(id.A), u32(id.B), u32(id.C), u32(id.D)
+        if a and b and c and d then return a ~ b ~ c ~ d end
+    end
+    function X.mask(set)
+        local m = 0
+        for h = 1, 24 do
+            if set and set[h] then m = m | (1 << (h - 1)) end
+        end
+        return m
+    end
+    function X.hourSet(mask)
+        local set = {}
+        mask = int(mask) or 0
+        for h = 1, 24 do
+            if (mask & (1 << (h - 1))) ~= 0 then set[h] = true end
+        end
+        return set
+    end
+    local function inRange(field, value)
+        value = int(value)
+        if not value then return false end
+        if field == 'minFightLevel' then return value >= 1 and value <= 99 end
+        if field == 'ignoreLucky' then return value == 0 or value == 1 end
+        if field == 'restSanity' then return value >= 0 and value <= 95 end
+        return value >= 0 and value <= MASK24
+    end
+    -- The FGuid of one setting. value: a number, or for ignoreLucky a boolean, for the hours a set or a mask;
+    -- group (1..6) goes with groupHours only. B is signed, as the game's FGuid parts are.
+    function X.encodeSetting(field, fingerprint, value, group)
+        local op = assert(OPS[field], 'setting name')
+        if type(value) == 'boolean' then value = value and 1 or 0 end
+        if type(value) == 'table' then value = X.mask(value) end
+        assert(inRange(field, value), 'setting value in range')
+        assert((field == 'groupHours') == (group ~= nil) and (group == nil or GROUPS[group]), 'group index 1..6, for the group hours only')
+        return {A = MARK + op, B = signed(fingerprint), C = value, D = group or 0}
+    end
+    -- {field, fingerprint, value, group}; nil for anything that is not a setting, and nil plus the reason for
+    -- a setting that is out of range (the op is ours, the rest is not).
+    function X.decodeSetting(g)
+        local a = u32(read(function() return g.A end))
+        if not a or (a & 0xFFFFFF00) ~= MARK then return end
+        local field = FIELDS[a & 0xFF]
+        if not field then return end
+        local b, c, d = u32(read(function() return g.B end)), u32(read(function() return g.C end)), u32(read(function() return g.D end))
+        if not (b and c and d) then return nil, 'unreadable' end
+        if not inRange(field, c) then return nil, field .. ' out of range' end
+        if field == 'groupHours' then
+            if not GROUPS[d] then return nil, 'group out of range' end
+        elseif d ~= 0 then
+            return nil, 'unexpected group'
+        end
+        return {field = field, fingerprint = b, value = c, group = d ~= 0 and d or nil}
+    end
+    -- Own values, per base.
+    local function equal(a, b)
+        if type(a) == 'table' then return type(b) == 'table' and X.mask(a) == X.mask(b) end
+        return a == b
+    end
+    -- Keep one setting of a base: field as in X.settings, value a number, a boolean or a set, letter the
+    -- group for groupHours. true, changed; false when it could not be kept (then nothing changed).
+    function X.setBase(key, field, value, letter)
+        assert(OPS[field], 'setting name')
+        local b = own.base[key]
+        local prior
+        if field == 'groupHours' then
+            assert(INDEX[letter], 'group A..F')
+            prior = b and b.groupHours[letter]
+        else
+            prior = b and b[field]
+        end
+        if prior ~= nil and equal(prior, value) then return true, false end
+        local created = b == nil
+        b = b or {groupHours = {}}
+        own.base[key] = b
+        if field == 'groupHours' then b.groupHours[letter] = value else b[field] = value end
+        dirty = true
+        if X.save() then return true, true end
+        if field == 'groupHours' then b.groupHours[letter] = prior else b[field] = prior end
+        if created then own.base[key] = nil end
+        return false
+    end
+    -- The settings a base lives by now: config.lua's (or the game's) with the players' values over them,
+    -- field by field and group by group. A new table every time.
+    function X.current(key)
+        local s = X.settings(E.config)
+        local b = key and own.base[key]
+        if b then
+            if b.minFightLevel ~= nil then s.minFightLevel = b.minFightLevel end
+            if b.ignoreLucky ~= nil then s.ignoreLucky = b.ignoreLucky end
+            if b.restSanity ~= nil then s.restSanity = b.restSanity end
+            if b.breakHours ~= nil then s.breakHours = X.hourSet(X.mask(b.breakHours)) end
+            for _, g in ipairs(GROUPS) do
+                if b.groupHours[g] ~= nil then s.groupHours[g] = X.hourSet(X.mask(b.groupHours[g])) end
+            end
+        end
+        return s
+    end
+    -- On disk, one line per value after the Pals' lines, as `kind base value`: level, lucky (0/1), rest, hours
+    -- and hoursA..hoursF (hour numbers, comma separated; - is a set that is empty on purpose, a line that is
+    -- absent is a value never set). An older build skips these lines.
+    function loadBase(kind, key, value)
+        local group = kind:match('^hours([A-F])$')
+        local b = own.base[key]
+        local function entry()
+            b = b or {groupHours = {}}
+            own.base[key] = b
+            return b
+        end
+        if kind == 'level' and value:match('^%d+$') and inRange('minFightLevel', tonumber(value)) then
+            entry().minFightLevel = tonumber(value)
+        elseif kind == 'lucky' and (value == '0' or value == '1') then
+            entry().ignoreLucky = value == '1'
+        elseif kind == 'rest' and value:match('^%d+$') and inRange('restSanity', tonumber(value)) then
+            entry().restSanity = tonumber(value)
+        elseif (kind == 'hours' or group) and (value == '-' or value:match('^[%d,]+$')) then
+            local set, any = {}, false
+            for text in value:gmatch('%d+') do
+                local v = tonumber(text)
+                if v >= 1 and v <= 24 then set[v], any = true, true end
+            end
+            -- '-' is an explicitly empty set; a line with no hour in 1..24 (hand-edited) is skipped, as other bad lines.
+            if value == '-' or any then
+                if group then entry().groupHours[group] = set else entry().breakHours = set end
+            end
+        end
+    end
+    local function hourList(set)
+        local list = {}
+        for h = 1, 24 do if set[h] then list[#list + 1] = h end end
+        return #list > 0 and table.concat(list, ',') or '-'
+    end
+    function baseLines(lines)
+        local keys = {}
+        for key in pairs(own.base) do keys[#keys + 1] = key end
+        table.sort(keys)
+        for _, key in ipairs(keys) do
+            local b = own.base[key]
+            if b.minFightLevel ~= nil then lines[#lines + 1] = 'level ' .. key .. ' ' .. b.minFightLevel end
+            if b.ignoreLucky ~= nil then lines[#lines + 1] = 'lucky ' .. key .. ' ' .. (b.ignoreLucky and '1' or '0') end
+            if b.restSanity ~= nil then lines[#lines + 1] = 'rest ' .. key .. ' ' .. b.restSanity end
+            if b.breakHours ~= nil then lines[#lines + 1] = 'hours ' .. key .. ' ' .. hourList(b.breakHours) end
+            for _, g in ipairs(GROUPS) do
+                if b.groupHours[g] ~= nil then lines[#lines + 1] = 'hours' .. g .. ' ' .. key .. ' ' .. hourList(b.groupHours[g]) end
+            end
+        end
+    end
+    -- The four records of a base: settings s (X.current), its best stand's tier 1..3 and a revision 0..127.
+    -- A list of {X, Y, Z}, the head first.
+    function X.records(s, tier, rev)
+        rev, tier = int(rev), int(tier)
+        assert(rev and rev >= 0 and rev < REVISIONS, 'revision 0..127')
+        assert(tier and tier >= 1 and tier <= 3, 'stand tier 1..3')
+        local list = {{
+            X = s.minFightLevel | ((s.ignoreLucky and 1 or 0) << 7) | (s.restSanity << 8) | (tier << 15),
+            Y = X.mask(s.breakHours), Z = RECORDS + rev}}
+        for k = 1, 3 do
+            list[k + 1] = {X = X.mask(s.groupHours[GROUPS[2 * k - 1]]), Y = X.mask(s.groupHours[GROUPS[2 * k]]),
+                Z = RECORDS + k * REVISIONS + rev}
+        end
+        return list
+    end
+    -- k (0 head, 1..3 groups) and the revision when a location is one of these records, else nil.
+    function X.recordIndex(at)
+        -- In game a RelativeLocation is a UE4SS struct (userdata), in the tests a table.
+        if type(at) ~= 'table' and type(at) ~= 'userdata' then return end
+        local x, y, z = int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
+        if not (x and y and z) or x < 0 or x > MASK24 or y < 0 or y > MASK24 then return end
+        if z < RECORDS or z >= RECORDS + 4 * REVISIONS then return end
+        return (z - RECORDS) // REVISIONS, (z - RECORDS) % REVISIONS
+    end
+    -- The settings a base's locations tell, {minFightLevel, ignoreLucky, restSanity, breakHours, groupHours,
+    -- tier, revision}; any other location in the list is skipped. nil plus a word while a record is missing
+    -- ('head' for the head), the four revisions differ ('revisions') or a value cannot be read.
+    function X.readRecords(list)
+        local found = {}
+        for _, at in ipairs(list or {}) do
+            local k, rev = X.recordIndex(at)
+            if k then
+                local x, y = int(at.X), int(at.Y)
+                local prior = found[k]
+                if prior and (prior.x ~= x or prior.y ~= y or prior.rev ~= rev) then return nil, 'revisions' end
+                found[k] = {x = x, y = y, rev = rev}
+            end
+        end
+        if not found[0] then return nil, 'head' end
+        for k = 1, 3 do
+            if not found[k] then return nil, 'missing' end
+            if found[k].rev ~= found[0].rev then return nil, 'revisions' end
+        end
+        local x = found[0].x
+        local s = {minFightLevel = x & 0x7F, ignoreLucky = ((x >> 7) & 1) == 1, restSanity = (x >> 8) & 0x7F,
+            tier = (x >> 15) & 3, breakHours = X.hourSet(found[0].y), groupHours = {}, revision = found[0].rev}
+        if x >> 17 ~= 0 or s.minFightLevel < 1 or s.minFightLevel > 99 or s.restSanity > 95 or s.tier < 1 then return nil, 'head' end
+        for k = 1, 3 do
+            s.groupHours[GROUPS[2 * k - 1]] = X.hourSet(found[k].x)
+            s.groupHours[GROUPS[2 * k]] = X.hourSet(found[k].y)
+        end
+        return s
+    end
+
     local published = {}   -- Pal id -> {component, path, actor}
     local function sceneClass() return E.objects.find('/Script/Engine.SceneComponent') end
     local function publish(w, letter, count)
@@ -411,6 +650,85 @@ return function(E)
         end
     end
     X.published = published
+    -- A base's settings on its Palbox: four hidden replicated components made with the preview's recipe
+    -- (src/preview.lua, shared through E.preview), found again by their Z, so a reload adopts them.
+    local boards = {}   -- base key -> {palbox}; the bases whose records this machine keeps
+    local swept = false -- records an earlier instance left were looked for (X.workPass)
+    X.boards = boards
+    local SCENE = 'Class /Script/Engine.SceneComponent'
+    local function recordsOn(palbox)
+        local parts, extra = {}, {}
+        local class = sceneClass()
+        if not E.valid(class) then return parts, extra end
+        for _, item in ipairs(read(function() return palbox:K2_GetComponentsByClass(class) end) or {}) do
+            local c = read(function() return item:get() end)
+            if E.valid(c) and read(function() return c:GetClass():GetFullName() end) == SCENE then
+                local k = X.recordIndex(read(function() return c.RelativeLocation end))
+                if k then
+                    if parts[k] then extra[#extra + 1] = c else parts[k] = c end
+                end
+            end
+        end
+        return parts, extra
+    end
+    local function destroy(palbox, component)
+        pcall(function()
+            palbox:FlushNetDormancy()
+            component:K2_DestroyComponent(palbox)
+            palbox:ForceNetUpdate()
+        end)
+    end
+    -- Make the four records of one base say what X.current(key) says: created once, then set in place, the
+    -- revision bumped when any value changed.
+    local function show(key, tier, palboxes)
+        local palbox = E.preview and palboxes()[key]
+        if not E.valid(palbox) then return end
+        boards[key] = {palbox = palbox}
+        local parts, extra = recordsOn(palbox)
+        for _, c in ipairs(extra) do destroy(palbox, c) end
+        local rev, changed = nil, false   -- the head's revision, else any record's
+        for k = 0, 3 do
+            local _, r = X.recordIndex(parts[k] and parts[k].RelativeLocation)
+            rev = rev or r
+        end
+        local want = X.records(X.current(key), tier, rev or 0)
+        for k = 0, 3 do
+            local at = parts[k] and parts[k].RelativeLocation
+            local _, r = X.recordIndex(at)
+            if parts[k] and (r ~= rev or at.X ~= want[k + 1].X or at.Y ~= want[k + 1].Y) then changed = true end
+        end
+        if changed then
+            rev = (rev + 1) % REVISIONS
+            want = X.records(X.current(key), tier, rev)
+        end
+        for k = 0, 3 do
+            local location = want[k + 1]
+            if not parts[k] then
+                local component = E.preview.attach(palbox, location, function(c)
+                    local at = c.RelativeLocation
+                    return at and at.Z == location.Z and at.X == location.X and at.Y == location.Y
+                end)
+                parts[k] = component
+            else
+                local at = parts[k].RelativeLocation
+                if at.X ~= location.X or at.Y ~= location.Y or at.Z ~= location.Z then
+                    palbox:FlushNetDormancy()
+                    parts[k]:K2_SetRelativeLocation(location, false, {}, true)
+                    palbox:ForceNetUpdate()
+                end
+            end
+        end
+    end
+    -- Take a base's records off its Palbox (its stand is gone, the mod is reset, the base is gone).
+    local function hide(key, palboxes)
+        local board = boards[key]
+        boards[key] = nil
+        local palbox = board and E.valid(board.palbox) and board.palbox or E.preview and palboxes()[key]
+        if not E.valid(palbox) then return end
+        local parts, extra = recordsOn(palbox)
+        for _, c in pairs(parts) do destroy(palbox, c) end
+        for _, c in ipairs(extra) do destroy(palbox, c) end
+    end
     -- The guild of the player whose PalNetworkTransmitter sent the request.
     local function senderGuild(component)
         local transmitter = read(function() return component:GetOwner() end)
@@ -441,7 +759,7 @@ return function(E)
         if announced[key] == text then return end
         if loggedAt[key] and now >= loggedAt[key] and now - loggedAt[key] < 60 then return end
         announced[key], loggedAt[key] = text, now
-        E.log('Monitoring Stand: ' .. (kind == 'group' and 'guild ' or 'base ') .. base .. ': ' .. text)
+        E.log('Monitoring Stand: ' .. ((kind == 'group' or kind == 'set') and 'guild ' or 'base ') .. base .. ': ' .. text)
     end
     -- Put back every Pal the mod changed that is still at hand (resetToVanilla, or a Pal gone from its base).
     local function restoreHeld(keep)
@@ -459,12 +777,12 @@ return function(E)
         now = now or os.time()
         if lastFight and now >= lastFight and now - lastFight < FIGHT_PERIOD then return end
         lastFight = now
-        local s = X.settings(E.config)
         local hit, all = raids()
         for key, entry in pairs(stands(bases())) do
             local base = entry.base
             do
                 E.guard('Monitoring Stand fight', function()
+                    local s = X.current(key)   -- this base's own settings, never another's
                     local off, ignoredCount = false, 0
                     if not E.config.resetToVanilla and not hit[key] and not all then
                         local foe
@@ -488,17 +806,21 @@ return function(E)
         now = now or os.time()
         if lastWork and now >= lastWork and now - lastWork < WORK_PERIOD then return end
         lastWork = now
-        local s = X.settings(E.config)
         local tm = E.objects.first('PalTimeManager')
         local hour = E.valid(tm) and read(function() return tm:GetCurrentPalWorldTime_Hour() end)
         local slot = hour and X.slot(hour)
-        local live, shown = {}, {}
+        local live, shown, shownBases, boxes = {}, {}, {}, nil
+        local function palboxes()
+            boxes = boxes or E.preview.palboxes()
+            return boxes
+        end
         local owned = bases()
         local standing = stands(owned)
         for key, entry in pairs(standing) do
             local base = entry.base
             do
                 E.guard('Monitoring Stand work', function()
+                    local s = X.current(key)   -- this base's own settings, never another's
                     local offCount, marked = 0, 0
                     for _, w in ipairs(workers(base)) do
                         live[w.id] = true
@@ -524,7 +846,24 @@ return function(E)
                             entry.tier, GROUPS[X.groupCount(entry.tier)] or '?', marked), now)
                     end
                 end)
+                if not E.config.resetToVanilla then
+                    E.guard('Monitoring Stand settings display', function() show(key, entry.tier, palboxes) end)
+                    if boards[key] then shownBases[key] = true end
+                end
             end
+        end
+        for key in pairs(boards) do
+            if not shownBases[key] then E.guard('Monitoring Stand settings display', function() hide(key, palboxes) end) end
+        end
+        -- Once per instance, the records an earlier one left (a Lua reload) on a base this one does not show:
+        -- resetToVanilla set before the reload, or a stand lost meanwhile. Only this server's own bases.
+        if not swept and E.preview and next(owned) then
+            for key in pairs(owned) do
+                if not shownBases[key] and not boards[key] then
+                    E.guard('Monitoring Stand settings display', function() hide(key, palboxes) end)
+                end
+            end
+            swept = true
         end
         for id in pairs(resting) do if not live[id] then resting[id] = nil end end
         for id in pairs(published) do if not shown[id] then unpublish(id) end end
@@ -582,11 +921,84 @@ return function(E)
         note('group', guild, 'a group request for a Pal outside a stand base of this guild was refused', now)
         return false
     end
+    -- A setting request from a client (see Settings per base). True when a base of the sender's guild, with
+    -- a stand, took the value. The fingerprint must name exactly one such base.
+    local NAMES = {minFightLevel = 'minimum fight level', ignoreLucky = 'ignore Lucky Pals', restSanity = 'SAN rest',
+        breakHours = 'break hours', groupHours = 'break hours of group'}
+    function X.settingRequest(component, g, now)
+        local d, why = X.decodeSetting(g)
+        if not d and not why then return false end
+        now = now or os.time()
+        local guild = senderGuild(component)
+        if not guild then
+            note('set', '?', 'a setting request without a readable guild was refused', now)
+            return false
+        end
+        if not d then
+            note('set', guild, 'a setting request was refused: ' .. why, now)
+            return false
+        end
+        if E.config.resetToVanilla then
+            note('set', guild, 'a setting request was refused: the mod is reset to vanilla', now)
+            return false
+        end
+        local key, entry, matches = nil, nil, 0
+        for k, e in pairs(stands(bases())) do
+            if e.tier >= 1 and read(function() return guid(e.base:GetGroupIdBelongTo()) end) == guild then
+                local fp = read(function() return X.fingerprint(e.base:GetId()) end)
+                    or read(function() return X.fingerprint(e.base.ID) end)
+                if fp == d.fingerprint then key, entry, matches = k, e, matches + 1 end
+            end
+        end
+        if matches ~= 1 then
+            note('set', guild, matches == 0 and 'a setting request for a base outside this guild\'s stand bases was refused'
+                or 'a setting request matching several bases of this guild was refused', now)
+            return false
+        end
+        local value, letter = d.value, nil
+        if d.field == 'restSanity' and entry.tier < 2 then
+            note('set', guild, 'the SAN rest needs the High Quality stand or better; refused', now)
+            return false
+        elseif d.field == 'groupHours' then
+            letter = GROUPS[d.group]
+            if d.group > X.groupCount(entry.tier) then
+                note('set', guild, string.format('group %s is past the %d groups of this stand; refused', letter, X.groupCount(entry.tier)), now)
+                return false
+            end
+        end
+        local text
+        if d.field == 'ignoreLucky' then value, text = value == 1, value == 1 and 'on' or 'off'
+        elseif d.field == 'breakHours' or d.field == 'groupHours' then
+            value = X.hourSet(value)
+            local list = {}
+            for h = 1, 24 do if value[h] then list[#list + 1] = h end end
+            text = #list > 0 and table.concat(list, ',') or 'none'
+        else
+            text = tostring(value)
+        end
+        local ok, changed = X.setBase(key, d.field, value, letter)
+        if not ok then return false end
+        if changed then
+            E.guard('Monitoring Stand settings display', function()
+                local boxes
+                show(key, entry.tier, function() boxes = boxes or E.preview.palboxes(); return boxes end)
+            end)
+            E.log('Monitoring Stand: base ' .. key .. ': ' .. NAMES[d.field] .. (letter and (' ' .. letter) or '')
+                .. ' set to ' .. text .. ' by guild ' .. guild)
+        end
+        return true
+    end
+    -- The hook's one entry: a setting, else a group.
+    function X.onRequest(component, g, now)
+        local d, why = X.decodeSetting(g)
+        if d or why then return X.settingRequest(component, g, now) end
+        return X.request(component, g, now)
+    end
     local hooked = false
     function X.installHook()
         if hooked then return end
         RegisterHook('/Script/Pal.PalNetworkMapObjectComponent:RequestRepair_ToServer', function(context, g)
-            E.guard('Monitoring Stand group request', function() X.request(context:get(), g:get()) end)
+            E.guard('Monitoring Stand request', function() X.onRequest(context:get(), g:get()) end)
         end)
         hooked = true
     end

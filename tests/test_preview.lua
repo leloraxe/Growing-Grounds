@@ -571,3 +571,67 @@ do
         'a 0.2.3 client keeps its whole record beside a second record')
 end
 print('PASS: second record for the structure health cap: round-trip, older server absence, malformed values, revision, adoption, removal and 0.2.3 clients')
+
+-- The Monitoring Stand's settings records (src/stand.lua) ride on the same Palbox: four hidden components with
+-- Z = 12,000,000 + k*128 + revision. Every preview decoder from 0.2.0 on drops a Z whose Palbox cap passes 64
+-- (a Z over 9,328,320), so the records are no preview record; they must also leave the preview's own alone.
+do
+    local Stand=dofile(root..'src/stand.lua')({fs={open=function() end},config={},guard=function(_,f) return pcall(f) end,
+        log=function() end,valid=E.valid,objects=E.objects,runtime={isAuthority=function() return true end}})
+    -- Values that a preview decoder would take as its own if Z let them: X and Y inside 9999..40001.
+    local s=Stand.settings({})
+    s.minFightLevel,s.restSanity,s.breakHours=50,0,Stand.hourSet(20000)
+    s.groupHours.A,s.groupHours.B,s.groupHours.C,s.groupHours.D=Stand.hourSet(15000),Stand.hourSet(25000),Stand.hourSet(30000),Stand.hourSet(12000)
+    local records=Stand.records(s,1,5)
+    assert(records[1].X==32818 and records[1].Y==20000 and records[2].X==15000 and records[2].Y==25000
+        and records[3].X==30000 and records[3].Y==12000,'fixture: record values in the preview\'s own window')
+    local function trapped(box,list)
+        for _,at in ipairs(list) do
+            local c=box:AddComponentByClass(class,true,{Translation={X=0,Y=0,Z=0}},false)
+            c:K2_SetRelativeLocation(at)
+        end
+    end
+    local standHost=box('standAndPreviewPalbox')
+    trapped(standHost,records)
+    E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=20} end
+    server=true;boxes={standHost}
+    local pub=make(E);local before=created
+    pub.refresh();pub.publish(standHost,base,145);pub.finish()
+    assert(created==before+1 and #standHost.components==5,'the preview adds its one record beside the four')
+    local preview=standHost.components[5]
+    assert(preview.RelativeLocation.X==14000 and preview.RelativeLocation.Y==14500 and preview.RelativeLocation.Z==441050,'its record is what it was')
+    for i,at in ipairs(records) do
+        local c=standHost.components[i]
+        assert(c.alive and c.RelativeLocation.X==at.X and c.RelativeLocation.Y==at.Y and c.RelativeLocation.Z==at.Z,'stand record '..i..' untouched')
+    end
+    pub.refresh();pub.publish(standHost,base,145);pub.finish()
+    assert(created==before+1,'the next publish adopts its own record, not a stand record')
+    pub.refresh();pub.finish()
+    assert(not preview.alive,'removing the preview removes the preview')
+    for i,at in ipairs(records) do assert(standHost.components[i].alive and standHost.components[i].RelativeLocation.Z==at.Z) end
+    -- A client with the four records and no preview reads no preview; with both it reads the preview.
+    local remote2=box('clientWithStand')
+    trapped(remote2,records)
+    server=false;boxes={remote2}
+    local reader=make(E);reader.refresh()
+    assert(reader.read(base,3500,9,4900)==nil and reader.revision(base)==nil,'stand records alone are no preview')
+    trapped(remote2,{{X=14000,Y=14500,Z=441050}})
+    reader.refresh()
+    assert(reader.read(base,3500,9,4900)==145,'the preview beside the stand records')
+    for _,fixture in ipairs({'preview_0_2_2','preview_0_2_3'}) do
+        local old=dofile(root..'tests/fixtures/'..fixture..'.lua')(E)
+        old.refresh()
+        assert(old.read(base,3500,9,4900)==145,fixture..' keeps its record beside the stand records')
+        boxes={box('standOnly')};trapped(boxes[1],records);old.refresh()
+        assert(old.read(base,3500,9,4900)==nil,fixture..' reads no preview from the stand records')
+        boxes={remote2}
+    end
+    -- The decoders refuse the whole range, whatever X and Y say.
+    for k=0,3 do for rev=0,127 do
+        local z=12000000+k*128+rev
+        remote2.components[5].RelativeLocation={X=14000,Y=14500,Z=z}
+        reader.refresh()
+        assert(reader.read(base,3500,9,4900)==nil,'Z '..z..' is no preview record')
+    end end
+end
+print('PASS: stand settings records leave the preview\'s records untouched, and no preview decoder reads them')

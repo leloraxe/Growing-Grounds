@@ -83,6 +83,11 @@ end
 function memfs.rename(a,b)if not files[a] then return nil end;files[b]=files[a];files[a]=nil;return true end
 function memfs.remove(a)files[a]=nil;return true end
 local lists={}
+-- In game a RelativeLocation is a UE4SS struct, a userdata: the records' stand-in is one too (a file handle
+-- given its own metatable), so code that only reads tables fails here as it would in game.
+local structs=setmetatable({},{__mode='k'})
+local structMeta={__index=function(u,k) local t=structs[u]; return t and t[k] end}
+local function struct(t) local u=assert(io.tmpfile()); debug.setmetatable(u,structMeta); structs[u]=t; return u end
 local E={root='MEM/',fs=memfs,config={resetToVanilla=false}}
 E.valid=function(o)return o~=nil and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
@@ -339,3 +344,296 @@ do
 end
 assert(#errors==0,table.concat(errors,' | '))
 print('PASS: stand groups: wire, guild check, store on disk, markers with each stand\'s count (3, 4, 6), respawn, lesser stand, lost stand, reset')
+
+-- Settings per base (2026-12-11): the wire, the guild and fingerprint checks, the store, the precedence,
+-- two bases driving the passes apart, and the four records on each base's Palbox.
+do
+    local OPS=X.OPS
+    local function said(text,from)for i=from or 1,#logs do if logs[i]:find(text,1,true) then return true end end end
+    -- Wire: signed parts round trip; today's decoder reads none of these.
+    local id={A=-5,B=7,C=-2147483648,D=-9}
+    local fp=X.fingerprint(id)
+    assert(fp==(0xFFFFFFFB~7~0x80000000~0xFFFFFFF7) and fp>=0x80000000 and fp>=0 and fp<=0xFFFFFFFF,'fingerprint: the four u32 parts xor-ed')
+    assert(X.fingerprint({A=1,B=2,C=3})==nil,'an unreadable id has no fingerprint')
+    assert(X.fingerprint({A=1+2^32,B=2,C=3,D=4})==(1~2~3~4),'a 64-bit view of the same parts')
+    local samples={{'minFightLevel',99},{'minFightLevel',1},{'ignoreLucky',true},{'ignoreLucky',false},{'restSanity',0},{'restSanity',95},
+        {'breakHours',0xFFFFFF},{'breakHours',0},{'breakHours',{[1]=true,[24]=true}},{'groupHours',0x123456,6},{'groupHours',0,1}}
+    for _,sample in ipairs(samples) do
+        local field,value,group=sample[1],sample[2],sample[3]
+        local g=X.encodeSetting(field,fp,value,group)
+        assert(g.A==X.MARK+OPS[field] and g.B<0 and g.D==(group or 0),'layout of '..field)
+        local d=X.decodeSetting(g)
+        local want=type(value)=='boolean' and (value and 1 or 0) or type(value)=='table' and X.mask(value) or value
+        assert(d and d.field==field and d.fingerprint==fp and d.value==want and d.group==group,'round trip of '..field)
+        assert(X.decode(g)==nil,'today\'s decode reads nothing of op '..field)
+        local view={A=g.A+2^32,B=g.B,C=g.C,D=g.D}
+        assert(X.decodeSetting(view) and X.decode(view)==nil,'a 64-bit view of the same parts')
+    end
+    for op=0x10,0x14 do assert(X.decode({A=X.MARK+op,B=1,C=2,D=3})==nil,'op '..op..' is no group') end
+    assert(X.encodeSetting('breakHours',0xFFFFFFFF,5).B==-1,'the fingerprint goes signed')
+    assert(not pcall(X.encodeSetting,'minFightLevel',1,100) and not pcall(X.encodeSetting,'minFightLevel',1,0)
+        and not pcall(X.encodeSetting,'restSanity',1,96) and not pcall(X.encodeSetting,'breakHours',1,0x1000000)
+        and not pcall(X.encodeSetting,'groupHours',1,0,7) and not pcall(X.encodeSetting,'groupHours',1,0)
+        and not pcall(X.encodeSetting,'minFightLevel',1,5,1) and not pcall(X.encodeSetting,'nothing',1,5),'encode refuses what the server would')
+    local function raw(op,c,d,b)return {A=X.MARK+op,B=b or 1,C=c,D=d or 0} end
+    for _,bad in ipairs({raw(0x10,0),raw(0x10,100),raw(0x11,2),raw(0x12,96),raw(0x13,0x1000000),raw(0x13,-1),raw(0x14,0,0),
+            raw(0x14,0,7),raw(0x10,5,1),raw(0x13,5,2)}) do
+        local d,why=X.decodeSetting(bad)
+        assert(d==nil and why,'out of range: op '..(bad.A&0xFF)..' value '..bad.C)
+    end
+    assert(X.decodeSetting(raw(0x15,1))==nil and select(2,X.decodeSetting(raw(0x15,1)))==nil and X.decodeSetting({A=0x47475354,B=1,C=2,D=3})==nil
+        and X.decodeSetting({A=0x47475301,B=1,C=2,D=3})==nil and X.decodeSetting({A=12,B=1,C=2,D=3})==nil,'not ours, or a later op: ignored without a reason')
+    assert(X.mask({[1]=true,[24]=true})==0x800001 and X.mask({})==0 and X.mask(nil)==0,'hour mask')
+    local back=X.hourSet(0x800005)
+    assert(back[1] and back[3] and back[24] and not back[2] and not back[4] and X.mask(back)==0x800005,'mask and set agree')
+
+    -- Fixtures: guild A owns a1 (ancient stand), a2 (wooden); guild B owns b1 (iron). Each has a Palbox.
+    for k in pairs(files) do files[k]=nil end
+    E.range=dofile(root..'src/range.lua')
+    E.preview=dofile(root..'src/preview.lua')(E)
+    local scene='Class /Script/Engine.SceneComponent'
+    local function palbox(b)
+        local concrete=obj('concrete',{BaseCampId=b.key})
+        local model=obj('model');function model:GetConcreteModel()return concrete end
+        local box=obj('palbox',{bReplicates=true,components={},created=0,sets=0,destroyed=0})
+        function box:GetModel()return model end
+        function box:IsA()return true end
+        function box:FlushNetDormancy()end;function box:ForceNetUpdate()end
+        function box:K2_GetComponentsByClass()local out={};for i,c in ipairs(self.components) do out[i]={get=function()return c end} end;return out end
+        function box:AddComponentByClass(_,manual,transform,defer)
+            assert(manual and not defer,'never alter the native root')
+            self.created=self.created+1
+            local owner=self
+            local c=obj('record',{RelativeLocation=struct({X=transform.Translation.X,Y=transform.Translation.Y,Z=transform.Translation.Z}),RelativeScale3D={X=1,Y=1,Z=1}})
+            function c:GetClass()return {GetFullName=function()return scene end} end
+            function c:GetOwner()return owner end
+            function c:SetMobility()end;function c:SetComponentTickEnabled()end;function c:SetVisibility()end;function c:SetHiddenInGame()end
+            function c:SetRelativeScale3D()end;function c:SetIsReplicated()end
+            function c:K2_SetRelativeLocation(l)owner.sets=owner.sets+1;self.RelativeLocation=struct({X=l.X,Y=l.Y,Z=l.Z}) end
+            function c:K2_DestroyComponent(o)assert(o==owner);self.alive=false;owner.destroyed=owner.destroyed+1
+                for i,x in ipairs(owner.components) do if x==self then table.remove(owner.components,i) break end end end
+            self.components[#self.components+1]=c
+            return c
+        end
+        return box
+    end
+    local function locations(box)local out={};for i,c in ipairs(box.components) do out[i]=c.RelativeLocation end;return out end
+    local guildA,guildB={A=71,B=0,C=0,D=1},{A=72,B=0,C=0,D=1}
+    local function sender(guild)
+        local g=obj('guild');function g:GetId()return guild end
+        local controller=obj('controller',{PlayerState=obj('state',{GuildBelongTo=g})})
+        local transmitter=obj('transmitter');function transmitter:GetOwner()return controller end
+        local net=obj('net');function net:GetOwner()return transmitter end
+        return net
+    end
+    local function owned(guild,id,slots)return base(slots,{key=id,GetGroupIdBelongTo=function()return guild end}) end
+    local wa1,pa1=worker(true);local wa2,pa2=worker(true);local wa3,pa3=worker(true)
+    local a1=owned(guildA,{A=0x11111111,B=-7,C=3,D=-9},{wa1,wa2})
+    local a2=owned(guildA,{A=100,B=2,C=3,D=4},{wa3})
+    local b1=owned(guildB,{A=300,B=5,C=6,D=7},{})
+    local box1,box2,box3=palbox(a1),palbox(a2),palbox(b1)
+    local ka1,ka2,kb1=X.key(a1.key),X.key(a2.key),X.key(b1.key)
+    local function standing(...)
+        local out={}
+        for _,s in ipairs({...}) do out[#out+1]=stand(s[1],s[2]) end
+        lists.PalMapObjectBaseCampPassiveWorkHardModel=out
+    end
+    local ALL3={{a1,'BaseCampWorkHard03'},{a2},{b1,'BaseCampWorkHard02'}}
+    lists.PalBaseCampModel={a1,a2,b1};standing(table.unpack(ALL3))
+    lists.BP_BuildObject_PalBoxV2_C={box1,box2,box3};lists.PalCharacter={};lists.PalInvaderIncidentBase={}
+    clockHour=13
+    E.config={resetToVanilla=false,standMinFightLevel=10,standGroupBreakHours={A={3}}}
+    X=new()
+    local function set(net,b,field,value,group,fingerprint)
+        return X.settingRequest(net,X.encodeSetting(field,fingerprint or X.fingerprint(b.key),value,group),clock)
+    end
+    local function hours(...)local s={};for _,h in ipairs({...}) do s[h]=true end;return s end
+
+    -- Precedence: a player's value for the base > config.lua > the game's own value.
+    local cur=X.current(ka1)
+    assert(cur.minFightLevel==10 and cur.ignoreLucky==false and cur.restSanity==30 and X.mask(cur.groupHours.A)==X.mask(hours(3)),'nothing set: config.lua')
+    assert(set(sender(guildA),a1,'minFightLevel',20)==true,'the base\'s guild sets its level')
+    assert(X.current(ka1).minFightLevel==20 and X.current(ka2).minFightLevel==10 and X.current(kb1).minFightLevel==10,'only that base changed')
+    E.config={resetToVanilla=false}
+    assert(X.current(ka1).minFightLevel==20 and X.current(ka2).minFightLevel==1 and X.current(ka2).restSanity==30
+        and X.current(ka2).ignoreLucky==false and next(X.current(ka2).breakHours)==nil and next(X.current(ka2).groupHours.A)==nil,'no config either: the game\'s own values')
+    E.config={resetToVanilla=false,standMinFightLevel=10,standGroupBreakHours={A={3}},standBreakHours={5}}
+    assert(X.current(kb1).breakHours[5] and X.current(ka2).breakHours[5],'config hours for a base nobody set')
+    local lines=0;for _ in files['MEM/stand-state.txt']:gmatch('level [^\n]+')do lines=lines+1 end
+    assert(lines==1 and files['MEM/stand-state.txt']:find('level '..ka1..' 20',1,true),'one line on disk for the base')
+    local logged=#logs
+    assert(set(sender(guildA),a1,'minFightLevel',20)==true and #logs==logged,'the same value again: accepted, kept, not logged twice')
+    assert(set(sender(guildA),a1,'minFightLevel',21)==true and said('base '..ka1..': minimum fight level set to 21 by guild',logged),'one log line per change')
+
+    -- Who may: the base's guild only, the right fingerprint, exactly one base.
+    logged=#logs
+    assert(set(sender(guildB),a1,'minFightLevel',50)==false and X.current(ka1).minFightLevel==21,'another guild cannot')
+    assert(set(sender(guildA),b1,'minFightLevel',50)==false and X.current(kb1).minFightLevel==10,'nor a base of another guild')
+    assert(set(sender(guildA),a1,'minFightLevel',50,nil,X.fingerprint(a1.key)~1)==false and X.current(ka1).minFightLevel==21,'a wrong fingerprint')
+    assert(X.settingRequest(obj('lonely net'),X.encodeSetting('minFightLevel',fp,5),clock)==false,'no readable guild')
+    assert(said('refused',logged),'refusals are logged')
+    local refusals=#logs
+    set(sender(guildB),a1,'minFightLevel',50);set(sender(guildB),a1,'minFightLevel',50)
+    assert(#logs==refusals,'a repeated refusal is not logged again')
+    assert(set(sender(guildB),b1,'minFightLevel',33)==true and X.current(kb1).minFightLevel==33,'guild B sets its own base')
+    -- Two bases of one guild with the same fingerprint: refused, neither changes.
+    local c1=owned(guildA,{A=5,B=0,C=0,D=0},{});local c2=owned(guildA,{A=0,B=5,C=0,D=0},{})
+    assert(X.fingerprint(c1.key)==X.fingerprint(c2.key),'fixture: a collision')
+    lists.PalBaseCampModel={a1,a2,b1,c1,c2};standing(table.unpack(ALL3),{c1},{c2})
+    clock=clock+61;logged=#logs   -- a refusal is logged once a minute per guild
+    assert(set(sender(guildA),c1,'minFightLevel',60)==false and X.current(X.key(c1.key)).minFightLevel==10 and X.current(X.key(c2.key)).minFightLevel==10
+        and said('several bases',logged),'a collision is refused, loudly')
+    assert(set(sender(guildA),a1,'minFightLevel',22)==true,'the others still work')
+    lists.PalBaseCampModel={a1,a2,b1};standing(table.unpack(ALL3))
+    assert(X.settingRequest(sender(guildA),X.encodeSetting('minFightLevel',X.fingerprint(c1.key),60),clock)==false,'a base gone is not a match')
+
+    -- Tiers and ranges: SAN rest from the iron stand; a group within the stand's count; nothing past a range.
+    assert(set(sender(guildA),a2,'restSanity',40)==false and X.current(ka2).restSanity==30 and not files['MEM/stand-state.txt']:find('rest '..ka2,1,true),'no SAN rest at the wooden stand')
+    assert(set(sender(guildA),a1,'restSanity',40)==true and X.current(ka1).restSanity==40,'the ancient stand')
+    assert(set(sender(guildB),b1,'restSanity',0)==true and X.current(kb1).restSanity==0,'the iron stand, 0 = off')
+    assert(set(sender(guildA),a2,'groupHours',X.mask(hours(4)),4)==false,'group D is past the wooden stand\'s three')
+    assert(set(sender(guildA),a2,'groupHours',X.mask(hours(4)),3)==true and X.current(ka2).groupHours.C[4],'group C is within')
+    assert(set(sender(guildB),b1,'groupHours',X.mask(hours(2)),5)==false and set(sender(guildB),b1,'groupHours',X.mask(hours(2)),4)==true,'the iron stand has four')
+    assert(set(sender(guildA),a1,'groupHours',X.mask(hours(6,7)),6)==true and X.current(ka1).groupHours.F[6] and X.current(ka1).groupHours.F[7],'the ancient stand has six')
+    assert(X.settingRequest(sender(guildA),raw(0x10,100,0,X.fingerprint(a1.key)),clock)==false and X.settingRequest(sender(guildA),raw(0x12,96,0,X.fingerprint(a1.key)),clock)==false
+        and X.current(ka1).minFightLevel==22 and X.current(ka1).restSanity==40,'ranges are checked on the server too')
+    assert(set(sender(guildA),a1,'ignoreLucky',true)==true and X.current(ka1).ignoreLucky and not X.current(ka2).ignoreLucky,'Lucky, per base')
+    -- An empty set kept on purpose is not an absent one; both come back from disk after a restart.
+    assert(set(sender(guildA),a2,'breakHours',0)==true and set(sender(guildA),a1,'breakHours',X.mask(hours(12,13)))==true,'hours')
+    assert(set(sender(guildA),a1,'groupHours',0,1)==true,'group A explicitly empty')
+    local file=files['MEM/stand-state.txt']
+    assert(file:find('hours '..ka2..' -\n',1,true) and file:find('hours '..ka1..' 12,13\n',1,true) and not file:find('hours '..kb1,1,true),'"-" is kept, an absent line is not written')
+    assert(file:find('hoursA '..ka1..' -\n',1,true) and file:find('hoursC '..ka2..' 4\n',1,true) and file:find('hoursF '..ka1..' 6,7\n',1,true),'group hours lines')
+    local function snapshot(k)
+        local c=X.current(k)
+        local out={c.minFightLevel,tostring(c.ignoreLucky),c.restSanity,X.mask(c.breakHours)}
+        for _,g in ipairs(X.GROUPS) do out[#out+1]=X.mask(c.groupHours[g]) end
+        return table.concat(out,',')
+    end
+    local before={snapshot(ka1),snapshot(ka2),snapshot(kb1)}
+    X=new()
+    assert(snapshot(ka1)==before[1] and snapshot(ka2)==before[2] and snapshot(kb1)==before[3],'everything back after a restart')
+    assert(X.current(ka2).breakHours[5]==nil and X.current(kb1).breakHours[5],'empty on purpose beats config, absent takes config')
+    assert(X.current(ka1).groupHours.A[3]==nil and X.current(ka2).groupHours.A[3],'group A: empty on purpose at a1, config at a2')
+    -- An older build's file, and lines that make no sense, load as today.
+    files['MEM/stand-state.txt']='; old\ngroup 1:2:3:4 C\nlevel '..ka2..' 0\nlevel '..ka2..' x\nlucky '..ka2..' 7\nrest '..ka2..' 96\nhours '..ka2..' 1,25,3\nhoursG '..ka2..' 1\nlevel '..kb1..' 15\nhours '..kb1..' 0\nhoursB '..kb1..' 25,26\n'
+    X=new()
+    assert(X.groupOf('','1:2:3:4')=='C' and X.current(ka2).minFightLevel==10 and X.current(ka2).restSanity==30 and not X.current(ka2).ignoreLucky,'bad values are skipped')
+    assert(X.current(ka2).breakHours[1] and X.current(ka2).breakHours[3] and not X.current(ka2).breakHours[25] and X.current(kb1).minFightLevel==15,'good ones kept')
+    local config=X.settings(E.config)
+    assert(X.mask(X.current(kb1).breakHours)==X.mask(config.breakHours) and X.mask(X.current(kb1).groupHours.B)==X.mask(config.groupHours.B),'an hours line with no hour in 1..24 is skipped, not an empty set')
+    -- A save that fails changes nothing.
+    failWrites=true
+    assert(set(sender(guildB),b1,'minFightLevel',70)==false and X.current(kb1).minFightLevel==15,'no disk, no change')
+    failWrites=false
+    assert(set(sender(guildB),b1,'minFightLevel',70)==true and X.current(kb1).minFightLevel==70)
+    E.config.resetToVanilla=true
+    assert(set(sender(guildB),b1,'minFightLevel',71)==false and X.current(kb1).minFightLevel==70,'resetToVanilla refuses')
+    E.config.resetToVanilla=false
+    for k in pairs(files) do files[k]=nil end
+    X=new();E.config={resetToVanilla=false,standMinFightLevel=10,standGroupBreakHours={A={3}}}
+
+    -- Two bases, two sets of settings: the passes use each base's own.
+    local low=character('wild',15,30)
+    lists.PalCharacter={low}
+    assert(set(sender(guildA),a1,'minFightLevel',20)==true and set(sender(guildA),a1,'breakHours',X.mask(hours(13)))==true,'a1: level 20, break at 13')
+    local function allow(p)return p.SaveParameter.WorkSuitabilityOptionInfo.bAllowBaseCampBattle end
+    pass()
+    assert(allow(pa1)==false and allow(pa2)==false and allow(pa3)==true,'a level 15 Pal: a1 (min 20) holds, a2 (config 10) fights')
+    assert(set(sender(guildA),a2,'minFightLevel',16)==true and set(sender(guildA),a1,'minFightLevel',5)==true,'swap the levels')
+    pass()
+    assert(allow(pa1)==true and allow(pa2)==true and allow(pa3)==false,'now a2 (min 16) holds and a1 (min 5) fights')
+    assert(offs(pa1)=='1,2,3,4,5,6,7,8,9,10,11,12,13,14' and offs(pa2)==offs(pa1) and offs(pa3)=='','13:00: a1 takes its break, a2 works')
+    lists.PalCharacter={}
+    assert(set(sender(guildA),a2,'breakHours',X.mask(hours(13)))==true and set(sender(guildA),a1,'breakHours',0)==true,'swap the breaks')
+    pass()
+    assert(offs(pa1)=='' and offs(pa3)=='1,2,3,4,5,6,7,8,9,10,11,12,13,14','a1 works, a2 breaks')
+
+    -- The four records on each Palbox.
+    local function read(box)return X.readRecords(locations(box)) end
+    local r1=read(box1)
+    local want=X.current(ka1)
+    assert(#box1.components==4 and box1.created==4 and #box2.components==4 and #box3.components==4,'four records per base, made once')
+    assert(r1 and r1.tier==3 and read(box2).tier==1 and read(box3).tier==2,'each base\'s tier')
+    assert(r1.minFightLevel==want.minFightLevel and r1.ignoreLucky==want.ignoreLucky and r1.restSanity==want.restSanity
+        and X.mask(r1.breakHours)==X.mask(want.breakHours),'the head says what the server uses')
+    for _,g in ipairs(X.GROUPS) do assert(X.mask(r1.groupHours[g])==X.mask(want.groupHours[g]),'group '..g) end
+    assert(read(box2).minFightLevel==16 and X.mask(read(box2).breakHours)==X.mask(hours(13)),'a2 shows its own')
+    for _,box in ipairs({box1,box2,box3}) do
+        for _,at in ipairs(locations(box)) do
+            assert(at.Z>=12000000 and at.Z<12000512 and at.X<2^24 and at.Y<2^24 and at.X%1==0 and at.Y%1==0,'exact integers, Z in the stand range')
+        end
+    end
+    -- In place: an idle pass writes nothing; a change bumps the revision on the same components.
+    local first,sets,made=box1.components[1],box1.sets,box1.created
+    pass();pass()
+    assert(box1.sets==sets and box1.created==made and box1.components[1]==first,'idle: nothing written, nothing added')
+    local rev,rev2=r1.revision,read(box2).revision
+    assert(set(sender(guildA),a1,'minFightLevel',6)==true)
+    assert(read(box1).revision==(rev+1)%128 and read(box1).minFightLevel==6 and box1.created==made and box1.components[1]==first,'a change: same records, next revision')
+    assert(read(box2).revision==rev2 and read(box3).minFightLevel==10,'the other bases did not move')
+    local at2=rev2
+    for i=1,130 do set(sender(guildA),a1,'minFightLevel',i%2==0 and 7 or 8) end
+    assert(read(box1).revision==(rev+1+130)%128 and read(box2).revision==at2 and read(box1).minFightLevel==7,'the revision wraps at 128 and stays per base')
+    -- A tier change shows too (the iron stand loses its better one).
+    standing({a1,'BaseCampWorkHard02'},{a2},{b1,'BaseCampWorkHard02'});pass()
+    assert(read(box1).tier==2 and box1.created==made,'the tier follows the stand')
+    standing(table.unpack(ALL3));pass()
+    -- A reader waits while the records disagree or are missing.
+    local list=locations(box1)
+    local function copy(l)local out={};for i,at in ipairs(l) do out[i]={X=at.X,Y=at.Y,Z=at.Z} end;return out end
+    local torn=copy(list);torn[3].Z=torn[3].Z+1
+    local s1,why=X.readRecords(torn)
+    assert(s1==nil and why=='revisions','revisions disagree: wait')
+    local headless={};for _,at in ipairs(copy(list)) do if at.Z<12000128 then else headless[#headless+1]=at end end
+    s1,why=X.readRecords(headless);assert(s1==nil and why=='head','no head: wait')
+    local short=copy(list);table.remove(short,4)
+    assert(X.readRecords(short)==nil and X.readRecords({})==nil and X.readRecords(nil)==nil,'a record missing: wait')
+    local twin=copy(list);twin[5]={X=twin[2].X+1,Y=twin[2].Y,Z=twin[2].Z}
+    assert(X.readRecords(twin)==nil,'two different records for one place: wait')
+    local mixed=copy(list);mixed[#mixed+1]={X=14000,Y=14500,Z=441050};mixed[#mixed+1]={X=0,Y=3,Z=4747001}
+    assert(X.readRecords(mixed) and X.readRecords(mixed).revision==read(box1).revision,'the preview\'s records and a Pal\'s marker are skipped')
+    local bad=copy(list);bad[1].X=bad[1].X+(1<<17)
+    assert(X.readRecords(bad)==nil,'a head with bits we do not know')
+    local fake=X.records(X.settings({}),1,127)
+    assert(X.readRecords(fake).revision==127 and not pcall(X.records,X.settings({}),1,128) and not pcall(X.records,X.settings({}),0,0),'records: revision 0..127, tier 1..3')
+    local all=X.settings({standMinFightLevel=99,standRestSanity=95,standIgnoreLuckyPals=true,standBreakHours={1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24}})
+    all.groupHours.F=X.hourSet(0xFFFFFF)
+    local top=X.readRecords(X.records(all,3,127))
+    assert(top and top.minFightLevel==99 and top.restSanity==95 and top.ignoreLucky and X.mask(top.breakHours)==0xFFFFFF and X.mask(top.groupHours.F)==0xFFFFFF,'the largest values')
+    for _,at in ipairs(X.records(all,3,127)) do assert(at.X<2^24 and at.Y<2^24 and at.Z<2^24) end
+    -- A reload adopts the records already on the Palbox.
+    local boxes={box1,box2,box3};local count=0;for _,b in ipairs(boxes) do count=count+b.created end
+    X=new();pass()
+    local after=0;for _,b in ipairs(boxes) do after=after+b.created end
+    assert(after==count and #box1.components==4,'a new instance finds its records again')
+    -- A lost stand, a reset and a base that went take the records off.
+    standing({a2},{b1,'BaseCampWorkHard02'});pass()
+    assert(#box1.components==0 and #box2.components==4 and #box3.components==4,'no stand, no records, and the others stay')
+    assert(set(sender(guildA),a1,'minFightLevel',9)==false,'no stand, no request')
+    standing(table.unpack(ALL3));pass()
+    assert(#box1.components==4 and read(box1).minFightLevel==X.current(ka1).minFightLevel,'the stand back: the records back, from the kept values')
+    E.config.resetToVanilla=true;pass()
+    assert(#box1.components==0 and #box2.components==0 and #box3.components==0,'reset: every record off')
+    E.config.resetToVanilla=false;pass()
+    assert(#box1.components==4,'and back')
+    lists.PalBaseCampModel={a2,b1};pass()
+    assert(#box1.components==0 and #box2.components==4,'a base that went')
+    lists.PalBaseCampModel={a1,a2,b1};pass()
+    -- A Palbox that is not replicated costs the log one line, not the passes.
+    box1.bReplicates=false;for i=#box1.components,1,-1 do box1.components[i]:K2_DestroyComponent(box1) end
+    local errs=#errors;pass();assert(#errors==errs+1,'one guarded failure, the passes go on')
+    errors={}
+    box1.bReplicates=true;pass();assert(#box1.components==4)
+    -- A reload with resetToVanilla set, or after a stand was lost: the new instance takes off what the last one left.
+    E.config.resetToVanilla=true;X=new();pass()
+    assert(#box1.components==0 and #box2.components==0 and #box3.components==0,'reset set before a reload: every record off')
+    E.config.resetToVanilla=false;pass();assert(#box1.components==4,'and back')
+    standing({a2},{b1,'BaseCampWorkHard02'});X=new();pass()
+    assert(#box1.components==0 and #box2.components==4 and #box3.components==4,'a stand lost before a reload: its records off, the others kept')
+    standing(table.unpack(ALL3));pass();assert(#box1.components==4)
+    -- Group markers and the group wire stay as they were.
+    assert(X.decode(X.encode({A=1,B=2,C=3,D=4},2))==2,'group wire unchanged')
+    assert(#errors==0,table.concat(errors,' | '))
+end
+print('PASS: settings per base: wire, guild and fingerprint checks, tiers, store with "-", precedence, per-base passes, records on the Palbox')
