@@ -207,7 +207,11 @@ StaticConstructObject=function(class,outer,name)
     end
     assert(path=='/Script/UMG.TextBlock');return label()
 end
-RegisterHook=function(_,fn) assert(not hook,'duplicate Construct hook');hook=fn end
+local hooks={}
+RegisterHook=function(path,fn)
+    assert(not hooks[path],'duplicate hook '..path);hooks[path]=fn
+    if path:find('MissionLevelEffect_C:Construct',1,true) then hook=fn end
+end
 FText=function(v) return v end
 FName=function(v) return v end
 FindAllOf=function() return {screen} end
@@ -987,7 +991,7 @@ language='en';setTasks(3);setRows(true,true,true,true,false,false);assertSection
 print('PASS: eight rows fill the fourth grid row, Chest beside Pal EXP, rise 44 within 0..3 tasks, in four languages')
 
 -- A grid left in the tree by an earlier run is adopted; the section returns to its native frame.
-hook=nil
+hook=nil;for path in pairs(hooks) do hooks[path]=nil end
 UI=dofile(root..'src/ui.lua')(E,Runtime)
 setTasks(3)
 assert(rewardSection.Slot.position.Y<148,'the section is risen when the script reloads')
@@ -1005,6 +1009,33 @@ for i=1,25 do UI.refresh() end
 assert(writes==adoptedWrites and prepasses==adoptedPrepasses,'idle after adoption is a no-op')
 tallRows(32)
 print('PASS: an adopted grid keeps the native baseline and returns to native, then fits again')
+
+-- The screen's own calls paint the grid in the frame the game fills it: OnSetup and Construct even
+-- before CommonUI activates the screen; UpdateCampInfo and OnUpdateCampStatus only on an open screen.
+do
+    local P='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C'
+    UI.refresh()
+    assert(hooks[P..':OnSetup'] and hooks[P..':Construct'] and hooks[P..':UpdateCampInfo'] and hooks[P..':OnUpdateCampStatus'],
+        'the screen\'s four calls are hooked')
+    local function fire(event) hooks[P..':'..event]({get=function() return screen end}) end
+    local shown=#liveRows()
+    screen.active=false
+    snapshot.torchCurrent=nil;snapshot.torchNext=nil
+    fire('UpdateCampInfo');fire('OnUpdateCampStatus')
+    assert(#liveRows()==shown,'a closed pooled screen is left alone')
+    fire('OnSetup')
+    assert(#liveRows()==shown-1,'the opening paints before activation')
+    snapshot.torchCurrent=340;snapshot.torchNext=350
+    fire('Construct')
+    assert(#liveRows()==shown,'and Construct too')
+    screen.active=true
+    snapshot.torchCurrent=nil;snapshot.torchNext=nil
+    fire('UpdateCampInfo')
+    assert(#liveRows()==shown-1,'the game\'s own update keeps the grid in step while open')
+    snapshot.torchCurrent=340;snapshot.torchNext=350;fire('OnUpdateCampStatus')
+    assert(#liveRows()==shown,'and so does a level change')
+end
+print('PASS: the mission screen\'s own calls paint the grid in the same frame; a closed screen is left alone')
 -- With the test doubles' generous glyph widths (10 per character at size 20, the worst of en/fr/ja/de) the
 -- one title scale is set by the tightest cell; narrower frames shrink it more.
 io.write('title scale floor by width:');for _,width in ipairs({728}) do io.write(' ',width,'=',string.format('%.3f',worst.byWidth[width].title)) end;print()

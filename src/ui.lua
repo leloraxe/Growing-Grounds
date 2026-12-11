@@ -1,8 +1,10 @@
 return function(E, Runtime)
     local UI = {}
     local rowPath = '/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_MissionLevelEffect.WBP_IngameMenu_MissionLevelEffect_C'
+    local screenPath = '/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C'
     local attached, owned, columns, lastWritten = {}, {}, {}, {}
     local constructHookInstalled = false
+    local screenHooks = {}
     -- Engine enum values: ESlateVisibility and EVerticalAlignment/EHorizontalAlignment.
     local SelfHitTestInvisible, Hidden, Collapsed, Center = 4, 2, 1, 2
     local function object(path) return E.objects.find(path) end
@@ -430,8 +432,10 @@ return function(E, Runtime)
         end
         return grid
     end
-    function UI.update(screen)
-        if not E.valid(screen) or not screen:IsActivated() then return end
+    -- opening: called from the screen's own opening (OnSetup, Construct), which may run before CommonUI
+    -- activates it; every other caller paints only an open screen.
+    function UI.update(screen, opening)
+        if not E.valid(screen) or not (opening or screen:IsActivated()) then return end
         local model=screen:GetBaseCampModel()
         if not E.valid(model) or not model:IsAvailable() then return end
         local example=screen.WBP_IngameMenu_MissionLevelEffect_1
@@ -541,7 +545,28 @@ return function(E, Runtime)
             end
         end
     end
+    -- The screen's own calls, so the grid is drawn in the frame the game fills its rewards (PK, 2026-12-10:
+    -- GG's part "loads up" where the vanilla renders instantly). A hook on a Blueprint function runs after
+    -- its body. OnSetup runs at every opening (a pooled screen too) and fills the rewards; Construct runs
+    -- when its Slate is built, so the grid is measured on the first opening; UpdateCampInfo (each second
+    -- while open, the tasks and CanLevelup) and OnUpdateCampStatus (a level change) keep it in step. The
+    -- last two also reach a closed pooled screen: they paint only an open one. The 250 ms poll and the
+    -- deferred refresh stay as reconcilers.
+    function UI.installHooks()
+        if not E.valid(object(screenPath)) then return end
+        for event, opening in pairs({OnSetup=true, Construct=true, UpdateCampInfo=false, OnUpdateCampStatus=false}) do
+            local path = screenPath .. ':' .. event
+            if not screenHooks[path] then
+                RegisterHook(path, function(context)
+                    local screen = context:get()
+                    E.guard('reward row', function() UI.update(screen, opening) end)
+                end)
+                screenHooks[path] = true
+            end
+        end
+    end
     function UI.refresh()
+        UI.installHooks()
         local live = {}
         local screens=E.objects.all('WBP_IngameMenu_Mission_C')
         for _, screen in ipairs(screens) do

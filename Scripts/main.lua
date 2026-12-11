@@ -69,6 +69,9 @@ guard('client level hook', function()
     RegisterHook('/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty', function() end, refresh)
 end)
 env.objects.install(function(name)
+    -- A screen's class is loaded once its first object exists: its hooks go in now, before its first
+    -- opening, so GG's part is drawn in the frame the game fills the screen.
+    if name=='WBP_IngameMenu_Mission_C' then guard('reward row hooks',UI.installHooks) end
     if name=='PalBaseCampModel' or name=='PalPlayerState' then ExecuteInGameThreadWithDelay(500,refresh)
     elseif name=='BP_BuildObject_PalBoxV2_C' or name=='WBP_IngameMenu_Mission_C' or name=='WBP_ItemChest_C' then
         ExecuteInGameThreadWithDelay(100,refresh)
