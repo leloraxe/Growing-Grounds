@@ -23,11 +23,16 @@ return function(E)
     local ROW = ROOT .. 'WBP_OptionSettings_ListContent.WBP_OptionSettings_ListContent_C'
     local CHANGED = ROOT .. 'WBP_OptionSettings_ListContentSwitch.WBP_OptionSettings_ListContentSwitch_C:ExecuteUbergraph_WBP_OptionSettings_ListContentSwitch'
     local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
+    local RENDERING = '/Script/Engine.Default__KismetRenderingLibrary'
+    local IMAGE = '/Script/UMG.Image'
+    local CENTER, COLLAPSED = 2, 1 -- EHorizontalAlignment, ESlateVisibility
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standGroupColumn', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
     local SECTIONS = {
-        {title = 'modsStandTitle', keys = {'standPanel', 'standGroupColumn'}},
+        -- picture: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"): the stand's panel
+        -- (PK's capture of 2026-12-11) beside the work menu's group letters (capture of 2026-12-10), in the rows' order
+        {title = 'modsStandTitle', keys = {'standPanel', 'standGroupColumn'}, picture = 'assets/settings-stand.png'},
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}},
     }
     local LABELS = {standPanel = 'modsStandPanel', standGroupColumn = 'modsGroupColumn', upgradeAnimation = 'modsCelebration',
@@ -213,6 +218,27 @@ return function(E)
         assert(valid(rowClass), 'The game\'s settings row class is not in memory')
         for si, section in ipairs(SECTIONS) do
             ModsTab.title(owner, box, 'GrowingGroundsSection' .. si, texts[section.title])
+            if section.picture then
+                local image = ModsTab.make(owner, StaticFindObject(IMAGE), 'GrowingGroundsPicture' .. si)
+                assert(valid(image), 'Could not make a Growing Grounds picture')
+                local slot = box:AddChildToVerticalBox(image)
+                slot:SetHorizontalAlignment(CENTER)
+                slot:SetPadding({Left = 0, Top = 2, Right = 0, Bottom = 8})
+                -- A picture that is missing or that the engine refuses leaves the rows alone: collapsed, said once.
+                local file = E.root .. section.picture
+                local f = io.open(file, 'rb')
+                local texture
+                if f then
+                    f:close()
+                    texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, file)
+                end
+                if valid(texture) then
+                    image:SetBrushFromTexture(texture, true)
+                else
+                    image:SetVisibility(COLLAPSED)
+                    once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. section.picture)
+                end
+            end
             for _, key in ipairs(section.keys) do
                 local row = widgets:Create(owner, rowClass, pc)
                 assert(valid(row), 'Could not make a Growing Grounds row')

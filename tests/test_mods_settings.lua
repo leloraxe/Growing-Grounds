@@ -517,3 +517,31 @@ do
     noErrors('french')
     say('PASS: the tab speaks the game\'s language')
 end
+
+-- 3b. The picture above the stand rows (PK: "the picture in the settings"): the shipped file, at its own size, centred between
+--     the stand's title and its rows; a missing file or one the engine refuses leaves the rows alone, said once
+do
+    local function pictureOf(box)
+        for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPicture1' then return c,i end end
+    end
+    local shipped=assert(io.open(root..'assets/settings-stand.png','rb'),'the picture ships in assets/');local bytes=shipped:read('a');shipped:close()
+    os.execute('mkdir -p "'..dir..'/assets"')
+    local f=assert(io.open(dir..'/assets/settings-stand.png','wb'));f:write(bytes);f:close()
+    put(SHIPPED);start()
+    local box=ours(appear())
+    local pic,at=pictureOf(box)
+    assert(pic and box.children[at-1].name=='GrowingGroundsSection1' and rowsOf(box)[1]==box.children[at+1],'between the stand title and its first row')
+    assert(pic.texture and pic.texture.name=='settings-stand' and pic.visibility~=1,'shown with the imported picture')
+    assert(E.imports[#E.imports]==dir..'/assets/settings-stand.png','imported from the mod folder')
+    assert(pic.Slot.HorizontalAlignment==2,'centred')
+    assert(#rowsOf(box)==6,'six rows still')
+    -- refused by the engine, then absent: collapsed, said once, the six rows there
+    put(SHIPPED);start({refuse=true})
+    box=ours(appear());pic=pictureOf(box)
+    assert(pic and pic.visibility==1 and not pic.texture and #rowsOf(box)==6 and logged('the engine refused assets/settings-stand.png')==1,'refused: collapsed, said')
+    os.remove(dir..'/assets/settings-stand.png')
+    put(SHIPPED);start()
+    box=ours(appear());pic=pictureOf(box)
+    assert(pic and pic.visibility==1 and #rowsOf(box)==6 and logged('picture not found: assets/settings-stand.png')==1,'absent: collapsed, said')
+    say('PASS: the stand picture sits between its title and its rows; missing or refused, the rows stay and the log says it')
+end
