@@ -534,6 +534,11 @@ do
     assert(pic.texture and pic.texture.name=='settings-stand' and pic.visibility~=1,'shown with the imported picture')
     assert(E.imports[#E.imports]==dir..'/assets/settings-stand.png','imported from the mod folder')
     assert(pic.Slot.HorizontalAlignment==2,'centred')
+    -- the Effects picture: the Base Upgrade screen, between its title and its rows (absent here: collapsed, the rows stay)
+    local up,at2
+    for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPicture2' then up,at2=c,i end end
+    assert(up and box.children[at2-1].name=='GrowingGroundsSection2' and rowsOf(box)[3]==box.children[at2+1],'the upgrade picture above the Effects rows')
+    assert(io.open(root..'assets/settings-upgrade.png','rb'),'the upgrade picture ships in assets/')
     assert(#rowsOf(box)==6,'six rows still')
     -- refused by the engine, then absent: collapsed, said once, the six rows there
     put(SHIPPED);start({refuse=true})
