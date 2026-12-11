@@ -7,7 +7,7 @@ return {
     -- Growth stops at this cap; a low per-level gain may not reach it at level 35.
     -- Whole-percent rewards. Legacy maxRangePercent totals remain supported.
     maxRangeBonusPercent = 100,
-    -- Bonus chest slots at the last base level (0..42; default 25; 0 = off), for every chest and
+    -- Bonus chest slots at the last base level (0..50; default 25; 0 = off), for every chest and
     -- feed box of a base. Nothing up to the start level below, then an even climb to this at level 35:
     -- with 25 from level 10, +1 slot per level from level 11 (5 at level 15, 25 at level 35).
     maxChestBonusSlots = 25,

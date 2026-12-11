@@ -68,7 +68,8 @@ return function(root, Range, defaults, filesystem, log, clock)
     -- one through and through: a cap it does not name (the EXP cap before 0.2.4) or cannot be read takes the
     -- old default (18 slots, +70% EXP), as it did then. A world section without a cap follows the installation.
     -- A new default must never rewrite an old world's meaning.
-    local LEGACY_CHEST_STEP, LEGACY_CHEST_DEFAULT, LEGACY_EXP_DEFAULT = 6, 18, 70
+    -- 0.2.4 clamped its chest cap to 42 before rounding to six: an old file keeps the cap it was granted.
+    local LEGACY_CHEST_STEP, LEGACY_CHEST_DEFAULT, LEGACY_CHEST_LIMIT, LEGACY_EXP_DEFAULT = 6, 18, 42, 70
     local function finite(v) return type(v)=='number' and v==v and v~=math.huge and v~=-math.huge end
     local function keepOldRule(source, merged, isInstallation)
         if type(source)~='table' then return end
@@ -76,7 +77,7 @@ return function(root, Range, defaults, filesystem, log, clock)
         if source.chestStartLevel==nil and (source.maxChestBonusSlots~=nil or old) then
             merged.chestStartLevel=1
             local slots=finite(source.maxChestBonusSlots) and source.maxChestBonusSlots or LEGACY_CHEST_DEFAULT
-            slots=math.max(0,math.min(Range.limits.maxChestBonusSlots,slots))
+            slots=math.max(0,math.min(LEGACY_CHEST_LIMIT,slots))
             merged.maxChestBonusSlots=math.floor(slots/LEGACY_CHEST_STEP+0.5)*LEGACY_CHEST_STEP
         end
         if source.palExpStartLevel==nil and (source.maxPalExpBonusPercent~=nil or old) then

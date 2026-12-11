@@ -393,7 +393,7 @@ for level=1,45 do near(Range.storageBonus(level),math.max(0,math.min(25,level-10
 for level=1,45 do near(Range.storageBonus(level,nil,35),math.max(0,math.min(25,level-10))) end
 -- Every start level: nothing up to it, never a step down, the whole cap at the last level.
 for start=1,34 do
- for _,cap in ipairs({0,1,7,25,42}) do
+ for _,cap in ipairs({0,1,7,25,42,50}) do
   for _,max in ipairs({2,20,35,50}) do
    local previous=0
    for level=1,max+3 do
@@ -429,7 +429,7 @@ end
 local old={maxChestBonusSlots=18,chestStartLevel=1}
 for _,bad in ipairs({0,1,2.5,math.huge,0/0,'35'}) do near(Range.storageBonus(10,old,bad),5) end
 near(Range.storageBonus(10,old,40),4);near(Range.storageBonus(35,old,40),16);near(Range.storageBonus(40,old,40),18)
-near(Range.settings({maxChestBonusSlots=999}).maxChestBonusSlots,42)
+near(Range.settings({maxChestBonusSlots=999}).maxChestBonusSlots,50)
 near(Range.settings({maxChestBonusSlots=-1}).maxChestBonusSlots,0)
 near(Range.settings({maxChestBonusSlots=3.9}).maxChestBonusSlots,4)
 near(Range.settings({maxChestBonusSlots=0/0}).maxChestBonusSlots,25)
@@ -772,19 +772,21 @@ print('PASS: a shrinking base is written before an expanding one in either enume
 
 -- Any whole number of slots since 2026-12-10 (25 is not a multiple of the old step of six);
 -- legacy server previews keep the cap actually granted.
-for _,case in ipairs({{-1,0},{0,0},{2.4,2},{2.5,3},{18,18},{20,20},{20.9999,21},{25,25},{39,39},{42,42},{999,42}}) do
+for _,case in ipairs({{-1,0},{0,0},{2.4,2},{2.5,3},{18,18},{20,20},{20.9999,21},{25,25},{39,39},{42,42},{50,50},{51,50},{999,50}}) do
     near(Range.settings({maxChestBonusSlots=case[1]}).maxChestBonusSlots,case[2])
 end
-for cap=0,42 do
+for cap=0,50 do
     near(Range.settings({maxChestBonusSlots=cap}).maxChestBonusSlots,cap)
     near(Range.storageBonus(35,{maxChestBonusSlots=cap},35),cap)
 end
 near(Range.settings().maxChestBonusSlots,25)
+-- PK, 2026-12-11: "the default is 25 ... 25 since it start at level 10. and get 1 per level up to 35".
+for level=1,35 do near(Range.storageBonus(level),math.max(0,level-10)) end
 near(54+Range.storageBonus(35),79)
 near(Range.storageAtCap(35,20,35),20);near(Range.storageAtCap(35,40,35),40)
-for _,cap in ipairs({-1,1.5,43,math.huge,0/0,'18'}) do assert(not pcall(Range.storageAtCap,35,cap,35)) end
+for _,cap in ipairs({-1,1.5,51,math.huge,0/0,'18'}) do assert(not pcall(Range.storageAtCap,35,cap,35)) end
 for _,start in ipairs({0,-1,1.5,math.huge,0/0,'10'}) do assert(not pcall(Range.storageAtCap,35,25,35,start)) end
-print('PASS: default 25 from level 10, whole-slot caps through 42, migration rounding, 79-slot Guild Chest and authoritative legacy previews')
+print('PASS: default 25 from level 10, whole-slot caps through 50, migration rounding, 79-slot Guild Chest and authoritative legacy previews')
 
 -- Totals are monotonic, integer and reach the selected end on the last level.
 assert(Range.settings().startingPalboxBoxes==32 and Range.settings().maxPalboxBoxes==64)

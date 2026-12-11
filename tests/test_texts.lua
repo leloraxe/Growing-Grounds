@@ -41,7 +41,7 @@ assert(english.chestRow == 'Bonus Chest Slots')
 assert(english.rangeCapTitle == 'Growing Grounds: Maximum range bonus')
 assert(has(english.rangeCapTip, 'independent of the gain per upgrade'))
 assert(english.chestCapTitle == 'Growing Grounds: Maximum bonus chest slots')
-assert(english.chestCapTip == 'Bonus slots for every chest and feed box of your base at the last base level, spread evenly over the levels after the start level. 0 disables them. Default: 25 (+1 per level from level 11); maximum: 42. Guild Chests share one bonus. Occupied extra slots remain until emptied.')
+assert(english.chestCapTip == 'Bonus slots for every chest and feed box of your base at the last base level, spread evenly over the levels after the start level. 0 disables them. Default: 25 (+1 per level from level 11); maximum: 50. Guild Chests share one bonus. Occupied extra slots remain until emptied.')
 assert(english.palExpCapTip == 'Extra EXP for the Pals working at your base at the last base level, spread evenly over the levels after the start level. Default: +150% (+6% per level from level 11); maximum: +350%. 0 disables it. The player and the Pals in the party are not changed.')
 assert(english.chestStartTitle == 'Growing Grounds: Chest slot bonus start level')
 assert(english.chestStartTip == 'Base level where the bonus chest slots begin. Up to this level chests keep their native size; from the next level they gain slots evenly, up to the maximum at the last base level. Default: 10 (with 25 slots, +1 slot per level from level 11). Range: 1–34.')
@@ -72,7 +72,7 @@ for _, culture in ipairs(cultures) do
     for _, number in ipairs({'100', '300', '0'}) do
         assert(has(texts.rangeCapTip, number), culture .. ' range tip lost ' .. number)
     end
-    for _, number in ipairs({'25', '42', '0'}) do
+    for _, number in ipairs({'25', '50', '0'}) do
         assert(has(texts.chestCapTip, number), culture .. ' chest tip lost ' .. number)
     end
     assert(texts.rangeCapTip:find('%+%%?100') and texts.rangeCapTip:find('%+%%?300'),

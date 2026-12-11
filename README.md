@@ -69,7 +69,7 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   to +150% EXP, both starting after base level 10: one slot and +6% per level from
   level 11. Two new settings, `chestStartLevel` and `palExpStartLevel` (1..34,
   default 10), choose where each starts; 1 gives the 0.2.4 rule. Any whole number
-  of chest slots from 0 to 42 is accepted. In the reward grid, both cells sit side
+  of chest slots from 0 to 50 is accepted. In the reward grid, both cells sit side
   by side on the last row and stay hidden until the upgrade that gives the first
   slot or percent.
 - **Break groups at the Monitoring Stand.** The stand's work menu gets a last
@@ -90,7 +90,7 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 
 **Update the server and every client together.** A 0.2.4-beta client on a
 0.2.5-beta server shows no stand column, loses the structure health row and shows
-chest slots and Pal EXP on the old schedule, from level 1. A config.lua or world section from 0.2.4 has no start levels and
+chest slots and Pal EXP on the old schedule, from level 1. With a chest cap above 42 it loses its whole Growing Grounds preview. A config.lua or world section from 0.2.4 has no start levels and
 keeps its old rules (from level 1, chest caps in steps of 6), so an update takes
 nothing away and adds nothing until you choose a start level.
 

@@ -26,7 +26,8 @@ update takes nothing away and adds nothing until you choose a start level. The
 Monitoring Stand gains break groups in its work menu and the stand settings below.
 UPDATE THE SERVER AND EVERY CLIENT TOGETHER: a 0.2.4-beta client on a 0.2.5-beta
 server shows no stand column, loses the structure health row and shows chest slots
-and Pal EXP on the old schedule, from level 1.
+and Pal EXP on the old schedule, from level 1. With a chest cap above 42 it loses
+its whole Growing Grounds preview.
 
 Updating to 0.2.4-beta: two more bonuses. The Pals working at a base earn more
 EXP (up to +70% by default, maxPalExpBonusPercent) and what you build inside a
@@ -84,7 +85,7 @@ Configuration
   Growth stops at this cap. A low gain may never reach it at the last base level.
   0 disables range growth without changing the per-level gain.
   Legacy maxRangePercent totals retain their previous conversion/clamp.
-- maxChestBonusSlots=25: bonus chest slots at the last base level (0..42, any whole
+- maxChestBonusSlots=25: bonus chest slots at the last base level (0..50, any whole
   number; 0 turns it off). Nothing up to chestStartLevel, then an even climb to the
   cap at level 35: with 25 from level 10, +1 slot per level from level 11 (5 at
   level 15, 25 at level 35). Guild Chests share one bonus for the whole guild.

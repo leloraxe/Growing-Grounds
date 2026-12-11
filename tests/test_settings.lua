@@ -97,7 +97,7 @@ W.setup(menu,a,false);assert(#panel.children==10 and panel.children[2].value==10
 assert(panel.children[3].value==18,'cancel discards chest draft')
 assert(panel.children[2].min==0 and panel.children[2].max==300)
 assert(panel.children[2].OverrideSliderStepValue==1 and panel.children[3].OverrideSliderStepValue==1)
-assert(panel.children[3].min==0 and panel.children[3].max==42)
+assert(panel.children[3].min==0 and panel.children[3].max==50)
 assert(panel.children[2].WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='+100%')
 W.change(panel.children[2],65);W.change(panel.children[3],40)
 W.saved(outer,true)
@@ -113,7 +113,7 @@ W.newGame(outer);W.refresh()
 assert(store.get(a).maxRangeBonusPercent==65,'new world must not overwrite selected old world')
 current=string.rep('C',32);W.refresh()
 assert(store.get(current).maxRangeBonusPercent==300 and not W.pendingNew)
-assert(store.get(current).maxRangeBonusPercent==300 and store.get(current).maxChestBonusSlots==42)
+assert(store.get(current).maxRangeBonusPercent==300 and store.get(current).maxChestBonusSlots==50)
 print('PASS: native menu draft/confirm/failure/cancel, no duplicate rows, correct world and new-world identity')
 
 -- Old totals migrate once; a different world's save must not change their meaning.
@@ -128,7 +128,7 @@ assert(custom.get(b).maxRangeBonusPercent==300 and custom.get(b).maxChestBonusSl
 files['world-settings.ini']='['..a..']\nmaxRangePercent=200\nmaxRangeBonusPercent=150\nmaxChestBonusSlots=-2\n'
 custom=factory('',Range,defaults,fs)
 assert(custom.get(a).maxRangeBonusPercent==150 and custom.get(a).maxChestBonusSlots==0)
-print('PASS: legacy total migration, default inheritance, canonical precedence, +50..+300 display, chest cap 0..42 in whole slots')
+print('PASS: legacy total migration, default inheritance, canonical precedence, +50..+300 display, chest cap 0..50 in whole slots')
 
 -- Older world sections preserve their explicit growth and cap independently.
 -- Saving adds the current Palbox defaults without erasing either range choice.
@@ -271,9 +271,9 @@ assert(torchRow.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=
 assert(rows[1].max==Range.limits.maxRangeBonusPercent and rows[2].max==Range.limits.maxChestBonusSlots,'slider maxima equal Range.limits')
 -- One source: with the chest limit raised in a fresh copy of the modules, settings and slider follow.
 local raised=dofile(root..'src/range.lua')
-raised.limits.maxChestBonusSlots=48
-assert(raised.settings({maxChestBonusSlots=48}).maxChestBonusSlots==48 and raised.settings({maxChestBonusSlots=49}).maxChestBonusSlots==48)
-assert(Range.settings({maxChestBonusSlots=45}).maxChestBonusSlots==42,'the unraised copy keeps its own limit')
+raised.limits.maxChestBonusSlots=56
+assert(raised.settings({maxChestBonusSlots=56}).maxChestBonusSlots==56 and raised.settings({maxChestBonusSlots=57}).maxChestBonusSlots==56)
+assert(Range.settings({maxChestBonusSlots=55}).maxChestBonusSlots==50,'the unraised copy keeps its own limit')
 local store2=factory('',raised,defaults,fs)
 local panel2=obj('panel2',{children={}})
 panel2.GetChildrenCount,panel2.GetChildAt,panel2.AddChild=panel.GetChildrenCount,panel.GetChildAt,panel.AddChild
@@ -283,10 +283,10 @@ local outer2=obj('outer2',{WBP_Title_WorldSettings=menu2})
 local W2=dofile(root..'src/world_settings.lua')({range=raised,settings=store2,worldId=function() return a end,
     objects=E.objects,valid=E.valid,log=E.log,guard=E.guard,texts=E.texts})
 W2.setup(menu2,a,false)
-assert(panel2.children[3].max==48,'slider maximum follows the raised limit')
-W2.change(panel2.children[3],48);W2.saved(outer2,true)
-assert(store2.get(a).maxChestBonusSlots==48,'a value up to the raised limit is saved')
-assert(factory('',raised,defaults,fs).get(a).maxChestBonusSlots==48,'and read back')
+assert(panel2.children[3].max==56,'slider maximum follows the raised limit')
+W2.change(panel2.children[3],56);W2.saved(outer2,true)
+assert(store2.get(a).maxChestBonusSlots==56,'a value up to the raised limit is saved')
+assert(factory('',raised,defaults,fs).get(a).maxChestBonusSlots==56,'and read back')
 print('PASS: slider maxima equal Range.limits and follow it from one source')
 
 -- Start levels (2026-12-10): their place, display and persistence.
@@ -319,7 +319,7 @@ assert(drag(2,18.5).maxChestBonusSlots==19 and drag(2,40.4).maxChestBonusSlots==
 assert(drag(2,20.9999).maxChestBonusSlots==21 and drag(2,25).maxChestBonusSlots==25,'any whole slot count, 25 included')
 assert(drag(2,0.4999).maxChestBonusSlots==0 and drag(2,0.5).maxChestBonusSlots==1,'off-to-one midpoint')
 assert(drag(1,64.6).maxRangeBonusPercent==65 and drag(1,64.4).maxRangeBonusPercent==64)
-assert(drag(1,999).maxRangeBonusPercent==300 and drag(2,999).maxChestBonusSlots==42,'maxima still clamp')
+assert(drag(1,999).maxRangeBonusPercent==300 and drag(2,999).maxChestBonusSlots==50,'maxima still clamp')
 do
 -- An unreadable file: defaults, one log line, a retry only after five seconds, saved values return.
 files['world-settings.ini']='['..a..']\nmaxRangeBonusPercent=9\n'
@@ -576,6 +576,7 @@ do
         and Range.storageBonus(24,policy,35)==12 and Range.storageBonus(35,policy,35)==18,'1, 5, 12 and 18 as before')
     assert(factory('',Range,{maxChestBonusSlots=20},fs).get(a).maxChestBonusSlots==18,'20 still means 18')
     assert(factory('',Range,{maxChestBonusSlots=40},fs).get(a).maxChestBonusSlots==42,'40 still means 42')
+    assert(factory('',Range,{maxChestBonusSlots=50},fs).get(a).maxChestBonusSlots==42,'0.2.4 clamped 50 to 42: still 42, not the new limit')
     -- Older still (0.2.3: no EXP line) or hand-edited: what 0.2.4 made of it, 18 slots and +70% from level 1.
     local old023=factory('',Range,{maxChestBonusSlots=18,maxTorchBonusPercent=350},fs).get(a)
     assert(old023.maxPalExpBonusPercent==70 and old023.palExpStartLevel==1,'a 0.2.3 config.lua: +70% EXP from level 1, as 0.2.4 gave it')

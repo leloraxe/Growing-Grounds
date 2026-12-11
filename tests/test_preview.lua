@@ -151,15 +151,15 @@ cc.RelativeLocation.Z=232009
 client.refresh()
 local _,legacy=client.read(base,3500,9,4900)
 assert(legacy and legacy.chestCap==nil and legacy.rangeEnabled==nil,'never infer missing settings from an older server')
-for _,invalid in ipairs({400000,400000+1001*86+9,400009.5}) do
+for _,invalid in ipairs({400000,400000+1001*102+9,400009.5}) do
     cc.RelativeLocation.Z=invalid;client.refresh()
     assert(client.read(base,3500,9,4900)==nil)
 end
-print('PASS: authoritative bonus policy, independent disabled flags, 0..42 chest cap and legacy compatibility')
+print('PASS: authoritative bonus policy, independent disabled flags, 0..50 chest cap and legacy compatibility')
 
 -- The decoder's bounds follow Range.limits: the exact maxima round-trip, one above is refused.
 local limits=E.range.limits
-assert(limits.maxChestBonusSlots==42 and limits.maxRangeBonusPercent==300)
+assert(limits.maxChestBonusSlots==50 and limits.maxRangeBonusPercent==300)
 local function probe(x,y,flags)
     cc.RelativeLocation={X=x,Y=y,Z=400000+9+1001*flags}
     client.refresh()
@@ -168,14 +168,14 @@ local function probe(x,y,flags)
 end
 local top=limits.maxChestBonusSlots*2+1
 local cap=probe(40000,-100,top)
-assert(cap and cap.chestCap==42 and cap.rangeEnabled,'chest cap at the maximum round-trips')
+assert(cap and cap.chestCap==50 and cap.rangeEnabled,'chest cap at the maximum round-trips')
 assert(probe(40000,-100,top+1)==nil and probe(40000,-100,top+2)==nil,'chest cap one above the maximum is refused')
 assert(probe(40000,40000,top),'+300 percent range bonus round-trips as current and next')
 assert(probe(40001,-100,top),'range bonus at the upper bound is accepted')
 assert(probe(40002,-100,top)==nil and probe(14000,40002,top)==nil,'range bonus one hundredth above is refused')
 -- One source: a fresh Range with raised limits moves the decoder with it.
 local raised=dofile(root..'src/range.lua')
-raised.limits.maxChestBonusSlots=45;raised.limits.maxRangeBonusPercent=350
+raised.limits.maxChestBonusSlots=55;raised.limits.maxRangeBonusPercent=350
 local E2={range=raised,runtime=E.runtime,objects=E.objects,valid=E.valid,log=E.log}
 local wide=make(E2)
 wide.refresh()
@@ -185,15 +185,15 @@ local function wideRead(x,y,flags)
     local _,value=wide.read(base,3500,9,x/100*3500/100)
     return value
 end
-assert(wideRead(45000,-100,91),'raised chest cap and range bonus are accepted by the decoder')
-assert(wideRead(45000,-100,93)==nil and wideRead(45002,-100,91)==nil,'and the raised bounds still refuse one above')
-assert(probe(45000,-100,91)==nil,'the unraised decoder still refuses them')
+assert(wideRead(45000,-100,111),'raised chest cap and range bonus are accepted by the decoder')
+assert(wideRead(45000,-100,113)==nil and wideRead(45002,-100,111)==nil,'and the raised bounds still refuse one above')
+assert(probe(45000,-100,111)==nil,'the unraised decoder still refuses them')
 print('PASS: preview bounds follow Range.limits at each maximum and one above')
 
 -- Version 3 carries a separate Palbox page cap, preserving older formats.
 server=false;boxes={remote};cc.GetClass=function() return class end
 for pages=0,64 do
-    for _,chest in ipairs({0,18,42}) do
+    for _,chest in ipairs({0,18,42,50}) do
         for _,enabled in ipairs({false,true}) do
             cc.RelativeLocation={X=14000,Y=14500,Z=1000000+9+1001*(pages*128+chest*2+(enabled and 1 or 0))}
             client.refresh()
@@ -203,7 +203,7 @@ for pages=0,64 do
         end
     end
 end
-for _,z in ipairs({1000000,1000000+9.5,1000000+9+1001*(65*128),1000000+9+1001*86}) do
+for _,z in ipairs({1000000,1000000+9.5,1000000+9+1001*(65*128),1000000+9+1001*102}) do
     cc.RelativeLocation.Z=z;client.refresh()
     assert(client.read(base,3500,9,4900)==nil,'invalid new payload accepted: '..z)
 end
