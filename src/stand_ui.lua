@@ -309,18 +309,27 @@ return function(E)
         queued = true
         ExecuteInGameThreadWithDelay(0, function() queued = false; E.guard('Monitoring Stand menu refresh', U.refresh) end)
     end
-    -- A menu (re)opened on a container builds new rows: rows of an earlier opening are forgotten
-    -- at once, though the engine has not collected them yet, so they never set this menu's column.
-    function U.forget()
+    -- The game opens the menu on a container in SetTargetContainer: it clears its list, then creates and
+    -- binds every row inside that same call, and this hook runs after it. The rows in this menu's list are
+    -- this opening's; any other (an earlier opening, another menu) is forgotten at once, though the
+    -- engine has not collected it yet, so it never sets this menu's column. The column and header then
+    -- follow this opening's rows, in the same frame.
+    function U.forget(menu)
+        local list = read(function() return menu.WBP_PalCommonScrollList_PalList.ScrollBox_0 end)
         for name, r in pairs(rows) do
-            if r.cell then cells[r.cell] = nil end
-            rows[name] = nil
+            local parent = E.valid(r.row) and read(function() return r.row:GetParent() end)
+            if not E.valid(parent) or (E.valid(list) and not same(parent, list)) then
+                if r.cell then cells[r.cell] = nil end
+                rows[name] = nil
+            end
         end
-        anyShown = false
-        paintHeaders(false)   -- a base without groups shows the vanilla header at once
+        U.refresh()
     end
     function U.installHooks()
-        hook(menuPath .. ':SetTargetContainer', function() U.forget() end)
+        hook(menuPath .. ':SetTargetContainer', function(context)
+            local menu = context:get()
+            E.guard('Monitoring Stand menu opening', function() U.forget(menu) end)
+        end)
         hook(menuPath .. ':SetupSuitabilityIcon', function(context)
             local menu = context:get()
             now('Monitoring Stand group header', function()

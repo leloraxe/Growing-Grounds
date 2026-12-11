@@ -158,7 +158,8 @@ local function row()
     return r
 end
 local function menu()
-    local m=widget('menu',{WidgetTree={tree=true,names={}},HorizontalBox_WorkIcon=panel('icons')})
+    local m=widget('menu',{WidgetTree={tree=true,names={}},HorizontalBox_WorkIcon=panel('icons'),
+        WBP_PalCommonScrollList_PalList={ScrollBox_0=panel('list')}})
     function m:GetOwningPlayer()return controller end
     function m:ArrangeHorizontalBoxSlot_ForSuitabilityIcon(s)s.arranged=true end
     for i=1,15 do m.HorizontalBox_WorkIcon:AddChildToHorizontalBox(widget('icon'..i)) end
@@ -265,30 +266,46 @@ do
     tick();U.refresh=realRefresh
     assert(probe==1,'one refresh for five binds, got '..probe)
 end
--- The menu opened again on another stand: the earlier rows no longer set the column.
-call(menuPath..':SetTargetContainer',m)
-local fresh=row();fresh:SetupCheckBox();call(rowPath..':SetupCheckBox',fresh);call(rowPath..':BindFromSlot',fresh,s3);tick()
-U.refresh()
-assert(ours(fresh).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'a menu without groups stays vanilla, earlier rows forgotten')
+-- The game's SetTargetContainer, in its order: clear the list, then create, add and bind each row, all
+-- inside the call; our hook on it runs last.
+local function open(m,slots,during)
+    local list=m.WBP_PalCommonScrollList_PalList.ScrollBox_0
+    list:ClearChildren()
+    local made={}
+    for i,s in ipairs(slots) do
+        local r=row();r:SetupCheckBox();call(rowPath..':SetupCheckBox',r)
+        list:AddChild(r);call(rowPath..':BindFromSlot',r,s)
+        made[i]=r
+        if during then during(i,r) end
+    end
+    call(menuPath..':SetTargetContainer',m)
+    return made
+end
+-- The menu opened again on a base without groups: the earlier rows no longer set the column.
+local fresh=open(m,{s3})[1]
+assert(ours(fresh).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1,'a menu without groups stays vanilla at once, earlier rows forgotten')
+tick();assert(ours(fresh).visibility==1 and m.HorizontalBox_WorkIcon.children[16].visibility==1)
 call(clickPath,cell);assert(#sent==6,'a forgotten row sends nothing')
 print('PASS: stand menu: one refresh per opening, a reopened menu forgets the earlier rows')
 
--- A menu opened on a stand: each row shows its group as the game binds it, in the same frame (no tick).
+-- A menu opened on a stand: each row shows its group as the game binds it, and the game's call ending
+-- keeps this opening's rows (the same frame, no tick).
 do
-    call(menuPath..':SetTargetContainer',m)
-    assert(m.HorizontalBox_WorkIcon.children[16].visibility==1,'a reopened menu starts with the vanilla header')
     local m2=menu();call(menuPath..':SetupSuitabilityIcon',m2)
     local h2=m2.HorizontalBox_WorkIcon.children[16]
     assert(h2 and h2.visibility==1,'header in place at once, collapsed before any group')
-    local plain,grouped=row(),row()
     local sp=pal(201,0,0)
     local sg,ag=pal(202,0,0);marker(ag,2,3)
-    for _,r in ipairs({plain,grouped}) do r:SetupCheckBox();call(rowPath..':SetupCheckBox',r) end
-    call(rowPath..':BindFromSlot',plain,sp)
-    assert(ours(plain).visibility==1,'no group yet in this menu: collapsed')
-    call(rowPath..':BindFromSlot',grouped,sg)
-    assert(ours(grouped).visibility==0 and ours(grouped).children[1].children[3].text=='B','its group at once, before any tick')
-    assert(ours(plain).visibility==2 and h2.visibility==0,'the column and header follow in the same frame')
+    local made=open(m2,{sp,sg},function(i,r)
+        if i==1 then assert(ours(r).visibility==1,'no group yet in this menu: collapsed') end
+        if i==2 then assert(ours(r).visibility==0 and ours(r).children[1].children[3].text=='B','its group as the game binds the row') end
+    end)
+    local plain,grouped=made[1],made[2]
+    assert(ours(grouped).visibility==0 and ours(plain).visibility==2 and h2.visibility==0,
+        'after the game\'s call: the letter, the column kept straight and the header, in the same frame')
+    local before=#sent
+    call(clickPath,ours(grouped).children[1].children[1])
+    assert(#sent==before+1 and sent[#sent].A==X.MARK+3,'a click on this opening\'s cell reaches the server')
     tick()
     assert(ours(grouped).visibility==0 and ours(plain).visibility==2 and h2.visibility==0,'the next tick agrees')
 end
@@ -296,6 +313,7 @@ print('PASS: stand menu: groups, column and header in the frame the game binds t
 
 -- Closed menus: gone rows and headers are forgotten.
 r1.alive=false;m.alive=false;U.refresh()
-call(clickPath,cell);assert(#sent==6,'a cell of a closed menu sends nothing')
+local sentBefore=#sent
+call(clickPath,cell);assert(#sent==sentBefore,'a cell of a closed menu sends nothing')
 assert(#errors==0,table.concat(errors,' | '))
 print('PASS: stand menu: closed rows and menus forgotten, no errors')
