@@ -9,7 +9,9 @@ Install or update
    Manual: Pal/Binaries/Win64/ue4ss/Mods/BaseRangeGrowth
    Existing Workshop loader: Mods/NativeMods/UE4SS/Mods/BaseRangeGrowth
    Use your existing loader location; do not install a second loader.
-4. Preserve your config.lua preferences and world-settings.ini / .bak files.
+4. Preserve your config.lua preferences, world-settings.ini / .bak files and the
+   server's stand-state.txt (each base's stand settings and groups, and the work
+   lists of Pals on a break).
    Add new defaults as needed. Never replace your sidecar with another player's.
 5. Restart host/server and clients. Allow up to five seconds for the initial UI.
 
@@ -25,10 +27,10 @@ Updating to 0.2.5-beta: chests now gain up to 25 bonus slots and base Pals up to
 A config.lua or world section from 0.2.4 or older has no start levels and keeps its
 old rules (every bonus from level 1, chest caps in steps of 6), so the update takes
 nothing away and adds nothing until you choose a start level; the shipped config.lua
-names all five. The Monitoring Stand gains break groups in its work menu and the
-stand settings below.
+names all five. The Monitoring Stand gains break groups in its work menu and a
+panel for each base's settings; the stand settings below are their defaults.
 UPDATE THE SERVER AND EVERY CLIENT TOGETHER: a 0.2.4-beta client on a 0.2.5-beta
-server shows no stand column, loses the structure health row and shows chest slots,
+server shows no stand column or stand panel, loses the structure health row and shows chest slots,
 Pal EXP, torches and the Palbox on the old schedule, from level 1. With a chest cap
 above 42 it loses its whole Growing Grounds preview.
 
@@ -156,8 +158,12 @@ Configuration
   A config.lua without this line keeps start 1, as does a world section that names a
   structure health cap but no start level. The reward cell stays hidden until the
   upgrade that gives the first bonus.
-- Monitoring Stand (server; each default is the game's own value; set here until
-  the stand gets its own panel):
+- Monitoring Stand (server; each default keeps the game's own behaviour, apart
+  from the SAN rest, which starts at 30, the game's own SAN warning). These are
+  the defaults for every setting nobody has changed at a base: the base's guild
+  members allowed to manage its Pals change that base's own values in the panel
+  of its stand (the server checks the guild), and the server keeps them in
+  stand-state.txt, where they win over these:
   standMinFightLevel=1: base Pals leave wild Pals under this level alone (1..99;
   1 fights every one). A raid is always fought, and so is any wild Pal at or over
   this level, or any other foe.
@@ -185,8 +191,9 @@ Configuration
 
 Local/co-op hosts can change the range gain/cap, chest cap and start level, Palbox
 starting/total counts, torch bonus, base Pal EXP bonus and start level and structure
-health bonus at the end of custom World Settings. The Monitoring Stand settings are
-in config.lua only. Values save per world after native confirmation, in world-settings.ini.
+health bonus at the end of custom World Settings. Values save per world
+after native confirmation, in world-settings.ini. The Monitoring Stand settings are
+set at each stand and kept in stand-state.txt, with config.lua's values as defaults.
 Dedicated servers use config.lua defaults unless that host has a per-world
 sidecar override. Server settings always control gameplay and the next-value UI.
 

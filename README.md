@@ -30,11 +30,11 @@ What you build inside a base gets more HP as it levels up: by default nothing up
 
 ## A base that takes breaks
 
-The Monitoring Stand's work menu gets a last column: click a Pal's letter to move it to the next break group, A to C at the Monitoring Stand, A to D at the High Quality one and A to F at the Ancient one. Each group takes its own break hours, so the base never stops all at once. From the High Quality stand up, a Pal whose SAN falls under 30 stops working until it is back to 60. The host can also leave wild Pals under a chosen level alone, or spare Lucky Pals; a raid is always fought. These choices and the break hours live in config.lua until the stand gets its own panel, and each starts at the game's own value. The group column works with the mouse for now.
+Open the Monitoring Stand and set this base's rules beside its work paces: the wild Pal level it starts fighting from, whether it fights Lucky Pals, and the break hours of the whole base and of each break group. In the work menu, click a Pal's letter to move it to the next group: A to C at the Monitoring Stand, A to D at the High Quality one and A to F at the Ancient one, so the base never stops all at once. From the High Quality stand up, a Pal whose SAN falls under 30 stops working until it is back to 60; move that line anywhere from 0 (off) to 95, and it works again 30 above it (100 at most). A raid is always fought. Each base keeps its own settings on the server, and config.lua sets the defaults, the game's own behaviour apart from the SAN rest. Only players allowed to manage the base's Pals can change them in the panel, and the server takes a change only from the base's own guild. The stand is made for the mouse: a controller cannot reach the group column yet, and the panel has not been tried with one.
 
 ## Your world. Your pace.
 
-Thirteen controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes and the level they start from, the torch bonus and the level it starts from, the Pal EXP bonus and the level it starts from, and the structure health bonus and the level it starts from. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together.
+Thirteen controls at the end of the game's custom World Settings: range gain and cap, chest slots and the level they start from, starting and maximum Palbox boxes and the level they start from, the torch bonus and the level it starts from, the Pal EXP bonus and the level it starts from, and the structure health bonus and the level it starts from. Dedicated servers use config.lua. The Monitoring Stand's settings are set at each stand. The server decides every bonus, so update the server and every client together.
 
 ## Install or update
 
@@ -48,8 +48,8 @@ together.
 2. Copy the `BaseRangeGrowth` folder into your existing UE4SS `Mods` folder.
    A manual loader normally uses `Pal/Binaries/Win64/ue4ss/Mods/`.
    An existing Workshop loader uses `Mods/NativeMods/UE4SS/Mods/`.
-3. Preserve your `config.lua` preferences and any `world-settings.ini` / `.bak`
-   files when updating. Add new options from the supplied default config as needed.
+3. Preserve your `config.lua` preferences, any `world-settings.ini` / `.bak`
+   files and the server's `stand-state.txt` when updating. Add new options from the supplied default config as needed.
 4. Restart the server and clients. Allow up to five seconds for the initial row.
 
 **Older configurations:** `maxRangePercent=200` is read as a **+100% bonus**,
@@ -90,14 +90,24 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   from the High Quality stand, a Pal under 30 SAN rests until it is back to 60
   (`standRestSanity`, 0 turns it off); wild Pals under `standMinFightLevel` and,
   if you choose, Lucky Pals (`standIgnoreLuckyPals`) are left alone. A raid is
-  always fought. Each default is the game's own value; these settings live in
-  config.lua until the stand gets its own panel.
+  always fought. Each default keeps the game's own behaviour, apart from the SAN
+  rest, which starts at 30, the game's own SAN warning.
+- **A panel at every Monitoring Stand.** The stand's screen shows its four paces in
+  two rows and, beside them, this base's settings: the wild Pal level it fights
+  from (1..99), Lucky Pals fought or spared, the SAN rest (High Quality stand and
+  up, 0..95) and the break hours of the whole base and of each group, a tick to
+  work and an X for a break. Each base keeps its own values on the server
+  (stand-state.txt); the config.lua values above are the defaults for every
+  setting nobody has changed at that base. Only players allowed to manage the
+  base's Pals can change them in the panel, and the server takes a change only
+  from the base's own guild. A player without the mod sees the game's own stand,
+  and the server still applies the base's settings.
 - **Drawn with the game's screens.** The stand column, the reward grid and the
   chest's "+N slots" label appear in the same frame as the game's own menu, no
   longer a moment later.
 
 **Update the server and every client together.** A 0.2.4-beta client on a
-0.2.5-beta server shows no stand column, loses the structure health row and shows
+0.2.5-beta server shows no stand column or stand panel, loses the structure health row and shows
 chest slots, Pal EXP, torches and the Palbox on the old schedule, from level 1. With a chest cap above 42 it loses its whole Growing Grounds preview. A config.lua or world section from 0.2.4 has no start levels and
 keeps its old rules (every bonus from level 1, chest caps in steps of 6), so an update takes
 nothing away and adds nothing until you choose a start level.
@@ -113,11 +123,12 @@ with one client, in English.
 
 For 0.2.5, seen in game: a Guild Chest at +14 slots at base level 24, the chest
 label and the stand column drawn with their menus, and the stand's group clicks
-reaching the server, which kept the group in its file across restarts. The per-Pal fight
+reaching the server, which kept the group in its file across restarts, and the
+stand panel drawn at an Ancient stand with the base's values. The per-Pal fight
 switch the stand uses was tried in game; break hours were tried on a test copy of
 the server (11 Pals on break, their own work lists back after a restart). The
-fight filter with real passing wild Pals, a Lucky Pal, the SAN rest and the stand
-on a host or in solo, and an old config.lua kept on its old rules have not been
+fight filter with real passing wild Pals, a Lucky Pal, the SAN rest, a setting
+changed from the stand panel, the stand on a host or in solo, and an old config.lua kept on its old rules have not been
 seen in game yet.
 
 Earlier versions were seen in game for range replication, the reward screen,
@@ -139,6 +150,7 @@ This is a beta. These still need broader in-game verification:
 - native Windows, long sessions and other hardware.
 
 The stand's group column works with the mouse only; a controller cannot reach it yet.
+The stand panel has not been tried with a controller.
 
 The mod's texts follow the game's language, in the 17 languages Palworld
 ships. They were written with the game's own vocabulary but not reviewed by

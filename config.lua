@@ -55,7 +55,8 @@ return {
     structureStartLevel = 5,
     -- Monitoring Stand (server). Base Pals obey their stand. The values below are the SERVER'S DEFAULTS:
     -- players set each base at its stand, the server keeps that per base, and a value a player set for a
-    -- base wins over the one here. A base nobody has set uses these. Every default below is the game's own value.
+    -- base wins over the one here. A setting nobody has changed at a base uses these. Every default below keeps the
+    -- game's own behaviour, apart from the SAN rest, which starts at 30 (the game's own SAN warning).
     -- Every stand: base Pals leave wild Pals under this level alone (1..99; default 1 = fight every one).
     -- A raid is always fought, and so is any wild Pal at or over this level, or any other foe.
     standMinFightLevel = 1,
