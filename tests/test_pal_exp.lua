@@ -106,14 +106,14 @@ home.WorkerDirector.CharacterContainer.SlotArray={s9};pass()
 assert(p9:GetExp()==5000,'back at the base: a new baseline, no bonus for party EXP')
 p9.SaveParameter.Exp=5100;pass();assert(p9:GetExp()==5170)
 -- A Pal moved between two bases keeps its record and takes the new base's level.
-local other=base(2,{}) -- +2% at level 2 with start level 1
+local other=base(2,{}) -- +4% at level 2 with start level 1, the 0.2.4 rule (+2% a level from level 1)
 lists.PalBaseCampModel={home,other}
 home.WorkerDirector.CharacterContainer.SlotArray={};other.WorkerDirector.CharacterContainer.SlotArray={s9}
 p9.SaveParameter.Exp=5270;pass()
-assert(p9:GetExp()==5272,'moved to a level-2 base in one pass: +2% of its gain')
+assert(p9:GetExp()==5274,'moved to a level-2 base in one pass: +4% of its gain')
 -- EXP that went down (a reset or a load) is a new baseline, never a negative grant.
 p9.SaveParameter.Exp=10;pass();assert(p9:GetExp()==10)
-p9.SaveParameter.Exp=60;pass();assert(p9:GetExp()==61)
+p9.SaveParameter.Exp=60;pass();assert(p9:GetExp()==62)
 print('PASS: a Pal leaving the bases is forgotten, moves take the new level, a drop is a new baseline')
 
 -- Passes come at most every 4 seconds, whatever calls refresh.

@@ -194,8 +194,10 @@ end
 -- EXP bonus in percent for the Pals working at a base of this level. With a start level it climbs
 -- from the level after it (150 from level 10: +6% per level, +150% at 35); without one (an older
 -- server's preview) it keeps the torch rule those servers used.
+-- Start level 1 is the 0.2.4 rule, +cap/35 from level 1: what an older config.lua or world section keeps
+-- (src/settings.lua keepOldRule), and what an older server's preview means (no start level).
 function Range.palExpBonus(level, cap, maxLevel, start)
-    if start == nil then return share(level, cap, maxLevel, Range.limits.maxPalExpBonusPercent, 'Pal EXP') end
+    if start == nil or start == 1 then return share(level, cap, maxLevel, Range.limits.maxPalExpBonusPercent, 'Pal EXP') end
     assert(finite(cap) and cap >= 0 and cap % 1 == 0 and cap <= Range.limits.maxPalExpBonusPercent, 'invalid Pal EXP bonus cap')
     return ramp(cap, level, maxLevel, start)
 end

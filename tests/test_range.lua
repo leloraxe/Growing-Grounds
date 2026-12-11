@@ -964,6 +964,9 @@ for _,start in ipairs({0,-1,1.5,math.huge,0/0,'10'}) do assert(not pcall(Range.p
 for _,bad in ipairs({-1,351,1.5,math.huge,0/0,'70'}) do assert(not pcall(Range.palExpBonus,11,bad,35,10),'ramp cap '..tostring(bad)) end
 -- Without a start level (an older server's preview): the torch rule those servers used.
 for level=1,35 do assert(Range.palExpBonus(level,70,35)==2*level,'+2% at level '..level) end
+-- Start level 1, what a 0.2.4 config.lua or world section keeps: the same rule, nothing taken away.
+for level=1,35 do assert(Range.palExpBonus(level,70,35,1)==2*level,'0.2.4 rule at start 1, level '..level) end
+for level=1,35 do assert(Range.palExpBonus(level,150,35,1)==Range.palExpBonus(level,150,35),'start 1 = no start, level '..level) end
 assert(Range.palExpBonus(1,70)==2 and Range.palExpBonus(35,70)==70,'the game maximum level defaults to 35')
 assert(Range.palExpBonus(11,200,35)==63 and Range.palExpBonus(12,200,35)==69,'rounded to the nearest percent')
 assert(Range.palExpBonus(1,0,35)==0 and Range.palExpBonus(35,350,35)==350 and Range.palExpBonus(40,350,35)==350)
