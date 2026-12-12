@@ -1,0 +1,26 @@
+{
+  "source": "Screencast_20261211_173318.webm",
+  "start": 1.5,
+  "length": 6.0,
+  "crop": [
+    1140,
+    760,
+    410,
+    110
+  ],
+  "fps": 15,
+  "width": 900,
+  "gif": {
+    "width": 640,
+    "fps": 12
+  },
+  "frames": 91,
+  "size": [
+    900,
+    600
+  ],
+  "outputs": {
+    "assets/showcase/refresh/growing-grounds-base-upgrade.gif": 6543383,
+    "assets/showcase/refresh/growing-grounds-base-upgrade.webp": 4569404
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "sourceDir": "~/Videos/Screencasts",
+  "out": "assets/showcase/refresh",
+  "clips": [
+    {
+      "name": "growing-grounds-base-upgrade",
+      "source": "Screencast_20261211_173318.webm",
+      "start": 1.5,
+      "length": 6.0,
+      "crop": [1140, 760, 410, 110],
+      "fps": 15,
+      "width": 900,
+      "gif": {"width": 640, "fps": 12}
+    }
+  ]
+}
