@@ -39,7 +39,7 @@ const MAX = Number(q.get('max') ?? 100);           // % cap of the bonus
 const GROUNDS = { green: ['#254f56', '#142f34', '#071518'], blue: ['#22394b', '#14283a', '#0a1622'] };
 const [bgIn, bgMid, bgOut] = GROUNDS[q.get('bg') ?? 'green'];
 const FLOOR_URL = q.get('floor');                   // a Palworld floor picture; none: the cards' gradient
-const DIM = Number(q.get('dim') ?? 0.62);           // how dark the floor is ahead of the line
+const DIM = Number(q.get('dim') ?? 1);              // how dark the floor is ahead of the line: 1, pitch black (PK)
 const WORDS = q.get('words') ?? 'numbers';          // numbers (the first cut), title, none
 let floor = null;
 if (FLOOR_URL) { floor = new Image(); floor.src = FLOOR_URL; await floor.decode(); }
