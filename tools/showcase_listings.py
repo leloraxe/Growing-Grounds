@@ -38,8 +38,16 @@ def build(asset_base=None, sync_readme=False):
         bb.append(f"[img]{url}[/img]")
         plain.append(f"[Image: {filename} — {alt}]")
 
-    def lead(bold, value):
+    def lead(bold, value, big=False):
         # Reprisal's form (PK, 2026-12-11): a bold lead and one or two plain sentences, no wall of headings.
+        if big:
+            # PK, 2026-12-12: the range line, bigger, above the base upgrade clip it introduces.
+            readme.append(f"### {bold} {value}")
+            md.append(f"### {bold} {value}")
+            web.append(f"<h3>{html.escape(bold)} {html.escape(value)}</h3>")
+            bb.append(f"[size=4][b]{bold}[/b] {value}[/size]")
+            plain.append(f"{bold} {value}")
+            return
         readme.append(f"**{bold}** {value}")
         md.append(f"**{bold}** {value}")
         web.append(f"<p><strong>{html.escape(bold)}</strong> {html.escape(value)}</p>")
@@ -57,7 +65,7 @@ def build(asset_base=None, sync_readme=False):
         if section.get("image"):
             picture(section["image"], section["alt"], section.get("gif"))
         elif section.get("lead"):
-            lead(section["lead"], section["text"])
+            lead(section["lead"], section["text"], section.get("big", False))
         else:
             heading(section["title"])
             paragraph(section["text"])
