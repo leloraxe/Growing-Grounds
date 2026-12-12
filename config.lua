@@ -74,6 +74,11 @@ return {
     -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal
     -- in a group in the stand's menu (last column); a new Pal is in group A. Example: A = {3}, B = {4}.
     standGroupBreakHours = {A = {}, B = {}, C = {}, D = {}, E = {}, F = {}},
+    -- Base colours (server and every player). Each colour is a research at the end of a lab tree; once a guild has
+    -- it, any of its bases can wear it (a card beside the base menu): Palbox glow, boundary and level-up glow.
+    -- false adds no research to the lab and shows every base in the game's own teal. The lab keeps a finished
+    -- colour only while the mod runs: saved once without it, the research is gone.
+    baseColors = true,
     -- To uninstall cleanly: set true on the SERVER, restart, load the world,
     -- wait for the chest reset in UE4SS.log; every player must also empty their
     -- bonus Palbox boxes and recover the native box count. See INSTALL.txt.

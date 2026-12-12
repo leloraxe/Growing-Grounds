@@ -1,0 +1,62 @@
+-- The base colours' words in the 17 cultures of the game (src/colors.lua, src/color_ui.lua). NOT a UE4SS entry point.
+-- names: the game's teal first, then the 17 colours in the order of colors.lua. named: a research's name and the picker's
+-- title ("Base Color: Red"). desc: the research's effect line, one line long as the game's ("Unlock Technology: ..."). locked: a colour clicked before its research.
+-- The word for base follows texts.lua in each culture (Lager in German, markas in Indonesian, 拠点, 據點...).
+local data = {
+    ["en"] = {names = {"Teal", "Red", "Orange", "Amber", "Yellow", "Lime", "Green", "Mint", "Sky", "Ice", "Blue", "Indigo", "Violet", "Purple", "Magenta", "Pink", "White", "Prism"},
+        named = "Base Color: %s", desc = "Unlock Base Color: %s",
+        locked = "%s: research it in the lab first"},
+    ["ja"] = {names = {"ティール", "レッド", "オレンジ", "アンバー", "イエロー", "ライム", "グリーン", "ミント", "スカイ", "アイス", "ブルー", "インディゴ", "バイオレット", "パープル", "マゼンタ", "ピンク", "ホワイト", "プリズム"},
+        named = "拠点カラー：%s", desc = "拠点カラー解放：%s",
+        locked = "%s：先に研究所で研究してください"},
+    ["de"] = {names = {"Türkis", "Rot", "Orange", "Bernstein", "Gelb", "Limette", "Grün", "Minze", "Himmelblau", "Eis", "Blau", "Indigo", "Violett", "Lila", "Magenta", "Rosa", "Weiß", "Prisma"},
+        named = "Lagerfarbe: %s", desc = "Lagerfarbe freigeschaltet: %s",
+        locked = "%s: zuerst im Labor erforschen"},
+    ["es"] = {names = {"Turquesa", "Rojo", "Naranja", "Ámbar", "Amarillo", "Lima", "Verde", "Menta", "Celeste", "Hielo", "Azul", "Índigo", "Violeta", "Morado", "Magenta", "Rosa", "Blanco", "Prisma"},
+        named = "Color de la base: %s", desc = "Desbloquea el color de base: %s",
+        locked = "%s: investígalo antes en el laboratorio"},
+    ["es-MX"] = {names = {"Turquesa", "Rojo", "Naranja", "Ámbar", "Amarillo", "Lima", "Verde", "Menta", "Celeste", "Hielo", "Azul", "Índigo", "Violeta", "Morado", "Magenta", "Rosa", "Blanco", "Prisma"},
+        named = "Color de la base: %s", desc = "Desbloquea el color de base: %s",
+        locked = "%s: investígalo primero en el laboratorio"},
+    ["fr"] = {names = {"Turquoise", "Rouge", "Orange", "Ambre", "Jaune", "Citron vert", "Vert", "Menthe", "Ciel", "Glace", "Bleu", "Indigo", "Violet", "Pourpre", "Magenta", "Rose", "Blanc", "Prisme"},
+        named = "Couleur de la base : %s", desc = "Débloque la couleur de base : %s",
+        locked = "%s : recherche-la d'abord au laboratoire"},
+    ["id"] = {names = {"Hijau Toska", "Merah", "Oranye", "Amber", "Kuning", "Limau", "Hijau", "Mint", "Langit", "Es", "Biru", "Nila", "Ungu Muda", "Ungu", "Magenta", "Merah Muda", "Putih", "Prisma"},
+        named = "Warna Markas: %s", desc = "Buka Warna Markas: %s",
+        locked = "%s: teliti dulu di lab"},
+    ["it"] = {names = {"Verde acqua", "Rosso", "Arancione", "Ambra", "Giallo", "Lime", "Verde", "Menta", "Celeste", "Ghiaccio", "Blu", "Indaco", "Violetto", "Viola", "Magenta", "Rosa", "Bianco", "Prisma"},
+        named = "Colore della base: %s", desc = "Sblocca il colore della base: %s",
+        locked = "%s: prima ricercalo nel laboratorio"},
+    ["ko"] = {names = {"청록", "빨강", "주황", "호박색", "노랑", "라임", "초록", "민트", "하늘", "얼음", "파랑", "남색", "보라", "자주", "마젠타", "분홍", "하양", "프리즘"},
+        named = "거점 색상: %s", desc = "거점 색상 해금: %s",
+        locked = "%s: 먼저 연구소에서 연구하세요"},
+    ["pl"] = {names = {"Morski", "Czerwony", "Pomarańczowy", "Bursztynowy", "Żółty", "Limonkowy", "Zielony", "Miętowy", "Błękitny", "Lodowy", "Niebieski", "Indygo", "Fiołkowy", "Purpurowy", "Magenta", "Różowy", "Biały", "Pryzmat"},
+        named = "Kolor bazy: %s", desc = "Odblokowuje kolor bazy: %s",
+        locked = "%s: najpierw zbadaj w laboratorium"},
+    ["pt-BR"] = {names = {"Turquesa", "Vermelho", "Laranja", "Âmbar", "Amarelo", "Lima", "Verde", "Menta", "Celeste", "Gelo", "Azul", "Índigo", "Violeta", "Roxo", "Magenta", "Rosa", "Branco", "Prisma"},
+        named = "Cor da base: %s", desc = "Desbloqueia a cor da base: %s",
+        locked = "%s: pesquise primeiro no laboratório"},
+    ["ru"] = {names = {"Бирюзовый", "Красный", "Оранжевый", "Янтарный", "Жёлтый", "Лаймовый", "Зелёный", "Мятный", "Небесный", "Ледяной", "Синий", "Индиго", "Фиолетовый", "Пурпурный", "Маджента", "Розовый", "Белый", "Призма"},
+        named = "Цвет базы: %s", desc = "Открывает цвет базы: «%s»",
+        locked = "%s: сначала изучите в лаборатории"},
+    ["th"] = {names = {"เขียวอมฟ้า", "แดง", "ส้ม", "อำพัน", "เหลือง", "เขียวมะนาว", "เขียว", "มิ้นต์", "ฟ้า", "น้ำแข็ง", "น้ำเงิน", "คราม", "ม่วงอ่อน", "ม่วง", "บานเย็น", "ชมพู", "ขาว", "ปริซึม"},
+        named = "สีฐาน: %s", desc = "ปลดล็อกสีฐาน: %s",
+        locked = "%s: วิจัยที่ห้องแล็บก่อน"},
+    ["tr"] = {names = {"Turkuaz", "Kırmızı", "Turuncu", "Kehribar", "Sarı", "Limon yeşili", "Yeşil", "Nane", "Gök mavisi", "Buz", "Mavi", "Çivit", "Menekşe", "Mor", "Macenta", "Pembe", "Beyaz", "Prizma"},
+        named = "Üs rengi: %s", desc = "Üs rengi açılır: %s",
+        locked = "%s: önce laboratuvarda araştır"},
+    ["vi"] = {names = {"Xanh mòng két", "Đỏ", "Cam", "Hổ phách", "Vàng", "Xanh chanh", "Xanh lá", "Bạc hà", "Xanh trời", "Băng", "Xanh dương", "Chàm", "Tím nhạt", "Tím", "Hồng sẫm", "Hồng", "Trắng", "Lăng kính"},
+        named = "Màu căn cứ: %s", desc = "Mở khóa màu căn cứ: %s",
+        locked = "%s: hãy nghiên cứu ở phòng thí nghiệm trước"},
+    ["zh-Hans"] = {names = {"青绿", "红", "橙", "琥珀", "黄", "青柠", "绿", "薄荷", "天蓝", "冰", "蓝", "靛", "紫罗兰", "紫", "品红", "粉", "白", "棱镜"},
+        named = "据点颜色：%s", desc = "解锁据点颜色：%s",
+        locked = "%s：请先在研究所研究"},
+    ["zh-Hant"] = {names = {"青綠", "紅", "橙", "琥珀", "黃", "青檸", "綠", "薄荷", "天藍", "冰", "藍", "靛", "紫羅蘭", "紫", "洋紅", "粉", "白", "稜鏡"},
+        named = "據點顏色：%s", desc = "解鎖據點顏色：%s",
+        locked = "%s：請先在研究所研究"},
+}
+local ColorTexts = {}
+ColorTexts.cultures = {"en", "ja", "de", "es", "es-MX", "fr", "id", "it", "ko", "pl", "pt-BR", "ru", "th", "tr", "vi", "zh-Hans", "zh-Hant"}
+-- A culture of the list (texts.lua's Texts.match gives one); anything else reads English.
+function ColorTexts.get(culture) return data[culture] or data.en end
+return ColorTexts

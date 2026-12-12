@@ -3,7 +3,7 @@ local realDofile=dofile
 local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0}
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -19,6 +19,7 @@ local function run()
         requested[name]=true
         if name=='config' then return config end
         if name=='range' or name=='motion' or name=='texts' then return {} end
+        if name=='color_texts' then return {get=noop} end
         return function(env)
             if name=='objects' then return objects end
             if name=='language' then return noop end
@@ -28,7 +29,7 @@ local function run()
             if name=='ui' or name=='world_settings' then
                 assert(env.texts==noop,'the rows are built after the language reader exists')
             end
-            if name=='ui' then return {refresh=count('ui')} end
+            if name=='ui' then return {refresh=count('ui'),installHooks=noop} end
             if name=='preview' then return {} end
             if name=='chest_ui' then return {refresh=noop,check=noop} end
             if name=='world_settings' then return {refresh=noop,installHooks=noop} end
@@ -38,7 +39,19 @@ local function run()
             if name=='pal_exp' then return {refresh=count('pal_exp')} end
             if name=='structure_health' then return {refresh=count('structure'),changed=count('structureChanged')} end
             if name=='changes' then return {install=noop} end
-            if name=='stand' then return {refresh=count('stand'),installHook=count('standHook')} end
+            if name=='stand' then
+                assert(env.colors and env.colors.onRequest,'the stand hook routes colour requests: colours exist first')
+                return {refresh=count('stand'),installHook=count('standHook')}
+            end
+            if name=='colors' then
+                assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
+                return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,serve=count('colorServe'),
+                    writeTexts=count('colorTexts'),paintPass=count('colorPaint'),onRequest=noop}
+            end
+            if name=='color_ui' then
+                assert(env.colors and env.stand,'the picker reads the colours and the stand\'s base keys')
+                return {refresh=count('colorPicker'),installHooks=count('colorHooks')}
+            end
             if name=='stand_ui' then
                 assert(env.stand and env.stand.refresh,'the stand menu is built on the stand module')
                 return {refresh=count('standUI'),installHooks=count('standMenuHooks'),menuPath='/Game/stand menu'}
@@ -77,6 +90,8 @@ local function run()
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
     assert(loops[1000],'the Monitoring Stand loop runs every second')
     loops[1000]();assert(counters.stand==1 and counters.standUI==1 and counters.standPanel==1,'its loop refreshes the stand, its menu and its screen')
+    assert(counters.colorPaint==1 and counters.colorPicker==1,'the same loop paints the Palboxes and keeps the colour picker')
+    assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
     assert(#timers[1000]==1,'initial world discovery is still scheduled')
     loops[5000]()
     for _=1,20 do hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']() end
@@ -85,6 +100,8 @@ local function run()
     hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']()
     table.remove(timers[0],1)()
     assert(counters.runtime==2 and counters.ui==2 and counters.storage==2 and counters.palbox==2 and counters.torch==2 and counters.pal_exp==2 and counters.structure==2,'an upgrade event refreshes runtime, ui, storage, torch, Pal EXP and structures once each')
+    assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
+    created('WBP_IngameMenu_Mission_C');assert(counters.colorHooks==1,'the base screen class arrived: the picker hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)
     created('PalMapObjectItemChestModel');assert(counters.changed==1)

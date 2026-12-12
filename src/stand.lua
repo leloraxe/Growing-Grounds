@@ -747,8 +747,10 @@ return function(E)
         if not E.valid(state) then return end
         local guild = read(function() return state.GuildBelongTo end)
         if not E.valid(guild) then return end
-        return read(function() return guid(guild:GetId()) end)
+        return read(function() return guid(guild:GetId()) end), guild
     end
+    -- The base colours (src/colors.lua) check their requests' guild the same way.
+    X.senderGuild = senderGuild
 
     -- Passes ----------------------------------------------------------------------------------------
     local lastFight, lastWork, resting, held = nil, nil, {}, {}
@@ -988,8 +990,12 @@ return function(E)
         end
         return true
     end
-    -- The hook's one entry: a setting, else a group.
+    -- The hook's one entry: a base colour (src/colors.lua, op 0x20), a setting, else a group.
     function X.onRequest(component, g, now)
+        if E.colors then
+            local taken = E.colors.onRequest(component, g, now)
+            if taken ~= nil then return taken end
+        end
         local d, why = X.decodeSetting(g)
         if d or why then return X.settingRequest(component, g, now) end
         return X.request(component, g, now)

@@ -121,8 +121,12 @@ return function(E,A)
         job.materials[layer+1]=A.path(mid)
         local tint=ground and {R=0.10,G=1.5,B=4.0,A=1}
             or layer==0 and {R=0.7,G=2.0,B=3.5,A=1} or {R=0.05,G=1.4,B=3.0,A=1}
+        local second={R=0,G=0.9,B=2.5,A=1}
+        -- The base's colour (src/colors.lua), when its Palbox wears one other than the game's teal.
+        local index=E.colors and E.colors.tint(actor)
+        if index then tint,second=E.colors.glow(index,layer,ground) end
         mid:SetVectorParameterValue(FName('Color01'),tint)
-        mid:SetVectorParameterValue(FName('Color02'),{R=0,G=0.9,B=2.5,A=1})
+        mid:SetVectorParameterValue(FName('Color02'),second)
         local holder=ground and job.wave or job
         local texture=A.resolve(holder.texture)
         if not texture then

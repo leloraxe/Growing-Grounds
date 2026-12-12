@@ -26,7 +26,14 @@ local function valid(object) return object and object:IsValid() end
 local VERSION = '0.2.5-beta'
 local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
 env.objects=dofile(root..'src/objects.lua')(env)
-env.texts=dofile(root..'src/language.lua')(env,dofile(root..'src/texts.lua'))
+local TextData=dofile(root..'src/texts.lua')
+env.texts=dofile(root..'src/language.lua')(env,TextData)
+-- The game's culture code, for the base colours' words (src/color_texts.lua).
+env.culture=function()
+    local v=env.objects.find('/Script/Engine.Default__KismetInternationalizationLibrary'):GetCurrentLanguage()
+    return TextData.match(type(v)=='string' and v or v:ToString())
+end
+env.colorTexts=dofile(root..'src/color_texts.lua').get
 env.settings = dofile(root .. 'src/settings.lua')(root, Range, Config, nil, log)
 env.worldId = function()
     local instance = env.objects.first('PalGameInstance')
@@ -47,11 +54,14 @@ local Palbox = dofile(root .. 'src/palbox.lua')(env)
 local Torch = dofile(root .. 'src/torch.lua')(env)
 local PalExp = dofile(root .. 'src/pal_exp.lua')(env)
 local Structure = dofile(root .. 'src/structure_health.lua')(env)
+-- Base colours (PK, 2026-12-12): research rows in the game's lab, a colour per base, painted on its Palbox.
+env.colors = dofile(root .. 'src/colors.lua')(env)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
 local StandPanel = dofile(root .. 'src/stand_panel.lua')(env)
 local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
+local ColorUI = dofile(root .. 'src/color_ui.lua')(env)
 local pending = false
 local function refresh()
     if pending then return end
@@ -66,6 +76,8 @@ local function refresh()
         guard('UI refresh', UI.refresh)
         guard('chest UI refresh', env.chestUI.refresh)
         guard('World Settings refresh', WorldSettings.refresh)
+        guard('base colour records', env.colors.serve)
+        guard('base colour texts', env.colors.writeTexts)
         pending = false
     end)
 end
@@ -81,7 +93,7 @@ end)
 env.objects.install(function(name)
     -- A screen's class is loaded once its first object exists: its hooks go in now, before its first
     -- opening, so GG's part is drawn in the frame the game fills the screen.
-    if name=='WBP_IngameMenu_Mission_C' then guard('reward row hooks',UI.installHooks)
+    if name=='WBP_IngameMenu_Mission_C' then guard('reward row hooks',UI.installHooks);guard('colour picker hooks',ColorUI.installHooks)
     elseif name=='WBP_ItemChest_C' then guard('chest capacity hooks',env.chestUI.installHooks) end
     if name=='PalBaseCampModel' or name=='PalPlayerState' then ExecuteInGameThreadWithDelay(500,refresh)
     elseif name=='BP_BuildObject_PalBoxV2_C' or name=='WBP_IngameMenu_Mission_C' or name=='WBP_ItemChest_C' then
@@ -121,10 +133,26 @@ end)
 -- The player's own display choices, in the game's shared "Mod Settings" menu (Settings window). Its class is announced when a
 -- window is made; a dedicated server never makes one.
 guard('Mod Settings menu', ModsSettings.install)
+-- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
+-- (probe, 12 Dec). Now, before every map load, and each second until all read back.
+if Config.baseColors ~= false then
+    guard('base colour rows', env.colors.addRows)
+    if type(RegisterLoadMapPreHook) == 'function' then
+        guard('base colour map hook', function()
+            RegisterLoadMapPreHook(function() guard('base colour rows', env.colors.addRows) end)
+        end)
+    end
+    LoopInGameThreadWithDelay(1000, function()
+        local ok, done = guard('base colour rows', env.colors.addRows)
+        return (ok and done) or nil
+    end)
+end
 LoopInGameThreadWithDelay(1000,function()
     guard('Monitoring Stand refresh', Stand.refresh)
     guard('Monitoring Stand menu refresh', StandUI.refresh)
     guard('Monitoring Stand panel refresh', StandPanel.refresh)
+    guard('base colour paint', env.colors.paintPass)
+    guard('base colour picker', ColorUI.refresh)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v' .. VERSION .. ' loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))
