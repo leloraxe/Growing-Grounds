@@ -436,10 +436,13 @@ def encode(spec, out):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "3", "-framerate", str(fps), "-i", str(out / "%03d.png"),
                     "-vf", f"scale={w}:-2:flags=lanczos", "-c:v", "libwebp_anim", "-quality", str(o["webp"]["quality"]),
                     "-compression_level", "6", "-loop", "0", str(webp)], check=True)
-    w = o["gif"]["width"]
+    # The GIF (CurseForge) is lighter than the WebP: an ordered dither and its own rate. 960 px, 15 fps and an
+    # error-diffusion dither weighed 18.4 MB; 800 px, 12 fps and bayer 8.4 MB, the words and icons as clean.
+    g = o["gif"]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "3", "-framerate", str(fps), "-i", str(out / "%03d.png"),
-                    "-vf", f"scale={w}:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors={o['gif']['colors']}:stats_mode=full[p];"
-                    "[b][p]paletteuse=dither=sierra2_4a", "-loop", "0", str(gif)], check=True)
+                    "-vf", f"fps={g.get('fps', fps)},scale={g['width']}:-2:flags=lanczos,split[a][b];"
+                    f"[a]palettegen=max_colors={g['colors']}:stats_mode=diff[p];"
+                    "[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle", "-loop", "0", str(gif)], check=True)
     return webp, gif
 
 

@@ -184,8 +184,9 @@
     },
     "gif": {
       "file": "assets/showcase/banner/growing-grounds-banner.gif",
-      "width": 960,
-      "colors": 192
+      "width": 800,
+      "colors": 192,
+      "fps": 12
     },
     "frames": ".local/banner-render/frames",
     "preview": ".local/banner-render/preview.html",
