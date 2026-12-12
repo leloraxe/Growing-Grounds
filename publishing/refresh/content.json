@@ -32,11 +32,6 @@
       "text": "At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights."
     },
     {
-      "image": "refresh/growing-grounds-range-anim.webp",
-      "gif": "refresh/growing-grounds-range-anim.gif",
-      "alt": "A base's range growing level by level: the boundary sweeps outward from the Palbox, from the native radius to the +100% cap."
-    },
-    {
       "lead": "Your world, your rules.",
       "text": "Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings."
     },

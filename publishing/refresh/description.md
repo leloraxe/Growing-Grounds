@@ -16,8 +16,6 @@ Your base grows with you. Every base upgrade makes it bigger, roomier and toughe
 
 **A base that takes breaks.** At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights.
 
-![A base's range growing level by level: the boundary sweeps outward from the Palbox, from the native radius to the +100% cap.](../../assets/showcase/refresh/growing-grounds-range-anim.gif)
-
 **Your world, your rules.** Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings.
 
 ![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](../../assets/showcase/refresh/growing-grounds-settings-list.png)
