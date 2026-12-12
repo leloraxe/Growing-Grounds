@@ -1,43 +1,39 @@
-![Growing Grounds with the game's actual Base Upgrade rewards.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-banner.png)
+![Growing Grounds, the ultimate base upgrade mod: the six bonuses light up one by one over a Palworld clearing.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/af965386801445ca5b445f014c59c000bab2089b/assets/showcase/banner/growing-grounds-banner.gif)
 
-Give your base room to grow—and enjoy the moment it does. Every base upgrade brings more range, more chest slots, more Palbox boxes, longer-burning torches, more EXP for the Pals working there and more HP for what you build, with current and next values shown in the game's own menu.
+Your base grows with you. Every base upgrade makes it bigger, roomier and tougher, and the game's own upgrade screen shows what you get next.
 
-![Default radius illustrated to scale: 35 m at level 1, 49 m at level 11, 70 m at level 26.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-range.png)
+![In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/af965386801445ca5b445f014c59c000bab2089b/assets/showcase/refresh/growing-grounds-base-upgrade.gif)
 
-Choose your gain per upgrade and maximum bonus independently. Defaults give +4% per upgrade, capped at +100%. Nearby bases can limit expansion. Each upgrade celebrates with the blue wave and rising glow.
+**More room to build.** Your base's range grows with every upgrade, up to twice as wide.
 
-![Chest bonus: 18 bonus slots spread across the 35 base levels, 10 of them by level 19. The game's empty Metal Chest window at base level 19 shows +10 slots in its title bar, with its 10 bonus slots outlined.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-chests.png)
+**More room for your stuff.** Chests get up to 25 extra slots. Feed Boxes and Cold Food Boxes too.
 
-Chests gain up to 18 bonus slots, spread across the base levels, and the Feed Box and Cold Food Box grow the same way. Guild Chests receive the bonus once for their shared inventory. Occupied extra slots stay until emptied when you lower the cap.
+**More Palbox boxes.** Go from 32 boxes up to 64.
 
-![Regular Palbox capacity illustrated: 32 starting boxes to 64 total boxes, with whole boxes unlocking gradually.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-palbox.png)
+**Torches that last.** Torches in your base burn up to 4.5 times longer.
 
-Start with 32 boxes and grow to 64 total—or choose your own start and maximum, such as 1 → 16. Your guild's progression applies once; extra bases do not multiply it. Occupied, locked or open boxes are kept. Global Palbox storage is unchanged.
+**Walls that hold.** What you build in your base gets up to 4.5 times its HP.
 
-![Torch burn time: +350% at base level 35 by default, 4.5 times the native time, spread across the 35 base levels; +230% at level 23. The game's Base Level Reward screen at level 23 shows Torch Burn Time 230% to 240%.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-torch.png)
+**Pals that learn on the job.** Pals working at your base earn up to +150% EXP.
 
-Torches inside your base burn longer as it levels up: by default +10% at level 1 and +350% at level 35, so a torch lasts 4.5 times its native time. The Torch, Wall Torches, Candle Stand, Fire Stand and Fireplaces count; lamps and campfires do not. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off. The server decides it, so update the server and every client together.
+**A base that takes breaks.** At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights.
 
-![Base Pal EXP bonus: +70% at base level 35 by default, spread across the 35 base levels; +48% at level 24. The game's Base Level Reward screen at level 24 shows Base Pal EXP 48% to 50%.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-palexp.png)
+![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/af965386801445ca5b445f014c59c000bab2089b/assets/showcase/refresh/growing-grounds-stand-panel.png)
 
-The Pals working at a base earn more EXP as it levels up: by default +2% at level 1 and +70% at level 35, on top of what the game gives them for their work. EXP items give what the game gives, with no bonus. Set the bonus at the last level anywhere from 0 to +350%; 0 turns it off.
+![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/af965386801445ca5b445f014c59c000bab2089b/assets/showcase/refresh/growing-grounds-stand-pals.png)
 
-![Structure HP bonus: +350% at base level 35 by default, 4.5 times the native HP, spread across the 35 base levels; +240% at level 24. The game's Base Level Reward screen at level 24 shows Structure Health 240% to 250%.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-structure.png)
+**Your world, your rules.** Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings.
 
-What you build inside a base gets more HP as it levels up: by default +10% at level 1 and +350% at level 35, so a structure has 4.5 times its native HP. A damaged structure keeps its share of health when its maximum grows. Set the bonus at the last level anywhere from 0 to +1000%; 0 turns it off.
-
-![The eight settings as World Settings sliders with their defaults and limits: range gain per upgrade +4% (off to +20%), maximum range bonus +100% (off to +300%), maximum bonus chest slots 18 (off to 42), starting Palbox boxes 32 and maximum total 64 (1 to 96 each), torch burn time bonus +350% (off to +1000%), base Pal EXP bonus +70% (off to +350%), structure health bonus +350% (off to +1000%).](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/0f2bf0dd276c5a7782522bb1a9fc2591c03937aa/assets/showcase/refresh/growing-grounds-settings.png)
-
-Eight controls at the end of the game's custom World Settings: range gain, range cap, chest slots, starting and maximum Palbox boxes, and the torch, Pal EXP and structure health bonuses. Dedicated servers use config.lua. The server decides every bonus, so update the server and every client together.
+![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/af965386801445ca5b445f014c59c000bab2089b/assets/showcase/refresh/growing-grounds-settings-list.png)
 
 ## Getting started
 
-Install on the host/server and on every client with a compatible Palworld UE4SS loader, and keep both sides on the same version. When updating, keep your config.lua and world-settings files. Coming from 0.2.0-beta? Its backup companion is gone: follow the installation guide. Checked in game through Proton/Wine; native Windows and Palbox starts below 32 are not tested yet.
+Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5, tested through Proton on Linux; native Windows is not tested yet.
 
-[Installation](https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt) · [Compatibility and known issues](https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits)
+[Installation](https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt) · [Known issues](https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits)
 
 ## Share your experience
 
-We'd love to see what you build! Share your base, leave a comment, or [report a bug](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds) so we can investigate and improve Growing Grounds together.
+We'd love to see what you build! Share your base, leave a comment, or [report a bug](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds) here or on [GitHub](https://github.com/leloraxe/Growing-Grounds/issues) so we can look into it and patch it.
 
 Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.
