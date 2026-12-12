@@ -29,7 +29,9 @@ return function(E)
     local SWITCHER = '/Script/UMG.WidgetSwitcher'
     local HBOX = '/Script/UMG.HorizontalBox'
     local CENTER, COLLAPSED = 2, 1 -- EHorizontalAlignment, ESlateVisibility
-    local CLIP_LOADS, CLIP_IDLE = 3, 500 -- frames imported per step while the tab shows; ms between checks while it does not
+    -- frames imported per step while our tab is on screen; ms between checks while it is not. One a step (PK, 2026-12-12: "when
+    -- i load those settings i have a lag spike"): three a step, from the window's opening, made the stutter.
+    local CLIP_LOADS, CLIP_IDLE = 1, 500
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
@@ -216,12 +218,13 @@ return function(E)
         end
         local function step()
             if not alive() then return end
-            if not c.box:IsVisible() then return later(CLIP_IDLE, step) end
+            if not (c.box:IsVisible() and ModsTab.shown(owner)) then return later(CLIP_IDLE, step) end
             if c.loaded < c.clip.count then
                 for _ = 1, CLIP_LOADS do
                     if c.loaded >= c.clip.count then break end
                     local i = c.loaded + 1
                     local rel = string.format(c.clip.frames, i)
+                    local began = os.clock() -- wall time under Windows and Proton: what a frame of the game waits
                     local f = io.open(E.root .. rel, 'rb')
                     local texture
                     if f then f:close(); texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, E.root .. rel) end
@@ -233,6 +236,12 @@ return function(E)
                     frame:SetBrushFromTexture(texture, true)
                     c.switcher:AddChild(frame)
                     c.loaded = i
+                    local ms = (os.clock() - began) * 1000
+                    c.spent, c.worst = (c.spent or 0) + ms, math.max(c.worst or 0, ms)
+                    if i == c.clip.count then
+                        E.log(string.format('Mod Settings tab: %s, %d frames in, %.0f ms in all, %.0f ms at most for one',
+                            c.name, i, c.spent, c.worst))
+                    end
                 end
             else
                 c.frame = c.frame % c.clip.count + 1
@@ -254,6 +263,7 @@ return function(E)
     local function build(owner)
         -- Not "the window's address is in pages, so done": a closed window's memory goes to a new one (PALISHED.md), and the
         -- game can build its pages again. The record counts only while its panel is the one the page holds.
+        local began = os.clock()
         local address = owner:GetAddress()
         local old = pages[address]
         local texts = E.texts()
@@ -335,7 +345,8 @@ return function(E)
         later(300, function()
             if valid(owner) and not owner.GameSettings.SomethingChanged and pages[owner:GetAddress()] == p then fill(p) end
         end)
-        E.log('Mod Settings tab: ready in the Mod Settings menu, ' .. #p.rows .. ' rows')
+        E.log(string.format('Mod Settings tab: ready in the Mod Settings menu, %d rows (built in %.0f ms)', #p.rows,
+            (os.clock() - began) * 1000))
         return true
     end
 

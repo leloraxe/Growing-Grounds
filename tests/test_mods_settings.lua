@@ -564,9 +564,9 @@ do
     say('PASS: the two stand pictures sit between their title and their rows; missing or refused, the rows stay and the log says it')
 end
 
--- 3c. The Effects clip (PK: "put the gif ... like 3 to 4 seconds of it"): the still first; while our panel shows, the 35
---     frames load three a step, then one shows every 100 ms, round and round; hidden, nothing loads or moves; a window
---     built anew ends it; a missing frame leaves the still, said once
+-- 3c. The Effects clip (PK: "put the gif ... like 3 to 4 seconds of it"): the still first; while our tab is on screen, the
+--     35 frames load one a step (PK, 2026-12-12: "a lag spike"), then one shows every 100 ms, round and round; hidden, or
+--     the Mod Settings page not shown, nothing loads or moves; a window built anew ends it; a missing frame leaves the still
 do
     local function copy(rel)
         local f=assert(io.open(root..rel,'rb'),'shipped: '..rel);local b=f:read('a');f:close()
@@ -582,14 +582,17 @@ do
     local w=appear();local box=ours(w);local sw=clipOf(box)
     assert(sw and #sw.children==1 and sw.children[1].name=='GrowingGroundsPicture2Frame0' and sw.children[1].texture.name=='settings-upgrade' and sw.active==0,'the still first, in a switcher')
     assert(sw.parent.Slot.HorizontalAlignment==2,'its row centred')
-    -- hidden: nothing loads
+    -- hidden: nothing loads; our panel visible but the Mod Settings page not on screen: nothing either
     local before=#E.imports;box:SetVisibility(1);run(100);run(500)
     assert(#E.imports==before and #sw.children==1,'hidden: no frame loads')
-    box:SetVisibility(4)
-    run(500);for _=1,10 do run(100) end
-    assert(#sw.children==34 and sw.active==0,'three a step: 33 after eleven steps')
-    run(100)
-    assert(#sw.children==36 and sw.active==0,'all 35 frames in, three a step, the still showing meanwhile: '..#sw.children)
+    box:SetVisibility(4);run(500)
+    assert(#E.imports==before and #sw.children==1,'the page not shown: no frame loads')
+    w:clickLeft('game');w:clickMenu(button(w));assert(box:IsVisible(),'our tab on screen')
+    run(500);for _=1,32 do run(100) end
+    assert(#sw.children==34 and sw.active==0,'one a step: 33 after 33 steps')
+    run(100);run(100)
+    assert(#sw.children==36 and sw.active==0,'all 35 frames in, one a step, the still showing meanwhile: '..#sw.children)
+    assert(logged('Mod Settings tab: GrowingGroundsPicture2, 35 frames in, ')==1,'the time it took, said once')
     for i=1,35 do assert(sw.children[i+1].name=='GrowingGroundsPicture2Frame'..i and sw.children[i+1].texture.name==string.format('%02d',i),'frame '..i..' in order') end
     run(100);assert(sw.active==1,'then frame 1');for _=1,34 do run(100) end;assert(sw.active==35,'to frame 35');run(100);assert(sw.active==1,'and round')
     box:SetVisibility(1);run(100);local held=sw.active;run(500);run(500);assert(sw.active==held,'hidden: it holds')
@@ -599,10 +602,10 @@ do
     run(100);local at=sw.active;run(100);run(500);assert(sw.active==at,'a window built anew ends the old clip')
     -- a missing frame: the still stays, said once
     os.remove(dir..'/assets/settings-upgrade/20.png')
-    put(SHIPPED);start();w=appear();box=ours(w);sw=clipOf(box);box:SetVisibility(4)
-    for _=1,12 do run(100) end
+    put(SHIPPED);start();w=appear();box=ours(w);sw=clipOf(box);w:clickLeft('game');w:clickMenu(button(w))
+    for _=1,25 do run(100) end
     assert(#sw.children==20 and sw.active==0 and logged('picture not found: assets/settings-upgrade/20.png; the still stays')==1,'missing frame: the still stays, said: '..#sw.children)
-    for _=1,6 do run(100) end;assert(#sw.children==20 and sw.active==0,'and that clip ends');local other=clipOf(box,2)
+    for _=1,20 do run(100) end;assert(#sw.children==20 and sw.active==0,'and that clip ends');local other=clipOf(box,2)
     assert(#other.children==41 and other.active>0,'the other plays on: '..#other.children)
     say('PASS: the Effects clip loads while shown, plays its 35 frames round, holds while hidden, ends with its window or a missing frame')
 end
