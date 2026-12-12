@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -13,6 +13,19 @@ local function has(text, part) return text:find(part, 1, true) ~= nil end
 same(Texts.cultures, cultures, 'cultures')
 same(Texts.keys, keys, 'keys')
 print('PASS: the 17 cultures and all text keys are listed in order')
+
+-- The chest and Palbox values read with their unit in every language (PK, 2026-12-11: "+25 slots"): one %d, nothing else.
+for _, culture in ipairs(cultures) do
+    local texts = Texts.get(culture)
+    for _, key in ipairs({'chestCapValue', 'palboxBoxesValue'}) do
+        local shape = texts[key]
+        local _, slots = shape:gsub('%%d', '')
+        assert(slots == 1 and not shape:gsub('%%d', ''):find('%', 1, true), culture .. ' ' .. key .. ' must hold one %d: ' .. shape)
+        assert(string.format(shape, 25):find('25', 1, true), culture .. ' ' .. key)
+    end
+end
+assert(string.format(Texts.get('en').chestCapValue, 25) == '+25 slots' and string.format(Texts.get('en').palboxBoxesValue, 64) == '64 boxes')
+print('PASS: chest and Palbox values carry one number and their unit in all 17 cultures')
 
 -- Every culture has exactly the declared keys, each one a trimmed single line.
 for _, culture in ipairs(cultures) do

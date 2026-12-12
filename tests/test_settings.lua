@@ -405,7 +405,7 @@ do
     W.change(range,0);W.change(chest,0)
     assert(shown(range)=='Désactivé' and shown(chest)=='Désactivé')
     W.change(range,65);W.change(chest,7)
-    assert(shown(range)=='+65%' and shown(chest)=='7')
+    assert(shown(range)=='+65%' and shown(chest)=='+7 emplacements')
     -- A language changed while the menu is open is followed at the next paint.
     language='ko'
     W.change(range,0)

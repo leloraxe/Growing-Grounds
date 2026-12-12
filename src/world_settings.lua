@@ -16,7 +16,9 @@ return function(E)
         row.Text_OptionTitle:SetText(FText(texts[spec.title]))
         row:SetToolTipText(FText(texts[spec.tip]))
         if value~=nil then
-            local display=value==0 and texts.off or (spec.display and string.format(spec.display,value) or tostring(value))
+            -- A row's value reads in the player's language when the row names a text (PK, 2026-12-11: "+25 slots").
+            local shape=spec.displayText and texts[spec.displayText] or spec.display
+            local display=value==0 and texts.off or (shape and string.format(shape,value) or tostring(value))
             row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value:SetText(FText(display))
         end
     end
