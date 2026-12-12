@@ -50,16 +50,16 @@
         "text"
       ]
     ],
-    "size": 70,
-    "widthOfTitle": 0.6667,
-    "gapAbove": 52
+    "size": 94,
+    "widthOfTitle": 0.8952,
+    "gapAbove": 48
   },
   "icons": {
-    "size": 112,
-    "gap": 30,
-    "padding": 20,
+    "size": 152,
+    "gap": 40,
+    "padding": 27,
     "radius": 0,
-    "gapAbove": 64,
+    "gapAbove": 58,
     "list": [
       {
         "id": "base-range",
@@ -94,8 +94,8 @@
     ]
   },
   "line": {
-    "size": 54,
-    "gapAbove": 44,
+    "size": 64,
+    "gapAbove": 40,
     "weight": 700,
     "rise": 10,
     "showValue": false,
@@ -161,7 +161,7 @@
       "length": 0.55,
       "cut": 20.6,
       "xp": "+XP",
-      "xpSize": 26,
+      "xpSize": 35,
       "xpFrom": 0.5
     },
     "wall": {
