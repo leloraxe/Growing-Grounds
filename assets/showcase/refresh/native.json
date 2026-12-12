@@ -1,12 +1,12 @@
 {
   "kind": "native-umg-render",
-  "state": "Release 0.2.4-beta native level24 example, eight reward cells",
+  "state": "Release 0.2.5-beta native level24 example, eight reward cells",
   "file": "assets/showcase/refresh/native/base-upgrade.png",
-  "sha256": "14d6966447bb06beb9cb7cff1a09852910b6d9642f9d4c998e32fa0d22a42ee6",
+  "sha256": "fa1adadea1758a7b61f1447e1038032db31d01ad571864d1e0941a2477b39315",
   "raw_file": "assets/showcase/refresh/native/base-upgrade.exr",
-  "raw_sha256": "5af299bf7b5cefa53b5c73fecc61abd755a26111129d051d66407e6a3691214f",
+  "raw_sha256": "0e7b42b3be74146e7a65264179520f1afab584d0167adeb124962400457596c8",
   "values_file": "assets/showcase/refresh/native/values.tsv",
-  "values_sha256": "14f3c65edf493037eba2edaec9b579bf315e9aa802ac1f7ccc4f8bb979001cb9",
+  "values_sha256": "f15db1ac406eb6c505af844d874d0e6723176615cfceb411922fb5dd34102812",
   "crop_xyxy": [
     560,
     30,
@@ -16,11 +16,11 @@
   "crop_note": "Crop ends left of the window's close button (x 1368-1395), which PK asked to leave out; margins are even on both sides. The menu itself is not retouched.",
   "visually_reviewed": true,
   "base_level": 24,
-  "method": "Native UE5 UMG WidgetComponent -> KismetRenderingLibrary.ExportRenderTarget (temporary exporter, .local/banner-20261205/WidgetExport)",
-  "client_source_commit": "cda41c4 (v0.2.4-beta)",
-  "server_source_commit": "cda41c4 (v0.2.4-beta)",
-  "capture_date": "2026-12-05",
-  "server_settings": "BaseCampMaxNumInGuild=10 (raised by PK so that every row changes at level 24)",
+  "method": "Native UE5 UMG WidgetComponent -> KismetRenderingLibrary.ExportRenderTarget (temporary exporter, .local/banner-20261211/WidgetExport)",
+  "client_source_commit": "86af8e6 (0.2.5-beta candidate)",
+  "server_source_commit": "1ad6f05 (0.2.5-beta candidate)",
+  "capture_date": "2026-12-11",
+  "server_settings": "BaseCampMaxNumInGuild=10; PK's config.lua: chests 25 and Pal EXP 150 from level 10 (0.2.5 defaults), torches and structure health from level 1 (0.2.4 rule, so 240->250%; 0.2.5 defaults start them at level 5). Base put back from 25 to 24 for this capture (.local/banner-20261211/level-revert/).",
   "conversion": [
     "magick",
     "exr:base-upgrade.exr",
@@ -33,8 +33,8 @@
       96
     ],
     "chest_bonus_slots": [
-      12,
-      13
+      14,
+      15
     ],
     "palbox_total_boxes": [
       54,
@@ -45,8 +45,8 @@
       250
     ],
     "pal_exp_percent": [
-      48,
-      50
+      84,
+      90
     ],
     "structure_health_percent": [
       240,
@@ -61,6 +61,6 @@
       25
     ]
   },
-  "source_values_sha256": "a31a2709e4919299ad6d33bc12e97bb5d625e96ba65bf5940cbb35d66caf1058",
+  "source_values_sha256": "8c7ce5881204d38833fce7e4296f150a417e2800c71e5a293b896d05f320586d",
   "values_normalization": "values.tsv = values-raw.tsv with the % signs removed (the window prints them); values-raw.tsv kept as exported."
 }

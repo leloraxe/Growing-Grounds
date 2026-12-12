@@ -65,12 +65,12 @@ for l=1,35 do print(string.format('hp=%d,%g',l,R.structureHealthBonus(l,p.maxStr
         else:
             result[key] = float(value)
     expected = {"growthPercentPerLevel": 4, "maxRangeBonusPercent": 100,
-                "maxChestBonusSlots": 18, "startingPalboxBoxes": 32, "maxPalboxBoxes": 64,
-                "maxTorchBonusPercent": 350, "maxPalExpBonusPercent": 70, "maxStructureHealthBonusPercent": 350,
+                "maxChestBonusSlots": 25, "startingPalboxBoxes": 32, "maxPalboxBoxes": 64,
+                "maxTorchBonusPercent": 350, "maxPalExpBonusPercent": 150, "maxStructureHealthBonusPercent": 350,
                 "limit_maxPalExpBonusPercent": 350, "limit_maxStructureHealthBonusPercent": 1000,
                 "limit_growthPercentPerLevel":20,"limit_maxRangeBonusPercent":300,
-                "limit_maxChestBonusSlots":42,"limit_maxPalboxBoxes":96,"limit_maxTorchBonusPercent":1000,
-                "chestSlotStep":6}
+                "limit_maxChestBonusSlots":50,"limit_maxPalboxBoxes":96,"limit_maxTorchBonusPercent":1000,
+                "limit_startLevel":34,"chestSlotStep":1}
     for key, number in expected.items():
         if result[key] != number:
             raise SystemExit(f"Artwork must be reconciled: {key} changed from {number} to {result[key]}")
@@ -389,6 +389,27 @@ def settings_card(data):
     return OUT / "growing-grounds-settings.svg"
 
 
+# The banner is the Nexus card, so its corners are its own, not board-corners.svg (PK, 2026-12-11: "when hovered, the do
+# touch the 4 corners"). On hover Nexus zooms the card's picture 1.046 about its centre and crops it to the card's
+# 235 x 131 frame (object-fit cover), measured on PK's profile page; the stroke's outer edge sits on that cut. Same
+# shape as the family's (PUBLICATION.md "Coins en L"): 45 px arms, stroke 4.5, opacity 0.85. Recipe shared with
+# Reprisal (tools/banner.py) and Palished (.local/card-corners-20261211/build.py). The boards keep 51 px corners.
+CARD_W, CARD_H, CARD_HOVER = 235, 131, 1.046
+CARD_ARM, CARD_STROKE, BOARD_CORNER = 45, 4.5, 51
+
+
+def card_corners(w, h):
+    """The card's L corners, and the corner point (the stroke's middle) from the left/right and top/bottom edges."""
+    shown = max(CARD_W / w, CARD_H / h) * CARD_HOVER
+    cx, cy = (w - CARD_W / shown) / 2 + CARD_STROKE / 2, (h - CARD_H / shown) / 2 + CARD_STROKE / 2
+    lines = []
+    for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+        x, y = (cx if sx > 0 else w - cx), (cy if sy > 0 else h - cy)
+        lines.append('<polyline points="%.2f,%.2f %.2f,%.2f %.2f,%.2f"/>' % (x + sx * CARD_ARM, y, x, y, x, y + sy * CARD_ARM))
+    return ('<g xmlns="http://www.w3.org/2000/svg" fill="none" stroke="%s" stroke-width="%s" stroke-opacity="0.85">%s</g>'
+            % (TURQ, CARD_STROKE, "".join(lines))), cx, cy
+
+
 def compose_banner(panel, path, historical=False):
     # Preserve the original lettering and mark. PK requested a larger menu,
     # no surrounding frame, and no visible capture/provenance slogan.
@@ -404,15 +425,18 @@ def compose_banner(panel, path, historical=False):
         raise SystemExit("Review the changed original banner template before composing.")
     for child in original[4:]:
         tree.remove(child)
-    # Inside the corner frame, as on every card: the lettering and the menu at 92% about the centre.
-    inner=ET.SubElement(tree,"{http://www.w3.org/2000/svg}g",{"transform":"translate(960 540) scale(.92) translate(-960 -540)"})
+    # The lettering and the menu at 92% about the centre, as inside the boards' 51 px corners, then grown with the
+    # card's corners by the frame's height (x 1.042, as Reprisal's banner).
+    frame,cx,cy=card_corners(1920,1080)
+    grow=(1080-2*cy)/(1080-2*BOARD_CORNER)
+    inner=ET.SubElement(tree,"{http://www.w3.org/2000/svg}g",{"transform":f"translate(960 540) scale({.92*grow:.5f}) translate(-960 -540)"})
     brand=ET.SubElement(inner,"{http://www.w3.org/2000/svg}g",{"transform":"translate(10 54) scale(.9)"})
     brand.extend(original[4:16])
     ET.SubElement(inner,"{http://www.w3.org/2000/svg}image",{
         "x":"935","y":"12","width":"965","height":"1056",
         "preserveAspectRatio":"xMidYMid meet",
         "{http://www.w3.org/1999/xlink}href":"data:image/png;base64,"+base64.b64encode(panel.read_bytes()).decode()})
-    tree.append(ET.fromstring(corners(1920,1080)))
+    tree.append(ET.fromstring(frame))
     tree.find("{http://www.w3.org/2000/svg}title").text="Growing Grounds — banner"+(" historical layout reference" if historical else "")
     tree.find("{http://www.w3.org/2000/svg}desc").text=("Original GG lettering and mark, scaled to 90%, beside an enlarged native UMG render. "
         "No surrounding frame or visible capture caption. Menu contents are unedited. "+
@@ -453,19 +477,26 @@ def hero(manifest_path, data):
     return compose_banner(panel,OUT/"growing-grounds-banner.svg")
 
 
-def build(manifest=None):
+# The cards PK still lists (2026-12-11: every image removed but the World Settings card, "they're not pretty"). The
+# others keep their 0.2.4 captures and stop on 0.2.5 defaults; they are no longer published.
+CARDS = ("range", "chest", "palbox", "torch", "palexp", "structure", "settings")
+LISTED = ("settings",)
+
+
+def build(manifest=None, cards=CARDS):
     OUT.mkdir(parents=True,exist_ok=True)
     if manifest is None and (OUT/"native.json").is_file():
         manifest=(OUT/"native.json").resolve()
     data=values()
-    paths=[fn(data) for fn in (range_card,chest_card,palbox_card,torch_card,palexp_card,structure_card,settings_card)]
+    drawers=dict(zip(CARDS,(range_card,chest_card,palbox_card,torch_card,palexp_card,structure_card,settings_card)))
+    paths=[drawers[name](data) for name in cards]
     if manifest: paths.insert(0,hero(manifest,data))
     approval_path=OUT/"approvals.json"
     approvals=json.loads(approval_path.read_text())["assets"] if approval_path.exists() else {}
     approval_status={}
     for name,item in approvals.items():
         approval_status[name]="approved locally; not published" if all(sha(ROOT/p)==digest for p,digest in item["files"].items()) else "changed since approval; review required"
-    receipt={"state":"Listing refresh for 0.2.4-beta (corner frame); bluish-green ground (option E), cards approved by PK 2026-12-09; not published", "approval_status":approval_status,
+    receipt={"state":"Listing for 0.2.5-beta: banner from the native level-24 render of 2026-12-11 with the card's hover corners, and "+", ".join(cards)+" card(s); not published", "approval_status":approval_status,
              "policy_commit":subprocess.check_output(["git","log","-1","--format=%H","--","src/range.lua","config.lua"],cwd=ROOT,text=True).strip(),
              "source_hashes":{p:sha(ROOT/p) for p in ["src/range.lua","config.lua","assets/identity/wordmark.svg","assets/identity/icon.svg","assets/showcase/source/legacy-20261110/banner-1920.svg"]},
              "values":data,"native_manifest":str(manifest.relative_to(ROOT)) if manifest else None,
@@ -480,5 +511,6 @@ def build(manifest=None):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-manifest",type=Path)
+    parser.add_argument("--cards",nargs="*",choices=CARDS,default=list(LISTED),help="cards to draw beside the banner (default: the listed ones)")
     args=parser.parse_args()
-    build(args.native_manifest.resolve() if args.native_manifest else None)
+    build(args.native_manifest.resolve() if args.native_manifest else None, tuple(args.cards))

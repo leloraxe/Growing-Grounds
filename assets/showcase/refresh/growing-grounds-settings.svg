@@ -49,13 +49,13 @@
   </g>
 </g>
 <text x="118" y="384" font-family="Fira Sans" font-size="25" font-weight="500" text-anchor="start" fill="#ffffff">Maximum bonus chest slots</text>
-<text x="606" y="386" font-family="Fira Sans" font-size="32" font-weight="700" text-anchor="end" fill="#1ee8c2">18</text>
+<text x="606" y="386" font-family="Fira Sans" font-size="32" font-weight="700" text-anchor="end" fill="#1ee8c2">25</text>
 <line x1="74" y1="407" x2="606" y2="407" stroke="#7f93a1" stroke-opacity="0.6" stroke-width="3"/>
-<line x1="74" y1="407" x2="303.6" y2="407" stroke="#ffffff" stroke-width="3"/>
-<polygon points="303.6,396.0 314.6,407.0 303.6,418.0 292.6,407.0" fill="#ffffff" stroke="#071518" stroke-width="2"/>
-<polygon points="303.6,403.0 307.6,407.0 303.6,411.0 299.6,407.0" fill="#1ee8c2"/>
+<line x1="74" y1="407" x2="340.0" y2="407" stroke="#ffffff" stroke-width="3"/>
+<polygon points="340.0,396.0 351.0,407.0 340.0,418.0 329.0,407.0" fill="#ffffff" stroke="#071518" stroke-width="2"/>
+<polygon points="340.0,403.0 344.0,407.0 340.0,411.0 336.0,407.0" fill="#1ee8c2"/>
 <text x="74" y="435" font-family="Fira Sans" font-size="20" font-weight="400" text-anchor="start" fill="#9db4c4">Off</text>
-<text x="606" y="435" font-family="Fira Sans" font-size="20" font-weight="400" text-anchor="end" fill="#9db4c4">42</text>
+<text x="606" y="435" font-family="Fira Sans" font-size="20" font-weight="400" text-anchor="end" fill="#9db4c4">50</text>
 <rect x="656" y="352" width="568" height="94" fill="#06101a" fill-opacity="0.5"/>
 <rect x="656" y="352" width="568" height="1" fill="#ffffff" fill-opacity="0.07"/>
 <g transform="translate(674 360) scale(1.25)">
@@ -116,11 +116,11 @@
   </g>
 </g>
 <text x="118" y="588" font-family="Fira Sans" font-size="25" font-weight="500" text-anchor="start" fill="#ffffff">Maximum base Pal EXP bonus</text>
-<text x="606" y="590" font-family="Fira Sans" font-size="32" font-weight="700" text-anchor="end" fill="#1ee8c2">+70%</text>
+<text x="606" y="590" font-family="Fira Sans" font-size="32" font-weight="700" text-anchor="end" fill="#1ee8c2">+150%</text>
 <line x1="74" y1="611" x2="606" y2="611" stroke="#7f93a1" stroke-opacity="0.6" stroke-width="3"/>
-<line x1="74" y1="611" x2="187.0" y2="611" stroke="#ffffff" stroke-width="3"/>
-<polygon points="187.0,600.0 198.0,611.0 187.0,622.0 176.0,611.0" fill="#ffffff" stroke="#071518" stroke-width="2"/>
-<polygon points="187.0,607.0 191.0,611.0 187.0,615.0 183.0,611.0" fill="#1ee8c2"/>
+<line x1="74" y1="611" x2="303.6" y2="611" stroke="#ffffff" stroke-width="3"/>
+<polygon points="303.6,600.0 314.6,611.0 303.6,622.0 292.6,611.0" fill="#ffffff" stroke="#071518" stroke-width="2"/>
+<polygon points="303.6,607.0 307.6,611.0 303.6,615.0 299.6,611.0" fill="#1ee8c2"/>
 <text x="74" y="639" font-family="Fira Sans" font-size="20" font-weight="400" text-anchor="start" fill="#9db4c4">Off</text>
 <text x="606" y="639" font-family="Fira Sans" font-size="20" font-weight="400" text-anchor="end" fill="#9db4c4">+350%</text>
 <rect x="656" y="556" width="568" height="94" fill="#06101a" fill-opacity="0.5"/>
