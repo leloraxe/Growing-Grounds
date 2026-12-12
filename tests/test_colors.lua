@@ -33,21 +33,29 @@ local C = dofile(root .. 'src/colors.lua')(E)
 -- The list: 17 colours, names unique, a hex each, a tree each, at most four materials once padded.
 assert(#C.COLORS == 17, 'way more colours: 17 and the teal')
 local seen = {}
-local parents = {EmitFlame3_5 = 1, Deforest3_5 = 1, GenerateEnergy3_5 = 1, Seeding3_5 = 1, Cool3_5 = 1, Watering3_5 = 1,
-    Handcraft3_5 = 1, Medicine2_5 = 1, Mining3_5 = 1}
-local trees = {}
+-- Each tree's first-column and second-column last research (depth-first in table order, DT_LabResearchDataTable dump of
+-- 12 Dec): the primary colour under the first (far left), the second under the second; the far right stays free.
+local first = {EmitFlame1_6 = 1, Deforest1_6 = 1, GenerateEnergy1_6 = 1, Seeding1_6 = 1, Cool1_6 = 1, Watering1_6 = 1,
+    Handcraft1_6 = 1, Medicine1_6 = 1, Mining1_6 = 1}
+local secondColumn = {EmitFlame4_4 = 'EmitFlame1_6', Deforest2_6 = 'Deforest1_6', Seeding2_6 = 'Seeding1_6', Cool4_3 = 'Cool1_6',
+    Watering4_2 = 'Watering1_6', Handcraft4_4 = 'Handcraft1_6', Medicine3_3 = 'Medicine1_6', Mining4_3 = 'Mining1_6'}
+local trees, used = {}, {}
 for i, c in ipairs(C.COLORS) do
     assert(not seen[c.name] and c.hex:match('^%x%x%x%x%x%x$'), c.name)
     seen[c.name] = true
-    assert(parents[c.parent], c.name .. ': parent is a rank-7 leaf of a tree')
-    trees[c.parent] = true
+    assert(first[c.rank], c.name .. ': the rank row is a tree\'s rank-7 first-column research')
+    assert(c.parent == c.rank or secondColumn[c.parent] == c.rank, c.name .. ': under its tree\'s first or second column')
+    assert(not used[c.parent], c.name .. ': one colour per parent, so no column splits')
+    used[c.parent] = true
+    trees[c.rank] = true
     assert(#c.materials >= 2 and #c.materials <= 4 and c.work >= 300000, c.name)
     assert(C.index(c.name) == i and C.id(i) == 'GG_Color_' .. c.name)
 end
 local n = 0
 for _ in pairs(trees) do n = n + 1 end
 assert(n == 9, 'every one of the nine lab trees gives a colour')
-print('PASS: 17 colours, one or two at the end of each of the nine lab trees')
+for rank in pairs(first) do assert(used[rank], rank .. ': every tree has its primary colour on the far left') end
+print('PASS: 17 colours, a primary under each tree\'s first column and a second under its second; no split')
 
 -- Colour values.
 local s = C.srgb(1)
@@ -106,16 +114,50 @@ local parent = {LabCategoryWorkSuitability = 3, AssignDefineId = FName('Lab_Fire
 local row = C.row(1, parent)
 assert(row.TextId.name == 'NAME_GG_COLOR_RED' and row.EffectDescriptionTextIdOverwrite.name == 'DESC_GG_COLOR_RED')
 assert(row.LabCategoryWorkSuitability == 3 and row.AssignDefineId.name == 'Lab_Fire_7' and row.ResearchSpaceClassPath == parent.ResearchSpaceClassPath)
-assert(row.RequiredResearchId.name == 'EmitFlame3_5' and row.RequiredWorkAmount == 10000000 and row.LabCategorySubType == 29 and row.EffectType == 0)
+local low = {LabCategoryWorkSuitability = 3, AssignDefineId = FName('Lab_Fire_6'), ResearchSpaceBlueprintClassName = FName('BP_LabResearchSpace_EmitFlame'),
+    ResearchSpaceClassPath = {soft = true}}
+local orange = C.row(2, low, parent)
+assert(orange.AssignDefineId.name == 'Lab_Fire_7' and orange.RequiredResearchId.name == 'EmitFlame4_4', 'the second colour: rank 7 band, under the second column')
+assert(row.RequiredResearchId.name == 'EmitFlame1_6' and row.RequiredWorkAmount == 10000000 and row.LabCategorySubType == 29 and row.EffectType == 0)
 assert(row.Material1_Id.name == 'Ruby' and row.Material3_Id.name == 'PalCrystal_Ex' and row.Material4_Id.name == 'AncientParts3' and row.Material4_Count == 50)
+local gg = C.row(1, parent, parent, 'GG_Lab_Fire_8')
+assert(gg.AssignDefineId.name == 'GG_Lab_Fire_8' and gg.RequiredResearchId.name == 'EmitFlame1_6', 'a GG band replaces the rank row\'s')
 local prism = C.row(17, parent)
 assert(prism.Material3_Id.name == 'AncientParts2' and prism.Material4_Count == 70, 'Prism brings its own four materials')
-print('PASS: each row copies its parent\'s tree and research space, and costs its two materials, Ancient Parts and Manuscripts')
+print('PASS: each row copies its parent\'s tree and research space, its rank row\'s band, and costs its two materials, Ancient Parts and Manuscripts')
 
--- Rows in fake tables: added once, settled, texts in the game's language.
+-- Rows in fake tables: the work bands first (rank 8 copies, once per tree, in both assign tables), then the research
+-- rows pointing at them, texts in the game's language.
 do
-    local labRows, textRows = {EmitFlame3_5 = parent, Deforest3_5 = parent, GenerateEnergy3_5 = parent, Seeding3_5 = parent, Cool3_5 = parent,
-        Watering3_5 = parent, Handcraft3_5 = parent, Medicine2_5 = parent, Mining3_5 = parent}, {}
+    local labRows, textRows = {}, {}
+    local function tribesOf(n) return {GetArrayNum = function() return n end} end
+    local function band(name, tribes)
+        return {GenusCategory = 0, ElementType = 0, WorkSuitability = 1, WorkSuitabilityRank = 7, bPlayerWorkable = false,
+            bBaseCampWorkerWorkable = true, WorkableTribeIDs = tribesOf(tribes or 0), WorkableSizeMin = 0, WorkableSizeMax = 0,
+            WorkType = 40, WorkActionType = 37, WorkerMaxNum = 0, AffectSanityValue = -0.15, AffectFullStomachValue = 1.0,
+            MultiWorkSuitability1 = 0, MultiWorkType1 = 0, MultiWorkActionType1 = 0, MultiRequiredRank1 = 1,
+            MultiWorkSuitability2 = 0, MultiWorkType2 = 0, MultiWorkActionType2 = 0, MultiRequiredRank2 = 1}
+    end
+    -- Each tree's rank row names its own band: Lab_<Tree>_7 (the real names are Lab_Fire_7, Lab_Wood_7 ...).
+    local assign = {{rows = {}, adds = {}}, {rows = {}, adds = {}}}
+    local function assignTable(t)
+        return {FindRow = function(_, k) return t.rows[k] end, AddRow = function(_, k, v)
+            t.adds[#t.adds + 1] = k
+            local copy = {}
+            for key, value in pairs(v) do copy[key] = value end
+            copy.WorkType, copy.WorkActionType = 0, 0   -- AddRow drops the enum fields on this loader
+            t.rows[k] = copy
+        end}
+    end
+    for name in pairs(first) do
+        local tree = name:gsub('1_6$', '')
+        local rankRow = {}
+        for key, value in pairs(parent) do rankRow[key] = value end
+        rankRow.AssignDefineId = FName('Lab_' .. tree .. '_7')
+        labRows[name] = rankRow
+        for _, t in ipairs(assign) do t.rows['Lab_' .. tree .. '_7'] = band(tree, tree == 'Medicine' and 2 or 0) end
+    end
+    for name in pairs(secondColumn) do labRows[name] = low end
     local lab = {FindRow = function(_, k) return labRows[k] end, AddRow = function(_, k, v)
         local copy = {}
         for key, value in pairs(v) do copy[key] = value end
@@ -123,12 +165,52 @@ do
         labRows[k] = copy
     end}
     local words = {FindRow = function(_, k) return textRows[k] end, AddRow = function(_, k, v) textRows[k] = {TextData = v.TextData} end}
+    local tables = {assignTable(assign[1]), assignTable(assign[2])}
+    local missing = true   -- the assign tables are not loaded yet
     local E2 = {}
     for k, v in pairs(E) do E2[k] = v end
-    E2.objects = {find = function(path) return path:find('Text') and words or lab end, all = E.objects.all}
+    E2.objects = {find = function(path)
+        if path:find('AssignData_Common', 1, true) then return not missing and tables[2] or nil end
+        if path:find('AssignData', 1, true) then return not missing and tables[1] or nil end
+        return path:find('Text') and words or lab
+    end, all = E.objects.all}
     E2.culture = function() return 'fr' end
     local C2 = dofile(root .. 'src/colors.lua')(E2)
-    assert(C2.addRows() == true and C2.addRows() == true)
+    assert(C2.addRows() == false and labRows.GG_Color_Red.AssignDefineId.name == 'Lab_EmitFlame_7' and labRows.GG_Color_Green.AssignDefineId.name == 'Lab_Seeding_7',
+        'no assign table yet: every research row still goes in, on its tree\'s own rank-7 band')
+    -- One tree\'s band missing in one table: that tree keeps rank 7, the others get rank 8, and the whole is tried again.
+    missing = false
+    local lost = assign[2].rows.Lab_Seeding_7
+    assign[2].rows.Lab_Seeding_7 = nil
+    assert(C2.addRows() == false, 'a band that cannot be made is not done')
+    assert(labRows.GG_Color_Red.AssignDefineId.name == 'GG_Lab_EmitFlame_8' and labRows.GG_Color_Green.AssignDefineId.name == 'Lab_Seeding_7',
+        'the other trees get rank 8, the failing tree keeps rank 7')
+    assert(assign[1].rows.GG_Lab_Seeding_8 == nil and assign[2].rows.GG_Lab_Seeding_8 == nil, 'no half-made band')
+    assign[2].rows.Lab_Seeding_7 = lost
+    assert(C2.addRows() == true and C2.addRows() == true, logs[#logs])
+    assert(labRows.GG_Color_Green.AssignDefineId.name == 'GG_Lab_Seeding_8', 'the next call switches the row to rank 8')
+    for _, t in ipairs(assign) do
+        assert(#t.adds == 8, 'one rank-8 band per tree (the tree with tribes keeps rank 7), in each table: ' .. #t.adds)
+        local seenBand = {}
+        for _, k in ipairs(t.adds) do assert(not seenBand[k], k .. ' added twice'); seenBand[k] = true end
+        local fire = t.rows.GG_Lab_EmitFlame_8
+        assert(fire and fire.WorkSuitabilityRank == 8 and t.rows.Lab_EmitFlame_7.WorkSuitabilityRank == 7, 'rank 8, the game\'s own band untouched')
+        assert(fire.WorkType == 40 and fire.WorkActionType == 37, 'the enum fields AddRow dropped are written again')
+        assert(fire.WorkSuitability == 1 and fire.bBaseCampWorkerWorkable == true and fire.AffectSanityValue == -0.15 and fire.MultiRequiredRank2 == 1, 'the rest is the source\'s')
+        assert(fire.WorkableTribeIDs.GetArrayNum == nil and next(fire.WorkableTribeIDs) == nil, 'no tribes')
+        assert(t.rows.GG_Lab_Medicine_8 == nil, 'a band with tribes is not copied')
+    end
+    assert(labRows.GG_Color_Red.AssignDefineId.name == 'GG_Lab_EmitFlame_8' and labRows.GG_Color_Orange.AssignDefineId.name == 'GG_Lab_EmitFlame_8',
+        'the primary and the second colour of a tree both research at rank 8')
+    assert(labRows.GG_Color_Pink.AssignDefineId.name == 'Lab_Medicine_7' and labRows.GG_Color_Magenta.AssignDefineId.name == 'Lab_Medicine_7',
+        'a tree whose band has tribes keeps rank 7')
+    for i, c in ipairs(C.COLORS) do
+        local want = c.rank:find('^Medicine') and 'Lab_Medicine_7' or 'GG_Lab_' .. c.rank:gsub('1_6$', '') .. '_8'
+        assert(labRows[C.id(i)].AssignDefineId.name == want, c.name .. ' researches at ' .. want)
+    end
+    local tribeLogs = 0
+    for _, m in ipairs(logs) do if m:find('lists tribes', 1, true) then tribeLogs = tribeLogs + 1 end end
+    assert(tribeLogs == 1, 'the tree with tribes is said once')
     assert(labRows.GG_Color_Red.LabCategorySubType == 29, 'a field AddRow dropped is written again')
     assert(textRows.NAME_GG_COLOR_RED.TextData.text == 'Couleur de la base : Rouge', 'texts in the game\'s language')
     assert(textRows.DESC_GG_COLOR_PRISM.TextData.text:find('Prisme', 1, true))
@@ -136,7 +218,7 @@ do
     C2.writeTexts()
     assert(textRows.NAME_GG_COLOR_RED.TextData.text == 'Lagerfarbe: Rot', 'a language change rewrites them')
 end
-print('PASS: the 17 rows go in once and read back; their words follow the game\'s language')
+print('PASS: a rank-8 work band per tree in both assign tables, the 17 rows point at it and read back; their words follow the game\'s language')
 
 -- Words: every culture names the teal and the 17 colours, and each line holds one %s.
 local ColorTexts = dofile(root .. 'src/color_texts.lua')

@@ -21,26 +21,45 @@ return function(E)
     local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
     local LAB = '/Game/Pal/DataTable/Lab/DT_LabResearchDataTable.DT_LabResearchDataTable'
     local LAB_TEXT = '/Game/Pal/DataTable/Text/DT_LabResearchText.DT_LabResearchText'
+    -- The two tables that hold a lab research's work band (both hold the same row names; seen in game, 13:47 13 Dec).
+    local ASSIGN = {'/Game/Pal/DataTable/MapObject/DT_MapObjectAssignData.DT_MapObjectAssignData',
+        '/Game/Pal/DataTable/MapObject/DT_MapObjectAssignData_Common.DT_MapObjectAssignData_Common'}
+    local RANK = 8   -- the work suitability cap in 1.0 is 10: condensing and Applied Technique books reach 8
+    -- Every field of such a row but WorkableTribeIDs (an array, taken apart below), as read in game.
+    local ASSIGN_FIELDS = {'GenusCategory', 'ElementType', 'WorkSuitability', 'WorkSuitabilityRank', 'bPlayerWorkable',
+        'bBaseCampWorkerWorkable', 'WorkableSizeMin', 'WorkableSizeMax', 'WorkType', 'WorkActionType', 'WorkerMaxNum',
+        'AffectSanityValue', 'AffectFullStomachValue', 'MultiWorkSuitability1', 'MultiWorkType1', 'MultiWorkActionType1',
+        'MultiRequiredRank1', 'MultiWorkSuitability2', 'MultiWorkType2', 'MultiWorkActionType2', 'MultiRequiredRank2'}
     local PARTS, MANUSCRIPTS = {'PalCrystal_Ex', 20}, {'AncientParts3', 50}
-    -- name, glow hex (sRGB), parent row (its tree's rank-7 leaf), work (its tree's dearest research), two materials.
+    -- name, glow hex (sRGB), parent row, rank row, work (its tree's dearest research), two materials.
+    -- The lab draws each tree from the data: columns in depth-first table order, a node in its parent's column, one
+    -- band below the parent when it shares its rank; two children split the column and push left (seen in game, PK,
+    -- 12 Dec). So no split: a tree's primary colour hangs under the last research of its first column (the band below
+    -- Lv.7, far left), its second under the last of its second column; the far right column stays free for the symbol
+    -- (PK: "primary color on the far left, then the second ... and at far right, the last research is the symbol").
+    -- The rank row is the tree's rank-7 research (its first column's last). Its AssignDefineId names the work band a Pal
+    -- must fit to research (Lab_Fire_7: Kindling at level 7). A colour asks one more: GG adds a copy of that band at
+    -- rank 8 per tree (GG_Lab_Fire_8, C.addRows) and every colour of the tree uses it (PK, 12 Dec: researching a colour
+    -- should bring the grind, on the Pal's working level, not its actual level). A tree whose band lists tribes keeps
+    -- rank 7.
     C.COLORS = {
-        {name = 'Red', hex = 'FF2A1A', parent = 'EmitFlame3_5', work = 10000000, materials = {{'Ruby', 20}, {'PalAwakening_Material_Fire', 10}}},
-        {name = 'Orange', hex = 'FF6A00', parent = 'EmitFlame3_5', work = 10000000, materials = {{'PalAwakening_Material_Fire', 20}, {'Thermal_Core', 20}}},
-        {name = 'Amber', hex = 'FFA200', parent = 'Deforest3_5', work = 3000000, materials = {{'PalAwakening_Material_Ground', 20}, {'Wood_Ancient', 100}}},
-        {name = 'Yellow', hex = 'FFE81A', parent = 'GenerateEnergy3_5', work = 10000000, materials = {{'PalAwakening_Material_Electric', 20}, {'Bio_Battery', 30}}},
-        {name = 'Lime', hex = 'A8FF1A', parent = 'Seeding3_5', work = 3000000, materials = {{'PalAwakening_Material_Grass', 20}, {'PalItem_PlantSlime', 50}}},
-        {name = 'Green', hex = '1AFF3A', parent = 'Seeding3_5', work = 3000000, materials = {{'Eemerald', 10}, {'PalAwakening_Material_Grass', 10}}},
-        {name = 'Mint', hex = '3AFFB0', parent = 'Deforest3_5', work = 3000000, materials = {{'Wood_WorldTree', 100}, {'PalAwakening_Material_Grass', 10}}},
-        {name = 'Sky', hex = '4AB8FF', parent = 'Cool3_5', work = 300000, materials = {{'PalAwakening_Material_Ice', 20}, {'Bio_Coolant', 30}}},
-        {name = 'Ice', hex = 'C8F0FF', parent = 'Cool3_5', work = 300000, materials = {{'Quartz', 100}, {'PalAwakening_Material_Ice', 10}}},
-        {name = 'Blue', hex = '2A5CFF', parent = 'Watering3_5', work = 3000000, materials = {{'Sapphire', 20}, {'PalAwakening_Material_Water', 10}}},
-        {name = 'Indigo', hex = '5A3AFF', parent = 'Watering3_5', work = 3000000, materials = {{'PalAwakening_Material_Water', 20}, {'NightStone', 50}}},
-        {name = 'Violet', hex = '9A4AFF', parent = 'Handcraft3_5', work = 10000000, materials = {{'NightStone', 100}, {'PalAwakening_Material_Dark', 10}}},
-        {name = 'Purple', hex = 'C02AFF', parent = 'Handcraft3_5', work = 10000000, materials = {{'PalAwakening_Material_Dark', 20}, {'PalDarkParts', 50}}},
-        {name = 'Magenta', hex = 'FF2AD8', parent = 'Medicine2_5', work = 10000000, materials = {{'PalAwakening_Material_Dragon', 20}, {'PalItem_ToSell_03', 10}}},
-        {name = 'Pink', hex = 'FF7AB8', parent = 'Medicine2_5', work = 10000000, materials = {{'Poppy', 100}, {'PalAwakening_Material_Neutral', 10}}},
-        {name = 'White', hex = 'FFFFFF', parent = 'Mining3_5', work = 3000000, materials = {{'Diamond', 10}, {'PalAwakening_Material_Neutral', 10}}},
-        {name = 'Prism', hex = 'D8C8FF', parent = 'Mining3_5', work = 5000000, prism = true,
+        {name = 'Red', hex = 'FF2A1A', parent = 'EmitFlame1_6', rank = 'EmitFlame1_6', work = 10000000, materials = {{'Ruby', 20}, {'PalAwakening_Material_Fire', 10}}},
+        {name = 'Orange', hex = 'FF6A00', parent = 'EmitFlame4_4', rank = 'EmitFlame1_6', work = 10000000, materials = {{'PalAwakening_Material_Fire', 20}, {'Thermal_Core', 20}}},
+        {name = 'Amber', hex = 'FFA200', parent = 'Deforest1_6', rank = 'Deforest1_6', work = 3000000, materials = {{'PalAwakening_Material_Ground', 20}, {'Wood_Ancient', 100}}},
+        {name = 'Yellow', hex = 'FFE81A', parent = 'GenerateEnergy1_6', rank = 'GenerateEnergy1_6', work = 10000000, materials = {{'PalAwakening_Material_Electric', 20}, {'Bio_Battery', 30}}},
+        {name = 'Lime', hex = 'A8FF1A', parent = 'Seeding2_6', rank = 'Seeding1_6', work = 3000000, materials = {{'PalAwakening_Material_Grass', 20}, {'PalItem_PlantSlime', 50}}},
+        {name = 'Green', hex = '1AFF3A', parent = 'Seeding1_6', rank = 'Seeding1_6', work = 3000000, materials = {{'Eemerald', 10}, {'PalAwakening_Material_Grass', 10}}},
+        {name = 'Mint', hex = '3AFFB0', parent = 'Deforest2_6', rank = 'Deforest1_6', work = 3000000, materials = {{'Wood_WorldTree', 100}, {'PalAwakening_Material_Grass', 10}}},
+        {name = 'Sky', hex = '4AB8FF', parent = 'Cool1_6', rank = 'Cool1_6', work = 300000, materials = {{'PalAwakening_Material_Ice', 20}, {'Bio_Coolant', 30}}},
+        {name = 'Ice', hex = 'C8F0FF', parent = 'Cool4_3', rank = 'Cool1_6', work = 300000, materials = {{'Quartz', 100}, {'PalAwakening_Material_Ice', 10}}},
+        {name = 'Blue', hex = '2A5CFF', parent = 'Watering1_6', rank = 'Watering1_6', work = 3000000, materials = {{'Sapphire', 20}, {'PalAwakening_Material_Water', 10}}},
+        {name = 'Indigo', hex = '5A3AFF', parent = 'Watering4_2', rank = 'Watering1_6', work = 3000000, materials = {{'PalAwakening_Material_Water', 20}, {'NightStone', 50}}},
+        {name = 'Violet', hex = '9A4AFF', parent = 'Handcraft4_4', rank = 'Handcraft1_6', work = 10000000, materials = {{'NightStone', 100}, {'PalAwakening_Material_Dark', 10}}},
+        {name = 'Purple', hex = 'C02AFF', parent = 'Handcraft1_6', rank = 'Handcraft1_6', work = 10000000, materials = {{'PalAwakening_Material_Dark', 20}, {'PalDarkParts', 50}}},
+        {name = 'Magenta', hex = 'FF2AD8', parent = 'Medicine3_3', rank = 'Medicine1_6', work = 10000000, materials = {{'PalAwakening_Material_Dragon', 20}, {'PalItem_ToSell_03', 10}}},
+        {name = 'Pink', hex = 'FF7AB8', parent = 'Medicine1_6', rank = 'Medicine1_6', work = 10000000, materials = {{'Poppy', 100}, {'PalAwakening_Material_Neutral', 10}}},
+        {name = 'White', hex = 'FFFFFF', parent = 'Mining1_6', rank = 'Mining1_6', work = 3000000, materials = {{'Diamond', 10}, {'PalAwakening_Material_Neutral', 10}}},
+        {name = 'Prism', hex = 'D8C8FF', parent = 'Mining4_3', rank = 'Mining1_6', work = 5000000, prism = true,
             materials = {{'RainbowCrystal', 200}, {'Diamond', 20}, {'AncientParts2', 10}, {'AncientParts3', 70}}},
     }
     C.MARK, C.OP, C.RECORD = MARK, OP, RECORD
@@ -183,14 +202,16 @@ return function(E)
     end
 
     -- Lab rows -----------------------------------------------------------------------------------------
-    -- The wanted row, from its parent (a row of the game's table): the tree, its research space and rank band come
-    -- from the parent, the rest from C.COLORS. The soft class path is the parent's own value, never rebuilt in Lua.
-    function C.row(index, parent)
+    -- The wanted row, from its parent and its rank row (rows of the game's table): the tree and its research space come
+    -- from the parent, the rank band from the rank row (or from `define`, GG's rank-8 copy of it, when the tree has one),
+    -- the rest from C.COLORS. The soft class path is the parent's own value, never rebuilt in Lua.
+    function C.row(index, parent, rank, define)
         local c = C.COLORS[index]
+        rank = rank or parent
         local key = c.name:upper()
         local row = {
             TextId = FName('NAME_GG_COLOR_' .. key), LabCategoryWorkSuitability = parent.LabCategoryWorkSuitability,
-            LabCategorySubType = 29, AssignDefineId = parent.AssignDefineId, RequiredWorkAmount = c.work,
+            LabCategorySubType = 29, AssignDefineId = define and FName(define) or rank.AssignDefineId, RequiredWorkAmount = c.work,
             ResearchSpaceBlueprintClassName = parent.ResearchSpaceBlueprintClassName, ResearchSpaceClassPath = parent.ResearchSpaceClassPath,
             RequiredResearchId = FName(c.parent), EffectType = 0, EffectValue = 0, EffectOptionWorkSuitability = 0, EffectOptionItemType = 0,
             EffectDescriptionTextIdOverwrite = FName('DESC_GG_COLOR_' .. key), bIsEssential = false,
@@ -225,27 +246,99 @@ return function(E)
         if E.culture then culture = read(E.culture) or 'en' end
         return E.colorTexts(culture), culture
     end
-    -- Every row, written and read back field by field (Pak of Two's add-then-settle). true once all read back.
+    -- A row put in a table, then every field written again where it does not read back: AddRow drops the enum fields
+    -- on this loader (WorkType, LabCategorySubType). `skip` names the fields that cannot be compared.
+    local function settle(tbl, id, wanted, skip)
+        if not tbl:FindRow(id) then tbl:AddRow(id, wanted) end
+        local back = tbl:FindRow(id)
+        if not back then error('not there when read again') end
+        for key, value in pairs(wanted) do
+            if not (skip and skip[key]) then
+                if not same(back[key], value) then back[key] = value end
+                if not same(back[key], value) then error(key .. ' does not read back') end
+            end
+        end
+        return back
+    end
+    local function tribes(row)
+        return read(function() return row.WorkableTribeIDs:GetArrayNum() end)
+    end
+    -- GG's rank-8 copy of each tree's rank-7 work band, in both assign tables: source define -> GG define, or false for a
+    -- tree whose band lists tribes or whose band could not be made (a copy could not keep the tribes; either way that tree
+    -- keeps rank 7). A tree that fails costs only that tree its rank 8: the others still go in. Returns the map and, when
+    -- any tree failed, a word for it; nil and a word when an assign table is not loaded yet.
+    local function addAssign(lab)
+        local tables = {}
+        for k, path in ipairs(ASSIGN) do
+            tables[k] = E.objects.find(path)
+            if not E.valid(tables[k]) then return nil, 'assign table ' .. path:match('[^.]+$') .. ' not loaded' end
+        end
+        local made, wrong = {}, {}
+        for i = 1, COUNT do
+            local source
+            local ok, err = pcall(function()
+                local rank = lab:FindRow(C.COLORS[i].rank)
+                if not rank then error('no rank row ' .. C.COLORS[i].rank) end
+                source = plain(rank.AssignDefineId)
+            end)
+            if not ok then
+                wrong[#wrong + 1] = tostring(err)
+            elseif type(source) ~= 'string' or not source:match('^(.+)_%d+$') then
+                wrong[#wrong + 1] = 'no define name on ' .. C.COLORS[i].rank
+            elseif made[source] == nil then
+                local base = source:match('^(.+)_%d+$')
+                local id = 'GG_' .. base .. '_' .. RANK
+                ok, err = pcall(function()
+                    local sources = {}
+                    for k, tbl in ipairs(tables) do
+                        sources[k] = tbl:FindRow(source)
+                        if not sources[k] then error('no define ' .. source .. ' in the assign tables') end
+                        local n = tribes(sources[k])
+                        if n == nil then error(source .. ' tribes unreadable') end
+                        if n > 0 then made[source] = false end
+                    end
+                    if made[source] == false then
+                        once('assign ' .. source, 'base colours: ' .. source .. ' lists tribes: its colours keep that work rank')
+                        return
+                    end
+                    for k, tbl in ipairs(tables) do
+                        local wanted = {WorkableTribeIDs = {}}
+                        for _, key in ipairs(ASSIGN_FIELDS) do wanted[key] = sources[k][key] end
+                        wanted.WorkSuitabilityRank = RANK
+                        local back = settle(tbl, id, wanted, {WorkableTribeIDs = true})
+                        local n = tribes(back)
+                        if n and n > 0 then error(id .. ' has tribes') end
+                    end
+                    made[source] = id
+                end)
+                if not ok then
+                    made[source] = false   -- not tried again by the tree's other colours; the 1 s timer tries the whole again
+                    wrong[#wrong + 1] = source .. ': ' .. tostring(err)
+                end
+            end
+        end
+        if #wrong > 0 then return made, table.concat(wrong, '; ') end
+        return made
+    end
+    -- Every row, written and read back field by field (Pak of Two's add-then-settle). true once all read back. The work
+    -- bands go in first: a research row names its band. A band that is not there yet never holds a row back: the row goes
+    -- in on its tree's own rank-7 band (the game drops a finished research whose row is missing at the next save), and
+    -- the next call, with the band in, writes the row again on rank 8 (settle sees the define differ).
     function C.addRows()
         if rowsDone then return true end
         local lab, words = E.objects.find(LAB), E.objects.find(LAB_TEXT)
         if not E.valid(lab) or not E.valid(words) then return false end
+        local defines, why = addAssign(lab)
+        defines = defines or {}
         local wrong = {}
         for i = 1, COUNT do
             local id = C.id(i)
             local ok, err = pcall(function()
-                local parent = lab:FindRow(C.COLORS[i].parent)
+                local parent, rank = lab:FindRow(C.COLORS[i].parent), lab:FindRow(C.COLORS[i].rank)
                 if not parent then error('no parent row ' .. C.COLORS[i].parent) end
-                local wanted = C.row(i, parent)
-                if not lab:FindRow(id) then lab:AddRow(id, wanted) end
-                local back = lab:FindRow(id)
-                if not back then error('not there when read again') end
-                for key, value in pairs(wanted) do
-                    if key ~= 'ResearchSpaceClassPath' then   -- a soft path reads back as an address only (probe, 12 Dec)
-                        if not same(back[key], value) then back[key] = value end
-                        if not same(back[key], value) then error(key .. ' does not read back') end
-                    end
-                end
+                if not rank then error('no rank row ' .. C.COLORS[i].rank) end
+                local wanted = C.row(i, parent, rank, defines[plain(rank.AssignDefineId)] or nil)
+                settle(lab, id, wanted, {ResearchSpaceClassPath = true})   -- a soft path reads back as an address only (probe, 12 Dec)
             end)
             if not ok then wrong[#wrong + 1] = id .. ': ' .. tostring(err) end
         end
@@ -254,6 +347,10 @@ return function(E)
             return false
         end
         C.writeTexts()
+        if why then
+            once('assign ' .. why, 'base colours: work bands not added yet: ' .. why .. ' (rows keep rank 7 until they are)')
+            return false
+        end
         rowsDone = true
         E.log('base colours: ' .. COUNT .. ' colour research rows in the lab')
         return true
