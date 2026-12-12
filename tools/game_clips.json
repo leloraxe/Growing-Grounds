@@ -1,6 +1,10 @@
 {
   "sourceDir": "~/Videos/Screencasts",
   "out": "assets/showcase/refresh",
+  "stills": [
+    {"name": "growing-grounds-stand-panel", "source": ".local/stand-shots-20261211/stand-panel.png", "crop": [1600, 900, 180, 60]},
+    {"name": "growing-grounds-stand-pals", "source": ".local/stand-shots-20261211/stand-pals.png", "crop": [1600, 900, 180, 60]}
+  ],
   "clips": [
     {
       "name": "growing-grounds-base-upgrade",
