@@ -79,6 +79,7 @@ local function slot(kind) local s=obj({kind=kind,Padding={Left=0,Top=0,Right=0,B
     function s:SetHorizontalAlignment(v) self.HorizontalAlignment=v end;function s:SetVerticalAlignment(v) self.VerticalAlignment=v end
     return s end
 local function panel(name) local p=obj({name=name,children={}})
+    function p:GetFullName() return 'Widget /Transient.'..tostring(self.name) end
     -- a widget put (back) into the tree has its Construct run, and its children's: the game's rows reset their label there
     local function construct(w) if w.Construct then w:Construct();w.constructs=(w.constructs or 0)+1 end for _,c in ipairs(w.children or {}) do construct(c) end end
     local function add(w,kind) p.children[#p.children+1]=w;w.parent=p;w.Slot=slot(kind);construct(w);return w.Slot end
@@ -101,6 +102,7 @@ local function image(name) local i=obj({name=name,kind='/Script/UMG.Image',Brush
     function i:SetBrush(b) self.brush=b end
     function i:SetBrushFromTexture(t,match) assert(match==true,'pictures at their own size');assert(t.alive,'a live texture');self.texture=t end
     function i:SetColorAndOpacity(c) self.color=c end
+    function i:SetRenderTranslation(v) self.translation={X=v.X,Y=v.Y} end
     return i end
 local function row(name) -- WBP_OptionSettings_ListContent: its Construct sets the label to the class's default text
     local r=obj({name=name or 'row'});r.BP_PalTextBlock_Name=text('BP_PalTextBlock_Name');r.Button=obj({name='Button'})
@@ -244,6 +246,7 @@ local function world(opts)
     E.buttonClass=obj({name='WBP_OptionSettings_TabButton_C'});E.menuClass=obj({name='WBP_OptionSettings_MenuButton_C'});E.menuSClass=obj({name='WBP_OptionSettings_MenuButton_S_C'})
     E.iconClass=obj({name='WBP_PalKeyGuideIcon_C'});E.textClass=obj({name='BP_PalTextBlock_C'});E.rowClass=obj({name='ListContent_C'})
     E.vertical=obj({name='VerticalBox'});E.horizontal=obj({name='HorizontalBox'});E.imageClass=obj({name='Image'});E.overlayClass=obj({name='Overlay'});E.switcherClass=obj({name='WidgetSwitcher'});E.textblock=obj({name='TextBlock'})
+    E.sizeBoxClass=obj({name='SizeBox'});E.canvasClass=obj({name='CanvasPanel'})
     FName=function(s) return s end;FText=function(s) return s end
     print=function(s) E.logs[#E.logs+1]=tostring(s):gsub('\n$','') end
     E.pc=obj({})
@@ -280,6 +283,8 @@ local function world(opts)
         if p=='/Script/UMG.Overlay' then return E.overlayClass end
         if p=='/Script/UMG.WidgetSwitcher' then return E.switcherClass end
         if p=='/Script/UMG.TextBlock' then return E.textblock end
+        if p=='/Script/UMG.SizeBox' then return E.sizeBoxClass end
+        if p=='/Script/UMG.CanvasPanel' then return E.canvasClass end
         error('unexpected find '..p)
     end
     LoadAsset=function(p)
@@ -297,6 +302,11 @@ local function world(opts)
             o=panel(name);o.active=0
             function o:SetActiveWidgetIndex(i) assert(i>=0 and i<#self.children,'an index the switcher has: '..i);self.active=i end
             function o:GetFullName() return 'WidgetSwitcher '..name end
+        elseif class==E.sizeBoxClass then
+            o=panel(name);o.kind='/Script/UMG.SizeBox'
+            function o:SetWidthOverride(v) self.width=v end;function o:SetHeightOverride(v) self.height=v end
+            function o:SetClipping(v) assert(not self.parent,'cut before it enters the tree');self.clipping=v end
+        elseif class==E.canvasClass then o=panel(name);o.kind='/Script/UMG.CanvasPanel'
         elseif class==E.vertical or class==E.overlayClass or class==E.horizontal then o=panel(name)
         elseif class==E.imageClass then o=image(name)
         else assert(class==E.textClass or class==E.textblock,'a text');o=text(name) end
@@ -523,89 +533,100 @@ do
     say('PASS: the tab speaks the game\'s language')
 end
 
--- 3b. The pictures above the stand rows (PK: "the picture in the settings"; 2026-12-12: "Sizing also for the monitoring
---     stand"): the stand's panel and its Pal list, the shipped files, in one centred row 12 apart between the stand's title
---     and its rows; a missing file or one the engine refuses leaves the rows alone, said once
-do
-    local function rowOf(box,si)
-        for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPictures'..si then return c,i end end
-    end
-    local function pictureOf(box) local r=rowOf(box,1);return r and r.children[1] end
-    local function ship(rel)
-        local shipped=assert(io.open(root..rel,'rb'),'the picture ships: '..rel);local bytes=shipped:read('a');shipped:close()
-        local f=assert(io.open(dir..'/'..rel,'wb'));f:write(bytes);f:close()
-    end
+-- 3b. The pictures (PK: "the picture in the settings"; 2026-12-12: "make both gif the same sizing ... Sizing also for the
+--     monitoring stand", "when i load those settings i have a lag spike"): each section has a centred row of two boxes of
+--     one size, 350 x 220, 12 apart, between its title and its rows; nothing is imported while the window opens; once our
+--     tab is on screen the pictures come in, one a step; a missing file or one the engine refuses leaves an empty box, said once
+local function shipTo(rel)
+    local f=assert(io.open(root..rel,'rb'),'shipped: '..rel);local b=f:read('a');f:close()
     os.execute('mkdir -p "'..dir..'/assets"')
-    ship('assets/settings-stand-panel.png');ship('assets/settings-stand-pals.png')
+    local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
+end
+local SHEETS={'assets/settings-stand-panel.png','assets/settings-stand-pals.png','assets/settings-upgrade-sheet.png','assets/settings-upgrade-game-sheet.png'}
+local function rowOf(box,si) for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPictures'..si then return c,i end end end
+local function imageOf(frame) local c=frame.children[1];if c and c.children then return c.children[1] end return c end
+local function showOurs(w) w:clickLeft('game');w:clickMenu(button(w)) end
+do
+    for _,rel in ipairs(SHEETS) do shipTo(rel) end
     put(SHIPPED);start()
-    local box=ours(appear())
-    local row,at=rowOf(box,1)
-    assert(row and box.children[at-1].name=='GrowingGroundsSection1' and rowsOf(box)[1]==box.children[at+1] and row.Slot.HorizontalAlignment==2,'one centred row between the stand title and its first row')
-    assert(#row.children==2 and row.children[1].name=='GrowingGroundsPicture1' and row.children[2].name=='GrowingGroundsPicture1_2' and row.children[2].Slot.Padding.Left==12,'the panel, then the Pal list, 12 apart')
-    assert(row.children[1].texture and row.children[1].texture.name=='settings-stand-panel' and row.children[1].visibility~=1,'the panel shown with its imported picture')
-    assert(row.children[2].texture and row.children[2].texture.name=='settings-stand-pals' and row.children[2].visibility~=1,'the Pal list shown with its imported picture')
-    local imported={} for _,path in ipairs(E.imports) do imported[path]=true end
-    assert(imported[dir..'/assets/settings-stand-panel.png'] and imported[dir..'/assets/settings-stand-pals.png'],'imported from the mod folder')
-    -- the Effects pictures: two clips in one centred row between its title and its rows (absent here: collapsed, the rows stay)
-    local up,at2=rowOf(box,2)
-    assert(up and box.children[at2-1].name=='GrowingGroundsSection2' and rowsOf(box)[3]==box.children[at2+1] and up.Slot.HorizontalAlignment==2,'the upgrade row above the Effects rows')
-    assert(#up.children==2 and up.children[1].name=='GrowingGroundsPicture2' and up.children[2].name=='GrowingGroundsPicture2_2' and up.children[2].Slot.Padding.Left==12,'the glow, then the game footage, 12 apart')
-    assert(io.open(root..'assets/settings-upgrade.png','rb') and io.open(root..'assets/settings-upgrade-game.png','rb'),'both stills ship in assets/')
+    local w=appear();local box=ours(w)
+    assert(#(E.imports or {})==0,'nothing imported while the window opens')
+    for si=1,2 do
+        local row,at=rowOf(box,si)
+        assert(row and box.children[at-1].name=='GrowingGroundsSection'..si and row.Slot.HorizontalAlignment==2,'section '..si..': one centred row under its title')
+        assert(#row.children==2 and row.children[2].Slot.Padding.Left==12,'two pictures, 12 apart')
+        for k,frame in ipairs(row.children) do
+            assert(frame.name=='GrowingGroundsPicture'..si..(k>1 and '_'..k or '') and frame.kind=='/Script/UMG.SizeBox' and frame.width==350 and frame.height==220,'a box of one size: '..frame.name)
+            local img=imageOf(frame);assert(img and img.visibility==1 and not img.texture,'empty until its picture is in')
+        end
+    end
+    assert(rowOf(box,1)==box.children[select(2,rowOf(box,1))] and rowsOf(box)[1]==box.children[select(2,rowOf(box,1))+1],'the stand row right above the stand rows')
+    assert(rowsOf(box)[3]==box.children[select(2,rowOf(box,2))+1],'the Effects row right above the Effects rows')
+    local stand=rowOf(box,1)
+    assert(stand.children[1].clipping==nil and imageOf(stand.children[1]).parent==stand.children[1],'a still sits in its box')
+    -- on screen: one a step, in the sections' order
+    showOurs(w);run(100)
+    assert(#E.imports==1 and E.imports[1]==dir..'/assets/settings-stand-panel.png','one a step, from the mod folder')
+    run(100);run(100);run(100)
+    for i,rel in ipairs(SHEETS) do assert(E.imports[i]==dir..'/'..rel,'imported in order: '..rel) end
+    assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
+    assert(imageOf(stand.children[2]).texture.name=='settings-stand-pals' and imageOf(stand.children[2]).visibility==4,'the Pal list shown')
+    assert(logged('Mod Settings tab: 4 pictures in, ')==1,'the time it took, said once')
     assert(#rowsOf(box)==6,'six rows still')
-    -- refused by the engine, then absent: collapsed, said once, the six rows there
+    -- refused by the engine, then absent: an empty box, said once, the six rows there
     put(SHIPPED);start({refuse=true})
-    box=ours(appear());local pic=pictureOf(box)
-    assert(pic and pic.visibility==1 and not pic.texture and #rowsOf(box)==6 and logged('the engine refused assets/settings-stand-panel.png')==1,'refused: collapsed, said')
+    w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
+    local pic=imageOf(rowOf(box,1).children[1])
+    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==6 and logged('the engine refused assets/settings-stand-panel.png')==1,'refused: empty, said')
     os.remove(dir..'/assets/settings-stand-panel.png')
     put(SHIPPED);start()
-    box=ours(appear());pic=pictureOf(box)
-    assert(pic and pic.visibility==1 and #rowsOf(box)==6 and logged('picture not found: assets/settings-stand-panel.png')==1,'absent: collapsed, said')
-    assert(rowOf(box,1).children[2].texture,'the other picture stays')
-    say('PASS: the two stand pictures sit between their title and their rows; missing or refused, the rows stay and the log says it')
+    w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
+    pic=imageOf(rowOf(box,1).children[1])
+    assert(pic.visibility==1 and #rowsOf(box)==6 and logged('picture not found: assets/settings-stand-panel.png')==1,'absent: empty, said')
+    assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
+    shipTo('assets/settings-stand-panel.png')
+    say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
 end
 
--- 3c. The Effects clip (PK: "put the gif ... like 3 to 4 seconds of it"): the still first; while our tab is on screen, the
---     35 frames load one a step (PK, 2026-12-12: "a lag spike"), then one shows every 100 ms, round and round; hidden, or
---     the Mod Settings page not shown, nothing loads or moves; a window built anew ends it; a missing frame leaves the still
+-- 3c. The Effects clips (PK: "put the gif ... like 3 to 4 seconds of it"): each is one sheet of its frames on a canvas, cut
+--     to its box; it opens on its still frame, then moves on a frame every 100 ms while our tab is on screen, round and
+--     round; hidden, or the Mod Settings page not shown, nothing loads or moves; a window built anew ends it
 do
-    local function copy(rel)
-        local f=assert(io.open(root..rel,'rb'),'shipped: '..rel);local b=f:read('a');f:close()
-        local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
-    end
-    os.execute('mkdir -p "'..dir..'/assets/settings-upgrade"')
-    copy('assets/settings-upgrade.png');copy('assets/settings-upgrade-game.png')
-    os.execute('mkdir -p "'..dir..'/assets/settings-upgrade-game"')
-    for i=1,40 do copy(string.format('assets/settings-upgrade-game/%02d.png',i)) end
-    for i=1,35 do copy(string.format('assets/settings-upgrade/%02d.png',i)) end
-    local function clipOf(box,k) for _,r in ipairs(box.children) do if r.name=='GrowingGroundsPictures2' then return r.children[k or 1] end end end
+    for _,rel in ipairs(SHEETS) do shipTo(rel) end
+    local function cell(f,columns) local at=f-1;return {X=-((at%columns)*352+1),Y=-(math.floor(at/columns)*222+1)} end
     put(SHIPPED);start()
-    local w=appear();local box=ours(w);local sw=clipOf(box)
-    assert(sw and #sw.children==1 and sw.children[1].name=='GrowingGroundsPicture2Frame0' and sw.children[1].texture.name=='settings-upgrade' and sw.active==0,'the still first, in a switcher')
-    assert(sw.parent.Slot.HorizontalAlignment==2,'its row centred')
-    -- hidden: nothing loads; our panel visible but the Mod Settings page not on screen: nothing either
-    local before=#E.imports;box:SetVisibility(1);run(100);run(500)
-    assert(#E.imports==before and #sw.children==1,'hidden: no frame loads')
+    local w=appear();local box=ours(w);local row=rowOf(box,2)
+    local glowBox,gameBox=row.children[1],row.children[2]
+    assert(glowBox.clipping==1 and gameBox.clipping==1,'each clip cut to its box')
+    local sheet=glowBox.children[1]
+    assert(sheet.kind=='/Script/UMG.CanvasPanel' and sheet.name=='GrowingGroundsPicture2Sheet','the sheet on a canvas')
+    local glow,game=imageOf(glowBox),imageOf(gameBox)
+    assert(glow.Slot.kind=='canvas' and glow.Slot.Size.X==6*352 and glow.Slot.Size.Y==6*222 and glow.Slot.Position.X==0,'the glow sheet at its own size: 6 x 6 cells')
+    assert(game.Slot.Size.X==8*352 and game.Slot.Size.Y==5*222,'the game sheet: 8 x 5 cells')
+    -- hidden, then our panel visible with the page not on screen: nothing loads
+    box:SetVisibility(1);run(100);run(500)
+    assert(#(E.imports or {})==0,'hidden: nothing loads')
     box:SetVisibility(4);run(500)
-    assert(#E.imports==before and #sw.children==1,'the page not shown: no frame loads')
-    w:clickLeft('game');w:clickMenu(button(w));assert(box:IsVisible(),'our tab on screen')
-    run(500);for _=1,32 do run(100) end
-    assert(#sw.children==34 and sw.active==0,'one a step: 33 after 33 steps')
-    run(100);run(100)
-    assert(#sw.children==36 and sw.active==0,'all 35 frames in, one a step, the still showing meanwhile: '..#sw.children)
-    assert(logged('Mod Settings tab: GrowingGroundsPicture2, 35 frames in, ')==1,'the time it took, said once')
-    for i=1,35 do assert(sw.children[i+1].name=='GrowingGroundsPicture2Frame'..i and sw.children[i+1].texture.name==string.format('%02d',i),'frame '..i..' in order') end
-    run(100);assert(sw.active==1,'then frame 1');for _=1,34 do run(100) end;assert(sw.active==35,'to frame 35');run(100);assert(sw.active==1,'and round')
-    box:SetVisibility(1);run(100);local held=sw.active;run(500);run(500);assert(sw.active==held,'hidden: it holds')
-    box:SetVisibility(4);run(500);assert(sw.active==held%35+1,'shown again: it moves on')
+    assert(#(E.imports or {})==0,'the page not shown: nothing loads')
+    showOurs(w);assert(box:IsVisible(),'our tab on screen')
+    run(500);run(100);run(100);run(100)
+    assert(#E.imports==4 and glow.texture.name=='settings-upgrade-sheet' and game.texture.name=='settings-upgrade-game-sheet','both sheets in')
+    local t=glow.translation;assert(t.X==cell(12,6).X and t.Y==cell(12,6).Y,'the glow opens on frame 12')
+    t=game.translation;assert(t.X==cell(22,8).X and t.Y==cell(22,8).Y,'the game opens on frame 22')
+    run(100);t=glow.translation;assert(t.X==cell(13,6).X and t.Y==cell(13,6).Y,'then frame 13')
+    for _=1,22 do run(100) end;t=glow.translation;assert(t.X==cell(35,6).X and t.Y==cell(35,6).Y,'to frame 35: '..t.X..','..t.Y)
+    run(100);t=glow.translation;assert(t.X==-1 and t.Y==-1,'and round to frame 1')
+    t=game.translation;local f=(22+24-1)%40+1;assert(t.X==cell(f,8).X and t.Y==cell(f,8).Y,'the game clip moves with it')
+    box:SetVisibility(1);run(100);local held=glow.translation;run(500);run(500);assert(glow.translation==held,'hidden: it holds')
+    box:SetVisibility(4);run(500);t=glow.translation;assert(t.X==cell(2,6).X and t.Y==cell(2,6).Y,'shown again: it moves on')
     -- a new window empties the records: the old clip stops
     E.notify(newWindow())
-    run(100);local at=sw.active;run(100);run(500);assert(sw.active==at,'a window built anew ends the old clip')
-    -- a missing frame: the still stays, said once
-    os.remove(dir..'/assets/settings-upgrade/20.png')
-    put(SHIPPED);start();w=appear();box=ours(w);sw=clipOf(box);w:clickLeft('game');w:clickMenu(button(w))
-    for _=1,25 do run(100) end
-    assert(#sw.children==20 and sw.active==0 and logged('picture not found: assets/settings-upgrade/20.png; the still stays')==1,'missing frame: the still stays, said: '..#sw.children)
-    for _=1,20 do run(100) end;assert(#sw.children==20 and sw.active==0,'and that clip ends');local other=clipOf(box,2)
-    assert(#other.children==41 and other.active>0,'the other plays on: '..#other.children)
-    say('PASS: the Effects clip loads while shown, plays its 35 frames round, holds while hidden, ends with its window or a missing frame')
+    run(100);held=glow.translation;run(100);run(500);assert(glow.translation==held,'a window built anew ends the old clip')
+    -- a sheet missing: that box stays empty, said once; the other plays
+    os.remove(dir..'/assets/settings-upgrade-sheet.png')
+    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,6 do run(100) end
+    row=rowOf(box,2);glow,game=imageOf(row.children[1]),imageOf(row.children[2])
+    assert(glow.visibility==1 and not glow.texture and logged('picture not found: assets/settings-upgrade-sheet.png')==1,'missing sheet: empty, said')
+    held=game.translation;run(100);assert(game.translation.X~=held.X or game.translation.Y~=held.Y,'the other plays on')
+    say('PASS: each clip is one sheet cut to its box, opens on its still, moves a frame a step while shown, holds while hidden, ends with its window')
 end

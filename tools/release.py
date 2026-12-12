@@ -20,11 +20,8 @@ RUNTIME = [
     'assets/gg-mark.svg', 'assets/gg-mark.png',
     'assets/settings-stand-panel.png',
     'assets/settings-stand-pals.png',
-    'assets/settings-upgrade.png',
-    # the Effects clip of the Mod Settings tab: 35 frames (src/mods_settings.lua, SECTIONS)
-    *[f'assets/settings-upgrade/{i:02d}.png' for i in range(1, 36)],
-    'assets/settings-upgrade-game.png',
-    *[f'assets/settings-upgrade-game/{i:02d}.png' for i in range(1, 41)],
+    'assets/settings-upgrade-sheet.png',
+    'assets/settings-upgrade-game-sheet.png',
     'assets/chest-bonus.svg', 'assets/chest-bonus.png',
     'assets/palbox-bonus.svg', 'assets/palbox-bonus.png',
     'assets/torch-bonus.svg', 'assets/torch-bonus.png',

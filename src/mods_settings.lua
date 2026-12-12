@@ -26,12 +26,15 @@ return function(E)
     local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
     local RENDERING = '/Script/Engine.Default__KismetRenderingLibrary'
     local IMAGE = '/Script/UMG.Image'
-    local SWITCHER = '/Script/UMG.WidgetSwitcher'
+    local SIZEBOX, CANVAS = '/Script/UMG.SizeBox', '/Script/UMG.CanvasPanel'
     local HBOX = '/Script/UMG.HorizontalBox'
-    local CENTER, COLLAPSED = 2, 1 -- EHorizontalAlignment, ESlateVisibility
-    -- frames imported per step while our tab is on screen; ms between checks while it is not. One a step (PK, 2026-12-12: "when
-    -- i load those settings i have a lag spike"): three a step, from the window's opening, made the stutter.
-    local CLIP_LOADS, CLIP_IDLE = 1, 500
+    local CENTER, COLLAPSED, SHOWN, CLIP_TO_BOUNDS = 2, 1, 4, 1 -- EHorizontalAlignment, ESlateVisibility, EWidgetClipping
+    -- Every picture stands in a box of one size (tools/settings_pictures.py cuts them). A clip is one sheet of its frames,
+    -- PITCH apart and 1 px in, moved behind its box (PK, 2026-12-12: "when i load those settings i have a lag spike": one
+    -- texture a frame cost about 50 ms each, 75 of them, in the game's log). Pictures are imported one a step, and only once
+    -- our tab is on screen: none while the Settings window opens.
+    local PICTURE_W, PICTURE_H, PITCH_X, PITCH_Y = 350, 220, 352, 222
+    local STEP, IDLE = 100, 500 -- ms between steps while our tab is on screen (a clip shows 10 frames a second); while it is not
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
@@ -46,13 +49,13 @@ return function(E)
         -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118); PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
         -- clip: then 3.5 s of that animation, playing while the tab shows (PK, 2026-12-11: "put the gif ... like 3 to 4
-        -- seconds of it"): frames 96 to 164, one in two, 10 a second, cropped as the still.
+        -- seconds of it"): frames 96 to 164, one in two, 10 a second; it opens on frame 12, the still above.
         -- Beside it, 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second; PK: "with
         -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
-        -- screen closing, the level 25 badge; its still is frame 22.
+        -- screen closing, the level 25 badge; it opens on frame 22.
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}, pictures = {
-            {file = 'assets/settings-upgrade.png', clip = {frames = 'assets/settings-upgrade/%02d.png', count = 35, ms = 100}},
-            {file = 'assets/settings-upgrade-game.png', clip = {frames = 'assets/settings-upgrade-game/%02d.png', count = 40, ms = 100}},
+            {file = 'assets/settings-upgrade-sheet.png', clip = {count = 35, columns = 6, still = 12}},
+            {file = 'assets/settings-upgrade-game-sheet.png', clip = {count = 40, columns = 8, still = 22}},
         }},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
@@ -188,7 +191,7 @@ return function(E)
     -- The tab -------------------------------------------------------------------------------------------------------
     local ModsTab
     local pages, hooked, tries, said = {}, {}, {}, {}
-    local play
+    local load
     local function valid(o) return E.valid(o) end
     local function live(o) return valid(o) and not o:HasAnyFlags(0x30) end
     local function once(message)
@@ -207,49 +210,54 @@ return function(E)
         return ok and answer == true
     end
     local function value(row) return row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true end
-    -- A clip plays while our panel shows: its frames are imported a few per step (the still stays until all are in), then
-    -- one shows every clip.ms. It ends when the window is gone or built anew (pages emptied, or the switcher's name no
-    -- longer read at its handle: closed widgets' memory goes to new objects). A frame missing or refused leaves the still.
-    function play(owner, p, c)
+    -- Shows a clip's frame: its sheet moved so the frame fills the box.
+    local function place(pic)
+        local at = pic.frame - 1
+        local column, row = at % pic.clip.columns, math.floor(at / pic.clip.columns)
+        pic.image:SetRenderTranslation({X = -(column * PITCH_X + 1), Y = -(row * PITCH_Y + 1)})
+    end
+    -- Our pictures come in while our tab is on screen, one a step; then the clips move on a frame a step, and hold while the
+    -- tab is not shown. It ends when the window is gone or built anew (pages emptied, or the panel's name no longer read at
+    -- its handle: closed widgets' memory goes to new objects). A picture missing or refused stays an empty box, said once.
+    function load(owner, p)
+        local at, spent, worst = 0, 0, 0
         local function alive()
-            if pages[owner:GetAddress()] ~= p or not live(owner) or not valid(c.switcher) or not valid(c.box) then return false end
-            local ok, path = pcall(function() return c.switcher:GetFullName() end)
-            return ok and path == c.path
+            if pages[owner:GetAddress()] ~= p or not live(owner) or not valid(p.box) then return false end
+            local ok, path = pcall(function() return p.box:GetFullName() end)
+            return ok and path == p.path
         end
         local function step()
             if not alive() then return end
-            if not (c.box:IsVisible() and ModsTab.shown(owner)) then return later(CLIP_IDLE, step) end
-            if c.loaded < c.clip.count then
-                for _ = 1, CLIP_LOADS do
-                    if c.loaded >= c.clip.count then break end
-                    local i = c.loaded + 1
-                    local rel = string.format(c.clip.frames, i)
-                    local began = os.clock() -- wall time under Windows and Proton: what a frame of the game waits
-                    local f = io.open(E.root .. rel, 'rb')
-                    local texture
-                    if f then f:close(); texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, E.root .. rel) end
-                    if not valid(texture) then
-                        return once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. rel .. '; the still stays')
-                    end
-                    local frame = ModsTab.make(owner, StaticFindObject(IMAGE), c.name .. 'Frame' .. i)
-                    assert(valid(frame), 'Could not make a Growing Grounds clip frame')
-                    frame:SetBrushFromTexture(texture, true)
-                    c.switcher:AddChild(frame)
-                    c.loaded = i
-                    local ms = (os.clock() - began) * 1000
-                    c.spent, c.worst = (c.spent or 0) + ms, math.max(c.worst or 0, ms)
-                    if i == c.clip.count then
-                        E.log(string.format('Mod Settings tab: %s, %d frames in, %.0f ms in all, %.0f ms at most for one',
-                            c.name, i, c.spent, c.worst))
-                    end
+            if not (p.box:IsVisible() and ModsTab.shown(owner)) then return later(IDLE, step) end
+            while at < #p.pictures and not p.pictures[at + 1].file do at = at + 1 end
+            if at < #p.pictures then
+                at = at + 1
+                local pic = p.pictures[at]
+                local began = os.clock() -- wall time under Windows and Proton: what a frame of the game waits
+                local f = io.open(E.root .. pic.file, 'rb')
+                local texture
+                if f then f:close(); texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, E.root .. pic.file) end
+                if valid(texture) then
+                    pic.image:SetBrushFromTexture(texture, true)
+                    if pic.clip then place(pic) end
+                    pic.image:SetVisibility(SHOWN)
+                    pic.shown = true
+                else
+                    once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. pic.file)
+                end
+                local ms = (os.clock() - began) * 1000
+                spent, worst = spent + ms, math.max(worst, ms)
+                if at == #p.pictures then
+                    E.log(string.format('Mod Settings tab: %d pictures in, %.0f ms in all, %.0f ms at most for one', at, spent, worst))
                 end
             else
-                c.frame = c.frame % c.clip.count + 1
-                c.switcher:SetActiveWidgetIndex(c.frame)
+                for _, pic in ipairs(p.pictures) do
+                    if pic.clip and pic.shown then pic.frame = pic.frame % pic.clip.count + 1; place(pic) end
+                end
             end
-            later(c.clip.ms, step)
+            later(STEP, step)
         end
-        later(c.clip.ms, step)
+        later(STEP, step)
     end
     local function fill(p)
         p.filling = true
@@ -278,7 +286,7 @@ return function(E)
         local common = owner.GameSettings.VerticalBox_Common
         local widgets = StaticFindObject(WIDGETS)
         local pc = StaticFindObject(UTILITY):GetLocalPlayerController(owner)
-        local p = {owner = owner, box = box, rows = {}, byKey = {}}
+        local p = {owner = owner, box = box, path = box:GetFullName(), rows = {}, byKey = {}, pictures = {}}
         local sample = child(common, 'WBP_OptionSettings_Common_HideCraftExpLog')
         local rowClass = LoadAsset(ROW)
         assert(valid(rowClass), 'The game\'s settings row class is not in memory')
@@ -296,34 +304,39 @@ return function(E)
                 end
                 for k, spec in ipairs(section.pictures) do
                     local name = 'GrowingGroundsPicture' .. si .. (k > 1 and ('_' .. k) or '')
-                    -- A clip's frames stack in a switcher, the still first (its index 0), the frames after it as they load.
-                    local switcher = spec.clip and ModsTab.make(owner, StaticFindObject(SWITCHER), name)
-                    local image = ModsTab.make(owner, StaticFindObject(IMAGE), switcher and name .. 'Frame0' or name)
-                    assert(valid(image) and (not spec.clip or valid(switcher)), 'Could not make a Growing Grounds picture')
-                    if switcher then switcher:AddChild(image) end
+                    -- the box keeps its size while the picture is not in; an image with no texture would be a white box
+                    local frame = ModsTab.make(owner, StaticFindObject(SIZEBOX), name)
+                    local image = ModsTab.make(owner, StaticFindObject(IMAGE), name .. 'Image')
+                    assert(valid(frame) and valid(image), 'Could not make a Growing Grounds picture')
+                    frame:SetWidthOverride(PICTURE_W)
+                    frame:SetHeightOverride(PICTURE_H)
+                    image:SetVisibility(COLLAPSED)
+                    local pic = {image = image, file = spec.file, clip = spec.clip, frame = spec.clip and spec.clip.still}
+                    -- the sheet at its own size on a canvas, cut to the box; set before the box enters the window's tree. A box
+                    -- that cannot be cut stays empty: the whole sheet would spill over the rows.
+                    local cut = spec.clip and (pcall(function() frame:SetClipping(CLIP_TO_BOUNDS) end)
+                        or pcall(function() frame.Clipping = CLIP_TO_BOUNDS end))
+                    if spec.clip and not cut then
+                        pic.file = nil
+                        once('Mod Settings tab: a clip box could not be cut to its size; it stays empty')
+                    elseif spec.clip then
+                        local sheet = ModsTab.make(owner, StaticFindObject(CANVAS), name .. 'Sheet')
+                        assert(valid(sheet), 'Could not make a Growing Grounds clip')
+                        frame:AddChild(sheet)
+                        local slot = sheet:AddChildToCanvas(image)
+                        slot:SetPosition({X = 0, Y = 0})
+                        slot:SetSize({X = spec.clip.columns * PITCH_X, Y = math.ceil(spec.clip.count / spec.clip.columns) * PITCH_Y})
+                    else
+                        frame:AddChild(image)
+                    end
                     if holder == box then
-                        local slot = box:AddChildToVerticalBox(switcher or image)
+                        local slot = box:AddChildToVerticalBox(frame)
                         slot:SetHorizontalAlignment(CENTER)
                         slot:SetPadding({Left = 0, Top = 2, Right = 0, Bottom = 8})
                     else
-                        holder:AddChildToHorizontalBox(switcher or image):SetPadding({Left = k > 1 and 12 or 0, Top = 0, Right = 0, Bottom = 0})
+                        holder:AddChildToHorizontalBox(frame):SetPadding({Left = k > 1 and 12 or 0, Top = 0, Right = 0, Bottom = 0})
                     end
-                    -- A picture that is missing or that the engine refuses leaves the rows alone: collapsed, said once.
-                    local file = E.root .. spec.file
-                    local f = io.open(file, 'rb')
-                    local texture
-                    if f then
-                        f:close()
-                        texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, file)
-                    end
-                    if valid(texture) then
-                        image:SetBrushFromTexture(texture, true)
-                        if switcher then play(owner, p, {switcher = switcher, path = switcher:GetFullName(), box = box, name = name,
-                            clip = spec.clip, loaded = 0, frame = 0}) end
-                    else
-                        image:SetVisibility(COLLAPSED)
-                        once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. spec.file)
-                    end
+                    p.pictures[#p.pictures + 1] = pic
                 end
             end
             for _, key in ipairs(section.keys) do
@@ -341,6 +354,7 @@ return function(E)
         fill(p)
         assert(ModsTab.ready(owner, box), 'could not add the Growing Grounds tab to the Mod Settings page')
         pages[owner:GetAddress()] = p
+        if #p.pictures > 0 then load(owner, p) end
         -- once the rows have been built on screen, the values again (as Palished settles its own rows)
         later(300, function()
             if valid(owner) and not owner.GameSettings.SomethingChanged and pages[owner:GetAddress()] == p then fill(p) end
