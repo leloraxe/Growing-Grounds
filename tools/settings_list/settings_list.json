@@ -79,7 +79,7 @@
       "key": "maxChestBonusSlots",
       "icon": "chest-bonus",
       "name": "Maximum bonus chest slots",
-      "format": "{}",
+      "format": "+{} slots",
       "low": 0,
       "limit": "maxChestBonusSlots"
     },
@@ -87,7 +87,7 @@
       "key": "maxPalboxBoxes",
       "icon": "palbox-bonus",
       "name": "Maximum total Palbox boxes",
-      "format": "{}",
+      "format": "{} boxes",
       "low": 1,
       "limit": "maxPalboxBoxes"
     },
