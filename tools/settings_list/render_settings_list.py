@@ -4,7 +4,7 @@
 clearly its a long list"). Everything is in settings_list.json beside this file; the values come from the mod's code
 (src/range.lua and config.lua, through showcase_refresh.values()), never typed here.
 Usage: python3 tools/settings_list/render_settings_list.py      -> assets/showcase/refresh/<file>.svg and .png"""
-import json, re, subprocess, sys
+import json, os, re, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +14,11 @@ import showcase_refresh, settings_board          # values from the code; the boa
 from settings_board import text, diamond, esc
 
 OUT = ROOT / "assets/showcase/refresh"
+
+
+def beside(file):
+    """A picture the SVG draws, named from the SVG's own folder: no machine path goes into the public file."""
+    return os.path.relpath(ROOT / file, OUT)
 
 
 def range_icon():
@@ -44,7 +49,7 @@ def picture(spec, data):
          '<stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
          f'<mask id="listfade" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{H}"><rect width="{W}" height="{H}" fill="url(#fade)"/></mask>'
          '</defs>',
-         f'<image href="{esc(str(ROOT / b["file"]))}" x="-40" y="-24" width="{W + 80}" height="{H + 48}" preserveAspectRatio="xMidYMid slice" filter="url(#soft)"/>',
+         f'<image href="{esc(beside(b["file"]))}" x="-40" y="-24" width="{W + 80}" height="{H + 48}" preserveAspectRatio="xMidYMid slice" filter="url(#soft)"/>',
          f'<rect width="{W}" height="{H}" fill="{b["shadeColor"]}" fill-opacity="{b["shade"]}"/>']
     t = spec["title"]
     o.append(text(t["x"], t["y"], t["text"], t["size"], c["ink"], 700, italic=True))
@@ -77,7 +82,7 @@ def picture(spec, data):
     thumb = (bottom - top) * sb["shown"] / spec["total"]
     o.append(f'<rect x="{sb["x"]}" y="{top}" width="{sb["width"]}" height="{bottom - top}" fill="{c["rest"]}" fill-opacity="0.35"/>'
              f'<rect x="{sb["x"]}" y="{top}" width="{sb["width"]}" height="{thumb:.1f}" fill="{c["ink"]}" fill-opacity="0.85"/>')
-    o.append(f'<image href="{esc(str(ROOT / spec["corners"]))}" x="0" y="0" width="{W}" height="{H}"/>')
+    o.append(f'<image href="{esc(beside(spec["corners"]))}" x="0" y="0" width="{W}" height="{H}"/>')
     o.append("</svg>")
     return "\n".join(o) + "\n"
 
