@@ -37,7 +37,8 @@ def values():
     # Uses the mod's pure calculation module, without UE4SS or any save access.
     lua = '''local R=dofile('src/range.lua');local c=dofile('config.lua')
 local p=R.settings(c)
-for _,k in ipairs({'growthPercentPerLevel','maxRangeBonusPercent','maxChestBonusSlots','startingPalboxBoxes','maxPalboxBoxes','maxTorchBonusPercent','maxPalExpBonusPercent','maxStructureHealthBonusPercent'}) do
+for _,k in ipairs({'growthPercentPerLevel','maxRangeBonusPercent','maxChestBonusSlots','startingPalboxBoxes','maxPalboxBoxes','maxTorchBonusPercent','maxPalExpBonusPercent','maxStructureHealthBonusPercent',
+ 'chestStartLevel','palboxStartLevel','torchStartLevel','palExpStartLevel','structureStartLevel'}) do
  print(k..'='..p[k]) end
 for k,v in pairs(R.limits) do print('limit_'..k..'='..v) end
 print('chestSlotStep='..R.chestSlotStep)
@@ -70,7 +71,8 @@ for l=1,35 do print(string.format('hp=%d,%g',l,R.structureHealthBonus(l,p.maxStr
                 "limit_maxPalExpBonusPercent": 350, "limit_maxStructureHealthBonusPercent": 1000,
                 "limit_growthPercentPerLevel":20,"limit_maxRangeBonusPercent":300,
                 "limit_maxChestBonusSlots":50,"limit_maxPalboxBoxes":96,"limit_maxTorchBonusPercent":1000,
-                "limit_startLevel":34,"chestSlotStep":1}
+                "limit_startLevel":34,"chestSlotStep":1,
+                "chestStartLevel":10,"palboxStartLevel":1,"torchStartLevel":5,"palExpStartLevel":10,"structureStartLevel":5}
     for key, number in expected.items():
         if result[key] != number:
             raise SystemExit(f"Artwork must be reconciled: {key} changed from {number} to {result[key]}")
@@ -364,7 +366,7 @@ SETTINGS_BOARD = {
     "corners": "board-corners.svg",
     "accent": TURQ, "accent_soft": MINT,
     "title": "Your world. Your pace.",
-    "subtitle": "Eight controls in World Settings.",
+    "subtitle": "13 controls in World Settings: the bonuses.",
     "note": ["World Settings for local worlds", "config.lua for dedicated servers"],
 }
 
@@ -387,6 +389,26 @@ def settings_card(data):
                                        for i, n, v, at, lo, hi, e in rows])
     settings_board.draw(board, OUT)
     return OUT / "growing-grounds-settings.svg"
+
+
+SETTINGS_START_BOARD = dict(SETTINGS_BOARD, file="growing-grounds-settings-start", title="Your world. Your pace.",
+                            subtitle="13 controls in World Settings: when each bonus starts.")
+
+
+def settings_start_card(data):
+    # The other five World Settings rows: the base level each bonus starts from (the game shows them as "Lv N").
+    def icon(name): return str(ROOT / "assets" / f"{name}.svg")
+    top = data["limit_startLevel"]
+    rows = [(icon(i), n, f"Lv {data[k]:g}", data[k], 1, top, ("Lv 1", f"Lv {top:g}")) for i, n, k in (
+        ("chest-bonus", "Chest slot bonus start level", "chestStartLevel"),
+        ("palbox-bonus", "Palbox boxes start level", "palboxStartLevel"),
+        ("torch-bonus", "Torch burn time bonus start level", "torchStartLevel"),
+        ("pal-exp-bonus", "Base Pal EXP bonus start level", "palExpStartLevel"),
+        ("structure-health", "Structure health bonus start level", "structureStartLevel"))]
+    board = dict(SETTINGS_START_BOARD, rows=[{"icon": i, "name": n, "value": v, "at": at, "low": lo, "high": hi, "ends": e}
+                                             for i, n, v, at, lo, hi, e in rows])
+    settings_board.draw(board, OUT)
+    return OUT / "growing-grounds-settings-start.svg"
 
 
 # The banner is the Nexus card, so its corners are its own, not board-corners.svg (PK, 2026-12-11: "when hovered, the do
@@ -499,8 +521,8 @@ def hero(manifest_path, data):
 
 # The cards PK still lists (2026-12-11: every image removed but the World Settings card, "they're not pretty"). The
 # others keep their 0.2.4 captures and stop on 0.2.5 defaults; they are no longer published.
-CARDS = ("range", "chest", "palbox", "torch", "palexp", "structure", "settings")
-LISTED = ("settings",)
+CARDS = ("range", "chest", "palbox", "torch", "palexp", "structure", "settings", "settings-start")
+LISTED = ("settings", "settings-start")
 
 
 def build(manifest=None, cards=CARDS):
@@ -508,7 +530,7 @@ def build(manifest=None, cards=CARDS):
     if manifest is None and (OUT/"native.json").is_file():
         manifest=(OUT/"native.json").resolve()
     data=values()
-    drawers=dict(zip(CARDS,(range_card,chest_card,palbox_card,torch_card,palexp_card,structure_card,settings_card)))
+    drawers=dict(zip(CARDS,(range_card,chest_card,palbox_card,torch_card,palexp_card,structure_card,settings_card,settings_start_card)))
     paths=[drawers[name](data) for name in cards]
     if manifest: paths.insert(0,hero(manifest,data))
     approval_path=OUT/"approvals.json"

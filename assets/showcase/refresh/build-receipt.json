@@ -13,10 +13,12 @@
   "native_manifest_sha256": "61b7268cb7260cfa1bb3ddb901801ecc6beefd47cb39f069a730d019796aa12b",
   "outputs": {
     "assets/showcase/refresh/growing-grounds-banner.png": "fdca0b6619ae549ed4f29611465c02b036dcfe55c1400f542251c78c195cc4d8",
-    "assets/showcase/refresh/growing-grounds-banner.svg": "ee0631c56ca5ce9bdfda2408dcda208097d495d4d7f09ff724417b614b2c73ab",
+    "assets/showcase/refresh/growing-grounds-banner.svg": "42571acb504552ce66bc628586cb8ed0e42dca1334ec5f58aa5bde77cec5c5c2",
     "assets/showcase/refresh/growing-grounds-rewards.png": "d6d9c878c8906bd882d9927828f6f6767dc4828fa537feb2b9ec9aec2ee8f342",
-    "assets/showcase/refresh/growing-grounds-settings.png": "0f0fc0de4a999e275ce2148bc48ef4d79d5dc52f0ae98d4043f0b57deb989088",
-    "assets/showcase/refresh/growing-grounds-settings.svg": "ab049fb5358d09e965d2d7f50aaae243ef005df850b6233bed89272a9e662d76"
+    "assets/showcase/refresh/growing-grounds-settings-start.png": "d2d3a562aad25ca8a42affb5d6747aae32cf7b74b05badf09e2468fe9f4c4883",
+    "assets/showcase/refresh/growing-grounds-settings-start.svg": "6e6b18dcd7dc6a35f11169ad98f031d886fc35c4063d99038489c6df07a80a6e",
+    "assets/showcase/refresh/growing-grounds-settings.png": "61f0c839ba6214ad244d04bea356155da53a2dd29383d557701dfa155b223896",
+    "assets/showcase/refresh/growing-grounds-settings.svg": "a84490c5423a22d8fa7300bdaa83161f32cffc084468b0de8aeae1f4604a813f"
   },
   "policy_commit": "32596d6ddc6b272ef241886074d0e4ba8d093e2b",
   "source_hashes": {
@@ -26,9 +28,10 @@
     "config.lua": "021b5aea63d5398ce81dc9f05dcb5d39b4a73c8f9cff262f4a380309bc313044",
     "src/range.lua": "9bbb3b7c2253a161081a1306235a1216638d440d7a1d622f263b69c838d12753"
   },
-  "state": "Listing for 0.2.5-beta: banner from the native level-24 render of 2026-12-11 with the card's hover corners, and settings card(s); not published",
+  "state": "Listing for 0.2.5-beta: banner from the native level-24 render of 2026-12-11 with the card's hover corners, and settings, settings-start card(s); not published",
   "values": {
     "chestSlotStep": 1.0,
+    "chestStartLevel": 10.0,
     "exp": [
       [
         1,
@@ -540,6 +543,8 @@
     "maxRangeBonusPercent": 100.0,
     "maxStructureHealthBonusPercent": 350.0,
     "maxTorchBonusPercent": 350.0,
+    "palExpStartLevel": 10.0,
+    "palboxStartLevel": 1.0,
     "small": [
       [
         1,
@@ -683,6 +688,7 @@
       ]
     ],
     "startingPalboxBoxes": 32.0,
+    "structureStartLevel": 5.0,
     "torch": [
       [
         1,
@@ -824,6 +830,7 @@
         35,
         350
       ]
-    ]
+    ],
+    "torchStartLevel": 5.0
   }
 }

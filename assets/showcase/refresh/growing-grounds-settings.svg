@@ -3,7 +3,7 @@
 <rect width="1280" height="720" fill="url(#bg)"/>
 <image href="board-corners.svg" x="0" y="0" width="1280" height="720"/>
 <text x="74" y="150" font-family="Fira Sans" font-size="58" font-weight="700" font-style="italic" text-anchor="start" fill="#ffffff">Your world. Your pace.</text>
-<text x="74" y="196" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="start" fill="#9af5de">Eight controls in World Settings.</text>
+<text x="74" y="196" font-family="Fira Sans" font-size="26" font-weight="500" text-anchor="start" fill="#9af5de">13 controls in World Settings: the bonuses.</text>
 <text x="1206" y="168" font-family="Fira Sans" font-size="21" font-weight="400" font-style="italic" text-anchor="end" fill="#9db4c4">World Settings for local worlds</text>
 <text x="1206" y="196" font-family="Fira Sans" font-size="21" font-weight="400" font-style="italic" text-anchor="end" fill="#9db4c4">config.lua for dedicated servers</text>
 <rect x="56" y="250" width="568" height="94" fill="#06101a" fill-opacity="0.5"/>
