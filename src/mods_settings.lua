@@ -34,11 +34,14 @@ return function(E)
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
     local SECTIONS = {
-        -- picture: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"): the stand's panel
-        -- (PK's capture of 2026-12-11) beside the work menu's group letters (capture of 2026-12-10), in the rows' order
-        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, pictures = {{file = 'assets/settings-stand.png'}}},
+        -- pictures: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"), two of one size per
+        -- section, 350 x 220 (PK, 2026-12-12: "make both gif the same sizing ... Sizing also for the monitoring stand");
+        -- tools/settings_pictures.py cuts them. The stand's panel beside the Pal list with its group letters (PK's captures of
+        -- 2026-12-11), in the rows' order.
+        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, pictures = {
+            {file = 'assets/settings-stand-panel.png'}, {file = 'assets/settings-stand-pals.png'}}},
         -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
-        -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118), at its own size; PK wanted the circle shown
+        -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118); PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
         -- clip: then 3.5 s of that animation, playing while the tab shows (PK, 2026-12-11: "put the gif ... like 3 to 4
         -- seconds of it"): frames 96 to 164, one in two, 10 a second, cropped as the still.

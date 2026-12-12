@@ -18,7 +18,8 @@ RUNTIME = [
     'src/texts.lua', 'src/language.lua',
     'assets/base-range.svg', 'assets/base-range.png',
     'assets/gg-mark.svg', 'assets/gg-mark.png',
-    'assets/settings-stand.png',
+    'assets/settings-stand-panel.png',
+    'assets/settings-stand-pals.png',
     'assets/settings-upgrade.png',
     # the Effects clip of the Mod Settings tab: 35 frames (src/mods_settings.lua, SECTIONS)
     *[f'assets/settings-upgrade/{i:02d}.png' for i in range(1, 36)],
