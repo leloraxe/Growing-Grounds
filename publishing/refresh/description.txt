@@ -20,9 +20,7 @@ A base that takes breaks. At the Monitoring Stand, give your base break hours an
 
 Your world, your rules. Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings.
 
-[Image: refresh/growing-grounds-settings.png — The eight bonus controls in World Settings with their defaults: range +4% per upgrade up to +100%, 25 bonus chest slots, 32 to 64 Palbox boxes, torch burn time +350%, Pal EXP +150%, structure health +350%.]
-
-[Image: refresh/growing-grounds-settings-start.png — The five start-level controls: chest slots from Lv 10, Palbox boxes from Lv 1, torch burn time from Lv 5, Pal EXP from Lv 10, structure health from Lv 5.]
+[Image: refresh/growing-grounds-settings-list.png — The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade +4%, maximum range bonus +100%, 25 bonus chest slots, 64 Palbox boxes, then more rows fading out: 13 settings in all, and more at each Monitoring Stand.]
 
 Getting started
 

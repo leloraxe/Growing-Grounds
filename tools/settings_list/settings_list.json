@@ -1,0 +1,128 @@
+{
+  "file": "growing-grounds-settings-list",
+  "canvas": [
+    1280,
+    720
+  ],
+  "colors": {
+    "accent": "#1ee8c2",
+    "accentSoft": "#9af5de",
+    "ink": "#ffffff",
+    "muted": "#9db4c4",
+    "rest": "#7f93a1",
+    "band": "#06101a"
+  },
+  "backdrop": {
+    "file": "assets/showcase/refresh/growing-grounds-backdrop.png",
+    "blur": 7,
+    "shade": 0.74,
+    "shadeColor": "#071518"
+  },
+  "corners": "assets/showcase/refresh/board-corners.svg",
+  "title": {
+    "text": "Your world. Your pace.",
+    "size": 58,
+    "x": 76,
+    "y": 122
+  },
+  "subtitle": {
+    "text": "13 settings in World Settings, and more at each Monitoring Stand",
+    "size": 26,
+    "y": 166
+  },
+  "note": {
+    "lines": [
+      "World Settings for local worlds",
+      "config.lua for dedicated servers"
+    ],
+    "size": 21,
+    "y": 104
+  },
+  "list": {
+    "x": 76,
+    "top": 204,
+    "width": 1110,
+    "row": 74,
+    "gap": 10,
+    "nameSize": 27,
+    "valueSize": 30,
+    "slider": [
+      610,
+      930
+    ],
+    "fadeFrom": 470,
+    "fadeTo": 700
+  },
+  "scrollbar": {
+    "x": 1206,
+    "width": 4,
+    "shown": 6
+  },
+  "rows": [
+    {
+      "key": "growthPercentPerLevel",
+      "icon": "range",
+      "name": "Range bonus per base upgrade",
+      "format": "+{}%",
+      "low": 0,
+      "limit": "growthPercentPerLevel"
+    },
+    {
+      "key": "maxRangeBonusPercent",
+      "icon": "range",
+      "name": "Maximum range bonus",
+      "format": "+{}%",
+      "low": 0,
+      "limit": "maxRangeBonusPercent"
+    },
+    {
+      "key": "maxChestBonusSlots",
+      "icon": "chest-bonus",
+      "name": "Maximum bonus chest slots",
+      "format": "{}",
+      "low": 0,
+      "limit": "maxChestBonusSlots"
+    },
+    {
+      "key": "maxPalboxBoxes",
+      "icon": "palbox-bonus",
+      "name": "Maximum total Palbox boxes",
+      "format": "{}",
+      "low": 1,
+      "limit": "maxPalboxBoxes"
+    },
+    {
+      "key": "maxTorchBonusPercent",
+      "icon": "torch-bonus",
+      "name": "Maximum torch burn time bonus",
+      "format": "+{}%",
+      "low": 0,
+      "limit": "maxTorchBonusPercent"
+    },
+    {
+      "key": "maxPalExpBonusPercent",
+      "icon": "pal-exp-bonus",
+      "name": "Maximum base Pal EXP bonus",
+      "format": "+{}%",
+      "low": 0,
+      "limit": "maxPalExpBonusPercent"
+    },
+    {
+      "key": "maxStructureHealthBonusPercent",
+      "icon": "structure-health",
+      "name": "Maximum structure health bonus",
+      "format": "+{}%",
+      "low": 0,
+      "limit": "maxStructureHealthBonusPercent"
+    },
+    {
+      "key": "chestStartLevel",
+      "icon": "chest-bonus",
+      "name": "Chest slot bonus start level",
+      "format": "Lv {}",
+      "low": 1,
+      "limit": "startLevel"
+    }
+  ],
+  "total": 13
+}
