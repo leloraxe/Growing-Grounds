@@ -12,6 +12,10 @@
 	shows only where the line has passed.
 	Drawn on a 2D canvas; tools/range_anim.py films it frame by frame through window.__seek(t).
 	Query: growth=<% per level>&max=<% max bonus>&bg=green|blue
+	PK, 2026-12-11: no number up front (a player's settings decide them) and, in place of the green, a Palworld floor:
+	floor=<image url> draws that picture as the ground, dimmed ahead of the line (dim=0..1) and lit behind it, so the
+	range grows over the ground instead of over black; words=title|numbers|none (title: "Base range" in the accent and
+	"Bonus" in white, as under the banner's icons).
 -->
 <style>
 	html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: #000; }
@@ -34,6 +38,11 @@ const MAX = Number(q.get('max') ?? 100);           // % cap of the bonus
 // The cards' ground (tools/settings_board.py BG_IN, BG_MID, BG_OUT).
 const GROUNDS = { green: ['#254f56', '#142f34', '#071518'], blue: ['#22394b', '#14283a', '#0a1622'] };
 const [bgIn, bgMid, bgOut] = GROUNDS[q.get('bg') ?? 'green'];
+const FLOOR_URL = q.get('floor');                   // a Palworld floor picture; none: the cards' gradient
+const DIM = Number(q.get('dim') ?? 0.62);           // how dark the floor is ahead of the line
+const WORDS = q.get('words') ?? 'numbers';          // numbers (the first cut), title, none
+let floor = null;
+if (FLOOR_URL) { floor = new Image(); floor.src = FLOOR_URL; await floor.decode(); }
 const TURQ = '#1ee8c2', MINT = '#b6ffee';
 
 const canvas = document.getElementById('c');
@@ -59,7 +68,15 @@ function waveAt(t) {
 }
 
 // The ground the wave uncovers: the cards' radial gradient (cx .3, cy .2, r 1.05 of the frame).
+function floorImage() {
+	// The floor picture, covering the frame (cropped, never stretched).
+	const s = Math.max(W / floor.naturalWidth, H / floor.naturalHeight);
+	const w = floor.naturalWidth * s, h = floor.naturalHeight * s;
+	ctx.drawImage(floor, (W - w) / 2, (H - h) / 2, w, h);
+}
+
 function ground() {
+	if (floor) { floorImage(); return; }
 	ctx.save();
 	ctx.setTransform(W, 0, 0, H, 0, 0);
 	const g = ctx.createRadialGradient(0.3, 0.2, 0, 0.3, 0.2, 1.05);
@@ -70,7 +87,21 @@ function ground() {
 }
 
 function words(fill, glow) {
+	if (WORDS === 'none') return;
 	ctx.textAlign = 'center';
+	if (WORDS === 'title') {
+		// "Base range" in the accent, then "Bonus" in white, one line, centred as a whole.
+		ctx.textAlign = 'left';
+		ctx.font = 'italic 700 88px "Fira Sans"';
+		ctx.shadowColor = glow ? 'rgba(0, 0, 0, .55)' : 'transparent';
+		ctx.shadowBlur = glow ? 24 : 0;
+		const a = 'Base range ', b = 'Bonus';
+		const x = (W - ctx.measureText(a + b).width) / 2;
+		ctx.fillStyle = fill ?? TURQ; ctx.fillText(a, x, 392);
+		ctx.fillStyle = fill ?? '#ffffff'; ctx.fillText(b, x + ctx.measureText(a).width, 392);
+		ctx.shadowBlur = 0;
+		return;
+	}
 	ctx.textBaseline = 'alphabetic';
 	ctx.shadowColor = glow ? 'rgba(30, 232, 194, .45)' : 'transparent';
 	ctx.shadowBlur = glow ? 30 : 0;
@@ -94,6 +125,11 @@ function renderAt(t) {
 	ctx.globalAlpha = 1;
 	ctx.fillStyle = '#000';
 	ctx.fillRect(0, 0, W, H);
+	if (floor) {   // ahead of the line: the same floor, dimmed
+		floorImage();
+		ctx.fillStyle = `rgba(0, 0, 0, ${DIM})`;
+		ctx.fillRect(0, 0, W, H);
+	}
 	const { r, flash } = waveAt(t);
 	if (r > 0) {
 		// Behind the line: the smooth bluish green and the words, only where the wave has passed.
@@ -137,19 +173,20 @@ function renderAt(t) {
 		ctx.stroke();
 		ctx.restore();
 	}
-	// The loop closes on the same pitch dark it opens on.
+	// The loop closes on the same state it opens on: pitch dark, or the dimmed floor.
 	const out = ease((t - (T_END - T_OUT)) / T_OUT);
 	if (out > 0) {
 		ctx.globalAlpha = out;
 		ctx.fillStyle = '#000';
 		ctx.fillRect(0, 0, W, H);
+		if (floor) { floorImage(); ctx.fillStyle = `rgba(0, 0, 0, ${DIM})`; ctx.fillRect(0, 0, W, H); }
 		ctx.globalAlpha = 1;
 	}
 }
 window.__seek = (t) => renderAt(t);
 
 const t0 = Number(q.get('t') ?? NaN);
-await Promise.all(['italic 700 132px "Fira Sans"', 'italic 600 42px "Fira Sans"', 'italic 500 31px "Fira Sans"']
+await Promise.all(['italic 700 132px "Fira Sans"', 'italic 600 42px "Fira Sans"', 'italic 500 31px "Fira Sans"', 'italic 700 88px "Fira Sans"']
 	.map((f) => document.fonts.load(f)));
 await document.fonts.ready;
 if (Number.isFinite(t0)) { renderAt(t0); requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; })); }
