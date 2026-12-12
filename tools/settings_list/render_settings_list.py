@@ -48,7 +48,8 @@ def picture(spec, data):
          f'<rect width="{W}" height="{H}" fill="{b["shadeColor"]}" fill-opacity="{b["shade"]}"/>']
     t = spec["title"]
     o.append(text(t["x"], t["y"], t["text"], t["size"], c["ink"], 700, italic=True))
-    o.append(text(t["x"], spec["subtitle"]["y"], spec["subtitle"]["text"], spec["subtitle"]["size"], c["accentSoft"], 500))
+    if spec["subtitle"]["text"]:   # PK, 2026-12-11: none, and no count anywhere in the picture
+        o.append(text(t["x"], spec["subtitle"]["y"], spec["subtitle"]["text"], spec["subtitle"]["size"], c["accentSoft"], 500))
     n = spec["note"]
     for i, line in enumerate(n["lines"]):
         o.append(text(L["x"] + L["width"], n["y"] + i * 28, line, n["size"], c["muted"], anchor="end", italic=True))

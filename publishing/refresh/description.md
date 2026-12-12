@@ -20,7 +20,7 @@ Your base grows with you. Every base upgrade makes it bigger, roomier and toughe
 
 **Your world, your rules.** Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings.
 
-![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade +4%, maximum range bonus +100%, 25 bonus chest slots, 64 Palbox boxes, then more rows fading out: 13 settings in all, and more at each Monitoring Stand.](../../assets/showcase/refresh/growing-grounds-settings-list.png)
+![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](../../assets/showcase/refresh/growing-grounds-settings-list.png)
 
 ## Getting started
 

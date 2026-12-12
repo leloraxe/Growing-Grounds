@@ -1,6 +1,6 @@
 {
   "state": "",
-  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every base upgrade, plus break hours and break groups at the Monitoring Stand. 13 World Settings. Install on the server and every client.",
+  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every base upgrade, plus break hours and break groups at the Monitoring Stand. Every bonus is yours to set in World Settings. Install on the server and every client.",
   "intro": "Your base grows with you. Every base upgrade makes it bigger, roomier and tougher, and the game's own upgrade screen shows what you get next.",
   "sections": [
     {
@@ -42,7 +42,7 @@
     },
     {
       "image": "refresh/growing-grounds-settings-list.png",
-      "alt": "The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade +4%, maximum range bonus +100%, 25 bonus chest slots, 64 Palbox boxes, then more rows fading out: 13 settings in all, and more at each Monitoring Stand."
+      "alt": "The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out."
     }
   ],
   "install": "Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5, tested through Proton on Linux; native Windows is not tested yet.",
