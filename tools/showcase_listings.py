@@ -11,7 +11,7 @@ DEST = ROOT / "publishing/refresh"
 
 def build(asset_base=None, sync_readme=False):
     data = json.loads((DEST / "content.json").read_text())
-    base = (asset_base or "../../assets/showcase/refresh").rstrip("/")
+    base = (asset_base or "../../assets/showcase").rstrip("/")     # files name their folder: banner/..., refresh/...
     md, web, bb, plain, readme = [], [], [], [], []
 
     def paragraph(value):
@@ -32,27 +32,35 @@ def build(asset_base=None, sync_readme=False):
         url = base + "/" + filename
         # PK, 2026-12-11: one animation instead of the picture cards. Nexus shows a GIF as a still black
         # frame, so its BBCode, the HTML and the README take the WebP; CurseForge's Markdown takes the GIF.
-        readme.append(f"![{alt}](assets/showcase/refresh/{filename})")
+        readme.append(f"![{alt}](assets/showcase/{filename})")
         md.append(f"![{alt}]({base}/{gif or filename})")
         web.append(f'<p><img src="{html.escape(url,quote=True)}" alt="{html.escape(alt,quote=True)}" /></p>')
         bb.append(f"[img]{url}[/img]")
         plain.append(f"[Image: {filename} — {alt}]")
 
+    def lead(bold, value):
+        # Reprisal's form (PK, 2026-12-11): a bold lead and one or two plain sentences, no wall of headings.
+        readme.append(f"**{bold}** {value}")
+        md.append(f"**{bold}** {value}")
+        web.append(f"<p><strong>{html.escape(bold)}</strong> {html.escape(value)}</p>")
+        bb.append(f"[b]{bold}[/b] {value}")
+        plain.append(f"{bold} {value}")
+
     if data.get("state"):
         paragraph(data["state"])
-    animation = data.get("animation")
-    if animation:
-        picture(animation["webp"], animation["alt"], animation.get("gif"))
+        web[-1] = web[-1].replace("<p>", '<p class="state">', 1)
+    banner = data.get("banner")
+    if banner:
+        picture(banner["webp"], banner["alt"], banner.get("gif"))
     paragraph(data["intro"])
     for section in data["sections"]:
-        # The image already contains its heading: avoid another wall of headings.
         if section.get("image"):
-            picture(section["image"], section["alt"])
+            picture(section["image"], section["alt"], section.get("gif"))
+        elif section.get("lead"):
+            lead(section["lead"], section["text"])
         else:
             heading(section["title"])
-        paragraph(section["text"])
-        if section.get("note"):
-            paragraph(section["note"])
+            paragraph(section["text"])
     readme_intro="# Growing Grounds\n\n"+"\n\n".join(readme)+"\n\n"
     (DEST/"readme-intro.md").write_text(readme_intro)
     if sync_readme:
@@ -90,12 +98,15 @@ def build(asset_base=None, sync_readme=False):
     # Readable local preview, no script, network assets or publication control.
     (DEST/"preview.html").write_text('''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Growing Grounds — local draft</title>
-<style>body{margin:0;background:#141d27;color:#e8eef2;font:18px/1.65 sans-serif}main{max-width:896px;margin:0 auto;padding:32px 20px 64px}img{display:block;width:100%;height:auto}p{margin:20px 0 36px}h2{font-size:26px;margin-top:44px}a{color:#9af5de}main>p:first-child{padding:14px 18px;border-left:3px solid #1ee8c2;font-size:14px;color:#bfd5df}</style>
+<style>body{margin:0;background:#141d27;color:#e8eef2;font:18px/1.65 sans-serif}main{max-width:896px;margin:0 auto;padding:32px 20px 64px}img{display:block;width:100%;height:auto}p{margin:20px 0 36px}h2{font-size:26px;margin-top:44px}a{color:#9af5de}p.state{padding:14px 18px;border-left:3px solid #1ee8c2;font-size:14px;color:#bfd5df}</style>
 <main>'''+"\n".join(web)+"</main></html>\n")
-    gallery=[{"file":animation["gif"],"title":"Growing Grounds","caption":animation["alt"]}] if animation else []
+    # The gallery: the banner's still first (the card), then the pictures of the description.
+    gallery=([{"file":"banner/growing-grounds-banner.png","title":"Growing Grounds","caption":banner["alt"]}] if banner else [])
+    gallery+=[{"file":s.get("gif") or s["image"],"title":s.get("title","Growing Grounds"),"caption":s["alt"]}
+              for s in data["sections"] if s.get("image")]
     (DEST/"gallery.json").write_text(json.dumps({"state":data["state"],"images":gallery},indent=2)+"\n")
     word_count=sum(len(data.get(k,"").split()) for k in ["intro","install","feedback","credits"])
-    word_count+=sum(len((s["text"]+" "+s.get("note","")).split()) for s in data["sections"])
+    word_count+=sum(len((s.get("lead","")+" "+s.get("text","")).split()) for s in data["sections"])
     print(json.dumps({"copy_words":word_count,"images":len(gallery),"state":"local draft"}))
 
 

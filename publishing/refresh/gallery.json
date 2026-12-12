@@ -2,9 +2,24 @@
   "state": "",
   "images": [
     {
-      "file": "growing-grounds-range-anim.gif",
+      "file": "banner/growing-grounds-banner.png",
+      "title": "Growing Grounds",
+      "caption": "Growing Grounds, the ultimate base upgrade mod: the six bonuses light up one by one over a Palworld clearing."
+    },
+    {
+      "file": "refresh/growing-grounds-range-anim.gif",
       "title": "Growing Grounds",
       "caption": "A base's range growing level by level: the boundary sweeps outward from the Palbox, from the native radius to the +100% cap."
+    },
+    {
+      "file": "refresh/growing-grounds-settings.png",
+      "title": "Growing Grounds",
+      "caption": "The eight bonus controls in World Settings with their defaults: range +4% per upgrade up to +100%, 25 bonus chest slots, 32 to 64 Palbox boxes, torch burn time +350%, Pal EXP +150%, structure health +350%."
+    },
+    {
+      "file": "refresh/growing-grounds-settings-start.png",
+      "title": "Growing Grounds",
+      "caption": "The five start-level controls: chest slots from Lv 10, Palbox boxes from Lv 1, torch burn time from Lv 5, Pal EXP from Lv 10, structure health from Lv 5."
     }
   ]
 }
