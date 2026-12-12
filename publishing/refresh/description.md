@@ -2,7 +2,7 @@
 
 Your base grows with you. Every base upgrade makes it bigger, roomier and tougher, and the game's own upgrade screen shows what you get next.
 
-### More room to build. Your base's range grows with every upgrade, up to twice as wide.
+## **More room to build.** Your base's range grows with every upgrade, up to twice as wide.
 
 ![In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base.](../../assets/showcase/refresh/growing-grounds-base-upgrade.gif)
 

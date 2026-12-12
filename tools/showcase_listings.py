@@ -42,9 +42,10 @@ def build(asset_base=None, sync_readme=False):
         # Reprisal's form (PK, 2026-12-11): a bold lead and one or two plain sentences, no wall of headings.
         if big:
             # PK, 2026-12-12: the range line, bigger, above the base upgrade clip it introduces.
+            # CurseForge draws h3 at body size (16 px) and h2 at 22 px: its copy takes h2, GitHub's h3.
             readme.append(f"### {bold} {value}")
-            md.append(f"### {bold} {value}")
-            web.append(f"<h3>{html.escape(bold)} {html.escape(value)}</h3>")
+            md.append(f"## **{bold}** {value}")
+            web.append(f"<h2><strong>{html.escape(bold)}</strong> {html.escape(value)}</h2>")
             bb.append(f"[size=4][b]{bold}[/b] {value}[/size]")
             plain.append(f"{bold} {value}")
             return
