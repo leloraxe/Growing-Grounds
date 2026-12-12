@@ -410,7 +410,7 @@ def card_corners(w, h):
             % (TURQ, CARD_STROKE, "".join(lines))), cx, cy
 
 
-def compose_banner(panel, path, historical=False):
+def compose_banner(panel, path, historical=False, backdrop=None):
     # Preserve the original lettering and mark. PK requested a larger menu,
     # no surrounding frame, and no visible capture/provenance slogan.
     source=(ROOT/"assets/showcase/source/legacy-20261110/banner-1920.svg").read_text()
@@ -425,6 +425,21 @@ def compose_banner(panel, path, historical=False):
         raise SystemExit("Review the changed original banner template before composing.")
     for child in original[4:]:
         tree.remove(child)
+    if backdrop:
+        # A real game landscape instead of the slate ground (PK, 2026-12-11: "The design is extremetly good", draft C of
+        # .local/banner-backdrop-20261211/): his clearing's cliff, saturated x1.35, a little contrast, softened (blur 3),
+        # under a shade that is dark behind the lettering and almost clear behind the window. Nothing is painted in.
+        ground=OUT/"growing-grounds-backdrop.png"
+        subprocess.run(["magick",str(backdrop),"-resize","1920x1080^","-gravity","center","-extent","1920x1080",
+                        "-modulate","100,135,100","-sigmoidal-contrast","4,45%","-blur","0x3",str(ground)],check=True)
+        S="{http://www.w3.org/2000/svg}"
+        shade=ET.SubElement(original[2],S+"linearGradient",{"id":"shade","x1":"0","y1":"0","x2":"1","y2":"0"})
+        for offset,opacity in (("0","0.72"),("0.42","0.45"),("0.7","0.12"),("1","0.05")):
+            ET.SubElement(shade,S+"stop",{"offset":offset,"stop-color":"#071c20","stop-opacity":opacity})
+        tree.remove(original[3])
+        tree.insert(3,ET.Element(S+"image",{"x":"0","y":"0","width":"1920","height":"1080",
+            "{http://www.w3.org/1999/xlink}href":"data:image/png;base64,"+base64.b64encode(ground.read_bytes()).decode()}))
+        tree.insert(4,ET.Element(S+"rect",{"width":"1920","height":"1080","fill":"url(#shade)"}))
     # The lettering and the menu at 92% about the centre, as inside the boards' 51 px corners, then grown with the
     # card's corners by the frame's height (x 1.042, as Reprisal's banner).
     frame,cx,cy=card_corners(1920,1080)
@@ -474,7 +489,12 @@ def hero(manifest_path, data):
         raise SystemExit("Invalid native crop bounds")
     panel=OUT/"growing-grounds-rewards.png"
     im.crop(crop).save(panel)
-    return compose_banner(panel,OUT/"growing-grounds-banner.svg")
+    backdrop=None
+    if manifest.get("backdrop"):
+        backdrop=(ROOT/manifest["backdrop"]["file"]).resolve()
+        if not backdrop.is_relative_to(ROOT) or sha(backdrop)!=manifest["backdrop"]["sha256"]:
+            raise SystemExit("The banner's backdrop must be within this checkout and match its reviewed hash.")
+    return compose_banner(panel,OUT/"growing-grounds-banner.svg",backdrop=backdrop)
 
 
 # The cards PK still lists (2026-12-11: every image removed but the World Settings card, "they're not pretty"). The

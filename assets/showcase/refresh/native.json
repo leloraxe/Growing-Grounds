@@ -62,5 +62,18 @@
     ]
   },
   "source_values_sha256": "8c7ce5881204d38833fce7e4296f150a417e2800c71e5a293b896d05f320586d",
-  "values_normalization": "values.tsv = values-raw.tsv with the % signs removed (the window prints them); values-raw.tsv kept as exported."
+  "values_normalization": "values.tsv = values-raw.tsv with the % signs removed (the window prints them); values-raw.tsv kept as exported.",
+  "backdrop": {
+    "file": "assets/showcase/refresh/native/backdrop.png",
+    "sha256": "19b0bfdcbe9fc0031c632ac4fbb6a77266fce0030ae576d091585487842174b5",
+    "source": ".local/banner-aerial-20261211/ground1.png (sha256 8567763f8916006397b1e1a2e7c4e81f92ac5ea0f27332989905fde270de3745), PK's game window captured with import -window on 2026-12-12 02:37 UTC, his character in a clearing below a cliff",
+    "crop_xywh": [
+      960,
+      115,
+      1000,
+      580
+    ],
+    "crop_note": "The landscape right of PK's character, below the compass and markers, above the side HUD: no HUD and no character in it.",
+    "approved": "PK, 2026-12-11, draft C: \"The design is extremetly good\""
+  }
 }
