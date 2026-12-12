@@ -17,7 +17,7 @@
     "file": "assets/showcase/refresh/growing-grounds-backdrop.png",
     "shadeCenter": 0.5,
     "shadeEdge": 0.72,
-    "driftZoom": 0.035
+    "panZoom": 1.08
   },
   "title": {
     "scale": 1.1,
@@ -63,27 +63,33 @@
     "list": [
       {
         "id": "base-range",
-        "line": "+100% base range"
+        "title": "Base range",
+        "value": "+100%"
       },
       {
         "id": "chest-bonus",
-        "line": "+25 chest slots"
+        "title": "Chest slots",
+        "value": "+25"
       },
       {
         "id": "palbox-bonus",
-        "line": "64 Palbox boxes"
+        "title": "Palbox boxes",
+        "value": "64"
       },
       {
         "id": "torch-bonus",
-        "line": "+350% torch burn time"
+        "title": "Torch burn time",
+        "value": "+350%"
       },
       {
         "id": "structure-health",
-        "line": "+350% structure HP"
+        "title": "Structure HP",
+        "value": "+350%"
       },
       {
         "id": "pal-exp-bonus",
-        "line": "+150% Pal work EXP"
+        "title": "Pal work EXP",
+        "value": "+150%"
       }
     ]
   },
@@ -91,7 +97,12 @@
     "size": 54,
     "gapAbove": 44,
     "weight": 700,
-    "rise": 10
+    "rise": 10,
+    "showValue": false,
+    "suffix": {
+      "text": "Bonus",
+      "color": "text"
+    }
   },
   "selection": {
     "grow": 0.16,
@@ -113,39 +124,52 @@
     "fps": 15,
     "secondsPerIcon": 1.25,
     "range": {
-      "stretch": 0.2,
-      "pulses": 2
+      "reach": 2.4,
+      "pulses": 2,
+      "bulge": 0.45,
+      "hole": 5.25
     },
     "chest": {
-      "lift": 2.6,
-      "open": 0.3
+      "angle": 60,
+      "open": [
+        0.06,
+        0.32
+      ],
+      "close": [
+        0.62,
+        0.8
+      ],
+      "bounce": 7,
+      "bounceLength": 0.12,
+      "underOpacity": 0.5
     },
     "palbox": {
       "start": 0.08,
       "length": 0.72,
       "shift": 3,
-      "drop": 4
+      "slide": 27,
+      "fadeFrom": 0.65
     },
     "torch": {
-      "sway": 0.9,
-      "stretch": 0.9,
-      "lick": 1.1,
-      "breathe": 0.04,
+      "sway": 1.3,
+      "stretch": 0.09,
+      "breathe": 0.03,
       "embers": 3
-    },
-    "structure": {
-      "turn": 0.12,
-      "back": 0.82,
-      "copies": 2,
-      "rise": 12
     },
     "exp": {
       "start": 0.1,
       "length": 0.55,
+      "cut": 20.6,
       "xp": "+XP",
-      "xpSize": 34,
-      "xpRise": 40,
-      "cut": 20.6
+      "xpSize": 26,
+      "xpFrom": 0.5
+    },
+    "wall": {
+      "start": 0.1,
+      "each": 0.085,
+      "fall": 0.24,
+      "drop": 14,
+      "bounce": 0.9
     }
   },
   "outputs": {
