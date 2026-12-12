@@ -99,84 +99,151 @@ def layout(spec, line):
 
 
 # ---------------------------------------------------------------------------- icons, in their 24-unit boxes (shapes of assets/*.svg)
+# p is 0 when idle and runs 0..1 through the icon's selection; t is the loop time. Each icon's motion as PK asked
+# (2026-12-11, second pass): see the line above each function. Check them with --icons before a full render.
 
 def ic_range(spec, p, t):
+    """The shape itself stretches out in all four directions, as one piece."""
     a = spec["animation"]["range"]
-    s = bump(p, a["pulses"])
-    d = a["push"] * s
-    ring = (f'<g transform="translate(12 12) scale({1 + a["swell"]*s:.4f}) translate(-12 -12)"><path fill-rule="evenodd" '
-            'd="M12 4.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15ZM12 6.75a5.25 5.25 0 1 0 0 10.5a5.25 5.25 0 1 0 0-10.5Z"/></g>')
-    arrows = (f'<path transform="translate(0 {-d:.3f})" d="M12 1 15.75 5.5H8.25Z"/><path transform="translate({d:.3f} 0)" d="M23 12 18.5 15.75V8.25Z"/>'
-              f'<path transform="translate(0 {d:.3f})" d="M12 23 8.25 18.5H15.75Z"/><path transform="translate({-d:.3f} 0)" d="M1 12 5.5 8.25V15.75Z"/>')
-    return f'<g fill="#fff">{ring}{arrows}</g>'
+    q = (p * a["pulses"]) % 1 if 0 < p < 1 else 0
+    s = math.sin(math.pi * q) ** 2                                   # out and back, smooth at both ends
+    return (f'<g fill="#fff" transform="translate(12 12) scale({1 + a["stretch"]*s:.4f}) translate(-12 -12)">'
+            '<path fill-rule="evenodd" d="M12 4.5a7.5 7.5 0 1 1 0 15a7.5 7.5 0 1 1 0-15ZM12 6.75a5.25 5.25 0 1 0 0 10.5a5.25 5.25 0 1 0 0-10.5Z"/>'
+            '<path d="M12 1 15.75 5.5H8.25ZM23 12 18.5 15.75V8.25ZM12 23 8.25 18.5H15.75ZM1 12 5.5 8.25V15.75Z"/></g>')
 
 
 def ic_chest(spec, p, t):
+    """The lid lifts straight up with the middle latch; the accent shows inside."""
     a = spec["animation"]["chest"]
-    o = ease(p / a["open"]) if p < 0.5 else ease((1 - p) / a["open"])      # opens, holds, closes
-    lid = f'<path transform="translate(0 {-a["lift"]*o:.3f}) rotate({-a["tilt"]*o:.3f} 22 10)" d="M5 3h14l3 5v2h-8V8h-4v2H2V8l3-5Z"/>'
-    gap = (f'<rect x="2.5" y="{9.6 - 1.4*o:.3f}" width="19" height="{2.4*o:.3f}" fill="{spec["colors"]["accent"]}" opacity="{0.9*o:.3f}"/>'
-           if o > 0.01 else "")
-    return (f'<g transform="translate(12 12) scale(.9604) translate(-12 -12)" fill="#fff">{gap}'
-            f'<path d="M2 12h8v2h4v-2h8v9H2v-9Z"/><path d="M11 9h2v4h-2z"/>{lid}</g>')
+    o = (ease(p / a["open"]) if p < 0.5 else ease((1 - p) / a["open"])) if 0 < p < 1 else 0.0
+    d = a["lift"] * o
+    inside = (f'<rect x="2.4" y="{10 - d:.3f}" width="19.2" height="{2 + d:.3f}" fill="{spec["colors"]["accent"]}" opacity="{o:.3f}"/>'
+              if o > 0.01 else "")
+    return (f'<g transform="translate(12 12) scale(.9604) translate(-12 -12)" fill="#fff">{inside}'
+            '<path d="M2 12h8v2h4v-2h8v9H2v-9Z"/>'
+            f'<g transform="translate(0 {-d:.3f})"><path d="M5 3h14l3 5v2h-8V8h-4v2H2V8l3-5Z"/><path d="M11 9h2v4h-2z"/></g></g>')
 
 
 def ic_palbox(spec, p, t):
+    """The front grid slides back and becomes the rear page; a new grid lands on top of it, in front."""
     a = spec["animation"]["palbox"]
-    q = ease((p - a["start"]) / a["length"])
+    q = ease((p - a["start"]) / a["length"]) if 0 < p < 1 else 0.0
+    if q <= 0 or q >= 1:
+        return ('<g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"><path d="M5 4h17v17H5z"/>'
+                '<path d="M2 17V1h16"/><path d="M10.5 4v17M16.5 4v17M5 9.5h17M5 15.5h17"/></g>')
     k = a["shift"]
-    grid, lines = '<path d="M5 4h17v17H5z"/>', '<path d="M10.5 4v17M16.5 4v17M5 9.5h17M5 15.5h17"/>'
-    if q <= 0:
-        return f'<g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round">{grid}<path d="M2 17V1h16"/>{lines}</g>'
-    back = f'<path transform="translate({-k*q:.3f} {-k*q:.3f})" d="M2 17V1h16" opacity="{1-q:.3f}"/>'
-    old = f'<g transform="translate({-k*q:.3f} {-k*q:.3f})">{grid}<g opacity="{1-q:.3f}">{lines}</g></g>'
-    new = (f'<g opacity="{q:.3f}" transform="translate({13.5 + 2*(1-q):.3f} {12.5 + 2*(1-q):.3f}) scale({0.85 + 0.15*q:.4f}) translate(-13.5 -12.5)">'
-           f'<rect x="5" y="4" width="17" height="17" fill="{spec["colors"]["tile"]}" stroke="none"/>{grid}{lines}</g>')
-    return f'<g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round">{back}{old}{new}</g>'
+    back = ease(q / 0.5)                                             # first the old front moves back...
+    land = ease((q - 0.3) / 0.6)                                     # ...while the new one drops onto it from above
+    # Kept while the new grid covers them, then gone: the rear page of the resting icon is a bare L.
+    old_lines = f'<path opacity="{1 - land:.3f}" d="M10.5 4v17M16.5 4v17M5 9.5h17M5 15.5h17"/>'
+    rear = (f'<path transform="translate({-k*back:.3f} {-k*back:.3f})" d="M2 17V1h16" opacity="{1 - back:.3f}"/>'
+            f'<g transform="translate({-k*back:.3f} {-k*back:.3f})"><path d="M5 4h17v17H5z"/>{old_lines}</g>')
+    # What the new grid covers is hidden under it, in step with its arrival: a mask, so the tile keeps its colour.
+    cover = f'translate(0 {-a["drop"]*(1 - land):.3f})'
+    mask = (f'<mask id="pbm" maskUnits="userSpaceOnUse" x="-6" y="-12" width="36" height="42"><rect x="-6" y="-12" width="36" height="42" fill="#fff"/>'
+            f'<rect transform="{cover}" x="5" y="4" width="17" height="17" fill="#000" opacity="{land:.3f}"/></mask>')
+    new = (f'<g transform="{cover}" opacity="{land:.3f}"><path d="M5 4h17v17H5z"/>'
+           '<path d="M10.5 4v17M16.5 4v17M5 9.5h17M5 15.5h17"/></g>') if land > 0 else ""
+    return (f'<defs>{mask}</defs><g fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round">'
+            f'<g mask="url(#pbm)">{rear}</g>{new}</g>')
+
+
+def flame(tx, ty, lx, ly, ny, r):
+    """The torch flame of assets/torch-bonus.svg with its tip (tx, ty), left tongue (lx, ly), notch depth ny and body r."""
+    return (f'M{tx:.3f} {ty:.3f}C{tx + 3:.3f} {ty + 3.1:.3f} {12 + r:.3f} 7.1 {12 + r:.3f} 10'
+            f'A{r:.3f} {r:.3f} 0 0 1 {12 - r:.3f} 10'
+            f'C{12 - r:.3f} 8.4 {lx - 1.1:.3f} {ly + 1.2:.3f} {lx:.3f} {ly:.3f}'
+            f'C{lx + .2:.3f} {ly + 1.5:.3f} {lx + .9:.3f} {ly + 2.4:.3f} 10.5 {ny:.3f}'
+            f'C9.9 {ny - 2.9:.3f} {tx - 1.7:.3f} {ty + 1.9:.3f} {tx:.3f} {ty:.3f}Z')
 
 
 def ic_torch(spec, p, t):
+    """A burning flame: the tip sways and stretches, the left tongue licks on its own, the body breathes, embers rise."""
     a = spec["animation"]["torch"]
-    on = 1 if 0 < p < 1 else 0
-    sx = 1 + on * (a["widen"] * math.sin(t * 19) + 0.6 * a["widen"] * math.sin(t * 31))
-    sy = 1 + on * (a["stretch"] * math.sin(t * 23 + 1) + 0.4 * a["stretch"] * math.sin(t * 37))
-    k = on * a["sway"] * math.sin(t * 13)
-    flame = (f'<path transform="translate(12 15.5) skewX({k:.3f}) scale({sx:.4f} {sy:.4f}) translate(-12 -15.5)" '
-             'd="M12 1.5c3 3.1 5.2 5.6 5.2 8.5a5.2 5.2 0 0 1-10.4 0c0-1.6.7-3 1.8-4.2.2 1.5.9 2.4 1.9 2.8-.6-2.9-.2-5.2 1.5-7.1Z"/>')
-    return f'<g fill="#fff">{flame}<path d="M7.2 16.6h9.6l-1.3 5.4a1.6 1.6 0 0 1-1.6 1.2h-3.6a1.6 1.6 0 0 1-1.6-1.2l-1.5-5.4Z"/></g>'
+    on = 1.0 if 0 < p < 1 else 0.0
+    w = lambda f, ph=0: math.sin(t * f + ph) * on
+    tx = 12 + a["sway"] * (0.7 * w(7.3) + 0.3 * w(17.9, 1))
+    ty = 1.5 + a["stretch"] * (0.6 * w(11.1, 2) + 0.4 * w(23.7))
+    lx = 8.6 + a["lick"] * 0.5 * w(9.7, 3)
+    ly = 5.8 + a["lick"] * (0.7 * w(13.3, 1) + 0.3 * w(29.1))
+    ny = 8.6 + 0.6 * w(15.1, 2)
+    r = 5.2 * (1 + a["breathe"] * w(19.3))
+    embers = ""
+    if on:
+        for i in range(a["embers"]):
+            g = (t * 1.6 + i / a["embers"]) % 1
+            ex = 12 + 3.2 * math.sin(i * 2.4 + g * 5)
+            embers += f'<rect x="{ex - .45:.3f}" y="{1.5 - 6*g:.3f}" width=".9" height=".9" opacity="{math.sin(math.pi*g):.3f}"/>'
+    return (f'<g fill="#fff"><path d="{flame(tx, ty, lx, ly, ny, r)}"/>{embers}'
+            '<path d="M7.2 16.6h9.6l-1.3 5.4a1.6 1.6 0 0 1-1.6 1.2h-3.6a1.6 1.6 0 0 1-1.6-1.2l-1.5-5.4Z"/></g>')
 
 
 PLUS = "M15 1h3v3h3v3h-3v3h-3V7h-3V4h3z"
 
 
 def ic_structure(spec, p, t):
+    """The + turns to the accent, two + rise from it and fade, then it is white again in its place."""
     a = spec["animation"]["structure"]
-    s = bump(p, a["pulses"])
-    main = f'<path transform="translate(16.5 5.5) scale({1 + a["pulse"]*s:.4f}) translate(-16.5 -5.5)" d="{PLUS}"/>'
-    ghosts = ""
+    acc = spec["colors"]["accent"]
+    if 0 < p < 1:                                                    # to the accent, held, back to white at the end
+        c = ease(p / a["turn"]) if p < a["back"] else 1 - ease((p - a["back"]) / (0.97 - a["back"]))
+    else:
+        c = 0.0
+    main = f'<path d="{PLUS}" fill="#fff"/><path d="{PLUS}" fill="{acc}" opacity="{c:.3f}"/>'
+    rising = ""
     if 0 < p < 1:
-        for off, x in ((0.0, 4.5), (0.33, 9.5), (0.66, 1.5)):
-            g = (p * 1.5 + off) % 1
-            ghosts += (f'<path transform="translate({x:.2f} {8 - a["rise"]*g:.3f}) scale({a["ghostScale"]})" d="{PLUS}" '
-                       f'fill="{spec["colors"]["accent"]}" opacity="{math.sin(math.pi*g):.3f}"/>')
-    wall = '<path d="M1 11h10v3H1zM12 11h11v3H12zM1 15h5v3H1zM7 15h10v3H7zM18 15h5v3h-5zM1 19h10v3H1zM12 19h11v3H12z"/>'
-    return f'<g fill="#fff">{wall}{main}{ghosts}</g>'
+        span = (a["back"] - a["turn"]) / a["copies"]
+        for i in range(a["copies"]):
+            g = (p - a["turn"] - i * span) / span                    # one after the other
+            if 0 < g < 1:
+                rising += (f'<path transform="translate(0 {-a["rise"]*ease(g):.3f})" d="{PLUS}" fill="{acc}" '
+                           f'opacity="{(1 - g) ** 1.5 * min(1, g * 6):.3f}"/>')
+        # Cut at the tile's inner edge (the icon box has its padding around it), so nothing floats past the tile.
+        pad = spec["icons"]["padding"] * 24 / (spec["icons"]["size"] - 2 * spec["icons"]["padding"])
+        rising = (f'<defs><clipPath id="hpcut"><rect x="-{pad:.2f}" y="-{pad:.2f}" width="{24 + 2*pad:.2f}" height="{24 + 2*pad:.2f}"/></clipPath></defs>'
+                  f'<g clip-path="url(#hpcut)">{rising}</g>')
+    wall = '<path fill="#fff" d="M1 11h10v3H1zM12 11h11v3H12zM1 15h5v3H1zM7 15h10v3H7zM18 15h5v3h-5zM1 19h10v3H1zM12 19h11v3H12z"/>'
+    return f'<g>{wall}{rising}{main}</g>'
 
 
 CHEVRON = "M12 0 20.4 7.8 17.9 10.4 12 4.9 6.1 10.4 3.6 7.8Z"   # tip at y 0: the top one sits at +1.6, the lower at +8.6
 
 
 def ic_exp(spec, p, t):
+    """The top chevron fades out upward, the lower one moves up, a new one rises from behind the floor line."""
     a = spec["animation"]["exp"]
-    q = ease((p - a["start"]) / a["length"])
-    top = f'<path transform="translate(0 {1.6 - 6*q:.3f})" d="{CHEVRON}" opacity="{1-q:.3f}"/>'
+    q = ease((p - a["start"]) / a["length"]) if 0 < p < 1 else 0.0
+    top = f'<path transform="translate(0 {1.6 - 6*q:.3f})" d="{CHEVRON}" opacity="{1 - q:.3f}"/>'
     low = f'<path transform="translate(0 {8.6 - 7*q:.3f})" d="{CHEVRON}"/>'
-    new = f'<path transform="translate(0 {15.6 - 7*q:.3f})" d="{CHEVRON}" opacity="{q:.3f}"/>' if q > 0 else ""
+    new = ""
+    if q > 0:                                                        # starts fully under the line; the line cuts it
+        new = (f'<defs><clipPath id="expcut"><rect x="-6" y="-12" width="36" height="{12 + a["cut"]:.2f}"/></clipPath></defs>'
+               f'<g clip-path="url(#expcut)"><path transform="translate(0 {a["cut"] + 0.4 - (a["cut"] + 0.4 - 8.6)*q:.3f})" d="{CHEVRON}"/></g>')
     return f'<g fill="#fff">{top}{low}{new}<path d="M3 20.6h18v2.2H3z"/></g>'
 
 
 DRAW = {"base-range": ic_range, "chest-bonus": ic_chest, "palbox-bonus": ic_palbox, "torch-bonus": ic_torch,
         "structure-health": ic_structure, "pal-exp-bonus": ic_exp}
+
+
+def icon_sheet(spec, steps=10):
+    """Every icon at `steps` moments of its selection, large, side by side: the place to judge each motion."""
+    fps, step = spec["animation"]["fps"], spec["animation"]["secondsPerIcon"]
+    cell, pad, n = 200, 24, len(spec["icons"]["list"])
+    W, H = steps * cell + pad * 2, n * cell + pad * 2
+    o = [f'<svg xmlns="{SVG}" width="{W}" height="{H}"><rect width="{W}" height="{H}" fill="#203036"/>']
+    for r, item in enumerate(spec["icons"]["list"]):
+        for c in range(steps):
+            p = (c + 0.5) / steps
+            t = (r + p) * step
+            x, y = pad + c * cell, pad + r * cell
+            o.append(f'<rect x="{x+20}" y="{y+20}" width="{cell-40}" height="{cell-40}" fill="{spec["colors"]["tile"]}" '
+                     f'stroke="{spec["colors"]["outline"]}" stroke-width="2"/>'
+                     f'<g transform="translate({x+40} {y+40}) scale({(cell-80)/24:.4f})">'
+                     f'{DRAW[item["id"]](spec, p, t).replace("pbm", f"pbm{r}{c}").replace("expcut", f"expcut{r}{c}").replace("hpcut", f"hpcut{r}{c}")}</g>'
+                     f'<text x="{x+cell/2}" y="{y+cell-4}" text-anchor="middle" font-family="Fira Sans" font-size="14" fill="#9af5de">p {p:.2f}</text>')
+    o.append("</svg>")
+    return render("\n".join(o), ROOT / spec["outputs"]["iconSheet"], keep_svg=False)
 
 
 # ---------------------------------------------------------------------------- one picture
@@ -322,8 +389,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--still", action="store_true", help="render the still banner only")
     ap.add_argument("--frames", nargs="+", type=int, help="render only these animation frames")
+    ap.add_argument("--icons", action="store_true", help="render the icon review sheet only (each icon through its selection)")
     args = ap.parse_args()
     spec = load()
+    if args.icons:
+        print(icon_sheet(spec).relative_to(ROOT)); return
     still = render(picture(spec, None, line=spec["outputs"]["still"]["line"]), ROOT / spec["outputs"]["still"]["file"])
     if args.still:
         print(still.relative_to(ROOT)); return
