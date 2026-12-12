@@ -56,6 +56,8 @@ local PalExp = dofile(root .. 'src/pal_exp.lua')(env)
 local Structure = dofile(root .. 'src/structure_health.lua')(env)
 -- Base colours (PK, 2026-12-12): research rows in the game's lab, a colour per base, painted on its Palbox.
 env.colors = dofile(root .. 'src/colors.lua')(env)
+-- Dock sphere (PK, 2026-12-12): a sphere thrown at your own Palbox replaces the sphere in its dock.
+env.dockSphere = dofile(root .. 'src/dock_sphere.lua')(env)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
@@ -77,6 +79,7 @@ local function refresh()
         guard('chest UI refresh', env.chestUI.refresh)
         guard('World Settings refresh', WorldSettings.refresh)
         guard('base colour records', env.colors.serve)
+        guard('dock sphere records', env.dockSphere.serve)
         guard('base colour texts', env.colors.writeTexts)
         pending = false
     end)
@@ -147,10 +150,23 @@ if Config.baseColors ~= false then
         return (ok and done) or nil
     end)
 end
+-- Stale handles read valid again in the next world: the dock sphere forgets every address before it loads.
+if type(RegisterLoadMapPreHook) == 'function' then
+    guard('dock sphere map hook', function()
+        RegisterLoadMapPreHook(function() guard('dock sphere forget', env.dockSphere.forget) end)
+    end)
+end
+-- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its
+-- game effect) the moment its record changes. It searches nothing, and does nothing on a dedicated server (no dock to dress).
+-- The one loop: the docking has no animation of its own (PK, 12 Dec: "just a click is nice").
+LoopInGameThreadWithDelay(100,function() guard('dock sphere watch', env.dockSphere.watch) end)
 LoopInGameThreadWithDelay(1000,function()
     guard('Monitoring Stand refresh', Stand.refresh)
     guard('Monitoring Stand menu refresh', StandUI.refresh)
     guard('Monitoring Stand panel refresh', StandPanel.refresh)
+    guard('dock sphere tick', env.dockSphere.tick)
+    -- Before the paint: it reads the dock's materials, which the sphere has just replaced.
+    guard('dock sphere dress', env.dockSphere.dressPass)
     guard('base colour paint', env.colors.paintPass)
     guard('base colour picker', ColorUI.refresh)
 end)

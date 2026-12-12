@@ -9,9 +9,15 @@
 --                     upgradeRibbon      its rising glow; off turns the ground wave off with it
 --                     upgradeWave        its ground wave; shown only while the glow is on
 --                     placementPulse     the ground pulse of a Palbox just placed (independent of the three above)
+--                     dockEffect         the effect when a Pal sphere docks (PK, 2026-12-12: "make them configurable by the
+--                                        player in settings, id pick the first one by default, the one where you finish
+--                                        catching a pal"): a left/right choice, the one row that is not a switch. 'catch' (the
+--                                        effect of a catch's end, the default), 'close' (the catch sparkles), 'sparkles' (the
+--                                        golden ones), 'off'. A word not in that list, or none, reads as 'catch'
 -- Values live in the player's own config.lua (kept across updates). The two stand keys are new in 0.2.5-beta and absent
--- from older files: absent means on. Applying (the game's own "apply?" question, then ApplySettings of its Game Settings
--- page) rewrites only these six keys' lines in place, adds a missing one inside the returned table, writes a new file and
+-- from older files: absent means on; dockEffect is newer still: absent means 'catch'. Applying (the game's own "apply?"
+-- question, then ApplySettings of its Game Settings page) rewrites only these seven keys' lines in place, adds a missing one
+-- inside the returned table, writes a new file and
 -- replaces config.lua with it, and refuses, changing nothing, if the file is not in the shape it expects. The live config
 -- table is updated at once: the panel and the column follow at the screen's or menu's next opening, effects at their next run.
 -- Nothing is made on a dedicated server (no Settings window there). JEU.md: no LoadAsset or RegisterHook inside a Blueprint
@@ -23,6 +29,7 @@ return function(E)
     local PAGE = ROOT .. 'WBP_Control_Settings.WBP_Control_Settings_C' -- the window's Game Settings page: the game applies it, so we save then
     local ROW = ROOT .. 'WBP_OptionSettings_ListContent.WBP_OptionSettings_ListContent_C'
     local CHANGED = ROOT .. 'WBP_OptionSettings_ListContentSwitch.WBP_OptionSettings_ListContentSwitch_C:ExecuteUbergraph_WBP_OptionSettings_ListContentSwitch'
+    local CHANGED_LR = ROOT .. 'WBP_OptionSettings_ListContentLR.WBP_OptionSettings_ListContentLR_C:ExecuteUbergraph_WBP_OptionSettings_ListContentLR' -- the left/right choice row (Palished's technique)
     local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
     local RENDERING = '/Script/Engine.Default__KismetRenderingLibrary'
     local IMAGE = '/Script/UMG.Image'
@@ -37,7 +44,21 @@ return function(E)
     local STEP, IDLE = 100, 500 -- ms between steps while our tab is on screen (a clip shows 10 frames a second); while it is not
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
-    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}
+    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect'}
+    -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
+    -- text key. 'off' is the mod's own "Off" word.
+    M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
+    local DOCK_TEXTS = {catch = 'modsDockCatch', close = 'modsDockClose', sparkles = 'modsDockSparkles', off = 'off'}
+    local CHOICES = {dockEffect = M.DOCK_EFFECTS} -- the keys whose row is a left/right choice, not a switch
+    -- A config value as the choice it stands for: a word not in the list, or none (an older config.lua), is the default.
+    function M.dockEffect(v)
+        for _, word in ipairs(M.DOCK_EFFECTS) do if v == word then return v end end
+        return M.DOCK_EFFECTS[1]
+    end
+    local function dockIndex(v) -- 0-based, as the game's choice row counts
+        v = M.dockEffect(v)
+        for i, word in ipairs(M.DOCK_EFFECTS) do if word == v then return i - 1 end end
+    end
     local SECTIONS = {
         -- pictures: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"), two of one size per
         -- section, 350 x 220 (PK, 2026-12-12: "make both gif the same sizing ... Sizing also for the monitoring stand");
@@ -53,13 +74,13 @@ return function(E)
         -- Beside it, 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second; PK: "with
         -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
         -- screen closing, the level 25 badge; it opens on frame 22.
-        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse'}, pictures = {
+        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect'}, pictures = {
             {file = 'assets/settings-upgrade-sheet.png', clip = {count = 35, columns = 6, still = 12}},
             {file = 'assets/settings-upgrade-game-sheet.png', clip = {count = 40, columns = 8, still = 22}},
         }},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
-        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse'}
+        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse', dockEffect = 'modsDock'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
@@ -72,7 +93,7 @@ return function(E)
         for _ in text:gmatch(char) do n = n + 1 end
         return n
     end
-    -- The file's text with the six keys' values (name -> true or false) put in. Every other byte stays: comments, order,
+    -- The file's text with the keys' values (name -> true or false; dockEffect -> one of its words) put in. Every other byte stays: comments, order,
     -- spacing, the player's other values. A key with no line is added before the closing brace. Returns the new text, or nil
     -- and the reason when the file is not a table of one key per line that this can edit.
     function M.rewrite(text, values)
@@ -88,7 +109,19 @@ return function(E)
             end
         end
         local wanted = {}
-        for _, name in ipairs(M.KEYS) do if values[name] ~= nil then wanted[name] = true end end
+        local literal = {} -- each wanted value as the file spells it
+        for _, name in ipairs(M.KEYS) do
+            local v = values[name]
+            if v ~= nil then
+                wanted[name] = true
+                if CHOICES[name] then
+                    if M.dockEffect(v) ~= v then return nil, name .. ' is not one of ' .. table.concat(CHOICES[name], ', ') end
+                    literal[name] = "'" .. v .. "'"
+                else
+                    literal[name] = tostring(v)
+                end
+            end
+        end
         local depth, closeAt, at = 0, nil, {}
         for i, line in ipairs(lines) do
             local code = split(line)
@@ -112,7 +145,9 @@ return function(E)
                 end
                 if depth == 1 and name and wanted[name] then
                     if at[name] then return nil, name .. ' is there twice' end
-                    if value ~= 'true' and value ~= 'false' then return nil, name .. ' is not true or false' end
+                    if CHOICES[name] then
+                        if not (value:match("^'[%w_]*'$") or value:match('^"[%w_]*"$')) then return nil, name .. ' is not a word in quotes' end
+                    elseif value ~= 'true' and value ~= 'false' then return nil, name .. ' is not true or false' end
                     at[name] = {i = i, head = head, mid = mid, tail = tail}
                 end
                 if depth == 1 and code:match('^%s*}%s*$') then closeAt, depth = i, 0
@@ -125,11 +160,11 @@ return function(E)
         if not closeAt then return nil, 'no closing brace' end
         for name, found in pairs(at) do
             local _, comment = split(lines[found.i])
-            lines[found.i] = found.head .. name .. found.mid .. tostring(values[name]) .. found.tail .. comment
+            lines[found.i] = found.head .. name .. found.mid .. literal[name] .. found.tail .. comment
         end
         local missing = {}
         for _, name in ipairs(M.KEYS) do
-            if wanted[name] and not at[name] then missing[#missing + 1] = '    ' .. name .. ' = ' .. tostring(values[name]) .. ',' end
+            if wanted[name] and not at[name] then missing[#missing + 1] = '    ' .. name .. ' = ' .. literal[name] .. ',' end
         end
         if #missing > 0 then
             for i = closeAt - 1, 1, -1 do -- the entry before the brace needs its comma, or the added lines break the table
@@ -209,7 +244,17 @@ return function(E)
         local ok, answer = pcall(E.runtime.isDedicated, context)
         return ok and answer == true
     end
-    local function value(row) return row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true end
+    -- A row's value as its control holds it now: ON/OFF, or for a choice the word it shows.
+    local function value(row)
+        if row.choices then return M.DOCK_EFFECTS[row.row.WBP_OptionSettings_ListContentLR.Current + 1] or M.DOCK_EFFECTS[1] end
+        return row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true
+    end
+    local function control(row) return row.choices and row.row.WBP_OptionSettings_ListContentLR or row.row.WBP_OptionSettings_ListContentSwitch end
+    -- What the live config says for a row, in the same form as value(row).
+    local function configured(key)
+        if CHOICES[key] then return M.dockEffect(E.config[key]) end
+        return E.config[key] ~= false
+    end
     -- Shows a clip's frame: its sheet moved so the frame fills the box.
     local function place(pic)
         local at = pic.frame - 1
@@ -261,7 +306,10 @@ return function(E)
     end
     local function fill(p)
         p.filling = true
-        for _, row in ipairs(p.rows) do row.row:SetSwitcher(E.config[row.key] ~= false) end
+        for _, row in ipairs(p.rows) do
+            if row.choices then row.row:SetSelecter_String(row.choices, dockIndex(E.config[row.key]))
+            else row.row:SetSwitcher(configured(row.key)) end
+        end
         p.filling = false
         for _, row in ipairs(p.rows) do row.shown = value(row) end -- what the controls show now: a hover is not a change
     end
@@ -346,7 +394,12 @@ return function(E)
                 if valid(sample) then slot:SetPadding(sample.Slot.Padding) end
                 row:SetInteractable(true)
                 row.BP_PalTextBlock_Name:SetText(FText(texts[LABELS[key]]))
-                local r = {key = key, row = row}
+                local choices
+                if CHOICES[key] then -- the words the player reads, in the order of the values
+                    choices = {}
+                    for i, word in ipairs(CHOICES[key]) do choices[i] = texts[DOCK_TEXTS[word]] end
+                end
+                local r = {key = key, row = row, choices = choices}
                 p.rows[#p.rows + 1] = r
                 p.byKey[key] = r
             end
@@ -367,13 +420,13 @@ return function(E)
     -- One of our rows changed: the window has something to apply, as the game's own rows say (its Game Settings page, marked).
     local function changed(context)
         E.guard('Mod Settings tab change', function()
-            local control = context:get()
-            if not valid(control) then return end
-            local address = control:GetAddress()
+            local fired = context:get()
+            if not valid(fired) then return end
+            local address = fired:GetAddress()
             for _, p in pairs(pages) do
                 if not p.filling and valid(p.owner) then
                     for _, row in ipairs(p.rows) do
-                        local c = valid(row.row) and row.row.WBP_OptionSettings_ListContentSwitch
+                        local c = valid(row.row) and control(row)
                         if valid(c) and c:GetAddress() == address then
                             -- the hook fires on hover too (Pak of Two's options.lua notes it): only a value that moved is a change
                             local now = value(row)
@@ -401,7 +454,7 @@ return function(E)
             local values, same = {}, true
             for _, row in ipairs(p.rows) do
                 values[row.key] = value(row)
-                if (E.config[row.key] ~= false) ~= values[row.key] then same = false end
+                if configured(row.key) ~= values[row.key] then same = false end
             end
             if same then return end -- the game applied something else
             local ok, why = M.save(values)
@@ -411,7 +464,8 @@ return function(E)
                 E.config[name] = values[name]
                 if values[name] == false then off[#off + 1] = name end
             end
-            E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', ')))
+            E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', '))
+                .. '; dock effect: ' .. tostring(values.dockEffect))
         end)
     end
 
@@ -443,6 +497,7 @@ return function(E)
         E.guard('Mod Settings tab', function()
             hook(PAGE .. ':ApplySettings', apply)
             hook(CHANGED, changed)
+            hook(CHANGED_LR, changed)
             if not build(owner) then
                 if again then later(500, function() adopt(owner, false) end) else once('Mod Settings tab: the Settings window was not ready') end
             end

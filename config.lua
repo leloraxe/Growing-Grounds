@@ -79,6 +79,9 @@ return {
     -- false adds no research to the lab and shows every base in the game's own teal. The lab keeps a finished
     -- colour only while the mod runs: saved once without it, the research is gone.
     baseColors = true,
+    -- Dock spheres (server and every player). A guild member throws a Pal sphere at their own Palbox: it is used up and
+    -- every player sees that sphere in the dock. false shows the game's own dock sphere everywhere.
+    dockSpheres = true,
     -- To uninstall cleanly: set true on the SERVER, restart, load the world,
     -- wait for the chest reset in UE4SS.log; every player must also empty their
     -- bonus Palbox boxes and recover the native box count. See INSTALL.txt.
@@ -104,4 +107,8 @@ return {
     -- One blue ground pulse from a Palbox you just placed to its boundary, over the terrain.
     -- Independent of the upgrade options above.
     placementPulse = true,
+    -- The effect when a Pal sphere docks, what YOU see (each player's own choice, on your own machine; also in Settings >
+    -- Mod Settings > Growing Grounds). Four values: 'catch' = the effect of a finished catch (default), 'close' = the catch
+    -- sparkles, 'sparkles' = golden sparkles, 'off' = none. Any other word, or no line, means 'catch'.
+    dockEffect = 'catch',
 }

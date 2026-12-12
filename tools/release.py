@@ -16,7 +16,7 @@ RUNTIME = [
     'src/preview.lua', 'src/objects.lua', 'src/changes.lua',
     'src/motion.lua', 'src/boundary.lua', 'src/ring.lua', 'src/ribbon.lua', 'src/wave.lua',
     'src/texts.lua', 'src/language.lua',
-    'src/colors.lua', 'src/color_texts.lua', 'src/color_ui.lua',
+    'src/colors.lua', 'src/color_texts.lua', 'src/color_ui.lua', 'src/dock_sphere.lua',
     'assets/colors/palbox-base.png', 'assets/colors/palbox-screen.png', 'assets/colors/palbox-sphere.png',
     'assets/colors/prism-base.png', 'assets/colors/prism-screen.png', 'assets/colors/prism-sphere.png',
     'assets/base-range.svg', 'assets/base-range.png',

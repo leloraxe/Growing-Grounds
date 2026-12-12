@@ -3,7 +3,8 @@ local realDofile=dofile
 local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0}
+    local order,mapHooks,watchError={},{},false
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -46,7 +47,13 @@ local function run()
             if name=='colors' then
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,serve=count('colorServe'),
-                    writeTexts=count('colorTexts'),paintPass=count('colorPaint'),onRequest=noop}
+                    writeTexts=count('colorTexts'),paintPass=function() counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint' end,onRequest=noop}
+            end
+            if name=='dock_sphere' then
+                assert(env.colors and env.preview and env.runtime,'the dock sphere reads the preview recipe and the runtime; the colours are built first')
+                return {serve=count('dockServe'),tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
+                    dressPass=function() counters.dockDress=counters.dockDress+1;order[#order+1]='dress' end,forget=count('dockForget'),
+                    watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
             end
             if name=='color_ui' then
                 assert(env.colors and env.stand,'the picker reads the colours and the stand\'s base keys')
@@ -76,6 +83,7 @@ local function run()
     end
     LoopInGameThreadWithDelay=function(delay,callback) loops[delay]=callback end
     RegisterHook=function(path,_,post) hooks[path]=post end
+    RegisterLoadMapPreHook=function(callback) mapHooks[#mapHooks+1]=callback end
     local notified={}
     NotifyOnNewObject=function(path,callback) notified[path]=callback end
     assert(loadfile(root..'Scripts/main.lua'))()
@@ -91,7 +99,23 @@ local function run()
     assert(loops[1000],'the Monitoring Stand loop runs every second')
     loops[1000]();assert(counters.stand==1 and counters.standUI==1 and counters.standPanel==1,'its loop refreshes the stand, its menu and its screen')
     assert(counters.colorPaint==1 and counters.colorPicker==1,'the same loop paints the Palboxes and keeps the colour picker')
+    assert(counters.dockTick==1 and counters.dockDress==1,'the same loop looks for thrown spheres and dresses the docks')
+    assert(table.concat(order,',')=='tick,dress,paint','the dock is dressed before the colours paint, so the paint reads the sphere as dressed')
+    -- The docking's watcher: its own 100 ms loop, under the guard (an error in it must not reach the loader).
+    assert(loops[100],'the dock sphere watcher runs every 100 ms')
+    loops[100]();loops[100]();assert(counters.dockWatch==2 and counters.dockDress==1,'it only watches: the 1 s loop still dresses')
+    watchError=true
+    local printed={}
+    local realPrint=print
+    print=function(m)printed[#printed+1]=m end
+    local ok=pcall(loops[100])
+    print=realPrint
+    watchError=false
+    assert(ok and #printed==1 and printed[1]:find('dock sphere watch: watch failed',1,true),'a failing watcher is guarded and logged')
+    assert(#mapHooks>=1 and counters.dockForget==0,'a map hook is set for the dock sphere')
     assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
+    for _,callback in ipairs(mapHooks) do callback() end
+    assert(counters.dockForget==1,'a world change makes the dock sphere forget every address')
     assert(#timers[1000]==1,'initial world discovery is still scheduled')
     loops[5000]()
     for _=1,20 do hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']() end
@@ -101,6 +125,7 @@ local function run()
     table.remove(timers[0],1)()
     assert(counters.runtime==2 and counters.ui==2 and counters.storage==2 and counters.palbox==2 and counters.torch==2 and counters.pal_exp==2 and counters.structure==2,'an upgrade event refreshes runtime, ui, storage, torch, Pal EXP and structures once each')
     assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
+    assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
     created('WBP_IngameMenu_Mission_C');assert(counters.colorHooks==1,'the base screen class arrived: the picker hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)
@@ -112,6 +137,7 @@ local function run()
     created('PalMapObjectModel');assert(counters.structureChanged==1 and counters.changed==3,'a new structure marks structure health changed, nothing else')
     dofile=realDofile
     os.execute=realExecute
+    RegisterLoadMapPreHook=nil
 end
 run()
 for _,api in ipairs({'ExecuteInGameThreadWithDelay','LoopInGameThreadWithDelay'}) do

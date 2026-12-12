@@ -8,7 +8,7 @@ local Texts = {}
 Texts.cultures = {"en", "ja", "de", "es", "es-MX", "fr", "id", "it", "ko", "pl", "pt-BR", "ru", "th",
     "tr", "vi", "zh-Hans", "zh-Hant"}
 
-Texts.keys = {"rangeRow", "chestRow", "rangeGrowthTitle", "rangeGrowthTip", "rangeCapTitle", "rangeCapTip", "chestCapTitle", "chestCapTip", "palboxRow", "palboxCapTitle", "palboxCapTip", "palboxStartTitle", "palboxStartTip", "torchRow", "torchCapTitle", "torchCapTip", "palExpRow", "palExpCapTitle", "palExpCapTip", "structureRow", "structureCapTitle", "structureCapTip", "chestBonus", "off", "chestCapValue", "palboxBoxesValue", "chestStartTitle", "chestStartTip", "palExpStartTitle", "palExpStartTip", "palboxStartLevelTitle", "palboxStartLevelTip", "torchStartTitle", "torchStartTip", "structureStartTitle", "structureStartTip", "standGroupTip", "standPanelTitle", "standFightLevel", "standFightLucky", "standRestSanity", "standWorkHours", "standGroupAll", "standLegend", "modsNote", "modsStandTitle", "modsEffectsTitle", "modsStandPanel", "modsBreaks", "modsCelebration", "modsGlow", "modsWave", "modsPulse"}
+Texts.keys = {"rangeRow", "chestRow", "rangeGrowthTitle", "rangeGrowthTip", "rangeCapTitle", "rangeCapTip", "chestCapTitle", "chestCapTip", "palboxRow", "palboxCapTitle", "palboxCapTip", "palboxStartTitle", "palboxStartTip", "torchRow", "torchCapTitle", "torchCapTip", "palExpRow", "palExpCapTitle", "palExpCapTip", "structureRow", "structureCapTitle", "structureCapTip", "chestBonus", "off", "chestCapValue", "palboxBoxesValue", "chestStartTitle", "chestStartTip", "palExpStartTitle", "palExpStartTip", "palboxStartLevelTitle", "palboxStartLevelTip", "torchStartTitle", "torchStartTip", "structureStartTitle", "structureStartTip", "standGroupTip", "standPanelTitle", "standFightLevel", "standFightLucky", "standRestSanity", "standWorkHours", "standGroupAll", "standLegend", "modsNote", "modsStandTitle", "modsEffectsTitle", "modsStandPanel", "modsBreaks", "modsCelebration", "modsGlow", "modsWave", "modsPulse", "modsDock", "modsDockCatch", "modsDockClose", "modsDockSparkles"}
 
 local data = {
     ["en"] = {
@@ -66,6 +66,10 @@ local data = {
         modsGlow = "Rising glow (needs the celebration)",
         modsWave = "Ground wave (needs the glow)",
         modsPulse = "Pulse when a Palbox is placed",
+        modsDock = "Sphere docking effect",
+        modsDockCatch = "Catch success",
+        modsDockClose = "Catch sparkles",
+        modsDockSparkles = "Golden sparkles",
     },
     ["ja"] = {
         chestBonus = "+%d スロット",
@@ -122,6 +126,10 @@ local data = {
         modsGlow = "立ち上る光(演出がオンのとき)",
         modsWave = "地面の波(光がオンのとき)",
         modsPulse = "パルボックス設置時のパルス",
+        modsDock = "スフィアが収まる演出",
+        modsDockCatch = "捕獲成功",
+        modsDockClose = "捕獲のきらめき",
+        modsDockSparkles = "金色のきらめき",
     },
     ["de"] = {
         chestBonus = "+%d Plätze",
@@ -178,6 +186,10 @@ local data = {
         modsGlow = "Aufsteigendes Leuchten (braucht die Feier)",
         modsWave = "Bodenwelle (braucht das Leuchten)",
         modsPulse = "Impuls beim Platzieren einer Palbox",
+        modsDock = "Effekt beim Andocken der Kugel",
+        modsDockCatch = "Fangerfolg",
+        modsDockClose = "Fang-Funkeln",
+        modsDockSparkles = "Goldenes Funkeln",
     },
     ["es"] = {
         chestBonus = "+%d espacios",
@@ -234,6 +246,10 @@ local data = {
         modsGlow = "Brillo ascendente (necesita la celebración)",
         modsWave = "Onda en el suelo (necesita el brillo)",
         modsPulse = "Pulso al colocar una Palbox",
+        modsDock = "Efecto al acoplar la esfera",
+        modsDockCatch = "Captura lograda",
+        modsDockClose = "Destellos de captura",
+        modsDockSparkles = "Destellos dorados",
     },
     ["es-MX"] = {
         chestBonus = "+%d ranuras",
@@ -290,6 +306,10 @@ local data = {
         modsGlow = "Brillo ascendente (requiere la celebración)",
         modsWave = "Onda en el suelo (requiere el brillo)",
         modsPulse = "Pulso al colocar una Palbox",
+        modsDock = "Efecto al acoplar la esfera",
+        modsDockCatch = "Captura lograda",
+        modsDockClose = "Destellos de captura",
+        modsDockSparkles = "Destellos dorados",
     },
     ["fr"] = {
         chestBonus = "+%d emplacements",
@@ -346,6 +366,10 @@ local data = {
         modsGlow = "Lueur montante (demande la célébration)",
         modsWave = "Onde au sol (demande la lueur)",
         modsPulse = "Impulsion à la pose d'un Palbox",
+        modsDock = "Effet de l'arrimage de la sphère",
+        modsDockCatch = "Capture réussie",
+        modsDockClose = "Étincelles de capture",
+        modsDockSparkles = "Étincelles dorées",
     },
     ["id"] = {
         chestBonus = "+%d slot",
@@ -402,6 +426,10 @@ local data = {
         modsGlow = "Cahaya naik (perlu perayaan)",
         modsWave = "Gelombang tanah (perlu cahaya)",
         modsPulse = "Denyut saat Palbox dipasang",
+        modsDock = "Efek sphere menyatu",
+        modsDockCatch = "Berhasil menangkap",
+        modsDockClose = "Kilau penangkapan",
+        modsDockSparkles = "Kilau emas",
     },
     ["it"] = {
         chestBonus = "+%d slot",
@@ -458,6 +486,10 @@ local data = {
         modsGlow = "Bagliore ascendente (richiede la celebrazione)",
         modsWave = "Onda a terra (richiede il bagliore)",
         modsPulse = "Impulso al posizionamento di un Palbox",
+        modsDock = "Effetto di aggancio della sfera",
+        modsDockCatch = "Cattura riuscita",
+        modsDockClose = "Scintille di cattura",
+        modsDockSparkles = "Scintille dorate",
     },
     ["ko"] = {
         chestBonus = "+%d칸",
@@ -514,6 +546,10 @@ local data = {
         modsGlow = "솟아오르는 빛 (연출 필요)",
         modsWave = "지면 파동 (빛 필요)",
         modsPulse = "팰 상자 설치 시 펄스",
+        modsDock = "스피어 도킹 효과",
+        modsDockCatch = "포획 성공",
+        modsDockClose = "포획 반짝임",
+        modsDockSparkles = "황금빛 반짝임",
     },
     ["pl"] = {
         chestBonus = "+%d miejsc",
@@ -570,6 +606,10 @@ local data = {
         modsGlow = "Wznosząca się poświata (wymaga celebracji)",
         modsWave = "Fala na ziemi (wymaga poświaty)",
         modsPulse = "Impuls po ustawieniu Palboxa",
+        modsDock = "Efekt zadokowania kuli",
+        modsDockCatch = "Udane złapanie",
+        modsDockClose = "Iskry złapania",
+        modsDockSparkles = "Złote iskry",
     },
     ["pt-BR"] = {
         chestBonus = "+%d espaços",
@@ -626,6 +666,10 @@ local data = {
         modsGlow = "Brilho ascendente (precisa da celebração)",
         modsWave = "Onda no chão (precisa do brilho)",
         modsPulse = "Pulso ao colocar uma Palbox",
+        modsDock = "Efeito de acoplar a esfera",
+        modsDockCatch = "Captura bem-sucedida",
+        modsDockClose = "Brilhos de captura",
+        modsDockSparkles = "Brilhos dourados",
     },
     ["ru"] = {
         chestBonus = "+%d ячеек",
@@ -682,6 +726,10 @@ local data = {
         modsGlow = "Поднимающееся свечение (нужен праздник)",
         modsWave = "Волна по земле (нужно свечение)",
         modsPulse = "Импульс при установке Палбокса",
+        modsDock = "Эффект стыковки сферы",
+        modsDockCatch = "Успешная поимка",
+        modsDockClose = "Искры поимки",
+        modsDockSparkles = "Золотые искры",
     },
     ["th"] = {
         chestBonus = "+%d ช่อง",
@@ -738,6 +786,10 @@ local data = {
         modsGlow = "แสงลอยขึ้น (ต้องเปิดฉลอง)",
         modsWave = "คลื่นบนพื้น (ต้องเปิดแสง)",
         modsPulse = "พัลส์เมื่อวางพาลบ็อกซ์",
+        modsDock = "เอฟเฟกต์สเฟียร์เชื่อมต่อ",
+        modsDockCatch = "จับสำเร็จ",
+        modsDockClose = "ประกายตอนจับ",
+        modsDockSparkles = "ประกายสีทอง",
     },
     ["tr"] = {
         chestBonus = "+%d yuva",
@@ -794,6 +846,10 @@ local data = {
         modsGlow = "Yükselen parıltı (kutlama gerekir)",
         modsWave = "Zemin dalgası (parıltı gerekir)",
         modsPulse = "Palbox yerleştirilince darbe",
+        modsDock = "Küre kenetlenme efekti",
+        modsDockCatch = "Yakalama başarısı",
+        modsDockClose = "Yakalama kıvılcımları",
+        modsDockSparkles = "Altın kıvılcımlar",
     },
     ["vi"] = {
         chestBonus = "+%d ô",
@@ -850,6 +906,10 @@ local data = {
         modsGlow = "Ánh sáng bay lên (cần ăn mừng)",
         modsWave = "Sóng mặt đất (cần ánh sáng)",
         modsPulse = "Xung khi đặt Palbox",
+        modsDock = "Hiệu ứng khi quả cầu gắn vào",
+        modsDockCatch = "Bắt thành công",
+        modsDockClose = "Tia sáng khi bắt",
+        modsDockSparkles = "Tia sáng vàng",
     },
     ["zh-Hans"] = {
         chestBonus = "+%d 格",
@@ -906,6 +966,10 @@ local data = {
         modsGlow = "上升光芒(需开启庆祝)",
         modsWave = "地面波纹(需开启光芒)",
         modsPulse = "放置帕鲁终端时的脉冲",
+        modsDock = "球体对接特效",
+        modsDockCatch = "捕获成功",
+        modsDockClose = "捕获闪光",
+        modsDockSparkles = "金色闪光",
     },
     ["zh-Hant"] = {
         chestBonus = "+%d 格",
@@ -962,6 +1026,10 @@ local data = {
         modsGlow = "上升光芒(需開啟慶祝)",
         modsWave = "地面波紋(需開啟光芒)",
         modsPulse = "放置帕魯終端時的脈衝",
+        modsDock = "球體對接特效",
+        modsDockCatch = "捕獲成功",
+        modsDockClose = "捕獲閃光",
+        modsDockSparkles = "金色閃光",
     },
 }
 

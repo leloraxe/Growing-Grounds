@@ -324,6 +324,7 @@ local function count(parent,name) local k=0 for _,c in ipairs(parent.children) d
 
 local PAGE=OPT..'WBP_Control_Settings.WBP_Control_Settings_C'
 local SWITCH=OPT..'WBP_OptionSettings_ListContentSwitch.WBP_OptionSettings_ListContentSwitch_C:ExecuteUbergraph_WBP_OptionSettings_ListContentSwitch'
+local CHOICE=OPT..'WBP_OptionSettings_ListContentLR.WBP_OptionSettings_ListContentLR_C:ExecuteUbergraph_WBP_OptionSettings_ListContentLR'
 local APPLY,RESET,SETUP=PAGE..':ApplySettings',WINDOW..':ResetInnerSettingWidgets',TAB..':SetupTabs'
 local GG,Mod,errors
 local function start(opts)
@@ -361,11 +362,13 @@ local function noErrors(where) assert(#errors==0,where..': '..table.concat(error
 local function noGuesses(where) assert(#unknownNames==0,where..' used names no dump has: '..table.concat(unknownNames,', ')) end
 local function lines(text) local t={} for l in (text..'\n'):gmatch('(.-)\r?\n') do t[#t+1]=l end return t end
 
--- 0. The shared menu file is Palished's contract 2, whole; the shipped config names the two new keys
+-- 0. The shared menu file is Palished's contract 2, whole; the shipped config names the new keys
 do
     assert(MODS:find('local CONTRACT = 2\n',1,true) and MODS:find('The shared "Mod Settings" menu of the game\'s Settings window: contract version 2.',1,true),'contract version 2')
     assert(SHIPPED:find('    standPanel = true,\n',1,true) and SHIPPED:find('    standBreaks = true,\n',1,true),'the shipped config.lua has both stand keys')
-    say('PASS: Scripts/mods_tab.lua is contract 2; the shipped config.lua names standPanel and standBreaks')
+    assert(SHIPPED:find("    dockEffect = 'catch',\n",1,true),"the shipped config.lua has dockEffect = 'catch'")
+    assert(SHIPPED:find("each player's own choice",1,true) and SHIPPED:find("'close'",1,true) and SHIPPED:find("'sparkles'",1,true) and SHIPPED:find("'off'",1,true),'its comment gives the four values and whose choice it is')
+    say('PASS: Scripts/mods_tab.lua is contract 2; the shipped config.lua names standPanel, standBreaks and dockEffect')
 end
 
 -- 1. Rewriting config.lua: only the six keys' lines change; a missing key is added; a file of another shape is refused
@@ -401,14 +404,35 @@ do
         ['a bracketed key']='return {\n  ["upgradeWave"] = true,\n}\n'}) do
         local r,why=Mod.rewrite(text,{upgradeWave=false});assert(r==nil and why,what..' is refused: '..tostring(r))
     end
-    say('PASS: config.lua is rewritten in place: six lines, every other byte kept, a missing key added, a file of another shape refused')
+    -- the docking effect is a word in quotes (PK, 2026-12-12): rewritten in place under its comment, added when absent, and
+    -- only one of the four words; a value that is not a word is refused, the file untouched
+    local dock=assert(Mod.rewrite(SHIPPED,with({dockEffect='sparkles'})))
+    local d1,d2=lines(SHIPPED),lines(dock);local moved=0
+    for i=1,#d1 do if d1[i]~=d2[i] then moved=moved+1;assert(d1[i]:gsub("'catch'","'sparkles'")==d2[i],'only the word moved: '..d1[i]) end end
+    assert(#d1==#d2 and moved==1,'one line changed')
+    assert(Mod.rewrite(dock,with({dockEffect='catch'}))==SHIPPED,'and back: the same bytes')
+    assert(Mod.rewrite("return {\n    dockEffect = \"close\", -- mine\n}\n",{dockEffect='off'})=="return {\n    dockEffect = 'off', -- mine\n}\n",'a double-quoted word and its comment')
+    assert(Mod.rewrite("return {\n    dockEffect = 'zzz',\n}\n",{dockEffect='close'})=="return {\n    dockEffect = 'close',\n}\n",'an unknown word in the file is replaced')
+    assert(Mod.rewrite("return {\n    standPanel = true\n}\n",{dockEffect='close'})=="return {\n    standPanel = true,\n    dockEffect = 'close',\n}\n",'a missing line is added, the comma of the last entry too')
+    for what,text in pairs({['a switch value']='return {\n  dockEffect = true,\n}\n',['a number']='return {\n  dockEffect = 2,\n}\n',['a call']='return {\n  dockEffect = tostring(1),\n}\n',
+        ['twice']="return {\n  dockEffect = 'off',\n  dockEffect = 'off',\n}\n",['two keys on a line']="return {\n  standPanel = true, dockEffect = 'off',\n}\n"}) do
+        local r,why=Mod.rewrite(text,{dockEffect='close'});assert(r==nil and why,what..' is refused: '..tostring(r))
+    end
+    local bad,why=Mod.rewrite(SHIPPED,{dockEffect='rainbow'});assert(bad==nil and why:find('dockEffect'),'a word outside the four is refused: '..tostring(why))
+    assert(Mod.rewrite(SHIPPED,{dockEffect=true})==nil,'a switch value for it is refused')
+    assert(Mod.dockEffect('close')=='close' and Mod.dockEffect('off')=='off' and Mod.dockEffect('sparkles')=='sparkles' and Mod.dockEffect('catch')=='catch','the four words read as themselves')
+    assert(Mod.dockEffect(nil)=='catch' and Mod.dockEffect('rainbow')=='catch' and Mod.dockEffect(true)=='catch' and Mod.dockEffect('')=='catch','absent or unknown reads as catch')
+    local order=table.concat(Mod.DOCK_EFFECTS,',');assert(order=='catch,close,sparkles,off','the four values, the default first: '..order)
+    assert(Mod.KEYS[#Mod.KEYS]=='dockEffect' and #Mod.KEYS==7,'the key list names it')
+    say('PASS: config.lua is rewritten in place: six lines, every other byte kept, a missing key added, a file of another shape refused; the docking word likewise, only one of four')
 end
 
 -- 2. Saving: a new file read back, then in config.lua's place; a refused file stays whole and nothing is left beside it
 do
     start()
-    put(SHIPPED);assert(Mod.save({standPanel=false,placementPulse=false}))
+    put(SHIPPED);assert(Mod.save({standPanel=false,placementPulse=false,dockEffect='close'}))
     local t=get();assert(t:find('    standPanel = false,',1,true) and t:find('    placementPulse = false,',1,true) and t:find('    upgradeWave = true,',1,true),'written')
+    assert(t:find("    dockEffect = 'close',",1,true) and assert(load(t,'=t','t',{}))().dockEffect=='close','the word written and read back')
     assert(not io.open(dir..'/config.lua.new'),'no new file left')
     put('return {\n    upgradeWave = 7,\n}\n');local ok,why=Mod.save({upgradeWave=false});assert(not ok and why:find('upgradeWave'),'refused: '..tostring(why))
     assert(get()=='return {\n    upgradeWave = 7,\n}\n' and not io.open(dir..'/config.lua.new'),'left whole')
@@ -422,74 +446,98 @@ do
     say('PASS: saving replaces config.lua atomically, refuses and leaves it whole when it cannot')
 end
 
--- 3. The window made: the left button, the page and our panel with its note, two titles and six rows from the live config (an
+-- 3. The window made: the left button, the page and our panel with its note, two titles and seven rows from the live config (an
 --    absent key is on); our tab in row 1; every hook once; nothing uses a name the dumps lack
 do
-    put(SHIPPED);start({config={upgradeWave=false,placementPulse=false}})
+    put(SHIPPED);start({config={upgradeWave=false,placementPulse=false,dockEffect='sparkles'}})
     local w=appear()
     local box=ours(w);assert(box and box.parent==page(w) and box.visibility==1 and button(w) and #w.column.children==6,'our panel in the shared page, the button under Controls')
     local note=box.children[2].children[2]
     assert(note.text=='Growing Grounds 0.2.5-beta: display choices for your own game only; the base\'s settings still apply on the server. They show at the next use.','the note in the tips box: '..tostring(note.text))
     assert(titles(box)=='Monitoring Stand,Effects','two titles')
-    local rows=rowsOf(box);assert(#rows==6,'six rows, nothing else (no height row)')
-    local order={'Base settings panel','Work hours and break groups','Upgrade celebration','Rising glow','Ground wave','Pulse when a Palbox'}
+    local rows=rowsOf(box);assert(#rows==7,'seven rows, nothing else (no height row)')
+    local order={'Base settings panel','Work hours and break groups','Upgrade celebration','Rising glow','Ground wave','Pulse when a Palbox','Sphere docking effect'}
     for i,r in ipairs(rows) do
         assert(r.BP_PalTextBlock_Name.text:find(order[i],1,true),'row '..i..' is '..order[i]..': '..r.BP_PalTextBlock_Name.text)
         assert(r.interactable and r.Slot.Padding.Bottom==4 and r.constructs==1 and r.parent==box,'row '..i..' like the game\'s, its label kept')
     end
     local want={true,true,true,true,false,false}
-    for i,r in ipairs(rows) do assert(switchOf(r).CurrentIsOn==want[i],'row '..i..' shows the live config') end
+    for i=1,6 do assert(switchOf(rows[i]).CurrentIsOn==want[i],'row '..i..' shows the live config') end
+    -- the docking effect: the last row of Effects, a left/right choice of four words, on the player's own value
+    local dock=rows[7];assert(dock==rows[#rows] and dock.parent==box and titles(box)=='Monitoring Stand,Effects','last row of the tab, under Effects')
+    assert(table.concat(dock.selections,'|')=='Catch success|Catch sparkles|Golden sparkles|Off','four values, in order: '..tostring(dock.selections and table.concat(dock.selections,'|')))
+    assert(dock.WBP_OptionSettings_ListContentLR.Current==2,'shows the live config: sparkles is the third')
     assert(#row1(w).children==1 and row1(w).children[1].label=='Growing Grounds','our tab, named for the mod')
-    for _,p in ipairs({MENU_CLICK,MENU_HOVER,MENU..':Construct',SETUP,TAB_CLICK,WINDOW..':NextTab',WINDOW..':PreTab',WINDOW..':BackAction',RESET,APPLY,SWITCH}) do
+    for _,p in ipairs({MENU_CLICK,MENU_HOVER,MENU..':Construct',SETUP,TAB_CLICK,WINDOW..':NextTab',WINDOW..':PreTab',WINDOW..':BackAction',RESET,APPLY,SWITCH,CHOICE}) do
         assert(E.registers[p]==1,'hooked once: '..p) end
     assert(E.registers[PAGE..':SetDefault']==nil,'Restore to Default is not hooked')
-    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 6 rows')==1)
+    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 7 rows')==1)
     -- 300 ms later the values again, unless something changed
-    local r5=rows[5];r5:SetSwitcher(true);run(300);assert(switchOf(r5).CurrentIsOn==false,'settled from the live config')
+    local r5=rows[5];r5:SetSwitcher(true);dock.WBP_OptionSettings_ListContentLR.Current=0;run(300)
+    assert(switchOf(r5).CurrentIsOn==false and dock.WBP_OptionSettings_ListContentLR.Current==2,'settled from the live config')
     E.window,E.rows,E.box=w,rows,box
     noErrors('the window made');noGuesses('the window made')
-    say('PASS: the window made: our panel, tab and six rows with the game\'s words; the hooks once; only the dumps\' names')
+    say('PASS: the window made: our panel, tab and seven rows with the game\'s words; the hooks once; only the dumps\' names')
 end
 
 -- 4. A hover is not a change; a change marks the Game Settings page; Apply saves the six keys and updates the live table
 do
     local w,rows,box=E.window,E.rows,E.box
     w:clickLeft('game');w:clickMenu(button(w));assert(box:IsVisible() and row1(w).children[1].active,'our panel and tab shown')
-    local panel,column,celebration,glow,wave,pulse=table.unpack(rows)
+    local panel,column,celebration,glow,wave,pulse,dock=table.unpack(rows)
+    local lr=dock.WBP_OptionSettings_ListContentLR
     w.GameSettings.SomethingChanged=false
     fire(SWITCH,switchOf(panel));assert(w.GameSettings.SomethingChanged==false,'a hover: nothing to apply')
     fire(SWITCH,obj({}));assert(w.GameSettings.SomethingChanged==false,'a game row is the game\'s')
     panel:SetSwitcher(false);fire(SWITCH,switchOf(panel));assert(w.GameSettings.SomethingChanged==true,'a moved value is a change')
     w.GameSettings.SomethingChanged=false;fire(SWITCH,switchOf(panel));assert(w.GameSettings.SomethingChanged==false,'the same value again is a hover')
+    -- the choice row: its hook fires on hover too; a moved word is a change, the same word again is not
+    w.GameSettings.SomethingChanged=false;fire(CHOICE,lr);assert(w.GameSettings.SomethingChanged==false,'a hover on the choice: nothing to apply')
+    lr.Current=1;fire(CHOICE,lr);assert(w.GameSettings.SomethingChanged==true,'a moved choice is a change')
+    w.GameSettings.SomethingChanged=false;fire(CHOICE,lr);assert(w.GameSettings.SomethingChanged==false,'the same word again is a hover')
     wave:SetSwitcher(true);column:SetSwitcher(false)
     local before=get()
-    fire(APPLY,w.KeySettings);assert(get()==before and GG.config.standPanel==nil,'not the Game Settings page: nothing written')
+    fire(APPLY,w.KeySettings);assert(get()==before and GG.config.standPanel==nil and GG.config.dockEffect=='sparkles','not the Game Settings page: nothing written')
     fire(APPLY,w.GameSettings)
     local t=get()
+    assert(t:find("    dockEffect = 'close',",1,true) and GG.config.dockEffect=='close','the word written, the live table follows at once')
     assert(t:find('    standPanel = false,',1,true) and t:find('    standBreaks = false,',1,true) and t:find('    upgradeWave = true,',1,true) and t:find('    placementPulse = false,',1,true)
         and t:find('    upgradeAnimation = true,',1,true) and t:find('    upgradeRibbon = true,',1,true),'the six values written: '..t:sub(-700))
     local a,b=lines(before),lines(t);assert(#a==#b)
     local n=0 for i=1,#a do if a[i]~=b[i] then n=n+1 end end
-    assert(n==3,'only the three lines that moved changed ('..n..')')
+    assert(n==4,'only the four lines that moved changed ('..n..')')
     assert(GG.config.standPanel==false and GG.config.standBreaks==false and GG.config.upgradeWave==true and GG.config.placementPulse==false and GG.config.upgradeAnimation==true,'the live table follows at once')
-    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standBreaks, placementPulse')==1,'saved line')
+    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standBreaks, placementPulse; dock effect: close')==1,'saved line')
     -- applying again without a change writes nothing
     put(t..'-- marker\n');fire(APPLY,w.GameSettings);assert(get():find('-- marker',1,true) and logged('config.lua saved')==1,'no change: no write')
+    -- a word the file does not hold yet and a later move: rewritten in place
+    put(t);lr.Current=3;fire(CHOICE,lr);fire(APPLY,w.GameSettings)
+    assert(get():find("    dockEffect = 'off',",1,true) and GG.config.dockEffect=='off' and not get():find("dockEffect = 'close'",1,true),'a second choice rewrites the same line')
     -- a file it cannot edit: refused, said, and the live table keeps its values
     put('return { standPanel = true }\n');pulse:SetSwitcher(true)
-    fire(APPLY,w.GameSettings);assert(get()=='return { standPanel = true }\n' and GG.config.placementPulse==false and logged('config.lua not saved')==1,'refused: nothing changed')
+    lr.Current=0;fire(CHOICE,lr);fire(APPLY,w.GameSettings);assert(get()=='return { standPanel = true }\n' and GG.config.placementPulse==false and GG.config.dockEffect=='off' and logged('config.lua not saved')==1,'refused: nothing changed')
     noErrors('apply');noGuesses('apply')
     say('PASS: a hover is not a change; apply saves the six keys, updates the live table, refuses a file of another shape')
 end
 
--- 5. A key absent from an older config.lua shows as on, and is added when the player applies
+-- 5. A key absent from an older config.lua shows as on (the docking choice: Catch success), and is added when the player applies
 do
     local old='return {\n    growthPercentPerLevel = 4,\n    upgradeAnimation = true\n}\n'
     put(old);start();local w=appear();local box=ours(w);local rows=rowsOf(box)
-    for i,r in ipairs(rows) do assert(switchOf(r).CurrentIsOn==true,'row '..i..' on without its line') end
+    for i=1,6 do assert(switchOf(rows[i]).CurrentIsOn==true,'row '..i..' on without its line') end
+    assert(rows[7].WBP_OptionSettings_ListContentLR.Current==0,'the docking choice shows Catch success without its line')
     assert(get()==old,'nothing written by looking')
     rows[2]:SetSwitcher(false);fire(SWITCH,switchOf(rows[2]));fire(APPLY,w.GameSettings)
     local t=get();assert(t:find('    standBreaks = false,',1,true) and t:find('    standPanel = true,',1,true) and t:find('    upgradeAnimation = true,',1,true) and t:find('growthPercentPerLevel = 4,',1,true),'added: '..t)
+    assert(t:find("    dockEffect = 'catch',",1,true) and assert(load(t,'=t','t',{}))().dockEffect=='catch','the absent docking line is added as catch')
+    -- a word the file holds that is not one of the four reads as catch, and a moved choice replaces it
+    put("return {\n    dockEffect = 'rainbow',\n}\n");start({config={dockEffect='rainbow'}});w=appear();rows=rowsOf(ours(w))
+    assert(rows[7].WBP_OptionSettings_ListContentLR.Current==0,'an unknown word reads as catch')
+    rows[7].WBP_OptionSettings_ListContentLR.Current=1;fire(CHOICE,rows[7].WBP_OptionSettings_ListContentLR);fire(APPLY,w.GameSettings)
+    assert(get():find("dockEffect = 'close',",1,true) and not get():find('rainbow',1,true),'the unknown word is replaced')
+    -- an unknown word, nothing moved: the choice shows catch, and applying writes nothing (catch is what it already means)
+    put("return {\n    dockEffect = 'rainbow',\n}\n");start({config={dockEffect='rainbow'}});w=appear();fire(APPLY,w.GameSettings)
+    assert(get()=="return {\n    dockEffect = 'rainbow',\n}\n",'looking and applying changed nothing')
     assert(assert(load(t,'=t','t',{}))().standBreaks==false,'and it loads')
     noErrors('older config');noGuesses('older config')
     say('PASS: a config.lua without the new keys shows them on, and gets them when the player applies')
@@ -506,7 +554,7 @@ end
 -- 7. A window closed and another made at the same address (the engine reuses memory): the panel is built again in the new one
 do
     put(SHIPPED);start();local w=appear();assert(ours(w))
-    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==6,'the new window has its panel and rows')
+    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==7,'the new window has its panel and rows')
     for _,r in ipairs(rowsOf(ours(w2))) do assert(r.constructs==1 and r.BP_PalTextBlock_Name.text~='default') end
     -- the game builds its pages again: ours again after it, once
     local made=E.created;fire(RESET,w2);run(100);assert(E.created==made,'a ResetInnerSettingWidgets that kept our panel builds nothing twice')
@@ -529,6 +577,7 @@ end
 do
     put(SHIPPED);start({language='fr'});local w=appear();local box=ours(w)
     assert(titles(box)=='Poste de surveillance,Effets' and byLabel(box,'Panneau des réglages'),'French titles and labels')
+    local dockRow=byLabel(box,"Effet de l'arrimage");assert(dockRow and table.concat(dockRow.selections,'|')=='Capture réussie|Étincelles de capture|Étincelles dorées|Désactivé','French docking row and its four words')
     noErrors('french')
     say('PASS: the tab speaks the game\'s language')
 end
@@ -572,17 +621,17 @@ do
     assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
     assert(imageOf(stand.children[2]).texture.name=='settings-stand-pals' and imageOf(stand.children[2]).visibility==4,'the Pal list shown')
     assert(logged('Mod Settings tab: 4 pictures in, ')==1,'the time it took, said once')
-    assert(#rowsOf(box)==6,'six rows still')
-    -- refused by the engine, then absent: an empty box, said once, the six rows there
+    assert(#rowsOf(box)==7,'seven rows still')
+    -- refused by the engine, then absent: an empty box, said once, the seven rows there
     put(SHIPPED);start({refuse=true})
     w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
     local pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==6 and logged('the engine refused assets/settings-stand-panel.png')==1,'refused: empty, said')
+    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==7 and logged('the engine refused assets/settings-stand-panel.png')==1,'refused: empty, said')
     os.remove(dir..'/assets/settings-stand-panel.png')
     put(SHIPPED);start()
     w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
     pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and #rowsOf(box)==6 and logged('picture not found: assets/settings-stand-panel.png')==1,'absent: empty, said')
+    assert(pic.visibility==1 and #rowsOf(box)==7 and logged('picture not found: assets/settings-stand-panel.png')==1,'absent: empty, said')
     assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
     shipTo('assets/settings-stand-panel.png')
     say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
