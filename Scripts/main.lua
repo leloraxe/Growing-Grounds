@@ -64,6 +64,8 @@ local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
 local StandPanel = dofile(root .. 'src/stand_panel.lua')(env)
 local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
 local ColorUI = dofile(root .. 'src/color_ui.lua')(env)
+-- The lab's colour band label (PK, 2026-12-12: "it misses the Lv. 8"): its hook goes in when the tree's class is announced.
+local LabBand = dofile(root .. 'src/lab_band.lua')(env)
 local pending = false
 local function refresh()
     if pending then return end
@@ -136,6 +138,8 @@ end)
 -- The player's own display choices, in the game's shared "Mod Settings" menu (Settings window). Its class is announced when a
 -- window is made; a dedicated server never makes one.
 guard('Mod Settings menu', ModsSettings.install)
+-- The research tree's eighth label, beside the colour researches: drawn on every machine but a dedicated server (no screens there).
+guard('lab band', LabBand.install)
 -- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
 -- (probe, 12 Dec). Now, before every map load, and each second until all read back.
 if Config.baseColors ~= false then

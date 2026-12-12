@@ -3,7 +3,7 @@ local realDofile=dofile
 local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0}
     local order,mapHooks,watchError={},{},false
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
@@ -55,6 +55,10 @@ local function run()
                     dressPass=function() counters.dockDress=counters.dockDress+1;order[#order+1]='dress' end,forget=count('dockForget'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
             end
+            if name=='lab_band' then
+                assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
+                return {install=count('labBand')}
+            end
             if name=='color_ui' then
                 assert(env.colors and env.stand,'the picker reads the colours and the stand\'s base keys')
                 return {refresh=count('colorPicker'),installHooks=count('colorHooks')}
@@ -93,6 +97,7 @@ local function run()
     assert((counters.standPanelHooks or 0)==0,'the stand screen waits for its class')
     notified['/Game/stand screen']();assert(counters.standPanelHooks==1,'the stand screen class arrived: its hooks go in')
     assert(counters.modsSettings==1,'the Mod Settings tab is installed once at load')
+    assert(counters.labBand==1,'the lab band label is installed once at load')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
