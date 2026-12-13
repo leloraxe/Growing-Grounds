@@ -42,10 +42,9 @@ return function(E)
     local CARD_H = PAD * 2 + 22 + TITLE_GAP + 3 * CELL + 2 * GAP
     -- The look lines (src/glyph.lua G.STEPS): label | control, as the stand panel's rows (its slider box is 240 x 42 once its bar
     -- is narrowed by 220, its selector cells CELL + 4 tall).
-    local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP, SLIDER_W, SLIDER_H, SLIDER_SHRINK = 44, 4, 104, 8, 240, 42, 220
-    local LOOK_W = LABEL_W + LABEL_GAP + SLIDER_W
+    local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = 44, 4, 104, 8
+    local LOOK_W = LABEL_W + LABEL_GAP + K.SLIDER_W
     local WIDE_W = PAD * 2 + LOOK_W
-    local DARK = {R = 0.196, G = 0.231, B = 0.239, A = 1}    -- the selector cell's back (the stand panel's)
     local FIELDS = {'size', 'height', 'brightness'}
     local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness'}
     -- The glyph section under the colours: a second title line and 17 cells (Off + 16 shapes) in the same grid.
@@ -62,17 +61,17 @@ return function(E)
     local GREY = {R = 0.6, G = 0.6, B = 0.6, A = 1}          -- a locked glyph's picture
     local GREYED = 0.6                                       -- how far a locked colour goes toward its own grey
     local LOCKED_COLOR, LOCKED_CELL, LOCKED_PICTURE = 0.5, 0.3, 0.5   -- render opacities of a locked cell's parts
-    local Right, Bottom, Left = 3, 3, 1                      -- EHorizontalAlignment / EVerticalAlignment
+    local Right, Bottom, Left = K.Right, K.Bottom, K.Left
     local ScaleToFitX, DownOnly = 3, 1                       -- EStretch, EStretchDirection
     local PENDING, NOTE = 5, 6               -- seconds a clicked colour (or glyph, or look) and a locked note show
     local DRAG_STALE = 30                    -- seconds after which a slider that never reported its let-go is no longer "held"
-    local ORANGE = {R = 1, G = 0.486, B = 0, A = 1}   -- the game's selection frame (#FF7C00)
-    local Visible, Collapsed, Hidden, SelfHitTestInvisible = 0, 1, 2, 4
-    local Fill, Center = 0, 2
-    local handle, lockHandle, screens, swatches = nil, nil, {}, {}
-    local handles, controls = {}, {}     -- the slider and cell classes by path; our sliders and cells by full name
-    local serial = 0
-    local tag = string.format('%x%04x', os.time() % 0x10000, math.random(0, 0xFFFF))
+    local ORANGE = K.ORANGE
+    local Visible, Collapsed, SelfHitTestInvisible = K.Visible, K.Collapsed, K.SelfHitTestInvisible
+    local Fill, Center = K.Fill, K.Center
+    local screens, swatches = {}, {}
+    local controls = {}                  -- our sliders and cells by full name
+    local m = K.maker('GG_Colors_')
+    local native, have = m.native, K.have
     local clock = E.clock or os.time
     local said = {}
 
@@ -88,49 +87,19 @@ return function(E)
     local function words()
         return E.colorTexts(E.culture and read(E.culture) or 'en')
     end
-    -- The game's slider and selector cell classes: kept with their full names, loaded by the timer, checked before each use.
-    local function have(path)
-        local h = handles[path]
-        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object end
-    end
     -- A world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
     local function colorsOn()
         if E.worldOn then return E.worldOn('baseColors') end
         return E.config.baseColors ~= false
     end
-    local function class()
-        if handle and E.valid(handle.object) and read(function() return handle.object:GetFullName() end) == handle.name then return handle.object end
-    end
-    local function lockTexture()
-        if lockHandle and E.valid(lockHandle.object) and read(function() return lockHandle.object:GetFullName() end) == lockHandle.name then return lockHandle.object end
-    end
+    -- The swatch class and the lock texture are kept by the widget kit, as the slider and cell classes: checked before each use.
+    local function class() return (have(swatchPath)) end
     -- From the timer only: LoadAsset gives the class (and the lock) in memory or loads it.
     function U.load()
-        if not class() then
-            local h = LoadAsset(swatchPath)
-            handle = E.valid(h) and {object = h, name = read(function() return h:GetFullName() end)} or nil
-        end
-        if E.glyph and E.glyph.STEPS then
-            for _, path in ipairs({sliderPath, cellPath}) do
-                if not have(path) then
-                    local h = read(function() return LoadAsset(path) end)
-                    handles[path] = E.valid(h) and {object = h, name = read(function() return h:GetFullName() end)} or nil
-                end
-            end
-        end
-        if not lockTexture() then
-            local h = read(function() return LoadAsset(LOCK) end)
-            lockHandle = E.valid(h) and {object = h, name = read(function() return h:GetFullName() end)} or nil
-            if not lockHandle then once('no lock', 'base colours: the game\'s lock icon did not load; locked cells are greyed only') end
-        end
+        K.load(swatchPath)
+        if E.glyph and E.glyph.STEPS then K.loadControls() end
+        if not K.load(LOCK) then once('no lock', 'base colours: the game\'s lock icon did not load; locked cells are greyed only') end
     end
-    local function make(S, path, name)
-        serial = serial + 1
-        local w = StaticConstructObject(object(path), S.screen.WidgetTree, FName('GG_Colors_' .. tag .. '_' .. name .. '_' .. serial))
-        assert(E.valid(w), 'Cannot create ' .. name)
-        return w
-    end
-    local function native(S, name) return make(S, '/Script/UMG.' .. name, name) end
 
     -- The screen's base: its key, its fingerprint and its Palbox.
     local function baseOf(S)
@@ -170,9 +139,7 @@ return function(E)
         local panel = native(S, 'VerticalBox')
         -- A line of text dressed as the game's own (the first title, and the glyph section's).
         local function newTitle(name)
-            serial = serial + 1
-            local w = StaticConstructObject(example:GetClass(), screen.WidgetTree, FName('GG_Colors_' .. tag .. '_' .. name .. '_' .. serial))
-            assert(E.valid(w), 'Cannot create the ' .. name)
+            local w = m.make(S, example:GetClass(), name)
             w:SetFont(example.Font)
             read(function() w:SetColorAndOpacity(example.ColorAndOpacity) end)
             read(function() w.FontSizeOverride_VeryLarge = example.FontSizeOverride_VeryLarge end)
@@ -272,7 +239,6 @@ return function(E)
             local look = native(S, 'VerticalBox')
             panel:AddChildToVerticalBox(look):SetPadding({Left = 0, Top = SECTION_GAP, Right = 0, Bottom = 0})
             S.lookItems = {}
-            local lib = object('/Script/UMG.Default__WidgetBlueprintLibrary')
             local function line(name, control, last)
                 local row = native(S, 'HorizontalBox')
                 local label = newTitle('Look' .. name)
@@ -285,20 +251,7 @@ return function(E)
             end
             for _, field in ipairs(FIELDS) do
                 local steps = E.glyph.STEPS[field]
-                local w = lib:Create(screen, have(sliderPath), screen:GetOwningPlayer())
-                assert(E.valid(w), 'Cannot create the ' .. field .. ' slider')
-                w:SetValueInt(0, 0, #steps - 1)
-                -- Its bar is three fixed slots: narrowed to fit the line (as the stand panel does).
-                for _, part in ipairs({w.Slider, w.ProgressBar, read(function() return w.Slider:GetParent() end)}) do
-                    local slot = E.valid(part) and read(function() return part.Slot end)
-                    if E.valid(slot) then
-                        read(function() local size = slot:GetSize(); slot:SetSize({X = size.X - SLIDER_SHRINK, Y = size.Y}) end)
-                    end
-                end
-                read(function() w.BP_PalTextBlock_Value:SetFont(example.Font) end)
-                local box = native(S, 'SizeBox')
-                box:SetWidthOverride(SLIDER_W); box:SetHeightOverride(SLIDER_H)
-                box:AddChild(w)
+                local w, box = m.slider(S, 0, #steps - 1, example.Font)
                 local item = {slider = w, field = field, steps = steps}
                 item.label = line(field, box)
                 S.lookItems[field] = item
@@ -308,26 +261,9 @@ return function(E)
             local pair = native(S, 'HorizontalBox')
             local face = {}
             for i, value in ipairs({true, false}) do
-                local cell = lib:Create(screen, have(cellPath), screen:GetOwningPlayer())
-                assert(E.valid(cell), 'Cannot create a switch cell')
-                cell:SetEnableClick(true)
-                cell.IsEnableCheckBox = false     -- a click never ticks it; the handler sets the state
-                local tick = read(function() return cell.PalCheckBox end)
-                if E.valid(tick) then tick:SetVisibility(Hidden) end
-                local overlay = native(S, 'Overlay')
-                local frame, back = native(S, 'Image'), native(S, 'Image')
-                frame:SetColorAndOpacity(ORANGE); back:SetColorAndOpacity(DARK)
-                frame:SetVisibility(Collapsed); back:SetVisibility(3)
-                local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
-                local b = overlay:AddChildToOverlay(back); b:SetHorizontalAlignment(Fill); b:SetVerticalAlignment(Fill)
-                b:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
+                local cell = m.cell(S)
                 local label = newTitle(value and 'FaceOn' or 'FaceOff')
-                label:SetVisibility(3)
-                local t = overlay:AddChildToOverlay(label); t:SetHorizontalAlignment(Center); t:SetVerticalAlignment(Center)
-                local c = overlay:AddChildToOverlay(cell); c:SetHorizontalAlignment(Fill); c:SetVerticalAlignment(Fill)
-                local box = native(S, 'SizeBox')
-                box:SetWidthOverride(60); box:SetHeightOverride(LINE_H)
-                box:AddChild(overlay)
+                local box, frame = m.selector(S, cell, label, 60, LINE_H)
                 pair:AddChildToHorizontalBox(box):SetPadding({Left = i == 1 and 0 or 4, Top = 0, Right = 0, Bottom = 0})
                 face[value] = {frame = frame, label = label}
                 controls[fullName(cell)] = {screen = S.name, kind = 'face', value = value}
@@ -694,8 +630,7 @@ return function(E)
     end
     -- The game's lock on every lockable cell, from the 1 s timer: set once the texture is in, again if it was loaded anew.
     local function setLocks(S)
-        local texture = lockTexture()
-        local name = texture and lockHandle.name
+        local texture, name = have(LOCK)
         if not name then return end
         for _, list in ipairs({S.items or {}, S.glyphItems or {}}) do
             for _, item in pairs(list) do

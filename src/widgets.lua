@@ -1,4 +1,5 @@
--- What the screens of ours share: one registry for the game's hooks (and, below it, the game widgets two panels both dress).
+-- What the screens of ours share: one registry for the game's hooks, and the game widgets two panels both dress (the
+-- colour card and the stand panel): the game's slider and work-cell classes, the selector cell, the narrowed slider.
 -- Loaded by whichever module needs it first (idempotent); main.lua may load it earlier.
 return function(E)
     if E.widgets then return E.widgets end
@@ -11,6 +12,18 @@ return function(E)
     K.CAPTURE_BEGIN = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
     K.MOVED = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
     K.CLICKED = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
+    -- ESlateVisibility, EHorizontalAlignment / EVerticalAlignment.
+    K.Visible, K.Collapsed, K.Hidden, K.HitTestInvisible, K.SelfHitTestInvisible = 0, 1, 2, 3, 4
+    K.Fill, K.Left, K.Center, K.Right, K.Bottom = 0, 1, 2, 3, 3
+    K.ORANGE = {R = 1, G = 0.486, B = 0, A = 1}                -- the game's selection frame (#FF7C00)
+    K.DARK = {R = 0.196, G = 0.231, B = 0.239, A = 1}          -- a selector cell's back
+    -- The game's slider: its bar is three fixed slots (380 / 408 / 380 wide), narrowed by 220 into a 240 x 42 box.
+    K.SLIDER_W, K.SLIDER_H, K.SLIDER_SHRINK = 240, 42, 220
+
+    local function read(fn)
+        local ok, value = pcall(fn)
+        if ok then return value end
+    end
     local function object(path) return E.objects.find(path) end
 
     -- Hooks ----------------------------------------------------------------------------------------------------------
@@ -61,6 +74,100 @@ return function(E)
         return true
     end
     function K.hooked(path) return entries[path] ~= nil and entries[path].hooked == true end
+
+    -- Kept classes ---------------------------------------------------------------------------------------------------
+    -- An asset kept with its full name: from one world to the next IsValid says true again for some freed objects whose
+    -- memory now holds others (JEU.md), and a Create on such a pointer crashes beyond pcall. Each is checked before every
+    -- use and loaded again once gone (the engine drops what nothing holds). Loading is for a timer, never a hook.
+    local handles = {}
+    function K.have(path)
+        local h = handles[path]
+        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object, h.name end
+    end
+    -- LoadAsset gives the one in memory or loads it (0.2 ms); StaticFindObject on a /Game path costs 17 to 27 ms (JEU.md).
+    function K.load(path)
+        if not K.have(path) then
+            local h = read(function() return LoadAsset(path) end)
+            handles[path] = E.valid(h) and {object = h, name = read(function() return h:GetFullName() end)} or nil
+        end
+        return K.have(path)
+    end
+    -- The slider and the work cell of the game's option and work screens, kept for both panels.
+    function K.loadControls()
+        K.load(K.SLIDER); K.load(K.CELL)
+    end
+
+    -- Builders -------------------------------------------------------------------------------------------------------
+    -- Widgets named GG_<prefix>_<tag>_<name>_<n>, made in a screen's widget tree. The tag is this load's: after a Lua reload
+    -- the serials restart, and a name already used in a widget tree would make the engine re-create that live widget in place.
+    function K.maker(prefix)
+        local m = {}
+        local serial = 0
+        m.tag = string.format('%x%04x', os.time() % 0x10000, math.random(0, 0xFFFF))
+        function m.name(name)
+            serial = serial + 1
+            return prefix .. m.tag .. '_' .. name .. '_' .. serial
+        end
+        function m.make(S, class, name)
+            local w = StaticConstructObject(class, S.screen.WidgetTree, FName(m.name(name)))
+            assert(E.valid(w), 'Cannot create ' .. name)
+            return w
+        end
+        function m.native(S, name) return m.make(S, object('/Script/UMG.' .. name), name) end
+        -- A child in a box of the given width and height (either may be nil).
+        function m.sized(S, child, w, h)
+            local box = m.native(S, 'SizeBox')
+            if w then box:SetWidthOverride(w) end
+            if h then box:SetHeightOverride(h) end
+            box:AddChild(child)
+            return box
+        end
+        -- One of the game's own widgets, made for the screen.
+        function m.create(S, class)
+            return object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(S.screen, class, S.screen:GetOwningPlayer())
+        end
+        -- The game's work cell as a plain button: a click never ticks it, the handler sets the state. Not registered.
+        function m.cell(S)
+            local cell = m.create(S, K.have(K.CELL))
+            assert(E.valid(cell), 'Cannot create a cell')
+            cell:SetEnableClick(true)
+            cell.IsEnableCheckBox = false
+            return cell
+        end
+        -- The selector: the game's cell (from m.cell) under a dark back and the given label, an orange frame under both,
+        -- all in a box of this width and height. Returns the box and the frame (shown to mark the chosen one).
+        function m.selector(S, cell, label, width, height)
+            local tick = read(function() return cell.PalCheckBox end)
+            if E.valid(tick) then tick:SetVisibility(K.Hidden) end
+            local overlay = m.native(S, 'Overlay')
+            local frame, back = m.native(S, 'Image'), m.native(S, 'Image')
+            frame:SetColorAndOpacity(K.ORANGE); back:SetColorAndOpacity(K.DARK)
+            frame:SetVisibility(K.Collapsed); back:SetVisibility(K.HitTestInvisible)
+            local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(K.Fill); f:SetVerticalAlignment(K.Fill)
+            local b = overlay:AddChildToOverlay(back); b:SetHorizontalAlignment(K.Fill); b:SetVerticalAlignment(K.Fill)
+            b:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
+            label:SetVisibility(K.HitTestInvisible)
+            local t = overlay:AddChildToOverlay(label); t:SetHorizontalAlignment(K.Center); t:SetVerticalAlignment(K.Center)
+            local c = overlay:AddChildToOverlay(cell); c:SetHorizontalAlignment(K.Fill); c:SetVerticalAlignment(K.Fill)
+            return m.sized(S, overlay, width, height), frame
+        end
+        -- The game's stepped slider on a whole-number range, its bar narrowed to fit a line, its number in this font, in a
+        -- box of the size the panels use. Returns the slider and the box.
+        function m.slider(S, low, high, font)
+            local w = m.create(S, K.have(K.SLIDER))
+            assert(E.valid(w), 'Cannot create a slider')
+            w:SetValueInt(low, low, high)
+            for _, part in ipairs({w.Slider, w.ProgressBar, read(function() return w.Slider:GetParent() end)}) do
+                local slot = E.valid(part) and read(function() return part.Slot end)
+                if E.valid(slot) then
+                    read(function() local size = slot:GetSize(); slot:SetSize({X = size.X - K.SLIDER_SHRINK, Y = size.Y}) end)
+                end
+            end
+            read(function() w.BP_PalTextBlock_Value:SetFont(font) end)
+            return w, m.sized(S, w, K.SLIDER_W, K.SLIDER_H)
+        end
+        return m
+    end
 
     E.widgets, E.hook = K, K.hook
     return K

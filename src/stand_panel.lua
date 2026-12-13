@@ -28,17 +28,13 @@ return function(E)
     local LEFT_CENTER = 278                          -- the middle of the 472 px grid, window x
     local INFO_Y, TABLE_GAP = 678, 12                -- the "Demand" line, then the table, window y
     local RIGHT_X, RIGHT_W, TITLE_Y, LIST_Y = 540, 464, 128, 162
-    local CELL, CELL_GAP, SLIDER_W, SLIDER_SHRINK = 32, 4, 240, 220
+    local CELL, CELL_GAP = 32, 4
     local PENDING = 5                                -- seconds a clicked value shows before the server's own word
-    local ORANGE = {R = 1, G = 0.486, B = 0, A = 1}  -- the game's selection frame (#FF7C00)
-    local DARK = {R = 0.196, G = 0.231, B = 0.239, A = 1}
-    local Visible, Collapsed, Hidden, SelfHitTestInvisible = 0, 1, 2, 4
-    local Fill, Center, Right = 0, 2, 3               -- EHorizontalAlignment / EVerticalAlignment
-    local handles, screens, cells, sliders, wishes = {}, {}, {}, {}, {}
-    local serial, said = 0, {}
-    -- Widget names carry this load's tag: after a Lua reload the serials restart, and a name already used in a
-    -- screen's widget tree would make the engine re-create that live widget in place.
-    local tag = string.format('%x%04x', os.time() % 0x10000, math.random(0, 0xFFFF))
+    local Visible, Collapsed, Hidden, SelfHitTestInvisible = K.Visible, K.Collapsed, K.Hidden, K.SelfHitTestInvisible
+    local Center, Right = K.Center, K.Right
+    local screens, cells, sliders, wishes, said = {}, {}, {}, {}, {}
+    local m = K.maker('GG_StandPanel_')
+    local native, sized, have = m.native, m.sized, K.have
     local clock = E.clock or os.time
 
     local function read(fn)
@@ -52,33 +48,11 @@ return function(E)
     local function fullName(w) return E.valid(w) and read(function() return w:GetFullName() end) end
     local function live(S) return E.valid(S.screen) and fullName(S.screen) == S.name end
     local function object(path) return E.objects.find(path) end
-    local function make(S, class, name)
-        serial = serial + 1
-        local w = StaticConstructObject(class, S.screen.WidgetTree, FName('GG_StandPanel_' .. tag .. '_' .. name .. '_' .. serial))
-        assert(E.valid(w), 'Cannot create ' .. name)
-        return w
-    end
-    local function native(S, name) return make(S, object('/Script/UMG.' .. name), name) end
     local probe
 
-    -- The game's slider and work cell, kept as handles; each is checked before every use and asked for again
-    -- once gone (the engine drops a class nothing holds). Only from a timer: never from a hook.
-    -- A handle is kept with its full name: from one world to the next, IsValid says true again for some freed
-    -- objects whose memory now holds others (JEU.md), and a Create on such a pointer crashes beyond pcall.
-    local function have(path)
-        local h = handles[path]
-        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object end
-    end
-    function P.load()
-        for _, path in ipairs({sliderPath, cellPath}) do
-            if not have(path) then
-                -- LoadAsset gives the one in memory or loads it (0.2 ms); StaticFindObject on a /Game path
-                -- costs 17 to 27 ms (JEU.md).
-                local h = LoadAsset(path)
-                handles[path] = E.valid(h) and {object = h, name = read(function() return h:GetFullName() end)} or nil
-            end
-        end
-    end
+    -- The game's slider and work cell are kept by the widget kit: checked before every use, asked for again once gone. Only
+    -- from a timer: never from a hook.
+    P.load = K.loadControls
 
     -- The screen's base ---------------------------------------------------------------------------
     local function baseOf(S)
@@ -174,7 +148,7 @@ return function(E)
         end
         local rowSlot = row2 and slotOf(row2)
         if not row2 then
-            row2 = StaticConstructObject(object('/Script/UMG.HorizontalBox'), screen.WidgetTree, FName('GG_PaceRow2_' .. tag))
+            row2 = StaticConstructObject(object('/Script/UMG.HorizontalBox'), screen.WidgetTree, FName('GG_PaceRow2_' .. m.tag))
             assert(E.valid(row2), 'Cannot create the second pace row')
             rowSlot = content:AddChildToCanvas(row2)
         end
@@ -222,8 +196,7 @@ return function(E)
 
     -- The right column -----------------------------------------------------------------------------
     local function text(S, words, wrap)
-        local t = StaticConstructObject(S.textClass, S.screen.WidgetTree, FName('GG_StandPanel_' .. tag .. '_Text_' .. serial))
-        serial = serial + 1
+        local t = StaticConstructObject(S.textClass, S.screen.WidgetTree, FName(m.name('Text')))
         if not E.valid(t) then t = native(S, 'TextBlock') end
         t:SetFont(S.font)
         if S.color then t:SetColorAndOpacity(S.color) end
@@ -232,13 +205,6 @@ return function(E)
         t:SetText(FText(words or ''))
         if wrap and not read(function() t:SetAutoWrapText(true); return true end) then read(function() t.AutoWrapText = true end) end
         return t
-    end
-    local function sized(S, child, w, h)
-        local box = native(S, 'SizeBox')
-        if w then box:SetWidthOverride(w) end
-        if h then box:SetHeightOverride(h) end
-        box:AddChild(child)
-        return box
     end
     -- One line: the label takes what the control leaves, the control sits at the right.
     local function row(S, words, control, pad)
@@ -253,45 +219,19 @@ return function(E)
         return line
     end
     local function newCell(S, kind, info)
-        local cell = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(S.screen, have(cellPath), S.screen:GetOwningPlayer())
-        assert(E.valid(cell), 'Cannot create the panel cell')
-        cell:SetEnableClick(true)
-        cell.IsEnableCheckBox = false     -- a click never ticks it; the handler sets the state
+        local cell = m.cell(S)
         info.screen, info.kind = S.name, kind
         cells[fullName(cell)] = info
         return cell
     end
     local function slider(S, field, low, high)
-        local w = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(S.screen, have(sliderPath), S.screen:GetOwningPlayer())
-        assert(E.valid(w), 'Cannot create the panel slider')
-        w:SetValueInt(low, low, high)
-        -- Its bar is three fixed slots (380 / 408 / 380 wide): narrowed to fit the column.
-        for _, part in ipairs({w.Slider, w.ProgressBar, read(function() return w.Slider:GetParent() end)}) do
-            local slot = E.valid(part) and slotOf(part)
-            if E.valid(slot) then
-                read(function() local size = slot:GetSize(); slot:SetSize({X = size.X - SLIDER_SHRINK, Y = size.Y}) end)
-            end
-        end
-        read(function() w.BP_PalTextBlock_Value:SetFont(S.font) end)
+        local w, box = m.slider(S, low, high, S.font)
         sliders[fullName(w)] = {screen = S.name, field = field, low = low, high = high}
-        return w
+        return w, box
     end
     local function selector(S, index, words, width)
-        local cell = newCell(S, 'group', {index = index})
-        local tick = read(function() return cell.PalCheckBox end)
-        if E.valid(tick) then tick:SetVisibility(Hidden) end
-        local overlay = native(S, 'Overlay')
-        local frame, back = native(S, 'Image'), native(S, 'Image')
-        frame:SetColorAndOpacity(ORANGE); back:SetColorAndOpacity(DARK)
-        frame:SetVisibility(Collapsed); back:SetVisibility(3)
-        local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
-        local b = overlay:AddChildToOverlay(back); b:SetHorizontalAlignment(Fill); b:SetVerticalAlignment(Fill)
-        b:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
         local label = text(S, words)
-        label:SetVisibility(3)
-        local t = overlay:AddChildToOverlay(label); t:SetHorizontalAlignment(Center); t:SetVerticalAlignment(Center)
-        local c = overlay:AddChildToOverlay(cell); c:SetHorizontalAlignment(Fill); c:SetVerticalAlignment(Fill)
-        local box = sized(S, overlay, width, CELL + 4)
+        local box, frame = m.selector(S, newCell(S, 'group', {index = index}), label, width, CELL + 4)
         return box, {frame = frame, box = box, label = label, index = index, shown = Visible}
     end
     local function hourColumn(S, clock)
@@ -350,12 +290,14 @@ return function(E)
         ls:SetAnchors({Minimum = {X = 0, Y = 0}, Maximum = {X = 0, Y = 0}}); ls:SetAlignment({X = 0, Y = 0})
         ls:SetPosition({X = RIGHT_X, Y = LIST_Y}); ls:SetSize({X = RIGHT_W, Y = WIN_H - LIST_Y - 28})
         S.items = {hours = {}, groups = {}}
-        S.items.level = slider(S, 'minFightLevel', 1, 99)
-        row(S, texts.standFightLevel, sized(S, S.items.level, SLIDER_W, 42), 4)
+        local levelBox
+        S.items.level, levelBox = slider(S, 'minFightLevel', 1, 99)
+        row(S, texts.standFightLevel, levelBox, 4)
         S.items.lucky = newCell(S, 'lucky', {})
         row(S, texts.standFightLucky, sized(S, S.items.lucky, CELL, CELL))
-        S.items.rest = slider(S, 'restSanity', 0, 95)
-        S.items.restLine = row(S, texts.standRestSanity, sized(S, S.items.rest, SLIDER_W, 42), 4)
+        local restBox
+        S.items.rest, restBox = slider(S, 'restSanity', 0, 95)
+        S.items.restLine = row(S, texts.standRestSanity, restBox, 4)
         -- Work hours: "All" then the letters, the group cells beside the label.
         local strip = native(S, 'HorizontalBox')
         for i = 0, 6 do
