@@ -10,12 +10,12 @@
 return function(E)
     local U = {}
     local X = E.stand
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     local folder = '/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/WorkSuitabilityPreference/'
     local menuPath = folder .. 'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C'
     local rowPath = folder .. 'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C'
-    local cellPath = folder .. 'WBP_WorkSuitabilityPreference_CheckBox_0.WBP_WorkSuitabilityPreference_CheckBox_0_C'
     local iconPath = '/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Pal/WBP_MainMenu_Pal_WorkIcon.WBP_MainMenu_Pal_WorkIcon_C'
-    local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
+    local cellPath, clicked = K.CELL, K.CLICKED
     local ICON = 'assets/stand-group.png'
     local BOX = 'assets/stand-group-box.png'  -- the game's work box without its X (T_prt_checkbox_filter_off)
     local SIZE = 32                      -- the game's cell and icon size (SizeBoxSize in both blueprints)
@@ -30,7 +30,7 @@ return function(E)
     -- ESlateVisibility and EHorizontalAlignment/EVerticalAlignment values.
     local Visible, Collapsed, Hidden, HitTestInvisible = 0, 1, 2, 3
     local Fill, Center = 0, 2
-    local rows, cells, headers, hooks, pending = {}, {}, {}, {}, {}
+    local rows, cells, headers, pending = {}, {}, {}, {}
     local serial, texture, boxTexture, queued, said, ready, boldSaid = 0, nil, nil, false, nil, false, false
     local anyShown = false               -- a row of the open menu shows a group: the column and header show
     local clock = E.clock or os.time
@@ -305,11 +305,6 @@ return function(E)
         return true
     end
 
-    local function hook(path, callback)
-        if hooks[path] or not E.valid(object(path)) then return end
-        RegisterHook(path, callback)
-        hooks[path] = true
-    end
     -- The game adds its own cells and icons in these functions. A hook on a Blueprint function runs after
     -- its body (GG's World Settings and reward rows rely on it), so ours go in at once, in the same frame,
     -- and the menu paints with them (PK, 2026-12-10: the vanilla renders instantly, GG's part "loads up").
@@ -340,41 +335,47 @@ return function(E)
         end
         paintAll()
     end
+    -- The callbacks are made once: the registry adds a function once, by identity.
+    local function onTarget(context)
+        local menu = context:get()
+        E.guard('Monitoring Stand menu opening', function() U.forget(menu) end)
+    end
+    local function onHeader(context)
+        local menu = context:get()
+        now('Monitoring Stand group header', function()
+            if not E.valid(menu) or not U.addHeader(menu) then return false end
+            paintHeaders(anyShown)
+            return true
+        end)
+    end
+    local function onCheckBox(context)
+        local row = context:get()
+        now('Monitoring Stand group cell', function()
+            if not E.valid(row) or not U.addCell(row) then return false end
+            U.touch(row)
+            return true
+        end)
+    end
+    local function onBind(context, slot)
+        local row, value = context:get(), slot:get()
+        now('Monitoring Stand group cell', function()
+            if not E.valid(row) or not U.bind(row, value) then return false end
+            U.touch(row)
+            return true
+        end)
+        refreshSoon()
+    end
+    local function onClick(context)
+        local cell = context:get()
+        E.guard('Monitoring Stand group click', function() if cells[cell:GetFullName()] then U.click(cell) end end)
+    end
     function U.installHooks()
-        hook(menuPath .. ':SetTargetContainer', function(context)
-            local menu = context:get()
-            E.guard('Monitoring Stand menu opening', function() U.forget(menu) end)
-        end)
-        hook(menuPath .. ':SetupSuitabilityIcon', function(context)
-            local menu = context:get()
-            now('Monitoring Stand group header', function()
-                if not E.valid(menu) or not U.addHeader(menu) then return false end
-                paintHeaders(anyShown)
-                return true
-            end)
-        end)
-        hook(rowPath .. ':SetupCheckBox', function(context)
-            local row = context:get()
-            now('Monitoring Stand group cell', function()
-                if not E.valid(row) or not U.addCell(row) then return false end
-                U.touch(row)
-                return true
-            end)
-        end)
-        hook(rowPath .. ':BindFromSlot', function(context, slot)
-            local row, value = context:get(), slot:get()
-            now('Monitoring Stand group cell', function()
-                if not E.valid(row) or not U.bind(row, value) then return false end
-                U.touch(row)
-                return true
-            end)
-            refreshSoon()
-        end)
-        hook(cellPath .. clicked, function(context)
-            local cell = context:get()
-            E.guard('Monitoring Stand group click', function() if cells[cell:GetFullName()] then U.click(cell) end end)
-        end)
-        if not ready and hooks[menuPath .. ':SetupSuitabilityIcon'] and hooks[rowPath .. ':BindFromSlot'] and hooks[cellPath .. clicked] then
+        K.hook(menuPath .. ':SetTargetContainer', onTarget)
+        local header = K.hook(menuPath .. ':SetupSuitabilityIcon', onHeader)
+        K.hook(rowPath .. ':SetupCheckBox', onCheckBox)
+        local bind = K.hook(rowPath .. ':BindFromSlot', onBind)
+        local click = K.hook(cellPath .. clicked, onClick)
+        if not ready and header and bind and click then
             ready = true
             E.log('Monitoring Stand menu: hooks ready')
         end

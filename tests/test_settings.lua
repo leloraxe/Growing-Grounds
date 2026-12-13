@@ -77,7 +77,7 @@ local current=a
 local logs={}
 local onServer=false
 local E={runtime={dedicatedServer=function() return onServer end},range=Range,settings=store,worldId=function() return current end,
-    valid=function(o) return o and o:IsValid() end,log=function(m) logs[#logs+1]=m end,guard=function(_,fn) return fn() end}
+    valid=function(o) return o and o:IsValid() end,log=function(m) logs[#logs+1]=m end,guard=function(_,fn) return fn() end,root=root}
 E.objects={find=function(p) return StaticFindObject(p) end,all=function(n) return FindAllOf and FindAllOf(n) or {} end,first=function(n) return FindFirstOf and FindFirstOf(n) end}
 local Texts=dofile(root..'src/texts.lua')
 local language='en'
@@ -327,7 +327,7 @@ local menu2=obj('menu2',{ScrollBox_DifficultySetting=panel2,
     WorldSettings_BaseCampWorkerNum=obj('nativeRow2',{OptionType=1}),GetOwningPlayer=function() end})
 local outer2=obj('outer2',{WBP_Title_WorldSettings=menu2})
 local W2=dofile(root..'src/world_settings.lua')({range=raised,settings=store2,worldId=function() return a end,
-    objects=E.objects,valid=E.valid,log=E.log,guard=E.guard,texts=E.texts})
+    objects=E.objects,valid=E.valid,log=E.log,guard=E.guard,texts=E.texts,root=root})
 W2.setup(menu2,a,false)
 assert(panel2.children[3].max==56,'slider maximum follows the raised limit')
 W2.change(panel2.children[3],56);W2.saved(outer2,true)

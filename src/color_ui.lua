@@ -24,16 +24,12 @@
 return function(E)
     local U = {}
     local C = E.colors
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     local ui = '/Game/Pal/Blueprint/UI/UserInterface/'
     local screenPath = ui .. 'IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C'
     local swatchPath = ui .. 'InGame/Construction/WBP_IngameConstruction_Paint_ColorPreset.WBP_IngameConstruction_Paint_ColorPreset_C'
-    local sliderPath = ui .. 'MainMenu/Option/WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C'
-    local cellPath = ui .. 'IngameMenu/WorkSuitabilityPreference/WBP_WorkSuitabilityPreference_CheckBox_0.WBP_WorkSuitabilityPreference_CheckBox_0_C'
+    local sliderPath, cellPath = K.SLIDER, K.CELL
     local released = ':BndEvt__WBP_IngameConstruction_Paint_ColorPreset_WBP_PalInvisibleButton_K2Node_ComponentBoundEvent_0_OnButtonReleased__DelegateSignature'
-    local capEnd = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_2_OnMouseCaptureEndEvent__DelegateSignature'
-    local capBegin = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
-    local moved = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
-    local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
     -- A card of its own just left of the base screen's frame, its top on the frame's top: inside the frame the game's
     -- circuit lines run across the free corner and the task box sits under it (seen in game, 12 Dec). The card wears
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).
@@ -73,7 +69,7 @@ return function(E)
     local ORANGE = {R = 1, G = 0.486, B = 0, A = 1}   -- the game's selection frame (#FF7C00)
     local Visible, Collapsed, Hidden, SelfHitTestInvisible = 0, 1, 2, 4
     local Fill, Center = 0, 2
-    local handle, lockHandle, hooks, screens, swatches = nil, nil, {}, {}, {}
+    local handle, lockHandle, screens, swatches = nil, nil, {}, {}
     local handles, controls = {}, {}     -- the slider and cell classes by path; our sliders and cells by full name
     local serial = 0
     local tag = string.format('%x%04x', os.time() % 0x10000, math.random(0, 0xFFFF))
@@ -637,45 +633,44 @@ return function(E)
         if not S or not E.valid(S.screen) then S = {screen = screen, name = name, shown = {}}; screens[name] = S end
         return S
     end
-    local function hook(path, callback)
-        if hooks[path] or not E.valid(object(path)) then return end
-        RegisterHook(path, callback)
-        hooks[path] = true
-    end
+    -- The callbacks are made once: the registry adds a function once, by identity.
     -- The screen's own calls (as src/ui.lua): OnSetup at every opening, Construct when its Slate is built.
+    local function onScreen(context)
+        local screen = context:get()
+        E.guard('base colour picker', function()
+            local S = screenState(screen)
+            if S then U.paint(S) end
+        end)
+    end
+    -- The game's paint menu uses the same swatch class: only this picker's swatches answer.
+    local function onSwatch(context)
+        local swatch = context:get()
+        E.guard('base colour click', function() if swatches[fullName(swatch)] then U.click(swatch) end end)
+    end
+    -- The look lines' slider and cell: World Settings and the stand panel hook the same classes, so each answers only its own
+    -- widgets, told apart by full name.
+    local function sliderHook(act)
+        return function(context)
+            local slider = context:get()
+            E.guard('base glyph look slider', function() act(slider) end)
+        end
+    end
+    local onGrab = sliderHook(function(slider) U.grab(slider) end)
+    local onMove = sliderHook(function(slider) U.moved(slider) end)
+    local onRelease = sliderHook(function(slider) U.release(slider) end)
+    local function onFace(context)
+        local cell = context:get()
+        E.guard('base glyph look switch', function() U.clickFace(cell) end)
+    end
     function U.installHooks()
-        for _, event in ipairs({'OnSetup', 'Construct'}) do
-            hook(screenPath .. ':' .. event, function(context)
-                local screen = context:get()
-                E.guard('base colour picker', function()
-                    local S = screenState(screen)
-                    if S then U.paint(S) end
-                end)
-            end)
-        end
-        if class() then
-            hook(swatchPath .. released, function(context)
-                local swatch = context:get()
-                -- The game's paint menu uses the same class: only this picker's swatches answer.
-                E.guard('base colour click', function() if swatches[fullName(swatch)] then U.click(swatch) end end)
-            end)
-        end
-        -- The look lines' slider and cell: World Settings and the stand panel hook the same classes (UE4SS keeps every callback),
-        -- so each answers only its own widgets, told apart by full name.
+        for _, event in ipairs({'OnSetup', 'Construct'}) do K.hook(screenPath .. ':' .. event, onScreen) end
+        if class() then K.hook(swatchPath .. released, onSwatch) end
         if have(sliderPath) then
-            for event, act in pairs({[capBegin] = U.grab, [moved] = U.moved, [capEnd] = U.release}) do
-                hook(sliderPath .. event, function(context)
-                    local slider = context:get()
-                    E.guard('base glyph look slider', function() act(slider) end)
-                end)
-            end
+            K.hook(sliderPath .. K.CAPTURE_BEGIN, onGrab)
+            K.hook(sliderPath .. K.MOVED, onMove)
+            K.hook(sliderPath .. K.CAPTURE_END, onRelease)
         end
-        if have(cellPath) then
-            hook(cellPath .. clicked, function(context)
-                local cell = context:get()
-                E.guard('base glyph look switch', function() U.clickFace(cell) end)
-            end)
-        end
+        if have(cellPath) then K.hook(cellPath .. K.CLICKED, onFace) end
     end
     -- The glyph pictures, from the 1 s timer only (an import is never done inside a hook): each cell's brush is set once
     -- its texture exists, and again if the texture's full name changes (it was imported anew).

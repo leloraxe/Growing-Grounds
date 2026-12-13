@@ -19,6 +19,7 @@
 --    Lv.7's class. The class default object is never touched (its panels are nil; it shows in FindAllOf).
 return function(E)
     local M = {}
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     local TREE = '/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Research/WBP_Research_Tree.WBP_Research_Tree_C'
     local HOOK = TREE .. ':TreeConstruct'
     local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
@@ -105,7 +106,7 @@ return function(E)
     local function try(tree, name)
         if hooked or given then return end
         tries = tries + 1
-        local ok, err = pcall(RegisterHook, HOOK, onConstruct)
+        local ok, err = K.hook(HOOK, onConstruct, TRIES)
         if ok then
             hooked, trying = true, false
             E.log('lab band: the research tree\'s eighth label is in')

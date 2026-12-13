@@ -107,6 +107,7 @@ local function fresh()
     registerFails,registerCalls,libCalls,E.said=0,0,{},nil
     config.baseColors=nil;config.resetToVanilla=false
     dedicatedAnswer=false
+    E.root,E.widgets=root,nil   -- a new registry for each run: its tries count
     return dofile(root..'src/lab_band.lua')(E)
 end
 -- The game builds a tree (the class announces its first object), the hook goes in, then the game runs TreeConstruct.

@@ -111,6 +111,7 @@ end
 class('/Script/UMG.SizeBox','SizeBox');class('/Script/UMG.Overlay','Overlay');class('/Script/UMG.TextBlock','TextBlock');class('/Script/UMG.Image','Image')
 local loaded=true
 local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
+dofile(root..'src/widgets.lua')(E)
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
@@ -196,11 +197,12 @@ assert(hooks[menuPath..':SetupSuitabilityIcon'] and hooks[rowPath..':SetupCheckB
 do
     local finds,find=0,E.objects.find
     E.objects.find=function(p) finds=finds+1;return find(p) end
+    local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(E)   -- its own registry: nothing hooked yet
     local fresh=dofile(root..'src/stand_ui.lua')(E)
     onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no hook path')
     local register=RegisterHook;RegisterHook=function() end
     onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: hooks are still tried')
-    RegisterHook=register;onServer=false;E.objects.find=find
+    RegisterHook=register;onServer=false;E.objects.find=find;E.widgets,E.hook=kept,kept.hook
 end
 
 -- The header icon and the cells go after the game's own, at once (no tick), collapsed at first.

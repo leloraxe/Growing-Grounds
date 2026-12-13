@@ -2,10 +2,11 @@
 -- the game's successful-save event, never a slider movement or closing/cancel.
 return function(E)
     local W = {}
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     local menuPath = '/Game/Pal/Blueprint/UI/UserInterface/Title/WBP_Title_WorldSettings.WBP_Title_WorldSettings_C'
     local rowPath = '/Game/Pal/Blueprint/UI/UserInterface/Title/WBP_Title_WorldSettings_ListContent.WBP_Title_WorldSettings_ListContent_C'
     local outerPath = '/Game/Pal/Blueprint/UI/Title/WBP_WorldSetting.WBP_WorldSetting_C'
-    local screens, owned, sliders, hooks = {}, {}, {}, {}
+    local screens, owned, sliders = {}, {}, {}
     local fields = E.range.settingFields()
     local function object(path) return E.objects.find(path) end
     local function stringValue(value)
@@ -199,45 +200,45 @@ return function(E)
             W.pendingNew = {draft=E.range.settings(state.draft), previous=state.previousWorld}
         end
     end
-    local function hook(path, callback)
-        if hooks[path] or not E.valid(object(path)) then return end
-        RegisterHook(path,callback)
-        hooks[path] = true
+    -- The callbacks are made once: the registry adds a function once, by identity.
+    local function onSetup(context,_,isNew,_,directory)
+        E.guard('world settings setup',function()
+            W.setup(context:get(),stringValue(directory:get()),isNew:get())
+        end)
+    end
+    local function onChange(context,value)
+        E.guard('world setting change',function() W.change(context:get(),value:get()) end)
+    end
+    local function onRowConstruct(context)
+        local row = context:get()
+        if not E.valid(row) then return end
+        local entry = owned[row:GetFullName()]
+        if entry then E.guard('world setting label',function()
+            local state=screens[entry.screen]
+            if state then paint(row,entry.spec,state.draft[entry.spec.key]) end
+        end) end
+    end
+    local function onSlider(context)
+        E.guard('world setting display',function() W.sliderUpdated(context:get()) end)
+    end
+    local function onSaved(context,success)
+        E.guard('world settings save',function() W.saved(context:get(),success:get()) end)
+    end
+    local function onNewGame(context)
+        E.guard('new world settings',function() W.newGame(context:get()) end)
     end
     function W.installHooks()
-        hook(menuPath..':Setup',function(context,_,isNew,_,directory)
-            E.guard('world settings setup',function()
-                W.setup(context:get(),stringValue(directory:get()),isNew:get())
-            end)
-        end)
-        hook(rowPath..':BndEvt__WBP_Title_WorldSettings_ListContent_WBP_OptionSettings_ListContentSlider_K2Node_ComponentBoundEvent_8_OnValueChanged__DelegateSignature',
-            function(context,value)
-                E.guard('world setting change',function() W.change(context:get(),value:get()) end)
-            end)
-        hook(rowPath..':Construct',function(context)
-            local row = context:get()
-            if not E.valid(row) then return end
-            local entry = owned[row:GetFullName()]
-            if entry then E.guard('world setting label',function()
-                local state=screens[entry.screen]
-                if state then paint(row,entry.spec,state.draft[entry.spec.key]) end
-            end) end
-        end)
+        K.hook(menuPath..':Setup',onSetup)
+        K.hook(rowPath..':BndEvt__WBP_Title_WorldSettings_ListContent_WBP_OptionSettings_ListContentSlider_K2Node_ComponentBoundEvent_8_OnValueChanged__DelegateSignature',
+            onChange)
+        K.hook(rowPath..':Construct',onRowConstruct)
         -- The native slider rewrites its number AFTER notifying the parent row.
         -- Restore our suffix/Off label once that mouse or keyboard update ends.
-        local sliderPath='/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Option/WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C:'
-        for _,event in ipairs({'AddConstantValue','AddPercent',
-            'BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'}) do
-            hook(sliderPath..event,function(context)
-                E.guard('world setting display',function() W.sliderUpdated(context:get()) end)
-            end)
+        for _,event in ipairs({':AddConstantValue',':AddPercent',K.MOVED}) do
+            K.hook(K.SLIDER..event,onSlider)
         end
-        hook(outerPath..':OnCompletedSaveSetting',function(context,success)
-            E.guard('world settings save',function() W.saved(context:get(),success:get()) end)
-        end)
-        hook(outerPath..':StartNewGame',function(context)
-            E.guard('new world settings',function() W.newGame(context:get()) end)
-        end)
+        K.hook(outerPath..':OnCompletedSaveSetting',onSaved)
+        K.hook(outerPath..':StartNewGame',onNewGame)
     end
     function W.refresh()
         -- No hooks on a dedicated server (the screens never load there); the saves below still run.

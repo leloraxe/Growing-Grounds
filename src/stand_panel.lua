@@ -16,14 +16,10 @@
 return function(E)
     local P = {}
     local X = E.stand
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     local ui = '/Game/Pal/Blueprint/UI/UserInterface/'
     local screenPath = ui .. 'IngameMenu/Monitoring/WBP_IngameMenu_Monitoring.WBP_IngameMenu_Monitoring_C'
-    local sliderPath = ui .. 'MainMenu/Option/WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C'
-    local cellPath = ui .. 'IngameMenu/WorkSuitabilityPreference/WBP_WorkSuitabilityPreference_CheckBox_0.WBP_WorkSuitabilityPreference_CheckBox_0_C'
-    local released = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_2_OnMouseCaptureEndEvent__DelegateSignature'
-    local grabbed = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
-    local stepped = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
-    local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
+    local sliderPath, cellPath = K.SLIDER, K.CELL
     P.menuPath = screenPath
     -- Sizes, in the screen's own units (window coordinates: x right, y down from the window's top left).
     local WIN_W, WIN_H = 1040, 888     -- the window grows by 228 px from 660 in the game; nothing shrinks
@@ -38,7 +34,7 @@ return function(E)
     local DARK = {R = 0.196, G = 0.231, B = 0.239, A = 1}
     local Visible, Collapsed, Hidden, SelfHitTestInvisible = 0, 1, 2, 4
     local Fill, Center, Right = 0, 2, 3               -- EHorizontalAlignment / EVerticalAlignment
-    local handles, hooks, screens, cells, sliders, wishes = {}, {}, {}, {}, {}, {}
+    local handles, screens, cells, sliders, wishes = {}, {}, {}, {}, {}
     local serial, said = 0, {}
     -- Widget names carry this load's tag: after a Lua reload the serials restart, and a name already used in a
     -- screen's widget tree would make the engine re-create that live widget in place.
@@ -599,45 +595,45 @@ return function(E)
         S.events[#S.events + 1] = 'OnSetup'
     end
 
-    local function hook(path, callback)
-        if hooks[path] or not E.valid(object(path)) then return end
-        RegisterHook(path, callback)
-        hooks[path] = true
+    -- The callbacks are made once: the registry adds a function once, by identity.
+    local function onClick(context)
+        local cell = context:get()
+        E.guard('Monitoring Stand panel click', function() if cells[fullName(cell)] then P.click(cell) end end)
+    end
+    -- World Settings and the colour card hook the same class: each function acts only on this panel's own sliders.
+    local function onRelease(context)
+        local slider = context:get()
+        E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.release(slider) end end)
+    end
+    local function onGrab(context)
+        local slider = context:get()
+        E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.grab(slider) end end)
+    end
+    local function onMove(context)
+        local slider = context:get()
+        E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.moved(slider) end end)
+    end
+    local function onConstruct(context)
+        local screen = context:get()
+        E.guard('Monitoring Stand panel Construct', function() P.construct(screen) end)
+    end
+    local function onSetup(context)
+        local screen = context:get()
+        E.guard('Monitoring Stand panel OnSetup', function() P.sawSetup(screen); P.setup(screen) end)
     end
     -- The slider's and the cell's hooks, once the timer has loaded them (never inside a hook).
     local function installControls()
-        if have(cellPath) then
-            hook(cellPath .. clicked, function(context)
-                local cell = context:get()
-                E.guard('Monitoring Stand panel click', function() if cells[fullName(cell)] then P.click(cell) end end)
-            end)
-        end
+        if have(cellPath) then K.hook(cellPath .. K.CLICKED, onClick) end
         if have(sliderPath) then
-            -- World Settings hooks the same class: each hook acts only on this panel's own sliders.
-            hook(sliderPath .. released, function(context)
-                local slider = context:get()
-                E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.release(slider) end end)
-            end)
-            hook(sliderPath .. grabbed, function(context)
-                local slider = context:get()
-                E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.grab(slider) end end)
-            end)
-            hook(sliderPath .. stepped, function(context)
-                local slider = context:get()
-                E.guard('Monitoring Stand panel slider', function() if sliders[fullName(slider)] then P.moved(slider) end end)
-            end)
+            K.hook(sliderPath .. K.CAPTURE_END, onRelease)
+            K.hook(sliderPath .. K.CAPTURE_BEGIN, onGrab)
+            K.hook(sliderPath .. K.MOVED, onMove)
         end
     end
     -- The screen's own two hooks go in once its class exists (NotifyOnNewObject, as for the group menu).
     function P.installHooks()
-        hook(screenPath .. ':Construct', function(context)
-            local screen = context:get()
-            E.guard('Monitoring Stand panel Construct', function() P.construct(screen) end)
-        end)
-        hook(screenPath .. ':OnSetup', function(context)
-            local screen = context:get()
-            E.guard('Monitoring Stand panel OnSetup', function() P.sawSetup(screen); P.setup(screen) end)
-        end)
+        K.hook(screenPath .. ':Construct', onConstruct)
+        K.hook(screenPath .. ':OnSetup', onSetup)
     end
     -- One line, the tick after a layout: the game's Destruct collapses a moved button's selection and reselect
     -- puts it back, unless the Destruct comes later. If no button shows the selection though the model is

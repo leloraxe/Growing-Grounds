@@ -31,6 +31,7 @@
 -- hook, so both happen from a timer; an object kept for later is checked again before it is used.
 return function(E)
     local M = {}
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     local ROOT = '/Game/Pal/Blueprint/UI/UserInterface/MainMenu/Option/'
     local WINDOW = ROOT .. 'WBP_OptionSettings.WBP_OptionSettings_C'
     local PAGE = ROOT .. 'WBP_Control_Settings.WBP_Control_Settings_C' -- the window's Game Settings page: the game applies it, so we save then
@@ -237,7 +238,7 @@ return function(E)
 
     -- The tab -------------------------------------------------------------------------------------------------------
     local ModsTab
-    local pages, hooked, tries, said = {}, {}, {}, {}
+    local pages, said = {}, {}
     local load
     local function valid(o) return E.valid(o) end
     local function live(o) return valid(o) and not o:HasAnyFlags(0x30) end
@@ -477,14 +478,8 @@ return function(E)
     end
 
     -- RegisterHook looks the function up itself and throws when it is missing (JEU.md: about 17 ms a /Game path): a try that
-    -- fails leaves the loader a reference to the callback, hence a few tries only.
-    local function hook(path, fn)
-        if hooked[path] then return true end
-        if (tries[path] or 0) >= 6 then return false end
-        tries[path] = (tries[path] or 0) + 1
-        hooked[path] = pcall(RegisterHook, path, fn) or nil
-        return hooked[path] == true
-    end
+    -- fails leaves the loader a reference to the callback, hence a few tries only (the registry's limit).
+    local function hook(path, fn) return K.hook(path, fn, 6) end
 
     local adopt
     -- The game builds its pages again (it clears the scroll list first): ours again after it. The hook may never fire (unproven).

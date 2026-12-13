@@ -130,6 +130,7 @@ function library:Create(outer,cls)
     return w
 end
 local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
+dofile(root..'src/widgets.lua')(E)
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
