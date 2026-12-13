@@ -23,7 +23,6 @@ return function(E)
     local MARK, OP, LOOK_OP = WIRE.MARK, WIRE.glyph.op, WIRE.glyph.lookOp   -- 0x22 asks for a shape, 0x23 for the look
     local RECORD = WIRE.glyph.z    -- no decoder of an older build reads this Z
     local STATE = (E.root or '') .. 'base-glyph.txt'
-    local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
     local clock = E.clock or os.time
 
     -- The glyphs. The order is sent over the network as X and written in no file (the file keeps the id): append only once released.
@@ -207,7 +206,7 @@ return function(E)
         return code ~= 0 and code or nil
     end
     function G.load()
-        local file = fs.open(STATE, 'r') or fs.open(STATE .. '.bak', 'r')
+        local file = util.openState(E.fs, STATE)
         if not file then return end
         for line in file:lines() do
             -- "glyph <base> <id>" (no look: the default one) or "glyph <base> <id> <look>"; anything else is skipped
@@ -250,19 +249,7 @@ return function(E)
                 if unlocks[key][shape] then lines[#lines + 1] = 'unlock ' .. key .. ' ' .. LIST[shape].id end
             end
         end
-        local temp, backup = STATE .. '.tmp', STATE .. '.bak'
-        local file = fs.open(temp, 'w')
-        if not file then return false end
-        local ok = file:write(table.concat(lines, '\n') .. '\n')
-        local closed = file:close()
-        if not (ok and closed) then return false end
-        local old = fs.open(STATE, 'r')
-        if old then old:close(); fs.remove(backup); if not fs.rename(STATE, backup) then return false end end
-        if not fs.rename(temp, STATE) then
-            if old then fs.rename(backup, STATE) end
-            return false
-        end
-        fs.remove(backup)
+        if not util.writeState(E.fs, STATE, lines) then return false end
         dirty = false
         return true
     end

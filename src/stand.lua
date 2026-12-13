@@ -27,7 +27,6 @@ return function(E)
     local REST_MARGIN = 30                      -- a resting Pal works again at threshold + 30
     local GROUPS = {'A', 'B', 'C', 'D', 'E', 'F'}
     local STATE = (E.root or '') .. 'stand-state.txt'
-    local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
 
     local util = E.util
     local read, guid, u32, int, signed = util.read, util.guid, util.u32, util.int, util.signed
@@ -104,8 +103,7 @@ return function(E)
     local dirty = false
     local loadBase, baseLines   -- the per-base lines of the file, below with the base settings
     function X.load()
-        local file = fs.open(STATE, 'r')
-        if not file then file = fs.open(STATE .. '.bak', 'r') end
+        local file = util.openState(E.fs, STATE)
         if not file then return end
         for line in file:lines() do
             local kind, id, value = line:match('^(%a+) ([%-%d:]+) (%S+)$')   -- id parts are signed
@@ -145,19 +143,7 @@ return function(E)
             end
         end
         baseLines(lines)
-        local temp, backup = STATE .. '.tmp', STATE .. '.bak'
-        local file = fs.open(temp, 'w')
-        if not file then return false end
-        local ok = file:write(table.concat(lines, '\n') .. '\n')
-        local closed = file:close()
-        if not (ok and closed) then return false end
-        local old = fs.open(STATE, 'r')
-        if old then old:close(); fs.remove(backup); if not fs.rename(STATE, backup) then return false end end
-        if not fs.rename(temp, STATE) then
-            if old then fs.rename(backup, STATE) end
-            return false
-        end
-        fs.remove(backup)
+        if not util.writeState(E.fs, STATE, lines) then return false end
         dirty = false
         return true
     end

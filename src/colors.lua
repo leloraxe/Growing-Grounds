@@ -22,7 +22,6 @@ return function(E)
     local WIRE = E.preview.wire   -- every op and record Z of GG, in src/preview.lua
     local MARK, OP, RECORD = WIRE.MARK, WIRE.color.op, WIRE.color.z   -- no decoder of an older build reads this Z
     local STATE = (E.root or '') .. 'base-look.txt'
-    local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
     local LAB = '/Game/Pal/DataTable/Lab/DT_LabResearchDataTable.DT_LabResearchDataTable'
     local LAB_TEXT = '/Game/Pal/DataTable/Text/DT_LabResearchText.DT_LabResearchText'
     -- The two tables that hold a lab research's work band (both hold the same row names; seen in game, 13:47 13 Dec).
@@ -373,7 +372,7 @@ return function(E)
     -- Server state --------------------------------------------------------------------------------------
     local chosen, dirty = {}, false   -- base key -> colour index (0 is not written)
     function C.load()
-        local file = fs.open(STATE, 'r') or fs.open(STATE .. '.bak', 'r')
+        local file = util.openState(E.fs, STATE)
         if not file then return end
         for line in file:lines() do
             local key, value = line:match('^color ([%-%d:]+) (%d+)$')
@@ -389,19 +388,7 @@ return function(E)
         for key in pairs(chosen) do keys[#keys + 1] = key end
         table.sort(keys)
         for _, key in ipairs(keys) do lines[#lines + 1] = 'color ' .. key .. ' ' .. chosen[key] end
-        local temp, backup = STATE .. '.tmp', STATE .. '.bak'
-        local file = fs.open(temp, 'w')
-        if not file then return false end
-        local ok = file:write(table.concat(lines, '\n') .. '\n')
-        local closed = file:close()
-        if not (ok and closed) then return false end
-        local old = fs.open(STATE, 'r')
-        if old then old:close(); fs.remove(backup); if not fs.rename(STATE, backup) then return false end end
-        if not fs.rename(temp, STATE) then
-            if old then fs.rename(backup, STATE) end
-            return false
-        end
-        fs.remove(backup)
+        if not util.writeState(E.fs, STATE, lines) then return false end
         dirty = false
         return true
     end

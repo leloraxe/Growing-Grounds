@@ -30,7 +30,6 @@ return function(E)
     local EFFECT_SCALE = 1.0       -- what PK saw and picked
     local NIAGARA = '/Script/Niagara.Default__NiagaraFunctionLibrary'
     local STATE = (E.root or '') .. 'dock-sphere.txt'
-    local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
     local BALL = '/Game/Pal/Blueprint/Weapon/Bullet/NewPalSPhere/BP_ThrowCaptureObjectBase.BP_ThrowCaptureObjectBase_C'
     local HOOK = '/Script/Pal.PalBullet:OnBlock'
     local DELAY_MS = 16            -- the destroy waits this long: the ball's Blueprint is still running when OnBlock returns
@@ -85,7 +84,7 @@ return function(E)
     -- Server state ----------------------------------------------------------------------------------------
     local chosen, dirty = {}, false   -- base key -> kind (1..#SPHERES); the game's own sphere is not written
     function S.load()
-        local file = fs.open(STATE, 'r') or fs.open(STATE .. '.bak', 'r')
+        local file = util.openState(E.fs, STATE)
         if not file then return end
         for line in file:lines() do
             local key, id = line:match('^sphere ([%-%d:]+) (PalSphere[%w_]*)$')
@@ -101,19 +100,7 @@ return function(E)
         for key in pairs(chosen) do keys[#keys + 1] = key end
         table.sort(keys)
         for _, key in ipairs(keys) do lines[#lines + 1] = 'sphere ' .. key .. ' ' .. SPHERES[chosen[key]].id end
-        local temp, backup = STATE .. '.tmp', STATE .. '.bak'
-        local file = fs.open(temp, 'w')
-        if not file then return false end
-        local ok = file:write(table.concat(lines, '\n') .. '\n')
-        local closed = file:close()
-        if not (ok and closed) then return false end
-        local old = fs.open(STATE, 'r')
-        if old then old:close(); fs.remove(backup); if not fs.rename(STATE, backup) then return false end end
-        if not fs.rename(temp, STATE) then
-            if old then fs.rename(backup, STATE) end
-            return false
-        end
-        fs.remove(backup)
+        if not util.writeState(E.fs, STATE, lines) then return false end
         dirty = false
         return true
     end

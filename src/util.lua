@@ -29,5 +29,32 @@ return function(E)
             if not said[key] then said[key] = true; E.log(message or key) end
         end
     end
+
+    -- State files: the new text goes to path..'.tmp', the old file is kept as path..'.bak' until the new one is in place.
+    -- fs is {open, rename, remove}; nil is the real one (tests pass their own).
+    local real = {open = io.open, rename = os.rename, remove = os.remove}
+    -- The file's open handle for reading, else the .bak's (a write cut short leaves one of the two).
+    function U.openState(fs, path)
+        fs = fs or real
+        return fs.open(path, 'r') or fs.open(path .. '.bak', 'r')
+    end
+    -- true when the lines are in place; false when nothing could be kept (the old file stays or is put back).
+    function U.writeState(fs, path, lines)
+        fs = fs or real
+        local temp, backup = path .. '.tmp', path .. '.bak'
+        local file = fs.open(temp, 'w')
+        if not file then return false end
+        local ok = file:write(table.concat(lines, '\n') .. '\n')
+        local closed = file:close()
+        if not (ok and closed) then return false end
+        local old = fs.open(path, 'r')
+        if old then old:close(); fs.remove(backup); if not fs.rename(path, backup) then return false end end
+        if not fs.rename(temp, path) then
+            if old then fs.rename(backup, path) end
+            return false
+        end
+        fs.remove(backup)
+        return true
+    end
     return U
 end

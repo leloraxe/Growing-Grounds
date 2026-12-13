@@ -46,4 +46,64 @@ a('plain message');a('plain message')
 assert(#logs==3 and logs[3]=='plain message')
 E.log=function(m) logs[#logs+1]='new:'..m end
 a('late','after');assert(logs[4]=='new:after','E.log is read at call time')
+
+-- State files: an in-memory disk (name -> text) with switches for the failures a real one has
+local disk,deny={},{}
+local function memfs()
+    return {
+        open=function(path,mode)
+            if deny['open '..mode..' '..path] then return nil end
+            if mode=='r' then
+                if disk[path]==nil then return nil end
+                return {close=function() return true end,lines=function() return disk[path]:gmatch('[^\n]+') end,text=disk[path]}
+            end
+            local f={buf=''}
+            function f:write(t) self.buf=self.buf..t;if deny['write '..path] then return nil end return self end
+            function f:close() disk[path]=self.buf;return not deny['close '..path] end
+            return f
+        end,
+        rename=function(a,b)
+            if deny['rename '..a..' '..b] or disk[a]==nil then return nil end
+            disk[b]=disk[a];disk[a]=nil;return true
+        end,
+        remove=function(path) local had=disk[path]~=nil;disk[path]=nil;return had or nil end,
+    }
+end
+local fs=memfs()
+local P='state.txt'
+-- first write: no old file, no .bak left behind, the lines end with a newline
+assert(U.writeState(fs,P,{'a','b'})==true)
+assert(disk[P]=='a\nb\n' and disk[P..'.tmp']==nil and disk[P..'.bak']==nil)
+-- a second write replaces it; the old text is gone once the new one is in
+assert(U.writeState(fs,P,{'c'})==true and disk[P]=='c\n' and disk[P..'.bak']==nil and disk[P..'.tmp']==nil)
+-- the file cannot be opened for writing: false, old file untouched
+deny['open w state.txt.tmp']=true
+assert(U.writeState(fs,P,{'x'})==false and disk[P]=='c\n');deny={}
+-- a write that fails, or a close that fails, keeps the old file (the temp is not renamed over it)
+deny['write state.txt.tmp']=true
+assert(U.writeState(fs,P,{'x'})==false and disk[P]=='c\n');deny={}
+deny['close state.txt.tmp']=true
+assert(U.writeState(fs,P,{'x'})==false and disk[P]=='c\n');deny={}
+-- the old file cannot be moved to .bak: false, nothing lost
+deny['rename state.txt state.txt.bak']=true
+assert(U.writeState(fs,P,{'x'})==false and disk[P]=='c\n');deny={}
+-- the new file cannot be moved in: the old one is put back
+disk[P..'.tmp']=nil
+deny['rename state.txt.tmp state.txt']=true
+assert(U.writeState(fs,P,{'x'})==false and disk[P]=='c\n' and disk[P..'.bak']==nil);deny={}
+-- read: the file, else its .bak, else nothing
+assert(U.openState(fs,P).text=='c\n')
+disk[P..'.bak']=disk[P];disk[P]=nil
+assert(U.openState(fs,P).text=='c\n','a write cut short leaves the .bak')
+disk[P..'.bak']=nil
+assert(U.openState(fs,P)==nil)
+-- the real files: the same steps through io and os
+local dir=os.tmpname();os.remove(dir)
+local real=dir..'.txt'
+assert(U.writeState(nil,real,{'one'})==true and U.writeState(nil,real,{'two','three'})==true)
+local h=assert(U.openState(nil,real));assert(h:read('a')=='two\nthree\n');h:close()
+assert(io.open(real..'.bak')==nil and io.open(real..'.tmp')==nil)
+os.remove(real)
+assert(U.openState(nil,real)==nil)
+
 print('util ok')
