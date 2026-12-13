@@ -51,7 +51,7 @@ return function(E)
     end
     function R.bonuses(model)
         local policy=R.policy(model)
-        return {totalPolicy=true,rangeEnabled=not E.config.resetToVanilla and policy.maxRangeBonusPercent>0 and policy.growthPercentPerLevel>0,
+        return {rangeEnabled=not E.config.resetToVanilla and policy.maxRangeBonusPercent>0 and policy.growthPercentPerLevel>0,
             chestCap=E.config.resetToVanilla and 0 or policy.maxChestBonusSlots,
             chestStart=policy.chestStartLevel, palExpStart=policy.palExpStartLevel,
             torchStart=policy.torchStartLevel, structureStart=policy.structureStartLevel,

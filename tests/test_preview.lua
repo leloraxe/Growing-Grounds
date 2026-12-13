@@ -52,7 +52,9 @@ boxes={host}
 local E={range=dofile(root..'src/range.lua'),runtime={baseline=function() return 3500 end, bonuses=function() return {rangeEnabled=true,chestCap=20} end},valid=function(o) return o and o:IsValid() end,log=function() end}
 E.objects={find=function(p) return StaticFindObject(p) end,all=function(n) return FindAllOf and FindAllOf(n) or {} end,first=function(n) return FindFirstOf and FindFirstOf(n) end}
 local make=dofile(root..'src/preview.lua')
-local publisher=make(E)
+-- The game no longer writes the pre-0.2.3 records; an old server's writer is the 0.2.2 fixture.
+local oldServer=dofile(root..'tests/fixtures/preview_0_2_2.lua')
+local publisher=oldServer(E)
 publisher.refresh();publisher.publish(host,base,145);publisher.finish()
 local c=host.components[1]
 assert(created==1 and c.replicates)
@@ -103,7 +105,7 @@ deliver();assert(client.read(base,3500,9,4900)==140,'server cap/proximity can st
 publisher.refresh();publisher.publish(host,base,nil);publisher.finish()
 deliver();assert(client.read(base,3500,9,4900)==nil,'reset/unknown never invents a next value')
 publisher.refresh();publisher.publish(host,base,145);publisher.finish()
-local reloaded=make(E)
+local reloaded=oldServer(E)
 reloaded.refresh();reloaded.publish(host,base,145);reloaded.finish()
 assert(#host.components==1,'reload adopts existing component instead of leaking a duplicate')
 reloaded.refresh();reloaded.finish()
@@ -212,7 +214,7 @@ local _,oldPolicy=client.read(base,3500,9,4900)
 assert(oldPolicy and oldPolicy.palboxCap==nil,'an older server never grants the local default Palbox bonus')
 server=true;local newHost=box('newPublisher');boxes={newHost}
 E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxCap=32} end
-local pp=make(E);pp.refresh();pp.publish(newHost,base,145);pp.finish()
+local pp=oldServer(E);pp.refresh();pp.publish(newHost,base,145);pp.finish()
 cc.RelativeLocation=newHost.components[1].RelativeLocation
 server=false;boxes={remote};client.refresh()
 local _,policy=client.read(base,3500,9,4900)
@@ -265,7 +267,7 @@ print('PASS: maximum preview round-trip, split replication, legacy absence, malf
 -- may arrive in either order. Never paint a locally guessed total in between.
 server=true;local totalHost=box('totalPublisher');boxes={totalHost}
 local start,finish=1,16
-E.runtime.bonuses=function() return {totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=start,palboxMaximum=finish} end
+E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=start,palboxMaximum=finish} end
 local totals=make(E);totals.refresh();totals.publish(totalHost,base,145,200);totals.finish()
 local tc=totalHost.components[1]
 local function readTotals(location,scale)
@@ -315,7 +317,7 @@ print('PASS: total Palbox protocol, split updates both orders, bounds, reset, re
 local torchCap
 local function publishTorch(s,f,cap)
     start,finish,torchCap=s,f,cap
-    E.runtime.bonuses=function() return {totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=start,palboxMaximum=finish,torchCap=torchCap} end
+    E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=start,palboxMaximum=finish,torchCap=torchCap} end
     server=true;boxes={totalHost};totals.refresh();totals.publish(totalHost,base,145,200);totals.finish()
 end
 local function scaleY() return tc.RelativeScale3D.Y end
@@ -420,7 +422,7 @@ print('PASS: a 0.2.2 decoder still reads level, range and chest from a torch-cap
 local expCap
 local function publishExp(maximum,cap,torch)
     expCap=cap
-    E.runtime.bonuses=function() return {totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,
+    E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,
         torchCap=torch or 350,palExpCap=expCap} end
     server=true;boxes={totalHost};totals.refresh();totals.publish(totalHost,base,145,maximum);totals.finish()
 end
@@ -510,7 +512,7 @@ print('PASS: a 0.2.3 decoder keeps every row of a Pal EXP-cap publish and loses 
 do
     server=true;local extraHost=box('extraPublisher');boxes={extraHost}
     local structureCap=350
-    E.runtime.bonuses=function() return {totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,
+    E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,
         torchCap=350,palExpCap=70,structureCap=structureCap} end
     local pub=make(E)
     local function publishStructure(cap)
@@ -555,11 +557,11 @@ do
     structureCap=350;server=true;boxes={extraHost};reloaded.refresh();reloaded.publish(extraHost,base,145,200);reloaded.finish()
     assert(created==count and #extraHost.components==2 and second.RelativeLocation.X==350,'reload adopts the second record')
     -- A policy without the field removes the second record; the first stays.
-    E.runtime.bonuses=function() return {totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=70} end
+    E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=70} end
     server=true;boxes={extraHost};reloaded.refresh();reloaded.publish(extraHost,base,145,200);reloaded.finish()
     assert(not second.alive and main.alive,'without a structure cap the second record is destroyed')
     -- What a 0.2.3 client reads with both records present: its own record, untouched.
-    E.runtime.bonuses=function() return {totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=0,structureCap=350} end
+    E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=0,structureCap=350} end
     server=true;boxes={extraHost};reloaded.refresh();reloaded.publish(extraHost,base,145,200);reloaded.finish()
     local newSecond=extraHost.components[#extraHost.components]
     assert(newSecond.alive and newSecond.RelativeLocation.X==350)
@@ -581,7 +583,7 @@ do
     local cc=remote:AddComponentByClass(class,true,{Translation={X=0,Y=0,Z=0}},false)
     local cap,starts=350,{chestStart=10,palExpStart=10,torchStart=5,structureStart=5,palboxStartLevel=1}
     E.runtime.bonuses=function()
-        local b={totalPolicy=true,rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=70,structureCap=cap}
+        local b={rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,torchCap=350,palExpCap=70,structureCap=cap}
         for k,v in pairs(starts) do b[k]=v end
         return b
     end
@@ -712,7 +714,7 @@ do
     pub.refresh();pub.publish(standHost,base,145);pub.finish()
     assert(created==before+1 and #standHost.components==5,'the preview adds its one record beside the four')
     local preview=standHost.components[5]
-    assert(preview.RelativeLocation.X==14000 and preview.RelativeLocation.Y==14500 and preview.RelativeLocation.Z==441050,'its record is what it was')
+    assert(preview.RelativeLocation.X==14000 and preview.RelativeLocation.Y==14500 and preview.RelativeLocation.Z==-(1+9+1001*41),'its record is the version 4 stamp')
     for i,at in ipairs(records) do
         local c=standHost.components[i]
         assert(c.alive and c.RelativeLocation.X==at.X and c.RelativeLocation.Y==at.Y and c.RelativeLocation.Z==at.Z,'stand record '..i..' untouched')

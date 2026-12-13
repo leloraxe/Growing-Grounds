@@ -914,7 +914,7 @@ do
     local snap=runtime.snapshot(base)
     assert(snap.palboxCurrent==9 and snap.palboxNext==9)
     local policy=runtime.bonuses(base)
-    assert(policy.totalPolicy and policy.palboxStart==1 and policy.palboxMaximum==16)
+    assert(policy.palboxStart==1 and policy.palboxMaximum==16)
     assert(policy.torchCap==350 and policy.torchStart==5 and snap.torchCurrent==152 and snap.torchNext==163,
         'torch from the policy cap, its start level and the level table')
     assert(policy.structureStart==5 and policy.palboxStartLevel==1,'the other start levels go out with the policy')

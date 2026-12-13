@@ -306,57 +306,42 @@ return function(E)
         local baseline=E.runtime.baseline(model)
         local bonuses=E.runtime.bonuses(model)
         local location={X=model:GetRange()/baseline*10000,
-            Y=nextPercent and nextPercent*100 or -100,
-            Z=MAGIC+model:GetLevel()+(MAX_LEVEL+1)*(bonuses.chestCap*2+(bonuses.rangeEnabled and 1 or 0))}
-        if bonuses.palboxCap~=nil then
-            location.Z=PALBOX_MAGIC+model:GetLevel()+(MAX_LEVEL+1)*
-                (bonuses.palboxCap*FLAGS_RADIX+bonuses.chestCap*2+(bonuses.rangeEnabled and 1 or 0))
-        end
+            Y=nextPercent and nextPercent*100 or -100}
         local previous=marker[id] or records[id]
         local previousComponent=previous and previous.component
         local prior=E.valid(previousComponent) and decode(previousComponent.RelativeLocation)
         local priorScale=E.valid(previousComponent) and previousComponent.RelativeScale3D
-        local totalPolicy=bonuses.totalPolicy or bonuses.palboxStart~=nil
         local packedTotal=0
-        if totalPolicy and bonuses.palboxStart~=nil then
+        if bonuses.palboxStart~=nil then
             local start,maximum=bonuses.palboxStart,bonuses.palboxMaximum
             assert(finite(start) and finite(maximum) and start%1==0 and maximum%1==0
                 and start>=1 and start<=maximum and maximum<=E.range.limits.maxPalboxBoxes,'Invalid Palbox totals')
             packedTotal=start+TOTAL_RADIX*maximum
         end
-        if totalPolicy then
-            -- Independent of Palbox: the torch cap is the third radix digit.
-            local torch=bonuses.torchCap or 0
-            assert(finite(torch) and torch%1==0 and torch>=0 and torch<=E.range.limits.maxTorchBonusPercent,'Invalid torch cap')
-            packedTotal=packedTotal+TORCH_RADIX*torch
-        end
-        local packedMaximum=maximumPercent and maximumPercent*100 or 0
-        if totalPolicy then
-            local exp=bonuses.palExpCap or 0
-            assert(finite(exp) and exp%1==0 and exp>=0 and exp<=E.range.limits.maxPalExpBonusPercent,'Invalid Pal EXP cap')
-            packedMaximum=packedMaximum+EXP_RADIX*exp
-        end
-        if totalPolicy then
-            local revision=prior and prior.totalRevision or 0
-            if prior and (prior.totalRevision==nil or prior.level~=model:GetLevel()
-                    or math.abs(prior.current*100-location.X)>0.01
-                    or math.abs((prior.nextPercent and prior.nextPercent*100 or -100)-location.Y)>0.01
-                    or prior.rangeEnabled~=bonuses.rangeEnabled or prior.chestCap~=bonuses.chestCap
-                    or not priorScale or priorScale.Y~=packedTotal
-                    or math.abs(priorScale.X-packedMaximum)>0.01) then
-                revision=(revision+1)%REVISIONS
-            end
-            location.Z=-(1+model:GetLevel()+(MAX_LEVEL+1)*
-                (revision*FLAGS_RADIX+bonuses.chestCap*2+(bonuses.rangeEnabled and 1 or 0)))
-        end
-        assert(decode(location),'Invalid server preview')
-        local scale={X=1,Y=1,Z=1}
+        -- Independent of Palbox: the torch cap is the third radix digit.
+        local torch=bonuses.torchCap or 0
+        assert(finite(torch) and torch%1==0 and torch>=0 and torch<=E.range.limits.maxTorchBonusPercent,'Invalid torch cap')
+        packedTotal=packedTotal+TORCH_RADIX*torch
+        local exp=bonuses.palExpCap or 0
+        assert(finite(exp) and exp%1==0 and exp>=0 and exp<=E.range.limits.maxPalExpBonusPercent,'Invalid Pal EXP cap')
         if maximumPercent then
             assert(finite(maximumPercent) and maximumPercent>=100 and
                 maximumPercent<=100+E.range.limits.maxRangeBonusPercent+0.0001,'Invalid maximum preview')
-            scale={X=maximumPercent*100,Y=location.X,Z=location.Z}
         end
-        if totalPolicy then scale={X=packedMaximum,Y=packedTotal,Z=location.Z} end
+        local packedMaximum=(maximumPercent and maximumPercent*100 or 0)+EXP_RADIX*exp
+        local revision=prior and prior.totalRevision or 0
+        if prior and (prior.totalRevision==nil or prior.level~=model:GetLevel()
+                or math.abs(prior.current*100-location.X)>0.01
+                or math.abs((prior.nextPercent and prior.nextPercent*100 or -100)-location.Y)>0.01
+                or prior.rangeEnabled~=bonuses.rangeEnabled or prior.chestCap~=bonuses.chestCap
+                or not priorScale or priorScale.Y~=packedTotal
+                or math.abs(priorScale.X-packedMaximum)>0.01) then
+            revision=(revision+1)%REVISIONS
+        end
+        location.Z=-(1+model:GetLevel()+(MAX_LEVEL+1)*
+            (revision*FLAGS_RADIX+bonuses.chestCap*2+(bonuses.rangeEnabled and 1 or 0)))
+        assert(decode(location),'Invalid server preview')
+        local scale={X=packedMaximum,Y=packedTotal,Z=location.Z}
         local state=marker[id]
         local component=state and state.component
         if not E.valid(component) or component:GetFullName()~=state.path then
@@ -381,7 +366,7 @@ return function(E)
             component:SetRelativeScale3D(scale)
             palbox:ForceNetUpdate()
         end
-        if totalPolicy and bonuses.structureCap~=nil then
+        if bonuses.structureCap~=nil then
             local cap=bonuses.structureCap
             assert(finite(cap) and cap%1==0 and cap>=0 and cap<=E.range.limits.maxStructureHealthBonusPercent,'Invalid structure health cap')
             local starts
