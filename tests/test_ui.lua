@@ -1003,7 +1003,8 @@ language='en';setTasks(3);setRows(true,true,true,true,false,false);assertSection
 print('PASS: eight rows fill the fourth grid row, Chest beside Pal EXP, rise 44 within 0..3 tasks, in four languages')
 
 -- A grid left in the tree by an earlier run is adopted; the section returns to its native frame.
-hook=nil;for path in pairs(hooks) do hooks[path]=nil end
+-- A script reload starts a fresh mod environment: the hook registry (src/widgets.lua) is made again too.
+hook=nil;for path in pairs(hooks) do hooks[path]=nil end;E.widgets,E.hook=nil,nil
 UI=dofile(root..'src/ui.lua')(E,Runtime)
 setTasks(3)
 assert(rewardSection.Slot.position.Y<148,'the section is risen when the script reloads')

@@ -558,19 +558,22 @@ return function(E, Runtime)
     -- its body. OnSetup runs at every opening (a pooled screen too) and fills the rewards; Construct runs
     -- when its Slate is built, so the grid is measured on the first opening; UpdateCampInfo (each second
     -- while open, the tasks and CanLevelup) and OnUpdateCampStatus (a level change) keep it in step. The
-    -- last two also reach a closed pooled screen: they paint only an open one. The 250 ms poll and the
-    -- deferred refresh stay as reconcilers.
+    -- last two also reach a closed pooled screen: they paint only an open one. The 5 s refresh and the
+    -- deferred refresh stay as reconcilers. The colour card listens to OnSetup and Construct too: the hook
+    -- registry (src/widgets.lua) hooks each path once for both, so each function here is made once.
+    local K = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
+    local onScreen = {}
+    for event, opening in pairs({OnSetup=true, Construct=true, UpdateCampInfo=false, OnUpdateCampStatus=false}) do
+        onScreen[event] = function(context)
+            local screen = context:get()
+            E.guard('reward row', function() UI.update(screen, opening) end)
+        end
+    end
     function UI.installHooks()
         if not E.valid(object(screenPath)) then return end
-        for event, opening in pairs({OnSetup=true, Construct=true, UpdateCampInfo=false, OnUpdateCampStatus=false}) do
+        for event, fn in pairs(onScreen) do
             local path = screenPath .. ':' .. event
-            if not screenHooks[path] then
-                RegisterHook(path, function(context)
-                    local screen = context:get()
-                    E.guard('reward row', function() UI.update(screen, opening) end)
-                end)
-                screenHooks[path] = true
-            end
+            if not screenHooks[path] and K.hook(path, fn) then screenHooks[path] = true end
         end
     end
     function UI.refresh()
