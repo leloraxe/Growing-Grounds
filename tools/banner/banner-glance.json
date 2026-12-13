@@ -1,0 +1,220 @@
+{
+  "_about": "Draft (PK, 2026-12-13: lay GG's page out like Palished's): the live banner (tools/banner/banner.json at f63de84) with one tile per feature, eleven in one row. Render: python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json",
+  "canvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "colors": {
+    "accent": "#1ee8c2",
+    "text": "#ffffff",
+    "tile": "#061a1e",
+    "tileOpacity": 0.86,
+    "outline": "#ffffff",
+    "outlineOpacity": 0.55,
+    "shade": "#071c20"
+  },
+  "backdrop": {
+    "file": "assets/showcase/refresh/growing-grounds-backdrop.png",
+    "shadeCenter": 0.5,
+    "shadeEdge": 0.72,
+    "panZoom": 1.08
+  },
+  "title": {
+    "scale": 1.1,
+    "markGap": 56,
+    "markBox": [
+      98,
+      194,
+      204,
+      204
+    ],
+    "wordBox": [
+      103,
+      452,
+      841,
+      312
+    ]
+  },
+  "subtitle": {
+    "parts": [
+      [
+        "The ",
+        "text"
+      ],
+      [
+        "ultimate",
+        "accent"
+      ],
+      [
+        " base upgrade mod",
+        "text"
+      ]
+    ],
+    "size": 94,
+    "widthOfTitle": 0.8952,
+    "gapAbove": 48
+  },
+  "icons": {
+    "size": 136,
+    "gap": 24,
+    "padding": 24,
+    "radius": 0,
+    "gapAbove": 58,
+    "list": [
+      {
+        "id": "base-range",
+        "title": "Base range",
+        "value": "+100%"
+      },
+      {
+        "id": "chest-bonus",
+        "title": "Chest slots",
+        "value": "+25"
+      },
+      {
+        "id": "palbox-bonus",
+        "title": "Palbox boxes",
+        "value": "64"
+      },
+      {
+        "id": "torch-bonus",
+        "title": "Torch burn time",
+        "value": "+350%"
+      },
+      {
+        "id": "structure-health",
+        "title": "Structure HP",
+        "value": "+350%"
+      },
+      {
+        "id": "pal-exp-bonus",
+        "title": "Pal work EXP",
+        "value": "+150%"
+      },
+      {
+        "id": "monitoring-stand",
+        "title": "Monitoring Stand",
+        "suffix": null
+      },
+      {
+        "id": "base-colors",
+        "title": "Base colours",
+        "suffix": null
+      },
+      {
+        "id": "dock-sphere",
+        "title": "Dock spheres",
+        "suffix": null
+      },
+      {
+        "id": "base-glyph",
+        "title": "Base glyphs",
+        "suffix": null
+      },
+      {
+        "id": "upgrade-wave",
+        "title": "Upgrade wave",
+        "suffix": null
+      }
+    ]
+  },
+  "line": {
+    "size": 64,
+    "gapAbove": 40,
+    "weight": 700,
+    "rise": 10,
+    "showValue": false,
+    "suffix": {
+      "text": "Bonus",
+      "color": "text"
+    }
+  },
+  "selection": {
+    "grow": 0.16,
+    "dimIdle": 0.62,
+    "glow": 0.55,
+    "glowBlur": 14,
+    "outlineWidth": [
+      2.5,
+      4.0
+    ],
+    "fade": 0.18
+  },
+  "shine": {
+    "duration": 1.1,
+    "opacity": 0.75,
+    "width": 200
+  },
+  "animation": {
+    "fps": 15,
+    "secondsPerIcon": 1.25,
+    "range": {
+      "reach": 2.4,
+      "pulses": 2,
+      "bulge": 0.45,
+      "hole": 5.25
+    },
+    "chest": {
+      "angle": 48,
+      "open": [
+        0.06,
+        0.32
+      ],
+      "close": [
+        0.62,
+        0.8
+      ],
+      "bounce": 7,
+      "bounceLength": 0.12,
+      "underOpacity": 0.5
+    },
+    "palbox": {
+      "start": 0.08,
+      "length": 0.72,
+      "shift": 3,
+      "slide": 27,
+      "fadeFrom": 0.65
+    },
+    "torch": {
+      "sway": 1.3,
+      "stretch": 0.09,
+      "breathe": 0.03,
+      "embers": 3
+    },
+    "exp": {
+      "start": 0.1,
+      "length": 0.55,
+      "cut": 20.6,
+      "xp": "+XP",
+      "xpSize": 35,
+      "xpFrom": 0.5
+    },
+    "wall": {
+      "start": 0.1,
+      "each": 0.085,
+      "fall": 0.24,
+      "drop": 14,
+      "bounce": 0.9
+    }
+  },
+  "outputs": {
+    "still": {
+      "file": "assets/showcase/banner/growing-grounds-banner-glance.png",
+      "line": false
+    },
+    "webp": {
+      "file": "assets/showcase/banner/growing-grounds-banner-glance.webp",
+      "width": 1280,
+      "quality": 80
+    },
+    "gif": {
+      "file": ".local/banner-glance/growing-grounds-banner-glance.gif",
+      "width": 800,
+      "colors": 192,
+      "fps": 12
+    },
+    "frames": ".local/banner-glance/frames",
+    "preview": ".local/banner-glance/preview.html",
+    "iconSheet": ".local/banner-glance/icons.png"
+  }
+}

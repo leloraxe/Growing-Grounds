@@ -16,6 +16,7 @@ Usage, from the mod folder:
   python3 tools/banner/render_banner.py                 everything: still, frames, GIF, WebP, preview
   python3 tools/banner/render_banner.py --still          the still only
   python3 tools/banner/render_banner.py --frames 12 40   only these frames (to check a moment)
+  python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json   the same from another spec (a draft)
 Needs rsvg-convert, magick and ffmpeg, as the other showcase tools. Runs on 3 cores at most (PK at the machine).
 """
 from __future__ import annotations
@@ -39,8 +40,8 @@ SVG = "http://www.w3.org/2000/svg"
 
 # ---------------------------------------------------------------------------- spec and fixed pieces
 
-def load():
-    spec = json.loads(SPEC_PATH.read_text())
+def load(path=SPEC_PATH):
+    spec = json.loads(Path(path).read_text())
     tpl = TEMPLATE.read_text()
     # The template's mark shadow takes the cards' bluish green, as on every board (tools/settings_board.py).
     import sys
@@ -283,8 +284,104 @@ def ic_exp(spec, p, t):
     return f'<g fill="#fff">{top}{low}{new}<path d="M3 20.6h18v2.2H3z"/></g>'
 
 
+# The tiles of the features after the six bonuses (PK, 2026-12-13: "i like how palished has all the feature lay out like
+# that, id like something similar with GG's"): one tile per feature, white like the others, each with its own motion.
+TILE = "#061a1e"                                                     # the tile's own colour, for cut-outs
+
+
+def tile_clip(spec, name):
+    pad = spec["icons"]["padding"] * 24 / (spec["icons"]["size"] - 2 * spec["icons"]["padding"])
+    return (f'<defs><clipPath id="{name}"><rect x="-{pad:.2f}" y="-{pad:.2f}" width="{24 + 2*pad:.2f}" '
+            f'height="{24 + 2*pad:.2f}"/></clipPath></defs>')
+
+
+def ic_stand(spec, p, t):
+    """The break-group cup of the Monitoring Stand's work list (assets/stand-group.svg), white; selected, its steam rises
+    and fades, twice."""
+    q = (p * 2) % 1 if 0 < p < 1 else 0.0
+    steam = ""
+    for x in (8.3, 11.8):
+        rise, op = (-3.2 * q, 1 - q) if q else (0.0, 1.0)
+        new = (f'<path transform="translate(0 {3.2 - 3.2*q:.3f})" d="M{x + 0.1:.1f} 9C{x - 1.1:.1f} 8.2 {x - 1.1:.1f} 7.4 {x - 0.1:.1f} 6.7'
+               f'C{x + 0.8:.1f} 6 {x + 0.8:.1f} 5.4 {x:.1f} 5" opacity="{q:.3f}"/>') if q else ""
+        steam += (f'<path transform="translate(0 {rise:.3f})" d="M{x + 0.1:.1f} 9C{x - 1.1:.1f} 8.2 {x - 1.1:.1f} 7.4 {x - 0.1:.1f} 6.7'
+                  f'C{x + 0.8:.1f} 6 {x + 0.8:.1f} 5.4 {x:.1f} 5" opacity="{op:.3f}"/>' + new)
+    return (tile_clip(spec, "standcut") + '<g clip-path="url(#standcut)">'
+            f'<g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" transform="translate(0 1)">{steam}</g>'
+            '<g transform="translate(0 1)"><path fill="#fff" fill-rule="evenodd" d="M13.6 11.8H15.8A3 3 0 0 1 18.8 14.8V15.2A3 3 0 0 1 15.8 18.2H13.6Z'
+            'M14.6 13.8H15.6A1.2 1.2 0 0 1 16.8 15V15A1.2 1.2 0 0 1 15.6 16.2H14.6Z"/>'
+            '<path fill="#fff" d="M5.2 11.6A4.7 1.4 0 0 1 14.6 11.6V17A2.8 2.8 0 0 1 11.8 19.8H8A2.8 2.8 0 0 1 5.2 17Z"/>'
+            f'<ellipse cx="9.9" cy="11.8" rx="3.8" ry="1" fill="{TILE}"/></g></g>')
+
+
+SWATCHES = ["#FF2A1A", "#FFE81A", "#4AB8FF", "#9A4AFF"]              # Red, Yellow, Sky, Violet of src/colors.lua
+
+
+def ic_colors(spec, p, t):
+    """A painter's palette (four swatches in a grid read as another brand's logo); selected, its dabs take base colours
+    one after the other, then go dark again."""
+    out = [f'<circle cx="12" cy="12" r="10.6" fill="#fff"/><circle cx="19.6" cy="19.4" r="3.6" fill="{TILE}"/>'
+           f'<circle cx="15.4" cy="15.6" r="2.3" fill="{TILE}"/>']
+    for i, (x, y) in enumerate(((7.0, 9.2), (11.4, 5.9), (16.6, 7.6), (6.9, 14.6))):
+        on = ease((p - 0.08 - 0.12 * i) / 0.1) * (1 - ease((p - 0.82) / 0.12)) if 0 < p < 1 else 0.0
+        out.append(f'<circle cx="{x}" cy="{y}" r="2.1" fill="{TILE}"/>')
+        if on > 0:
+            out.append(f'<circle cx="{x}" cy="{y}" r="{2.1 + 0.5*on:.2f}" fill="{SWATCHES[i]}" opacity="{on:.3f}"/>')
+    return "".join(out)
+
+
+def ic_dock(spec, p, t):
+    """A Pal sphere; selected, it drops into place from above with a small bounce, and a ring bursts out (the dock)."""
+    if 0 < p < 1:
+        g = (p - 0.08) / 0.32
+        if g <= 0:
+            y, op = 0.0, 1 - ease(p / 0.08)                          # the old one leaves first
+        elif g < 0.75:
+            y, op = -26 * (1 - (g / 0.75) ** 2), 1.0                 # falling, faster and faster
+        elif g < 1:
+            y, op = -1.6 * math.sin(math.pi * (g - 0.75) / 0.25), 1.0
+        else:
+            y, op = 0.0, 1.0
+        b = (p - 0.42) / 0.3                                         # the burst, once it has landed
+        burst = (f'<circle cx="12" cy="12" r="{10 + 5*ease(b):.2f}" fill="none" stroke="#fff" stroke-width="1.4" '
+                 f'opacity="{0.9*(1 - ease(b)):.3f}"/>') if 0 < b < 1 else ""
+    else:
+        y, op, burst = 0.0, 1.0, ""
+    ball = (f'<g transform="translate(0 {y:.3f})" opacity="{op:.3f}"><circle cx="12" cy="12" r="10" fill="#fff"/>'
+            f'<rect x="1" y="11" width="22" height="2" fill="{TILE}"/><circle cx="12" cy="12" r="4" fill="{TILE}"/>'
+            '<circle cx="12" cy="12" r="2.4" fill="#fff"/></g>')
+    return tile_clip(spec, "dockcut") + f'<g clip-path="url(#dockcut)">{burst}{ball}</g>'
+
+
+def ic_glyph(spec, p, t):
+    """The base glyph: a diamond frame with the free camp's castle inside; selected, it makes one slow turn, as a glyph
+    does when it does not face you."""
+    turn = math.cos(2 * math.pi * ease(p)) if 0 < p < 1 else 1.0
+    art = ('<path fill="#fff" fill-rule="evenodd" d="M12 .5 23.5 12 12 23.5 .5 12Z M12 3.6 3.6 12 12 20.4 20.4 12Z"/>'
+           '<path fill="#fff" d="M8.4 10.2h7.2v6.6H8.4z M8.4 8.6h1.6v1.8H8.4z M11.2 8.6h1.6v1.8h-1.6z M14 8.6h1.6v1.8H14z"/>'
+           f'<path fill="{TILE}" d="M11 16.8v-2.3a1 1 0 0 1 2 0v2.3z"/>')
+    return f'<g transform="translate(12 12) scale({turn:.4f} 1) translate(-12 -12)">{art}</g>'
+
+
+def ic_wave(spec, p, t):
+    """The upgrade wave: rings leave the Palbox over the ground; selected, they move out, the outer one fading, a new
+    one coming from the Palbox, twice."""
+    q = (p * 2) % 1 if 0 < p < 1 else 0.0
+    arcs = []
+    for k in range(4):
+        r = 0.4 + 3.6 * (k + q)
+        op = q if k == 0 else (1 - q if k == 3 else 1.0)
+        if r < 1 or op <= 0.01:
+            continue
+        arcs.append(f'<path d="M{12 - r:.3f} 19.6A{r:.3f} {r:.3f} 0 0 1 {12 + r:.3f} 19.6" opacity="{op:.3f}"/>')
+    return (tile_clip(spec, "wavecut") + '<g clip-path="url(#wavecut)">'
+            f'<g fill="none" stroke="#fff" stroke-width="2">{"".join(arcs)}</g>'
+            '<path fill="#fff" d="M1 19.6h22v1.8H1z M10.6 16h2.8v3.6h-2.8z"/></g>')
+
+
 DRAW = {"base-range": ic_range, "chest-bonus": ic_chest, "palbox-bonus": ic_palbox, "torch-bonus": ic_torch,
-        "structure-health": ic_wall, "pal-exp-bonus": ic_exp}
+        "structure-health": ic_wall, "pal-exp-bonus": ic_exp, "monitoring-stand": ic_stand, "base-colors": ic_colors,
+        "dock-sphere": ic_dock, "base-glyph": ic_glyph, "upgrade-wave": ic_wave}
 
 
 def icon_sheet(spec, steps=10):
@@ -399,8 +496,9 @@ def label(spec, item):
     colour (PK: "Chest slots Bonus", Bonus in white), then the value if the spec turns values on."""
     ln, c = spec["line"], spec["colors"]
     out = html.escape(item["title"])
-    if ln.get("suffix"):
-        out += f' <tspan fill="{c[ln["suffix"]["color"]]}">{html.escape(ln["suffix"]["text"])}</tspan>'
+    suffix = item["suffix"] if "suffix" in item else ln.get("suffix")   # an item may drop it: "Base glyphs", no "Bonus"
+    if suffix:
+        out += f' <tspan fill="{c[suffix["color"]]}">{html.escape(suffix["text"])}</tspan>'
     if ln.get("showValue") and item.get("value"):
         out += " " + html.escape(item["value"])
     return out
@@ -476,8 +574,9 @@ def main():
     ap.add_argument("--still", action="store_true", help="render the still banner only")
     ap.add_argument("--frames", nargs="+", type=int, help="render only these animation frames")
     ap.add_argument("--icons", action="store_true", help="render the icon review sheet only (each icon through its selection)")
+    ap.add_argument("--spec", default=str(SPEC_PATH), help="another spec, e.g. tools/banner/banner-glance.json (a draft)")
     args = ap.parse_args()
-    spec = load()
+    spec = load(args.spec)
     if args.icons:
         print(icon_sheet(spec).relative_to(ROOT)); return
     still = render(picture(spec, None, line=spec["outputs"]["still"]["line"]), ROOT / spec["outputs"]["still"]["file"])
