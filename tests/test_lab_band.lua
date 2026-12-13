@@ -200,15 +200,16 @@ do
     local band=tree.box.children[8];assert(band.visibility==4)
     config.baseColors=false;construct(tree)
     assert(band.visibility==1 and #tree.box.children==8,'colours off: the label is collapsed, still the only one')
-    -- resetToVanilla leaves the colour rows in the lab (main.lua gates them on baseColors only), so the label stays with them
+    -- resetToVanilla leaves the colour rows in the lab (main.lua gates them on baseColors and the lock only), so the label stays with them
     config.baseColors=nil;config.resetToVanilla=true;construct(tree)
     assert(band.visibility==4,'reset to vanilla: the rows are still there, so the label is too')
     config.resetToVanilla=false;construct(tree)
     assert(band.visibility==4 and #tree.box.children==8,'colours on again: shown again')
     local off=newTree(10);config.baseColors=false;construct(off)
     assert(#off.box.children==7 and #libCalls==1,'colours off from the start: no label is made')
-    -- the label follows the ROWS (E.colors.rowsIn), never the world's switch (World Settings "Base colours"): main.lua adds the rows
-    -- by config.lua alone and never removes them, so a world switched Off still lists the research and keeps its label beside it
+    -- the label follows the ROWS (E.colors.rowsIn), never the world's "Base colours" switch: main.lua adds the rows by config.lua's
+    -- baseColors (and the lock) and takes them out only for a world whose Colour research is Off, so a world with Base colours Off
+    -- still lists the research and keeps its label beside it (section 8: and a guild lab that lists a colour)
     config.baseColors=nil
     local rows,world=true,true
     E.colors={rowsIn=function() return rows end}
@@ -274,4 +275,54 @@ do
     local later=newTree(11);construct(later)
     assert(#later.box.children==8,'the next tree the game builds gets its label')
     say('PASS: a lab screen made in advance, without labels, is left to the hook with no error line')
+end
+
+-- 8. The label needs the colour nodes too (PK, 13 Dec: the lock can be Off in World Settings, which takes the researches out of the lab) --
+-- A guest keeps its own rows (config.lua) while its server may have the lock Off: its guild's lab then lists no GG_Color_ entry, and an
+-- Lv.8 label over an empty band would look broken. Read from PalGuildLab's ResearchRepInfoArray, in M.apply (a timer, never the hook).
+do
+    local function lab(ids)
+        local items={}
+        for i,id in ipairs(ids) do items[i]={get=function() return {ResearchId={ToString=function() return id end}} end} end
+        local l=obj{full='PalGuildLab /Engine/Transient.Lab_'..(counter+1),name='Lab'}
+        l.ResearchRepInfoArray={Items={ForEach=function(_,fn) for i,item in ipairs(items) do fn(i,item) end end}}
+        return l
+    end
+    local vanilla={'Handcraft1_1','Handcraft1_2','EmitFlame1_6'}
+    local withColours={'Handcraft1_1','GG_Color_Red','GG_Color_Blue'}
+    local labs={}
+    local asked=0
+    E.objects.all=function(name) assert(name=='PalGuildLab','only the guild labs are asked for');asked=asked+1;return labs end
+    E.colors={rowsIn=function() return true end}
+    local M=fresh();M.install()
+    local tree=newTree(10);arrive(tree)
+    local band=tree.box.children[8]
+    -- the labs read, none lists a colour (the server has the lock Off): the rows are in this table but the label is collapsed
+    labs={lab(vanilla)};construct(tree)
+    assert(band.visibility==1 and #tree.box.children==8,'rows in, no guild lab lists a colour: collapsed')
+    local nodes=newTree(11);construct(nodes)
+    assert(#nodes.box.children==7,'and no label is made for a tree that would stand empty')
+    -- one lab lists a colour entry: shown (any guild's lab counts)
+    labs={lab(vanilla),lab(withColours)};construct(tree)
+    assert(band.visibility==4,'a guild lab lists a GG_Color_ entry: shown')
+    construct(nodes);assert(#nodes.box.children==8 and nodes.box.children[8].visibility==4,'a tree made now gets its label')
+    -- the rows are not in this machine's table: collapsed whatever the lab lists
+    E.colors.rowsIn=function() return false end
+    construct(tree);assert(band.visibility==1,'no rows in this table: collapsed, the lab listing a colour notwithstanding')
+    E.colors.rowsIn=function() return true end
+    -- no PalGuildLab can be read: the rows alone decide, as before
+    labs={};construct(tree);assert(band.visibility==4,'no guild lab at all: the rows alone (in): shown')
+    local empty=lab({});labs={empty};construct(tree);assert(band.visibility==4,'a lab whose list is not filled yet counts as unreadable')
+    local broken=lab(withColours);broken.ResearchRepInfoArray=nil;labs={broken};construct(tree);assert(band.visibility==4,'a lab that cannot be read is skipped: the rows decide')
+    local dead=lab(vanilla);dead.alive=false;labs={dead};construct(tree);assert(band.visibility==4,'a dead lab handle is skipped')
+    labs={broken,lab(vanilla)};construct(tree);assert(band.visibility==1,'one unreadable lab beside one that reads and lists none: collapsed')
+    E.objects.all=function() error('no search here',0) end
+    construct(tree);assert(band.visibility==4,'the search itself failing: the rows alone decide')
+    E.objects.all=nil;construct(tree);assert(band.visibility==4,'no search at all: the rows alone decide (as in the sections above)')
+    -- the labs are read from the timer after TreeConstruct, never inside the hook
+    E.objects.all=function() asked=asked+1;return {lab(vanilla)} end
+    asked=0;hooks[HOOK](newTree(10));assert(asked==0,'nothing is read inside the hook');runTimers()
+    assert(asked>=1,'read from the timer')
+    E.objects.all=nil;E.colors=nil
+    say('PASS: the Lv.8 label needs the rows AND a guild lab that lists a colour; with no lab readable the rows alone decide')
 end
