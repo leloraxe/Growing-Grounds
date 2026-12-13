@@ -105,7 +105,7 @@ deliver();assert(client.read(base,3500,9,4900)==140,'server cap/proximity can st
 publisher.refresh();publisher.publish(host,base,nil);publisher.finish()
 deliver();assert(client.read(base,3500,9,4900)==nil,'reset/unknown never invents a next value')
 publisher.refresh();publisher.publish(host,base,145);publisher.finish()
-local reloaded=oldServer(E)
+local reloaded=make(E)
 reloaded.refresh();reloaded.publish(host,base,145);reloaded.finish()
 assert(#host.components==1,'reload adopts existing component instead of leaking a duplicate')
 reloaded.refresh();reloaded.finish()
