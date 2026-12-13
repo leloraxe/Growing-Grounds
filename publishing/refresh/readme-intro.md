@@ -80,7 +80,7 @@ A glowing sign hangs over your Palbox in your base's colour, so you know where y
 
 ![In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks.](assets/showcase/glance/glyph-over-base.jpg)
 
-![In game: the same glyph from 90 m, 45 m and 22 m: solid from afar, fainter and fainter as you get close.](assets/showcase/glance/glyph-fade.webp)
+![In game: from far away, a yellow glyph marks the base over the trees; the view flies in, and up close the glyph fades so the base shows through it.](assets/showcase/glance/glyph-fly.webp)
 
 ## An upgrade you can see
 

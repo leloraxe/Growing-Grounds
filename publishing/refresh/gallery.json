@@ -57,9 +57,9 @@
       "caption": "In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks."
     },
     {
-      "file": "glance/glyph-fade.gif",
+      "file": "glance/glyph-fly.gif",
       "title": "Base glyphs",
-      "caption": "In game: the same glyph from 90 m, 45 m and 22 m: solid from afar, fainter and fainter as you get close."
+      "caption": "In game: from far away, a yellow glyph marks the base over the trees; the view flies in, and up close the glyph fades so the base shows through it."
     },
     {
       "file": "refresh/growing-grounds-settings-list.png",

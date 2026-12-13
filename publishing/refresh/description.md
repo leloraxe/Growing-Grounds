@@ -78,7 +78,7 @@ A glowing sign hangs over your Palbox in your base's colour, so you know where y
 
 ![In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks.](../../assets/showcase/glance/glyph-over-base.jpg)
 
-![In game: the same glyph from 90 m, 45 m and 22 m: solid from afar, fainter and fainter as you get close.](../../assets/showcase/glance/glyph-fade.gif)
+![In game: from far away, a yellow glyph marks the base over the trees; the view flies in, and up close the glyph fades so the base shows through it.](../../assets/showcase/glance/glyph-fly.gif)
 
 ## An upgrade you can see
 
@@ -92,7 +92,7 @@ Every number above is a default. Change it in World Settings, even the base leve
 
 ## Getting started
 
-Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5, tested through Proton on Linux; native Windows is not tested yet.
+Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files, and on the server stand-state.txt, base-look.txt, base-glyph.txt and dock-sphere.txt; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5, tested through Proton on Linux; native Windows is not tested yet.
 
 [Installation](https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt) · [Known issues](https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits)
 
