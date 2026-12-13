@@ -1,0 +1,21 @@
+{
+  "source": "one take in the author's test copy, 13 December 2026, HUD removed: a base's glyph (tower_desert, size 30 m, height 35 m, brightness 100 %, Faces you Off, so it turns slowly at 20 degrees a second), a fixed camera 65 m away at the glyph's height, field of view 50, noon; no input to the game",
+  "take": {
+    "file": "spin-a.mkv",
+    "turn": "one full turn of 18.0 s (edge-on at 3.80 and 21.80 s)",
+    "order": "17.5-21.8 then 3.8-17.5, joined edge-on, so it starts on the bright face and loops",
+    "speed": 1.5,
+    "crop": "1440x810 at 260,100 of the 1960x1014 window"
+  },
+  "fps": 15,
+  "width": 900,
+  "frames": 180,
+  "gif": {
+    "width": 640,
+    "fps": 12,
+    "note": "ffmpeg palettegen/paletteuse, 96 colours, no dither"
+  },
+  "note": "the two faces of the turning glyph differ in brightness (about 234 vs 215 mean on the yellow), so a half turn does not loop",
+  "recipe": ".local/colorful-base-20261212/probe/take.sh + gif/make-clips.sh",
+  "build": "GG bdabb6c (= the 0.2.6-beta release code)"
+}

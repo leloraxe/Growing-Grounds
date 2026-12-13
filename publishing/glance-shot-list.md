@@ -48,7 +48,7 @@ already in git; "new crop" means cut from a test-copy capture of 12–13 Dec.
 | Monitoring Stand | two stills: the panel, the Pal list with group letters (11 Dec) | `assets/showcase/refresh/growing-grounds-stand-panel.png`, `…-stand-pals.png` | reused, on the 0.2.5 page |
 | Base colours | still: the colour card beside the base menu (swatches, locks, glyph grid, look sliders) | `assets/showcase/glance/base-look-card.jpg` (from `probe/shots/r2-card-after.png`) | **new crop** |
 | A sphere in the dock | clip: walk, throw, dock, then green → yellow → red close-up (12 Dec, PK: "Keep it") | `assets/showcase/refresh/growing-grounds-dock-spheres.webp` (+ `.gif`) | reused |
-| Base glyphs | still: yellow castle glyph over the base, yellow border on the rocks; clip: a flight from 250 m to the glyph, which fades up close (13 Dec, build a9347ba) | `assets/showcase/glance/glyph-over-base.jpg`, `assets/showcase/glance/glyph-fly.webp` (+ `.gif`, `.json`) | **new** |
+| Base glyphs | clip: the giant glyph (30 m, Faces you Off) turning over the base, front on at its height, one full turn at 1.5x; clip: a flight from 250 m to the glyph, which fades up close. Both with the HUD removed (13 Dec, release code bdabb6c) | `assets/showcase/glance/glyph-spin.webp`, `assets/showcase/glance/glyph-fly.webp` (each + `.gif`, `.json`) | **new** |
 | An upgrade you can see | — | — | **missing** |
 | Your world, your rules | still: World Settings list with GG's rows | `assets/showcase/refresh/growing-grounds-settings-list.png` | reused |
 
@@ -61,6 +61,9 @@ test copy for the glyph fade (its fade photos are used above). Captures go throu
 to its cgroup-proven window (`sandbox-window.sh`).
 
 1. ~~Base glyphs, the hook~~: done 13 Dec, `glyph-fly` (a scripted camera flight in the test copy, 250 m to 14 m, 8.7 s).
+   Retaken without the HUD (PK: "use how beryl capture pictures, without the UI arround"), and `glyph-spin` added (PK: "A gif,
+   of the giant glyph spinning over my base would be cool", "Front plan like you did"); it replaces the castle still.
+   Recipe: `.local/colorful-base-20261212/probe/take.sh` then `gif/make-clips.sh`. Captures for the page: HUD off.
 2. **Upgrade wave**: a clean clip of a level-up, fixed camera, no frame counter: the wave over the ground, the border
    stepping out, the glow rising (also PK's wish of 10 Nov). Needs a base one level short of its next upgrade.
 3. **Walls that hold**: the HP bar of a damaged wall. The 5 Dec capture (`.local/structure-hp-proof-20261205/`) shows
