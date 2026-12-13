@@ -580,12 +580,9 @@ return function(E)
 
     -- Every machine but a dedicated server: paint ------------------------------------------------------
     local textures = {}   -- name -> {object, path}
-    local function have(name)
-        local h = textures[name]
-        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.path then return h.object end
-    end
+    local function have(name) return E.preview.held(textures[name]) end
     local function keep(name, object)
-        if E.valid(object) then textures[name] = {object = object, path = object:GetFullName()} end
+        textures[name] = E.preview.keep(object) or textures[name]
         return object
     end
     local source = {}

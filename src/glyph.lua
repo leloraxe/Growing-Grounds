@@ -556,12 +556,9 @@ return function(E)
 
     -- Every machine but a dedicated server: draw ------------------------------------------------------------
     local handles = {}   -- path or id -> {object, name}
-    local function have(name)
-        local h = handles[name]
-        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object end
-    end
+    local function have(name) return E.preview.held(handles[name]) end
     local function keep(name, object)
-        if E.valid(object) then handles[name] = {object = object, name = read(function() return object:GetFullName() end)} end
+        handles[name] = E.preview.keep(object) or handles[name]
         return handles[name] and object
     end
     -- A class, the library or the material. From a timer only, never a hook: LoadAsset gives the one in memory or loads it.

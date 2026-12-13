@@ -236,10 +236,7 @@ return function(E)
 
     -- Server: the throw --------------------------------------------------------------------------------------
     local server, ballHandle, utility, maxBounce, hooked, tries = nil, nil, nil, nil, false, 0
-    local function ballClass()
-        local h = ballHandle
-        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.path then return h.object end
-    end
+    local function ballClass() return E.preview.held(ballHandle) end
     local function alive(ball)
         local class = ballClass()
         if not (class and E.valid(ball) and read(function() return ball:IsA(class) end)) then return false end
@@ -404,7 +401,7 @@ return function(E)
             -- LoadAsset gives the class in memory or loads it (0.2 ms); the lookup by name is the slow way (tests, old loaders)
             local class
             if type(LoadAsset) == 'function' then class = read(function() return LoadAsset(BALL) end) else class = E.objects.find(BALL) end
-            ballHandle = E.valid(class) and {object = class, path = read(function() return class:GetFullName() end)} or nil
+            ballHandle = E.preview.keep(class)
             if not ballHandle then once('no ball class', 'dock sphere: the thrown sphere class is not loaded yet; tried again next second') end
         end
         if maxBounce == nil then
@@ -428,13 +425,13 @@ return function(E)
     -- Every machine but a dedicated server: dress the dock ---------------------------------------------------
     local handles = {}   -- path -> {object, name}
     local function asset(path, byName)
-        local h = handles[path]
-        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object end
+        local held = E.preview.held(handles[path])
+        if held then return held end
         -- From a timer only, never a hook: LoadAsset gives the one in memory or loads it. byName looks an object up by its
         -- name instead (the Niagara library is a default object of a script class, not an asset to load).
         local object
         if type(LoadAsset) == 'function' and not byName then object = read(function() return LoadAsset(path) end) else object = E.objects.find(path) end
-        handles[path] = E.valid(object) and {object = object, name = read(function() return object:GetFullName() end)} or nil
+        handles[path] = E.preview.keep(object)
         return handles[path] and object
     end
     local function dress(palbox, p, kind)
