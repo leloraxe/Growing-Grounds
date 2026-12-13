@@ -8,9 +8,11 @@
 --  * After each TreeConstruct the tree has exactly one eighth label, the 8th child of its VerticalBox_Lv: made the first time,
 --    found there on every later run (the box is the memory: nothing is kept between runs, so nothing can go stale across a
 --    world change), and set again with SetLevelHeight(7, 1, ResearchType) each time, so a switch of category follows. It is
---    shown while the colour rows are in the lab (E.colors.rowsIn; main.lua puts them there whenever config.lua's baseColors is on,
---    resetToVanilla or not, and never takes them out: the label follows the rows, not a world's switch, so it never stands empty
---    beside them) and collapsed otherwise.
+--    shown while the colour rows are in this machine's table (E.colors.rowsIn; main.lua adds them whenever config.lua's baseColors
+--    is on and the world's "Colour research" is On or unknown, and takes them out for a world known to have it Off) AND the lab of
+--    a guild actually lists a GG_Color_ entry (PalGuildLab's ResearchRepInfoArray, read here, from the timer): a guest keeps its
+--    own rows (config.lua) but its server may have the lock Off, so its lab has no colour nodes and an Lv.8 label over an empty
+--    band would look broken. When no PalGuildLab can be read at all, the rows alone decide (as before). Collapsed otherwise.
 --  * One row is right: the colour band holds only the colour leaves (src/colors.lua, layout comment), so it is one band tall.
 --  * Every machine but a dedicated server (which has no screens). JEU.md: no RegisterHook or LoadAsset inside a Blueprint hook,
 --    so the hook goes in from a timer, a few tries only (a RegisterHook that fails under pcall leaves the loader a reference),
@@ -28,7 +30,7 @@ return function(E)
     local TRIES, TRY_MS, WAIT_MS, WORK_MS = 6, 500, 100, 50
     local hooked, tries, given, trying = false, 0, false, false
 
-    -- The label follows the rows: shown while the colour rows are in the lab (src/colors.lua rowsIn), whatever a world's switch says.
+    -- The rows are in this machine's table (src/colors.lua rowsIn), whatever a world's switch says.
     local function enabled()
         if E.colors and E.colors.rowsIn then return E.colors.rowsIn() == true end
         return E.config.baseColors ~= false
@@ -36,6 +38,29 @@ return function(E)
     local function later(ms, fn) ExecuteInGameThreadWithDelay(ms, function() E.guard('lab band timer', fn) end) end
     local util = E.util
     local read = util.read
+    -- Does a guild's lab list a colour research? true / false when at least one PalGuildLab could be read (its list holds an
+    -- entry for every research of the table, so an empty list is a lab not filled yet and counts as unreadable); nil when
+    -- none could. Every read is under pcall: a handle of the old world can read valid and still be dead.
+    local function labsListColours()
+        local labs = read(function() return E.objects.all('PalGuildLab') end)
+        if type(labs) ~= 'table' then return nil end
+        local readable, found = false, false
+        for _, lab in ipairs(labs) do
+            if E.valid(lab) then
+                local count, here = 0, false
+                local ok = pcall(function()
+                    lab.ResearchRepInfoArray.Items:ForEach(function(_, item)
+                        count = count + 1
+                        local id = item:get().ResearchId:ToString()
+                        if type(id) == 'string' and id:sub(1, 9) == 'GG_Color_' then here = true end
+                    end)
+                end)
+                if ok and count > 0 then readable = true; found = found or here end
+            end
+        end
+        if not readable then return nil end
+        return found
+    end
     -- A live tree widget, never the class default object (full name and flags both).
     local function nameOf(tree)
         if not E.valid(tree) then return end
@@ -47,6 +72,18 @@ return function(E)
 
     -- The eighth label of a tree: made once, found on every later run, set for the tree's type, shown or collapsed.
     function M.apply(tree)
+        -- shown: the rows are in this machine's table and (when a lab can be read) a guild's lab lists a colour; asked once, when needed
+        local wanted
+        local function shown()
+            if wanted == nil then
+                wanted = enabled()
+                if wanted then
+                    local listed = labsListColours()
+                    if listed ~= nil then wanted = listed end
+                end
+            end
+            return wanted
+        end
         local lv7 = tree.WBP_Research_TreeLv_7
         if not E.valid(lv7) then error('the tree has no Lv.7 label') end
         local box = lv7:GetParent()
@@ -58,7 +95,7 @@ return function(E)
             band = box:GetChildAt(LEVEL)
             -- something else in that place is not ours to set
             if not (E.valid(band) and band:GetClass():GetFullName() == class:GetFullName()) then error('the 8th child of VerticalBox_Lv is not a level label') end
-        elseif enabled() then
+        elseif shown() then
             -- the tree's own player (as color_ui and stand_panel do): on a listen-server host FindFirstOf may return a guest's
             -- controller, and a widget cannot be made for a controller that is not local
             local controller = read(function() return tree:GetOwningPlayer() end)
@@ -86,7 +123,7 @@ return function(E)
             local c7, c6 = lv7.Image_Base.ColorAndOpacity, tree.WBP_Research_TreeLv_6.Image_Base.ColorAndOpacity
             band.Image_Base:SetColorAndOpacity({R = c7.R, G = c7.G, B = c7.B, A = math.min(1, c7.A + (c7.A - c6.A))})
         end)
-        band:SetVisibility(enabled() and SHOWN or COLLAPSED)
+        band:SetVisibility(shown() and SHOWN or COLLAPSED)
     end
 
     -- Once the game has set its labels: look again a moment later, from a timer, with the tree checked before use.

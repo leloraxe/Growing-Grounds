@@ -43,6 +43,11 @@ local definitions = {
     -- of a world that has no line of its own (a boolean there reads as 1 / 0).
     {key='baseColors', default=1, min=0, limit='flag', step=1, flag=true,
         format='%d', title='baseColorsTitle', tip='baseColorsTip'},
+    -- The colour lock (PK, 2026-12-13: "have an option in the world settings to desactivated the lock, which also effectivly
+    -- remove them from the research facility"): 1 = each colour is a research of the lab, 0 = every colour is free to pick and
+    -- the colour researches are not in the lab.
+    {key='colorResearch', default=1, min=0, limit='flag', step=1, flag=true,
+        format='%d', title='colorResearchTitle', tip='colorResearchTip'},
     {key='baseGlyphs', default=1, min=0, limit='flag', step=1, flag=true,
         format='%d', title='baseGlyphsTitle', tip='baseGlyphsTip'},
 }
@@ -128,7 +133,7 @@ function Range.settings(settings)
         maxTorchBonusPercent=torch, torchStartLevel=whole('torchStartLevel'),
         maxPalExpBonusPercent=exp, palExpStartLevel=whole('palExpStartLevel'),
         maxStructureHealthBonusPercent=structure, structureStartLevel=whole('structureStartLevel'),
-        baseColors=whole('baseColors'), baseGlyphs=whole('baseGlyphs')}
+        baseColors=whole('baseColors'), colorResearch=whole('colorResearch'), baseGlyphs=whole('baseGlyphs')}
 end
 
 -- The game's level table: maxLevel is its size; 35 in Palworld 1.0.
