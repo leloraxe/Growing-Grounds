@@ -642,15 +642,15 @@ do
     local seen = {}
     for _, w in ipairs(texts()) do seen[w.state.Text.text] = true end
     for _, word in ipairs({'Size', 'Height', 'Brightness', 'Faces you', 'On', 'Off'}) do assert(seen[word], 'the label ' .. word) end
-    -- each slider sits on its step with our text: 12 m is the 4th size step, 25 m the 4th height, 100 % the 5th brightness
-    assert(sliders[1].state.ValueInt == 3 and valueText(sliders[1]) == '12 m', 'size: 12 m, step 3')
+    -- each slider sits on its step with our text: 16 m is the 4th size step, 25 m the 4th height, 100 % the 5th brightness
+    assert(sliders[1].state.ValueInt == 3 and valueText(sliders[1]) == '16 m', 'size: 16 m, step 3')
     assert(sliders[2].state.ValueInt == 3 and valueText(sliders[2]) == '25 m', 'height: 25 m, step 3')
     assert(sliders[3].state.ValueInt == 4 and valueText(sliders[3]) == '100 %', 'brightness: 100 %, step 4')
     assert(faceOn.state.Visibility == 4 and faceOff.state.Visibility == 1, 'faces you: On framed (the default look)')
     -- the record's own look shows
-    glyphRecord = {shape = 2, mask = 0x3, look = {size = 20, height = 45, brightness = 20, face = false}}
+    glyphRecord = {shape = 2, mask = 0x3, look = {size = 30, height = 45, brightness = 20, face = false}}
     U.refresh(503)
-    assert(sliders[1].state.ValueInt == 7 and valueText(sliders[1]) == '20 m' and sliders[2].state.ValueInt == 7 and valueText(sliders[2]) == '45 m'
+    assert(sliders[1].state.ValueInt == 7 and valueText(sliders[1]) == '30 m' and sliders[2].state.ValueInt == 7 and valueText(sliders[2]) == '45 m'
         and sliders[3].state.ValueInt == 0 and valueText(sliders[3]) == '20 %' and faceOn.state.Visibility == 1 and faceOff.state.Visibility == 4, 'the record\'s look')
     glyphRecord.look = ui.glyph.defaultLook()
     U.refresh(504)
@@ -660,31 +660,31 @@ do
     local sent = #net.sent
     U.grab(sliders[1])
     drag(sliders[1], 5.3); U.moved(sliders[1])
-    assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '16 m', 'dragging: the handle on its step, our text over the number')
+    assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '20 m', 'dragging: the handle on its step, our text over the number')
     drag(sliders[1], 6.4); U.moved(sliders[1])
-    assert(valueText(sliders[1]) == '18 m' and #net.sent == sent, 'dragging sends nothing')
-    glyphRecord.look = {size = 12, height = 30, brightness = 100, face = true}       -- the server changes under the hand: left alone
+    assert(valueText(sliders[1]) == '25 m' and #net.sent == sent, 'dragging sends nothing')
+    glyphRecord.look = {size = 16, height = 30, brightness = 100, face = true}       -- the server changes under the hand: left alone
     U.refresh(510)
-    assert(valueText(sliders[1]) == '18 m' and sliders[1].state.ValueInt == 6, 'a slider held by the mouse is not moved by the card')
+    assert(valueText(sliders[1]) == '25 m' and sliders[1].state.ValueInt == 6, 'a slider held by the mouse is not moved by the card')
     glyphRecord.look = ui.glyph.defaultLook()
     drag(sliders[1], 5.4)
     assert(U.release(sliders[1], 520) == true and #net.sent == sent + 1, 'let go: one request')
     local r = lastRequest()
     assert(r.A == 0x47475323 and r.B == 7 and r.D == 0, 'op 0x23 with the base\'s fingerprint')
-    local asked = ui.glyph.lookCode({size = 16, height = 25, brightness = 100, face = true})
-    assert(r.C == asked, 'the whole look in C: 16 m, the rest as shown')
-    assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '16 m', 'put on its step')
+    local asked = ui.glyph.lookCode({size = 20, height = 25, brightness = 100, face = true})
+    assert(r.C == asked, 'the whole look in C: 20 m, the rest as shown')
+    assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '20 m', 'put on its step')
     -- the wish shows until the record agrees, then goes
     U.refresh(521)
-    assert(valueText(sliders[1]) == '16 m' and sliders[1].state.ValueInt == 5, 'the asked value shows while the record has not changed')
+    assert(valueText(sliders[1]) == '20 m' and sliders[1].state.ValueInt == 5, 'the asked value shows while the record has not changed')
     U.refresh(524)
-    assert(valueText(sliders[1]) == '16 m', 'still, under 5 s')
-    glyphRecord.look = {size = 16, height = 25, brightness = 100, face = true}
+    assert(valueText(sliders[1]) == '20 m', 'still, under 5 s')
+    glyphRecord.look = {size = 20, height = 25, brightness = 100, face = true}
     U.refresh(525)
-    assert(valueText(sliders[1]) == '16 m', 'the record agrees')
+    assert(valueText(sliders[1]) == '20 m', 'the record agrees')
     glyphRecord.look = ui.glyph.defaultLook()
     U.refresh(526)
-    assert(valueText(sliders[1]) == '12 m' and sliders[1].state.ValueInt == 3, 'the wish is gone once the record agreed: the record\'s value shows')
+    assert(valueText(sliders[1]) == '16 m' and sliders[1].state.ValueInt == 3, 'the wish is gone once the record agreed: the record\'s value shows')
     -- the record never agrees: back to it after 5 s
     drag(sliders[2], 5.0); U.grab(sliders[2]); U.release(sliders[2], 600)
     assert(valueText(sliders[2]) == '35 m' and #net.sent == sent + 2)
@@ -697,14 +697,14 @@ do
     -- a request for the brightness keeps the other fields of what the card shows (two asks in a row compose)
     drag(sliders[3], 1); U.grab(sliders[3]); assert(U.release(sliders[3], 710) == true)
     drag(sliders[2], 0); U.grab(sliders[2]); assert(U.release(sliders[2], 711) == true)
-    local both = ui.glyph.lookCode({size = 12, height = 10, brightness = 40, face = true})
+    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true})
     assert(lastRequest().C == both, 'the second ask carries the first one\'s value too')
     U.refresh(790)
 
     -- Faces you: a click on the other cell asks at once, a click on the shown one asks nothing
     sent = #net.sent
     assert(U.clickFace(cells[2], 800) == true and #net.sent == sent + 1, 'Off clicked')
-    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 12, height = 25, brightness = 100, face = false}), 'the look with face off')
+    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 25, brightness = 100, face = false}), 'the look with face off')
     assert(faceOff.state.Visibility == 4 and faceOn.state.Visibility == 1, 'the card shows it at once')
     assert(U.clickFace(cells[2], 801) == false and #net.sent == sent + 1, 'the shown one again: nothing')
     assert(U.clickFace(cells[1], 802) == true and #net.sent == sent + 2 and faceOn.state.Visibility == 4, 'On again')
@@ -722,7 +722,7 @@ do
         for path, fn in pairs(hooks) do if path:find(suffix, 1, true) then fn({get = function() return widgetObj end}) end end
     end
     drag(sliders[1], 7); fire('OnMouseCaptureBeginEvent', sliders[1]); fire('OnFloatValueChangedEvent', sliders[1])
-    assert(valueText(sliders[1]) == '20 m', 'the hook moves our text')
+    assert(valueText(sliders[1]) == '30 m', 'the hook moves our text')
     sent = #net.sent
     fire('OnMouseCaptureEndEvent', stranger); assert(#net.sent == sent, 'a stranger\'s let-go is ignored')
     fire('OnMouseCaptureEndEvent', sliders[1]); assert(#net.sent == sent + 1 and lastRequest().A == 0x47475323, 'our let-go asks once')

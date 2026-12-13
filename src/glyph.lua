@@ -78,13 +78,15 @@ return function(E)
     function G.path(id) return E.root .. 'assets/glyphs/' .. id .. '.png' end
 
     -- The look of a base's glyph: metres across, metres from the Palbox to its centre, percent of the approved brightness, and
-    -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12).
+    -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12). Size: bigger by
+    -- default, a higher floor and a higher top (PK, 2026-12-13); still eight steps, so a look's number keeps its form. The file
+    -- keeps metres: a base saved under the old steps (6 or 8 m) comes back on the nearest new one.
     G.STEPS = {
-        size = {6, 8, 10, 12, 14, 16, 18, 20},
+        size = {10, 12, 14, 16, 18, 20, 25, 30},
         height = {10, 15, 20, 25, 30, 35, 40, 45},
         brightness = {20, 40, 60, 80, 100, 120},    -- no Off: the glyph grid's Off already hides a base's glyph
     }
-    G.DEFAULT = {size = 12, height = 25, brightness = 100, face = true}
+    G.DEFAULT = {size = 16, height = 25, brightness = 100, face = true}
     local FIELDS = {'size', 'height', 'brightness'}
     -- One number for the whole look, in the record's X above the shape and in op 0x23's C. Mixed radix: a slider's digit is 0
     -- for "the default" and 1..n for its step, the face's is 0 default, 1 on, 2 off. So an old record (no look: 0) reads as

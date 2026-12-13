@@ -591,7 +591,7 @@ do
     local a = W.actors[1]
     assert(a.at.X == 100 and a.at.Y == 200 and a.at.Z == 2800, 'over the Palbox: +25 m')
     assert(a.mobility == 2 and a.quad.sections == 1 and #a.quad.verts == 4 and #a.quad.tris == 12, 'one quad, both faces')
-    assert(a.quad.verts[3].Y == 600 and a.quad.verts[3].Z == 600, '12 m wide')
+    assert(a.quad.verts[3].Y == 800 and a.quad.verts[3].Z == 800, '16 m wide (the default)')
     assert(a.quad.shadow == false and a.quad.collision == 0 and a.spinner.RotationRate.Yaw == 20 and a.spinner.RotationRate.Pitch == 0)
     local back, tint = a.mid.params.BackColor, a.mid.params.TintColorAndOpacity
     assert(back.R == 0 and back.G == 0 and back.B == 0 and back.A == 0, 'BackColor is transparent black, never the tint')
@@ -749,14 +749,15 @@ end
 do
     local W = machine({server = false})
     local G = W.G
-    assert(table.concat(G.STEPS.size, ',') == '6,8,10,12,14,16,18,20' and table.concat(G.STEPS.height, ',') == '10,15,20,25,30,35,40,45')
+    assert(table.concat(G.STEPS.size, ',') == '10,12,14,16,18,20,25,30' and table.concat(G.STEPS.height, ',') == '10,15,20,25,30,35,40,45')
     assert(table.concat(G.STEPS.brightness, ',') == '20,40,60,80,100,120', 'six brightness steps: no Off per base, the glyph grid\'s Off hides a base\'s glyph')
     local d = G.DEFAULT
-    assert(d.size == 12 and d.height == 25 and d.brightness == 100 and d.face == true, 'defaults: 12 m, 25 m, 100 %, faces the player')
+    assert(d.size == 16 and d.height == 25 and d.brightness == 100 and d.face == true, 'defaults: 16 m, 25 m, 100 %, faces the player')
     -- a value off the steps snaps to the nearest (a tie to the lower); a non-number or none is the default
-    assert(G.step('size', 13) == 12 and G.step('size', 13.1) == 14 and G.step('size', 7) == 6 and G.step('size', 1) == 6 and G.step('size', 99) == 20)
-    assert(G.step('size', math.huge) == 20 and G.step('size', -math.huge) == 6, 'infinity is the top, minus infinity the bottom')
-    assert(G.step('size', 0 / 0) == 12 and G.step('size', nil) == 12 and G.step('size', '8') == 12 and G.step('size', true) == 12, 'not a number: the default')
+    assert(G.step('size', 13) == 12 and G.step('size', 13.1) == 14 and G.step('size', 22.5) == 20 and G.step('size', 22.6) == 25 and G.step('size', 7) == 10 and G.step('size', 1) == 10 and G.step('size', 99) == 30)
+    assert(G.step('size', 6) == 10 and G.step('size', 8) == 10, 'a size saved under the old steps comes back on the new floor')
+    assert(G.step('size', math.huge) == 30 and G.step('size', -math.huge) == 10, 'infinity is the top, minus infinity the bottom')
+    assert(G.step('size', 0 / 0) == 16 and G.step('size', nil) == 16 and G.step('size', '8') == 16 and G.step('size', true) == 16, 'not a number: the default')
     assert(G.step('height', 33) == 35 and G.step('height', 32.5) == 30 and G.step('brightness', 110) == 100 and G.step('brightness', 111) == 120 and G.step('brightness', 0) == 20)
     assert(G.stepIndex('brightness', 100) == 4 and G.stepIndex('brightness', 20) == 0 and G.stepIndex('size', nil) == 3 and G.stepIndex('height', 25) == 3)
 
@@ -764,7 +765,7 @@ do
     assert(G.LOOKS == 9 * 9 * 7 * 3 and G.LOOKS == 1701, 'size 8 steps + default, height 8 + default, brightness 6 + default, face 3')
     assert(G.lookCode({}) == 0 and G.lookCode(nil) == 0 and G.lookCode({size = nil, face = nil}) == 0, 'no field, no look: 0')
     local look0 = G.readLook(0)
-    assert(look0.size == 12 and look0.height == 25 and look0.brightness == 100 and look0.face == true, '0 reads as the default look')
+    assert(look0.size == 16 and look0.height == 25 and look0.brightness == 100 and look0.face == true, '0 reads as the default look')
     assert(G.sameLook(look0, G.defaultLook()) and G.defaultLook() ~= G.defaultLook(), 'a fresh table each time')
     local seen, n = {}, 0
     for _, size in ipairs(G.STEPS.size) do for _, height in ipairs(G.STEPS.height) do for _, brightness in ipairs(G.STEPS.brightness) do
@@ -778,7 +779,7 @@ do
     end end end
     assert(n == 8 * 8 * 6 * 2, 'every look has its own number')
     assert(G.lookCode({size = 14}) ~= 0 and G.sameLook(G.readLook(G.lookCode({size = 14})), {size = 14, height = 25, brightness = 100, face = true}), 'a look with one field: the rest default')
-    assert(G.lookCode({size = 13.1}) == G.lookCode({size = 14}) and G.lookCode({size = 12}) ~= 0, 'a value is put on its step; an explicit 12 is not the same number as the default')
+    assert(G.lookCode({size = 13.1}) == G.lookCode({size = 14}) and G.lookCode({size = 16}) ~= 0, 'a value is put on its step; an explicit 16 is not the same number as the default')
     assert(G.readLook(G.lookCode({face = false})).face == false and G.readLook(G.lookCode({face = true})).face == true)
     for _, bad in ipairs({-1, 1701, 1.5, '5', 0 / 0, math.huge, true, {}}) do assert(G.readLook(bad) == nil, 'not a look: ' .. tostring(bad)) end
     -- in the record: X = shape + 32 * look; a record of the first build (X = shape) is the default look
@@ -800,7 +801,8 @@ do
     -- the world's centimetres: the floor lifts a big glyph, the face is kept as asked
     local function metrics(spec) local l = G.defaultLook(); for k, v in pairs(spec) do l[k] = v end return G.metrics(l) end
     local m = metrics({})
-    assert(m.size == 1200 and m.height == 2500 and m.brightness == 100 and m.face == true, 'the default look in centimetres')
+    assert(m.size == 1600 and m.height == 2500 and m.brightness == 100 and m.face == true, 'the default look in centimetres')
+    m = metrics({size = 30, height = 20}); assert(m.size == 3000 and m.height == 2100, 'the top size, 30 m wide: its floor is 21 m')
     m = metrics({size = 20, height = 10}); assert(m.size == 2000 and m.height == 1600, 'the bottom edge stays 6 m up: 20 m wide needs 16 m')
     m = metrics({size = 6, height = 10}); assert(m.size == 600 and m.height == 1000, 'a small glyph at 10 m: the floor (9 m) is under it')
     m = metrics({size = 14, height = 15}); assert(m.height == 1500 and m.size == 1400, '14 m wide: the floor is 13 m, the 15 m pick stays')
@@ -845,12 +847,12 @@ end
 do
     local W = machine({server = false})
     local G = W.G
-    -- a record with no look: the default look, a billboard 12 m across, 25 m up
+    -- a record with no look: the default look, a billboard 16 m across, 25 m up
     local box = W.addBox('box1', {3, 7})
     W.colorOf[box] = 5
     G.drawPass()
     local a = W.actors[1]
-    assert(W.spawned == 1 and a.at.Z == 2800 and a.billboard and a.billboard.Elements[1].BaseSizeX == 600 and not a.spinner, 'the default look: faces the player, 12 m, 25 m up')
+    assert(W.spawned == 1 and a.at.Z == 2800 and a.billboard and a.billboard.Elements[1].BaseSizeX == 800 and not a.spinner, 'the default look: faces the player, 16 m, 25 m up')
     -- height: in place
     W.setRecord(box, xOf(3, {height = 40}), 7)
     G.drawPass()
@@ -863,10 +865,10 @@ do
     local t = a.mid.params.TintColorAndOpacity
     assert(W.spawned == 1 and math.abs(t.R - 0.48) < 1e-9 and math.abs(t.B - 0.96) < 1e-9 and a.destroys == 0, 'brightness changes the tint of the same actor')
     -- size: a new actor at the new size, the old one destroyed, none per second after
-    W.setRecord(box, xOf(3, {height = 40, brightness = 60, size = 16}), 7)
+    W.setRecord(box, xOf(3, {height = 40, brightness = 60, size = 18}), 7)
     G.drawPass()
     local b = W.actors[2]
-    assert(W.spawned == 2 and a.destroys == 1 and not a.alive and b.billboard.Elements[1].BaseSizeX == 800, 'size: rebuilt at 16 m across')
+    assert(W.spawned == 2 and a.destroys == 1 and not a.alive and b.billboard.Elements[1].BaseSizeX == 900, 'size: rebuilt at 18 m across')
     assert(b.at.Z == 300 + 4000 and math.abs(b.mid.params.TintColorAndOpacity.R - 0.48) < 1e-9, 'at the height and brightness asked')
     G.drawPass(); G.drawPass()
     assert(W.spawned == 2 and b.moves == 0 and b.destroys == 0, 'nothing is done when nothing changed')
@@ -877,14 +879,14 @@ do
     assert(W.spawned == 3 and b.destroys == 1 and c.at.Z == 300 + 1600 and c.quad.verts[3].Y == 1000, 'the bottom edge stays 6 m over the Palbox; face off: the quad and its spinner')
     assert(c.spinner and not c.billboard, 'the slow turn')
     -- the record's look is the BASE's: two Palboxes, two looks
-    local other = W.addBox('box2', {xOf(4, {size = 8, face = true}), 7})
+    local other = W.addBox('box2', {xOf(4, {size = 12, face = true}), 7})
     G.drawPass()
     local d = W.actors[4]
-    assert(W.spawned == 4 and d.billboard.Elements[1].BaseSizeX == 400 and c.alive and c.quad.verts[3].Y == 1000, 'each Palbox is drawn with its own record\'s look')
+    assert(W.spawned == 4 and d.billboard.Elements[1].BaseSizeX == 600 and c.alive and c.quad.verts[3].Y == 1000, 'each Palbox is drawn with its own record\'s look')
     -- a look carried by Off (no glyph): nothing drawn
-    W.setRecord(other, xOf(0, {size = 8}), 7)
+    W.setRecord(other, xOf(0, {size = 12}), 7)
     G.drawPass()
-    assert(not d.alive and select(1, G.of(other)) == 0 and select(3, G.of(other)).size == 8, 'shape 0 with a look draws nothing; the card reads the look')
+    assert(not d.alive and select(1, G.of(other)) == 0 and select(3, G.of(other)).size == 12, 'shape 0 with a look draws nothing; the card reads the look')
     -- the card reads shape, mask and look
     local shape, mask, look = G.of(box)
     assert(shape == 3 and mask == 7 and look.size == 20 and look.height == 10 and look.face == false)
@@ -919,7 +921,7 @@ do
     local a = W.actors[1]
     assert(W.spawned == 1 and a.billboard and not a.quad and not a.spinner, 'a billboard, no quad, no spinner')
     local bb = a.billboard
-    assert(#bb.Elements == 1 and bb.adds == 1 and bb.Elements[1].BaseSizeX == 600 and bb.Elements[1].BaseSizeY == 600 and bb.Elements[1].screen == false, 'one element, 600 half-width for 12 m, world size')
+    assert(#bb.Elements == 1 and bb.adds == 1 and bb.Elements[1].BaseSizeX == 800 and bb.Elements[1].BaseSizeY == 800 and bb.Elements[1].screen == false, 'one element, 800 half-width for 16 m, world size')
     assert(bb.Elements[1].curves[1] == nil and bb.Elements[1].curves[2] == nil, 'no curves')
     assert(bb.shadow == false and bb.collision == 0 and a.mobility == 2 and a.at.Z == 2800, 'no shadow, no collision, over the Palbox')
     local p, tint = a.mid.params, a.mid.params.TintColorAndOpacity
@@ -940,7 +942,7 @@ do
     W.setRecord(box, xOf(3, {brightness = 40, height = 20, face = false}), 7)
     G.drawPass()
     local c = W.actors[3]
-    assert(W.spawned == 3 and not b.alive and c.quad and c.spinner and not c.billboard and c.quad.verts[3].Y == 600, 'off: the slow turn again')
+    assert(W.spawned == 3 and not b.alive and c.quad and c.spinner and not c.billboard and c.quad.verts[3].Y == 800, 'off: the slow turn again')
     W.setRecord(box, xOf(3, {brightness = 40, height = 20, face = true}), 7)
     G.drawPass()
     assert(W.spawned == 4 and not c.alive and W.actors[4].billboard, 'on again: a billboard')
