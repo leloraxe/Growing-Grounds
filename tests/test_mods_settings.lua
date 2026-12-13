@@ -259,7 +259,7 @@ local function world(opts)
     function layout:GetViewportSize(c) assert(c.alive);if E.noViewport then error('no viewport') end return {X=E.vpw,Y=1080} end
     function layout:GetViewportScale(c) return E.scale end
     function statics:GetRealTimeSeconds(c) assert(c.alive);if E.noRealTime then error('no real time') end return E.frame/10 end
-    function rendering:ImportFileAsTexture2D(c,file) assert(c.alive);E.imports=E.imports or {};E.imports[#E.imports+1]=file;if opts.refuse then return nil end return obj({name=file:match('([%w%-]+)%.png$')}) end
+    function rendering:ImportFileAsTexture2D(c,file) assert(c.alive);E.imports=E.imports or {};E.imports[#E.imports+1]=file;if opts.refuse then return nil end return obj({name=file:match('([%w%-]+)%.%a+$')}) end
     function widgets:Create(owner,class,pc)
         assert(owner.alive and pc==E.pc,'made for the local player');E.created=E.created+1
         if class==E.buttonClass then return tabButton('ours') end
@@ -630,7 +630,7 @@ local function shipTo(rel)
     os.execute('mkdir -p "'..dir..'/assets"')
     local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
 end
-local SHEETS={'assets/settings-stand-panel.png','assets/settings-stand-pals.png','assets/settings-upgrade-sheet.png','assets/settings-upgrade-game-sheet.png'}
+local SHEETS={'assets/settings-stand-panel.jpg','assets/settings-stand-pals.jpg','assets/settings-upgrade-sheet.jpg','assets/settings-upgrade-game-sheet.jpg'}
 local function rowOf(box,si) for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPictures'..si then return c,i end end end
 local function imageOf(frame) local c=frame.children[1];if c and c.children then return c.children[1] end return c end
 local function showOurs(w) w:clickLeft('game');w:clickMenu(button(w)) end
@@ -654,7 +654,7 @@ do
     assert(stand.children[1].clipping==nil and imageOf(stand.children[1]).parent==stand.children[1],'a still sits in its box')
     -- on screen: one a step, in the sections' order
     showOurs(w);run(100)
-    assert(#E.imports==1 and E.imports[1]==dir..'/assets/settings-stand-panel.png','one a step, from the mod folder')
+    assert(#E.imports==1 and E.imports[1]==dir..'/assets/settings-stand-panel.jpg','one a step, from the mod folder')
     run(100);run(100);run(100)
     for i,rel in ipairs(SHEETS) do assert(E.imports[i]==dir..'/'..rel,'imported in order: '..rel) end
     assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
@@ -665,14 +665,14 @@ do
     put(SHIPPED);start({refuse=true})
     w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
     local pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==9 and logged('the engine refused assets/settings-stand-panel.png')==1,'refused: empty, said')
-    os.remove(dir..'/assets/settings-stand-panel.png')
+    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==9 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
+    os.remove(dir..'/assets/settings-stand-panel.jpg')
     put(SHIPPED);start()
     w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
     pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and #rowsOf(box)==9 and logged('picture not found: assets/settings-stand-panel.png')==1,'absent: empty, said')
+    assert(pic.visibility==1 and #rowsOf(box)==9 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
     assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
-    shipTo('assets/settings-stand-panel.png')
+    shipTo('assets/settings-stand-panel.jpg')
     say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
 end
 
@@ -711,10 +711,10 @@ do
     E.notify(newWindow())
     run(100);held=glow.translation;run(100);run(500);assert(glow.translation==held,'a window built anew ends the old clip')
     -- a sheet missing: that box stays empty, said once; the other plays
-    os.remove(dir..'/assets/settings-upgrade-sheet.png')
+    os.remove(dir..'/assets/settings-upgrade-sheet.jpg')
     put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,6 do run(100) end
     row=rowOf(box,2);glow,game=imageOf(row.children[1]),imageOf(row.children[2])
-    assert(glow.visibility==1 and not glow.texture and logged('picture not found: assets/settings-upgrade-sheet.png')==1,'missing sheet: empty, said')
+    assert(glow.visibility==1 and not glow.texture and logged('picture not found: assets/settings-upgrade-sheet.jpg')==1,'missing sheet: empty, said')
     held=game.translation;run(100);assert(game.translation.X~=held.X or game.translation.Y~=held.Y,'the other plays on')
     say('PASS: each clip is one sheet cut to its box, opens on its still, moves a frame a step while shown, holds while hidden, ends with its window')
 end

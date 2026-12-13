@@ -30,10 +30,11 @@ def fit(im, box):
     return im.convert("RGB").crop((x, y, x + w, y + h)).resize(SIZE, Image.LANCZOS)
 
 
-def save(im, rel):
+def save(im, rel, quality):
+    """JPEG, not PNG: these are photographs of the game, a third of the size (the game reads a file by its content)."""
     path = ROOT / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    im.save(path, optimize=True)
+    im.save(path, quality=quality, optimize=True)
     return rel
 
 
@@ -47,12 +48,12 @@ def clip(name, frames, columns):
         for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
             sheet.paste(im, (x + dx, y + dy))
         sheet.paste(im, (x, y))
-    for old in [ROOT / "assets" / name, ROOT / "assets" / f"{name}.png"]:  # the frames and still of 2026-12-11
+    for old in [ROOT / "assets" / name, ROOT / "assets" / f"{name}.png", ROOT / "assets" / f"{name}-sheet.png"]:  # the frames and still of 2026-12-11, the PNG sheet of 2026-12-12
         if old.is_dir():
             shutil.rmtree(old)
         elif old.exists():
             old.unlink()
-    print(save(sheet, f"assets/{name}-sheet.png"), f"{len(frames)} frames, {columns} a row, {sheet.size[0]} x {sheet.size[1]}")
+    print(save(sheet, f"assets/{name}-sheet.jpg", 86), f"{len(frames)} frames, {columns} a row, {sheet.size[0]} x {sheet.size[1]}")
 
 
 def glow():
@@ -78,8 +79,8 @@ def game():
 def stand():
     # 1960 x 1014 window captures: the stand's screen (paces, this base's settings, work hours), the Pal list with its
     # group letters at the end of each row
-    print(save(fit(Image.open(SHOTS / "stand-panel.png"), (525, 147, 925, 582)), "assets/settings-stand-panel.png"))
-    print(save(fit(Image.open(SHOTS / "stand-pals.png"), (196, 147, 1029, 647)), "assets/settings-stand-pals.png"))
+    print(save(fit(Image.open(SHOTS / "stand-panel.png"), (525, 147, 925, 582)), "assets/settings-stand-panel.jpg", 90))
+    print(save(fit(Image.open(SHOTS / "stand-pals.png"), (196, 147, 1029, 647)), "assets/settings-stand-pals.jpg", 90))
 
 
 if __name__ == "__main__":

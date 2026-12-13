@@ -73,7 +73,7 @@ return function(E)
         -- tools/settings_pictures.py cuts them. The stand's panel beside the Pal list with its group letters (PK's captures of
         -- 2026-12-11), in the rows' order.
         {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, pictures = {
-            {file = 'assets/settings-stand-panel.png'}, {file = 'assets/settings-stand-pals.png'}}},
+            {file = 'assets/settings-stand-panel.jpg'}, {file = 'assets/settings-stand-pals.jpg'}}},
         -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
         -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118); PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
@@ -83,8 +83,8 @@ return function(E)
         -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
         -- screen closing, the level 25 badge; it opens on frame 22.
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect'}, pictures = {
-            {file = 'assets/settings-upgrade-sheet.png', clip = {count = 35, columns = 6, still = 12}},
-            {file = 'assets/settings-upgrade-game-sheet.png', clip = {count = 40, columns = 8, still = 22}},
+            {file = 'assets/settings-upgrade-sheet.jpg', clip = {count = 35, columns = 6, still = 12}},
+            {file = 'assets/settings-upgrade-game-sheet.jpg', clip = {count = 40, columns = 8, still = 22}},
         }},
         -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
         {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs'}},
