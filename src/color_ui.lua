@@ -39,7 +39,12 @@ return function(E)
     local OUTSIDE = BLEED + 16 + BLEED
     local CELL = SWATCH + 4                   -- the orange frame is 2 wide on each side
     local CARD_W = PAD * 2 + COLUMNS * CELL + (COLUMNS - 1) * GAP
-    local CARD_H = PAD * 2 + 22 + TITLE_GAP + 3 * CELL + 2 * GAP
+    local TITLE_H = 22                        -- a title line
+    -- A grid of `count` cells in rows of COLUMNS: the rows' height with the gaps between them.
+    local function gridH(count)
+        local rows = math.ceil(count / COLUMNS)
+        return rows * CELL + (rows - 1) * GAP
+    end
     -- The look lines (src/glyph.lua G.STEPS): label | control, as the stand panel's rows (its slider box is 240 x 42 once its bar
     -- is narrowed by 220, its selector cells CELL + 4 tall).
     local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = 44, 4, 104, 8
@@ -49,8 +54,14 @@ return function(E)
     local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness'}
     -- The glyph section under the colours: a second title line and 17 cells (Off + 16 shapes) in the same grid.
     local SECTION_GAP = 10
-    local SECTION_H = SECTION_GAP + 22 + TITLE_GAP + 3 * CELL + 2 * GAP
-    local LOOK_H = SECTION_GAP + 4 * LINE_H + 3 * LINE_GAP
+    -- The card's height, summed over what it shows: its padding and the colour section (title and grid), then the glyph
+    -- section, then the look lines (one per slider and the faces line).
+    local function cardH(withGlyphs, withLook)
+        local h = PAD * 2 + TITLE_H + TITLE_GAP + gridH(#C.COLORS + 1)
+        if withGlyphs then h = h + SECTION_GAP + TITLE_H + TITLE_GAP + gridH(#E.glyph.LIST + 1) end
+        if withLook then h = h + SECTION_GAP + (#FIELDS + 1) * LINE_H + #FIELDS * LINE_GAP end
+        return h
+    end
     local GLASS = {R = 0.02, G = 0.025, B = 0.03, A = 1}   -- a glyph cell's dark glass
     -- The game's lock (108 x 128, white: tinted like the card's corner dots), drawn 14 x 17 in a locked cell's corner. A
     -- texture held only by our images is unloaded on the way back to the title (JEU.md): kept with its full name, checked
@@ -310,7 +321,7 @@ return function(E)
         end
         for _, corner in ipairs({{0, 0}, {1, 0}, {0, 1}, {1, 1}}) do
             local dot = native(S, 'Image')
-            dot:SetColorAndOpacity({R = 0.890625, G = 0.887069, B = 0.881348, A = 1})
+            dot:SetColorAndOpacity(LOCK_TINT)
             dot:SetVisibility(SelfHitTestInvisible)
             local d = card:AddChildToCanvas(dot)
             d:SetAnchors({Minimum = {X = corner[1], Y = corner[2]}, Maximum = {X = corner[1], Y = corner[2]}})
@@ -325,7 +336,7 @@ return function(E)
         local slot = campInfo:AddChildToCanvas(card)
         slot:SetAnchors({Minimum = {X = 0, Y = 0}, Maximum = {X = 0, Y = 0}})
         slot:SetAlignment({X = 0, Y = 0})
-        slot:SetSize({X = CARD_W, Y = CARD_H})
+        slot:SetSize({X = CARD_W, Y = cardH(false, false)})
         slot:SetPosition({X = -OUTSIDE - CARD_W, Y = 0})
         S.panel, S.panelName, S.title, S.slot, S.shown = card, fullName(card), title, slot, {}
         return true
@@ -379,7 +390,7 @@ return function(E)
         if S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record = E.glyph.of(palbox) end
         -- the look lines come with a glyph: the card is wider and taller then
         local looks = shape ~= nil and shape > 0 and S.lookPanel ~= nil
-        local width, height = looks and WIDE_W or CARD_W, CARD_H + (shape and SECTION_H or 0) + (looks and LOOK_H or 0)
+        local width, height = looks and WIDE_W or CARD_W, cardH(shape ~= nil, looks)
         set(S, 'size', width .. 'x' .. height, function()
             S.slot:SetSize({X = width, Y = height})
             S.slot:SetPosition({X = -OUTSIDE - width, Y = 0})   -- the card's right edge stays where it was

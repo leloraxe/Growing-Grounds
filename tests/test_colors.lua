@@ -523,6 +523,7 @@ do
     assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
     local base = slotOf()
     local plain = base.state.Size.Y
+    assert(plain == 194 and base.state.Size.X == 296, 'the colour-only card: 194 x 296 (padding, title, three rows of cells)')
     assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
 
     -- A record: shown, the card taller, the second title names the glyph.
