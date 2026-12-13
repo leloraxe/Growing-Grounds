@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
     local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
     -- A preserved old config must not bring back the archived companion.
@@ -57,7 +57,7 @@ local function run()
             if name=='colors' then
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
-                return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,serve=count('colorServe'),
+                return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,removeRows=function() counters.colorRemoved=counters.colorRemoved+1;return true end,serve=count('colorServe'),
                     writeTexts=count('colorTexts'),paintPass=function(walk) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk end,onRequest=noop}
             end
             if name=='dock_sphere' then
@@ -137,30 +137,79 @@ local function run()
     assert(ok and #printed==1 and printed[1]:find('dock sphere watch: watch failed',1,true),'a failing watcher is guarded and logged')
     assert(#mapHooks>=1 and counters.dockForget==0,'a map hook is set for the dock sphere')
     assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
-    for _,callback in ipairs(mapHooks) do callback() end
+    do local real=print;print=function() end;local ok,err=pcall(function() for _,callback in ipairs(mapHooks) do callback() end end);print=real;assert(ok,err) end
     assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
-    -- The lab's colour rows follow config.lua alone (they go in once and are never taken out, so a world's switch cannot gate
-    -- them): a world with "Base colours" Off in its world-settings.ini still lists the research, and the lab's label (which follows
-    -- the rows, tests/test_lab_band.lua) stays with it. config.lua off adds none.
+    -- The lab's colour rows (PK, 13 Dec: a "Colour research" switch in World Settings that also takes the researches out of the lab).
+    -- Added at start, in every map pre-hook and each second while config.lua's baseColors is on and the best-known world's research is
+    -- On or not known; taken out ONLY by the map pre-hook, for a world known (read fresh) to have it Off, never on a guest.
     do
-        local rows=counters.colorRows
-        world='W1';worldPolicy.W1={baseColors=0};fakeTime=fakeTime+1
-        for _,callback in ipairs(mapHooks) do callback() end
-        assert(counters.colorRows==rows+1,'config.lua on, the world Off: the rows are still tried, the world never takes them out')
-        config.baseColors=false;worldPolicy.W1={baseColors=1};fakeTime=fakeTime+1
-        for _,callback in ipairs(mapHooks) do callback() end
-        assert(counters.colorRows==rows+1,'config.lua off: no colour rows, whatever the world says')
-        config.baseColors=nil;worldPolicy.W1={};world=nil;fakeTime=fakeTime+1
-        for _,callback in ipairs(mapHooks) do callback() end
-        assert(counters.colorRows==rows+2,'config.lua on again: the rows are tried')
-        -- The 1 s colour-row loop ends when every row reads back, or when config.lua has colours off (nothing will ever be added).
+        local adds,removes=counters.colorRows,counters.colorRemoved
+        -- each step says how many add tries and how many removals it made
+        local function check(message,da,dr)
+            adds,removes=adds+da,removes+dr
+            assert(counters.colorRows==adds and counters.colorRemoved==removes,message..': tries '..counters.colorRows..'/'..adds..', removals '..counters.colorRemoved..'/'..removes)
+        end
+        -- every map pre-hook of the run, its log lines kept (the loader prints them)
+        local function load()
+            local out={};local real=print;print=function(m) out[#out+1]=m end
+            local ok,err=pcall(function() for _,callback in ipairs(mapHooks) do callback() end end)
+            print=real;assert(ok,err);return table.concat(out)
+        end
         local rowLoop
         for _,l in ipairs(loopList) do if l.delay==1000 then rowLoop=l.callback;break end end
-        assert(rowLoop and rowLoop()==nil and counters.colorRows==rows+3,'rows not all in yet: the loop goes on')
-        config.baseColors=false
-        assert(rowLoop()==true and counters.colorRows==rows+3,'config.lua off: the loop ends and adds nothing')
+        assert(rowLoop,'the 1 s colour row loop')
+        -- Research On in the world: the rows are tried, never taken out.
+        world='W1';worldPolicy.W1={colorResearch=1};fakeTime=fakeTime+1
+        local said=load()
+        check('world W1, Colour research On: the rows are tried, none taken out',1,0)
+        assert(said:find('world W1, Colour research On',1,true),'the map load says which world it saw')
+        -- Off: the pre-hook takes them out and adds none (a world with "Base colours" Off counts too: the lock is its own switch)
+        worldPolicy.W1={baseColors=0,colorResearch=0};fakeTime=fakeTime+1
+        said=load()
+        check('world W1, Colour research Off: taken out, nothing added',0,1)
+        assert(said:find('world W1, Colour research Off: the colour researches are taken out of the lab',1,true),'and said with the world id')
+        -- A later world with it On puts them back (removeRows made rowsIn false; addRows is what the pre-hook tries)
+        world='W2';worldPolicy.W2={colorResearch=1};fakeTime=fakeTime+1
+        load();check('world W2, On: the rows are added again',1,0)
+        -- The answer is read fresh: the 1 s cache (W2, On) does not decide the load of W1 (Off), and the loop right after the
+        -- removal does not add them back from that stale answer.
+        assert(mainEnv.worldOn('colorResearch')==true,'the cache holds On')
+        world='W1';worldPolicy.W1={colorResearch=0}
+        load();check('same second, another world: read fresh, taken out',0,1)
+        assert(rowLoop()==nil);check('the loop right after the removal does not add them back',0,0)
+        fakeTime=fakeTime+1
+        assert(rowLoop()==nil);check('nor later while the selected world has Colour research Off',0,0)
+        -- a world with no line follows config.lua's colorResearch
+        world='W3';worldPolicy.W3={};config.colorResearch=false;fakeTime=fakeTime+1
+        load();check('a world with no line, config.lua colorResearch=false: Off, taken out',0,1)
+        config.colorResearch=nil;fakeTime=fakeTime+1
+        load();check('a world with no line, config.lua on: the rows are tried',1,0)
+        -- unknown world: nothing is taken out; config.lua decides what is added
+        world=nil;config.colorResearch=false;fakeTime=fakeTime+1
+        load();check('world not known, config.lua off: nothing added, never taken out',0,0)
+        assert(rowLoop()==nil);check('and the loop adds none',0,0)
+        config.colorResearch=nil;fakeTime=fakeTime+1
+        load();check('world not known, config.lua on: the rows are tried',1,0)
+        assert(rowLoop()==nil);check('unknown world: the loop adds too, and goes on',1,0)
+        -- a guest never takes them out: it follows its own config.lua, whatever its local ini says about its last local world
+        world='W1';worldPolicy.W1={colorResearch=0};guest=true;fakeTime=fakeTime+1
+        said=load()
+        check('a guest: not taken out, the rows follow config.lua (on)',1,0)
+        assert(said:find('a guest: config.lua decides',1,true))
+        assert(rowLoop()==nil);check('a guest\'s loop adds them too',1,0)
+        config.colorResearch=false;fakeTime=fakeTime+1
+        load();check('a guest with config.lua colorResearch=false: none added, none taken out',0,0)
+        config.colorResearch=nil;guest=false
+        -- config.lua baseColors off: no rows at all, nothing to take out, whatever the world says
+        config.baseColors=false;worldPolicy.W1={colorResearch=0};fakeTime=fakeTime+1
+        load();check('config.lua baseColors off: no rows, no removal',0,0)
+        assert(rowLoop()==nil);check('the loop adds none either',0,0)
         config.baseColors=nil
+        -- On again and the loop adds
+        worldPolicy.W1={colorResearch=1};fakeTime=fakeTime+1
+        assert(rowLoop()==nil);check('the loop tries them again once the world has research On',1,0)
+        world=nil;worldPolicy.W1={};worldPolicy.W2=nil;worldPolicy.W3=nil
     end
     -- The world's switch (World Settings) answers on the machine that owns the bases only: a guest's own world-settings.ini names
     -- some other world of its own, so on a guest config.lua answers and the server's switch is the records it serves.

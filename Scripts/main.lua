@@ -44,7 +44,7 @@ env.worldId = function()
     return env.settings.key(type(value)=='string' and value or value:ToString())
 end
 env.policy = function() return env.settings.get(env.worldId()) end
--- A world's on/off switch (World Settings "Base colours" / "Base glyphs"): the saved line of the selected world, else config.lua's
+-- A world's on/off switch (World Settings "Base colours" / "Colour research" / "Base glyphs"): the saved line of the selected world, else config.lua's
 -- (src/settings.lua merges them). Read from a file, so the answer is kept for a second.
 -- Only the machine that owns the bases reads it (dedicated server, host, solo). A guest's local world-settings.ini belongs to
 -- some other world of its own: on a guest the server's switch is the records themselves (an Off server serves none), and here
@@ -63,6 +63,8 @@ do
         if v == nil then return Config[key] ~= false end
         return v ~= 0
     end
+    -- The next worldOn reads the selected world again: the map pre-hook calls it, a new load having changed the answer.
+    env.worldOnForget = function() at = nil end
 end
 env.boundary = dofile(root .. 'src/boundary.lua')(env,dofile(root .. 'src/motion.lua'))
 local Runtime = dofile(root .. 'src/runtime.lua')(env)
@@ -172,24 +174,55 @@ guard('Mod Settings menu', ModsSettings.install)
 -- The research tree's eighth label, beside the colour researches: drawn on every machine but a dedicated server (no screens there).
 guard('lab band', LabBand.install)
 -- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
--- (probe, 12 Dec). Now, before every map load, and each second until all read back.
--- Only where config.lua says so, never by World Settings: the rows go in once and stay, so a world's switch could not take them
--- back out when another world is loaded. A world with "Base colours" Off hides and refuses the colours (src/colors.lua), and the
--- research stays listed; the lab's Lv.8 label follows the rows (E.colors.rowsIn), not the switch.
+-- (probe, 12 Dec), and a world that loads WITHOUT a row drops its finished colour at the next save (seen in game). So:
+--  * Added (mod start, every map pre-hook, every second) while config.lua's baseColors is on and the best-known world's
+--    "Colour research" (World Settings, PK 13 Dec) is On or not known (env.worldOn: the selected world's saved line, else
+--    config.lua's; a guest: config.lua's). Unknown never means taken out.
+--  * Taken out (src/colors.lua removeRows) only from the map pre-hook, only when the world about to load is KNOWN to have
+--    "Colour research" Off: its id read fresh from the game (no cached answer), its saved line (else config.lua's) Off, and
+--    this machine not a guest (a guest follows config.lua and never removes: the server's switch is what its lab shows).
+--    Never inside a Blueprint hook, no row wrapper kept between calls (JEU.md). A failure is said once by removeRows; the
+--    colours are still free (src/colors.lua), only the lab keeps the researches until the game restarts.
+--  * The lab's Lv.8 label follows the rows and a guild lab that lists a colour (src/lab_band.lua).
+-- The 1 s loop never ends: a later world may have the lock On again, or an add may not have read back yet.
 local function colourRows()
-    if Config.baseColors ~= false then return env.colors.addRows() end
-    return true   -- off: nothing to add, so the loop below ends (the map hook still runs this on a later load)
+    if Config.baseColors == false then return true end   -- off: nothing to add
+    if not env.worldOn('colorResearch') then return true end   -- the world has no colour research: none to add
+    return env.colors.addRows()
+end
+-- The world about to load: its "Colour research" read fresh (never the 1 s cache) and its id; nil when the world is not known.
+local function loadingResearch()
+    local ok, id = pcall(env.worldId)
+    if not ok or not id then return nil end
+    local okPolicy, policy = pcall(env.settings.get, id)
+    if not okPolicy or type(policy) ~= 'table' then return nil end
+    local v = policy.colorResearch
+    if v == nil then return Config.colorResearch ~= false, id end
+    return v ~= 0, id
+end
+local function mapLoad()
+    env.worldOnForget()   -- the load changes the selected world: the next worldOn reads it again
+    if Config.baseColors ~= false then
+        local okGuest, guest = pcall(env.runtime.isGuest)
+        local research, id = loadingResearch()
+        local remove = okGuest and not guest and research == false
+        log('base colours: map load, world ' .. tostring(id) .. ', Colour research '
+            .. (research == nil and 'unknown (config.lua)' or research and 'On' or 'Off') .. (guest and ' (a guest: config.lua decides)' or '')
+            .. (remove and ': the colour researches are taken out of the lab' or ''))
+        if remove then
+            env.colors.removeRows()
+            return
+        end
+    end
+    colourRows()
 end
 guard('base colour rows', colourRows)
 if type(RegisterLoadMapPreHook) == 'function' then
     guard('base colour map hook', function()
-        RegisterLoadMapPreHook(function() guard('base colour rows', colourRows) end)
+        RegisterLoadMapPreHook(function() guard('base colour rows', mapLoad) end)
     end)
 end
-LoopInGameThreadWithDelay(1000, function()
-    local ok, done = guard('base colour rows', colourRows)
-    return (ok and done) or nil
-end)
+LoopInGameThreadWithDelay(1000, function() guard('base colour rows', colourRows) end)
 -- Stale handles read valid again in the next world: the dock sphere forgets every address before it loads.
 if type(RegisterLoadMapPreHook) == 'function' then
     guard('dock sphere map hook', function()
