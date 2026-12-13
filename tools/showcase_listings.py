@@ -3,6 +3,7 @@
 import argparse
 import html
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,20 +14,50 @@ def build(asset_base=None, sync_readme=False):
     data = json.loads((DEST / "content.json").read_text())
     base = (asset_base or "../../assets/showcase").rstrip("/")     # files name their folder: banner/..., refresh/...
     md, web, bb, plain, readme = [], [], [], [], []
+    # Palished's form (PK, 2026-12-13: "i like how palished has all the feature lay out like that"): headings in the
+    # mod's colour on Nexus, pictures centred. Without "accent" in content.json the page keeps the 0.2.5 form.
+    accent = data.get("accent")
+
+    def rich(value, kind):
+        """**bold** in a text, written for each format."""
+        parts = re.split(r"\*\*(.+?)\*\*", value)
+        out = []
+        for i, part in enumerate(parts):
+            if kind == "html":
+                part = html.escape(part)
+            if i % 2:
+                part = {"md": f"**{part}**", "html": f"<strong>{part}</strong>", "bb": f"[b]{part}[/b]"}.get(kind, part)
+            out.append(part)
+        return "".join(out)
 
     def paragraph(value):
-        readme.append(value)
-        md.append(value)
-        web.append(f"<p>{html.escape(value)}</p>")
-        bb.append(value)
-        plain.append(value)
+        readme.append(rich(value, "md"))
+        md.append(rich(value, "md"))
+        web.append(f"<p>{rich(value, 'html')}</p>")
+        bb.append(rich(value, "bb"))
+        plain.append(rich(value, "txt"))
 
     def heading(value):
         readme.append("## " + value)
         md.append("## " + value)
         web.append(f"<h2>{html.escape(value)}</h2>")
-        bb.append("[b]" + value + "[/b]")
+        bb.append(f"[size=4][color={accent}][b]{value}[/b][/color][/size]" if accent else "[b]" + value + "[/b]")
         plain.append(value)
+
+    def glance(block):
+        """The list under the banner: one bold name and one short line per feature, then where to turn them off."""
+        heading(block["title"])
+        rows = [(item["name"], item["text"]) for item in block["items"]]
+        readme.append("\n".join(f"- **{n}:** {rich(t, 'md')}" for n, t in rows))
+        md.append(readme[-1])
+        web.append("<ul>" + "".join(f"<li><strong>{html.escape(n)}:</strong> {rich(t, 'html')}</li>" for n, t in rows) + "</ul>")
+        # Nexus: the closing line right under [/list], as on Palished's page.
+        bb.append("[list]\n" + "\n".join(f"[*][b]{n}:[/b] {rich(t, 'bb')}" for n, t in rows) + "\n[/list]\n"
+                  + rich(block["closing"], "bb"))
+        plain.append("\n".join(f"- {n}: {rich(t, 'txt')}" for n, t in rows))
+        for out, kind in ((readme, "md"), (md, "md"), (plain, "txt")):
+            out.append(rich(block["closing"], kind))
+        web.append(f"<p>{rich(block['closing'], 'html')}</p>")
 
     def picture(filename, alt, gif=None):
         url = base + "/" + filename
@@ -35,7 +66,7 @@ def build(asset_base=None, sync_readme=False):
         readme.append(f"![{alt}](assets/showcase/{filename})")
         md.append(f"![{alt}]({base}/{gif or filename})")
         web.append(f'<p><img src="{html.escape(url,quote=True)}" alt="{html.escape(alt,quote=True)}" /></p>')
-        bb.append(f"[img]{url}[/img]")
+        bb.append(f"[center][img]{url}[/img][/center]" if accent else f"[img]{url}[/img]")
         plain.append(f"[Image: {filename} — {alt}]")
 
     def lead(bold, value, big=False):
@@ -61,7 +92,18 @@ def build(asset_base=None, sync_readme=False):
     banner = data.get("banner")
     if banner:
         picture(banner["webp"], banner["alt"], banner.get("gif"))
-    paragraph(data["intro"])
+    if data.get("intro_center"):
+        # Palished's line under the banner: centred and larger on Nexus, bold elsewhere.
+        intro = data["intro"]
+        readme.append(f"**{intro}**")
+        md.append(f"**{intro}**")
+        web.append(f"<p><strong>{html.escape(intro)}</strong></p>")
+        bb.append(f"[center][size=4]{intro}[/size][/center]")
+        plain.append(intro)
+    else:
+        paragraph(data["intro"])
+    if data.get("glance"):
+        glance(data["glance"])
     for section in data["sections"]:
         if section.get("image"):
             picture(section["image"], section["alt"], section.get("gif"))
@@ -70,6 +112,8 @@ def build(asset_base=None, sync_readme=False):
         else:
             heading(section["title"])
             paragraph(section["text"])
+            for item in section.get("media", []):
+                picture(item["image"], item["alt"], item.get("gif"))
     readme_intro="# Growing Grounds\n\n"+"\n\n".join(readme)+"\n\n"
     (DEST/"readme-intro.md").write_text(readme_intro)
     if sync_readme:
@@ -107,15 +151,19 @@ def build(asset_base=None, sync_readme=False):
     # Readable local preview, no script, network assets or publication control.
     (DEST/"preview.html").write_text('''<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Growing Grounds — local draft</title>
-<style>body{margin:0;background:#141d27;color:#e8eef2;font:18px/1.65 sans-serif}main{max-width:896px;margin:0 auto;padding:32px 20px 64px}img{display:block;width:100%;height:auto}p{margin:20px 0 36px}h2{font-size:26px;margin-top:44px}a{color:#9af5de}p.state{padding:14px 18px;border-left:3px solid #1ee8c2;font-size:14px;color:#bfd5df}</style>
+<style>body{margin:0;background:#141d27;color:#e8eef2;font:18px/1.65 sans-serif}main{max-width:896px;margin:0 auto;padding:32px 20px 64px}img{display:block;max-width:100%;height:auto;margin:0 auto}p{margin:20px 0 36px}h2{font-size:26px;margin-top:44px}a{color:#9af5de}p.state{padding:14px 18px;border-left:3px solid #1ee8c2;font-size:14px;color:#bfd5df}</style>
 <main>'''+"\n".join(web)+"</main></html>\n")
     # The gallery: the banner's still first (the card), then the pictures of the description.
     gallery=([{"file":"banner/growing-grounds-banner.png","title":"Growing Grounds","caption":banner["alt"]}] if banner else [])
     gallery+=[{"file":s.get("gif") or s["image"],"title":s.get("title","Growing Grounds"),"caption":s["alt"]}
               for s in data["sections"] if s.get("image")]
+    gallery+=[{"file":m.get("gif") or m["image"],"title":s["title"],"caption":m["alt"]}
+              for s in data["sections"] for m in s.get("media", [])]
     (DEST/"gallery.json").write_text(json.dumps({"state":data["state"],"images":gallery},indent=2)+"\n")
     word_count=sum(len(data.get(k,"").split()) for k in ["intro","install","feedback","credits"])
     word_count+=sum(len((s.get("lead","")+" "+s.get("text","")).split()) for s in data["sections"])
+    if data.get("glance"):
+        word_count+=sum(len((i["name"]+" "+i["text"]).split()) for i in data["glance"]["items"])+len(data["glance"]["closing"].split())
     print(json.dumps({"copy_words":word_count,"images":len(gallery),"state":"local draft"}))
 
 
