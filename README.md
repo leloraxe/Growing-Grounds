@@ -24,6 +24,12 @@ Your base grows with you. Every base upgrade makes it bigger, roomier and toughe
 
 ![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](assets/showcase/refresh/growing-grounds-stand-pals.png)
 
+**Your base, your colours.** Research one of 17 colours in the lab, then paint your Palbox and your base's boundary from a card beside the base menu.
+
+**Dock a sphere.** Throw a Pal sphere at your Palbox and it takes its place in the dock, for everyone to see.
+
+![In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in.](assets/showcase/refresh/growing-grounds-dock-spheres.webp)
+
 **Your world, your rules.** Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings.
 
 ![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](assets/showcase/refresh/growing-grounds-settings-list.png)
@@ -55,71 +61,49 @@ See [INSTALL.txt](INSTALL.txt) for configuration and removal.
 Use your existing loader installation; the mod does not bundle UE4SS or require
 PalSchema. Steam Workshop deployment of this mod remains unverified.
 
-## What changes in 0.2.5-beta
+## What changes in 0.2.6-beta
 
-- **Bigger rewards, later.** Chests now gain up to 25 bonus slots and base Pals up
-  to +150% EXP, both starting after base level 10: one slot and +6% per level from
-  level 11. Two new settings, `chestStartLevel` and `palExpStartLevel` (1..34,
-  default 10), choose where each starts; 1 gives the 0.2.4 rule. Any whole number
-  of chest slots from 0 to 50 is accepted. In the reward grid, both cells sit side
-  by side on the last row and stay hidden until the upgrade that gives the first
-  slot or percent.
-- **A start level for every bonus.** Torches, structure health and the Palbox get
-  one too: nothing up to it, then an even climb to the cap at the last base level.
-  Three new settings (1..34): `palboxStartLevel` (default 1, the Palbox schedule of
-  0.2.4), `torchStartLevel` and `structureStartLevel` (default 5: with the default
-  +350%, torches and structures begin at level 6, about +11.7% a level). A start
-  level of 1 gives that bonus its 0.2.4 rule. The torch and structure health cells
-  stay hidden until the upgrade that gives their first bonus, and so does the
-  Palbox cell when its start level is above 1.
-- **Break groups at the Monitoring Stand.** The stand's work menu gets a last
-  column: click a Pal's letter to move it to the next group, A to C at the
-  Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Each
-  group has its own break hours (`standGroupBreakHours`), so the base never stops
-  all at once; during a break the group's Pals leave every job and idle, eat and
-  rest on their own. The server keeps each Pal's group across restarts.
-- **The stand looks after the base.** Base-wide break hours (`standBreakHours`);
-  from the High Quality stand, a Pal under 30 SAN rests until it is back to 60
-  (`standRestSanity`, 0 turns it off); wild Pals under `standMinFightLevel` and,
-  if you choose, Lucky Pals (`standIgnoreLuckyPals`) are left alone. A raid is
-  always fought. Each default keeps the game's own behaviour, apart from the SAN
-  rest, which starts at 30, the game's own SAN warning.
-- **A panel at every Monitoring Stand.** The stand's screen shows its four paces in
-  two rows and, beside them, this base's settings: the wild Pal level it fights
-  from (1..99), Lucky Pals fought or spared, the SAN rest (High Quality stand and
-  up, 0..95) and the break hours of the whole base and of each group, a tick to
-  work and an X for a break. Each base keeps its own values on the server
-  (stand-state.txt); the config.lua values above are the defaults for every
-  setting nobody has changed at that base. Only players allowed to manage the
-  base's Pals can change them in the panel, and the server takes a change only
-  from the base's own guild. A player without the mod sees the game's own stand,
-  and the server still applies the base's settings.
-- **Drawn with the game's screens.** The stand column, the reward grid and the
-  chest's "+N slots" label appear in the same frame as the game's own menu, no
-  longer a moment later.
-- **Your own display choices, in the Settings window.** A new "Mod Settings" entry
-  (left column of the game's Settings, under Controls; the author's other mods
-  that have one share it) holds a Growing Grounds tab with six on/off rows: the stand's panel
-  (off: the game's own stand screen on your game; the base's settings still apply
-  on the server), the break feature (the work menu's group column and the
-  panel's work hours; off hides both, the base's hours still apply), the upgrade
-  celebration, its rising glow (off also turns the ground wave off), its ground
-  wave, and the Palbox placement pulse. They change only what you see in your own
-  game, never a rule of the server or of a base, and a dedicated server has no
-  Settings window. Confirming in the game's own "apply?" question saves them in
-  your config.lua (`standPanel`, `standBreaks`, `upgradeAnimation`,
-  `upgradeRibbon`, `upgradeWave`, `placementPulse`; a missing line means on) and
-  they show at the next opening of the stand or the next upgrade. Seen in game:
-  the tab with its rows, its picture and its upgrade clip playing; a switch saved
-  from it and the break switch at a stand were not tried yet.
+- **Base colours.** 17 new researches in the lab, each at the end of a work tree:
+  Red, Orange, Amber, Yellow, Lime, Green, Mint, Sky, Ice, Blue, Indigo, Violet,
+  Purple, Magenta, Pink, White and Prism (a rainbow). Once your guild has finished
+  one, any of its bases can wear it: the Palbox glow and screen and the line of the
+  base's boundary. A card of swatches sits just left of the base menu; click one to
+  paint the base. A colour your guild has not researched is dimmed, and clicking it
+  tells you which research it is. The server keeps each base's colour
+  (`base-look.txt`) and every player sees it; the game's teal is the default and
+  always free. `baseColors=false` adds no research and leaves the lab and the teal
+  alone.
+- **A grind on purpose.** Each colour needs a Pal with work level 8 (not its Pal
+  level) in its tree's work, and costs the work of that tree's dearest research, two
+  themed materials and Ancient Civilization items. The costs are a first guess and
+  may change. The lab draws only Lv.1 to Lv.7, so Growing Grounds adds an Lv.8 label
+  under Lv.7 where the colours sit: primary colour under Lv.7, second colour in the
+  next column, the right side free on purpose.
+- **Dock spheres.** Throw a Pal sphere at your own Palbox and it takes the place of
+  the sphere in the dock, for every player to see. The sphere is used up. The same
+  kind again flies on as in the game. Any member of the base's guild can do it. The
+  server keeps the choice in `dock-sphere.txt` (never in your save).
+  `dockSpheres=false` keeps the game's own dock sphere.
+- **Sphere docking effect.** A new row in your own Settings, Mod Settings, Growing
+  Grounds tab: the effect of a finished catch (default), the catch sparkles, golden
+  sparkles, or none. It changes only what you see. In config.lua it is `dockEffect`
+  (`'catch'`, `'close'`, `'sparkles'`, `'off'`); a config.lua without the line reads
+  as `'catch'`.
+- **The Mod Settings tab loads gently.** Four pictures of one size; nothing is loaded
+  while the Settings window opens, the pictures come in one at a time once the tab is
+  on screen, and each clip is one sheet moved frame by frame. This was made to remove
+  the lag spike on opening.
+- **Texts.** The new rows have texts in all 17 languages of the game; they are
+  machine translations and have not been checked.
 
-**Update the server and every client together.** A 0.2.4-beta client on a
-0.2.5-beta server shows no stand column or stand panel, loses the structure health row and shows
-chest slots, Pal EXP, torches and the Palbox on the old schedule, from level 1. With a chest cap above 42 it loses its whole Growing Grounds preview. A config.lua or world section from 0.2.4 has no start levels and
-keeps its old rules (every bonus from level 1, chest caps in steps of 6), so an update takes
-nothing away and adds nothing until you choose a start level.
+**Update the server and every client together.** Keep `config.lua`,
+`world-settings.ini` / `.bak`, `stand-state.txt` and the new `base-look.txt` and
+`dock-sphere.txt`. A config.lua from 0.2.5 has no `baseColors`, `dockSpheres` or
+`dockEffect` line: colours and dock spheres are on and the effect is `'catch'`. A
+0.2.5-beta client on a 0.2.6-beta server, and a client without the mod, have not been
+tried.
 
-See [release notes](publishing/release-0.2.5-beta.txt). Historical notes remain in
+See [release notes](publishing/release-0.2.6-beta.txt). Historical notes remain in
 [publishing/](publishing/).
 
 ## Testing and current limits
@@ -128,15 +112,31 @@ Tested with Palworld **v1.0.5.102999** and UE4SS Palworld fork **2281fa31**, usi
 the Windows game and server executables through Proton/Wine, on a dedicated server
 with one client, in English.
 
-For 0.2.5, seen in game: a Guild Chest at +14 slots at base level 24, the chest
-label and the stand column drawn with their menus, and the stand's group clicks
-reaching the server, which kept the group in its file across restarts, and the
-stand panel drawn at an Ancient stand with the base's values. The per-Pal fight
-switch the stand uses was tried in game; break hours were tried on a test copy of
-the server (11 Pals on break, their own work lists back after a restart). The
-fight filter with real passing wild Pals, a Lucky Pal, the SAN rest, a setting
-changed from the stand panel, the stand on a host or in solo, and an old config.lua kept on its old rules have not been
-seen in game yet.
+For 0.2.6, seen in game on 12 December 2026 in a solo test copy of the author's
+world: the colour rows in the lab, the picker beside the base menu, a click painting
+the Palbox and the boundary, the choice kept over a restart, the way back to teal, the
+note on a colour not researched; the new layout in all nine trees; the Lv.8 label; the
+"Sphere docking effect" row; throws of six kinds of sphere docking with a click and
+the catch effect, the same kind refused, and the docked sphere kept over a restart. On
+a copy of a dedicated server with no player joined: the colour rows in the lab before
+the world loads, two finished colours kept through a save and a restart, a dock
+sphere written into dock-sphere.txt shown on the Palbox after a restart (no throw,
+since no player joined), and every colour on a work-level-8 band.
+
+Removing the mod (tried in a test copy): a colour still in progress is dropped (the
+world loads, the lab shows no research in progress); a finished one is lost at the
+next save without the mod (see INSTALL.txt).
+
+Not seen yet: a Pal actually doing a colour research (the finishes were forced for the
+test); a player joining a dedicated server with these features; the Ultimate, Exotic
+and Ancient spheres in the dock; the base colour on the level-up glow; a client without
+the mod, or a 0.2.5-beta client, on a 0.2.6-beta server; a controller; the texts in the
+16 other languages. The docking effect also plays when a dock goes back to the game's
+own sphere; that is not decided yet.
+
+0.2.5 was seen in game for the stand's group column and panel, a Guild Chest at +14
+slots at base level 24, and break hours on a test copy; its notes in
+[publishing/](publishing/) say what was and was not seen.
 
 Earlier versions were seen in game for range replication, the reward screen,
 chest and feeding-box growth with occupied slots kept across a restart, Palbox
@@ -176,6 +176,7 @@ Gameplay options: `growthPercentPerLevel`, `maxRangeBonusPercent`, `maxChestBonu
 `maxStructureHealthBonusPercent`, `structureStartLevel`, `resetToVanilla`.
 Monitoring Stand (server): `standMinFightLevel`, `standIgnoreLuckyPals`, `standBreakHours`,
 `standRestSanity`, `standGroupBreakHours`.
+Base look: `baseColors`, `dockSpheres`, `dockEffect` (your own display choice).
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,
 `upgradeEffectHeight` (centimetres), `placementPulse`.
 
@@ -216,6 +217,10 @@ lua tests/test_stand_ui.lua ./
 lua tests/test_pal_exp.lua ./
 lua tests/test_structure_health.lua ./
 lua tests/test_reward_flow.lua ./
+lua tests/test_colors.lua ./
+lua tests/test_dock_sphere.lua ./
+lua tests/test_lab_band.lua ./
+lua tests/test_mods_settings.lua ./
 python3 tests/test_release.py
 python3 tools/release.py
 ```

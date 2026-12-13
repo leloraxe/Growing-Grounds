@@ -1,6 +1,6 @@
 {
   "state": "",
-  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every base upgrade, plus break hours and break groups at the Monitoring Stand. Set every bonus in World Settings. Install on server and all clients.",
+  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every base upgrade. Break hours at the Monitoring Stand, 17 base colours to research, spheres to dock. Install on server and all clients.",
   "intro": "Your base grows with you. Every base upgrade makes it bigger, roomier and tougher, and the game's own upgrade screen shows what you get next.",
   "sections": [
     {
@@ -44,6 +44,19 @@
     {
       "image": "refresh/growing-grounds-stand-pals.png",
       "alt": "In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row."
+    },
+    {
+      "lead": "Your base, your colours.",
+      "text": "Research one of 17 colours in the lab, then paint your Palbox and your base's boundary from a card beside the base menu."
+    },
+    {
+      "lead": "Dock a sphere.",
+      "text": "Throw a Pal sphere at your Palbox and it takes its place in the dock, for everyone to see."
+    },
+    {
+      "image": "refresh/growing-grounds-dock-spheres.webp",
+      "gif": "refresh/growing-grounds-dock-spheres.gif",
+      "alt": "In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in."
     },
     {
       "lead": "Your world, your rules.",

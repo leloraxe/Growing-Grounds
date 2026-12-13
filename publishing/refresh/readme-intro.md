@@ -24,6 +24,12 @@ Your base grows with you. Every base upgrade makes it bigger, roomier and toughe
 
 ![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](assets/showcase/refresh/growing-grounds-stand-pals.png)
 
+**Your base, your colours.** Research one of 17 colours in the lab, then paint your Palbox and your base's boundary from a card beside the base menu.
+
+**Dock a sphere.** Throw a Pal sphere at your Palbox and it takes its place in the dock, for everyone to see.
+
+![In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in.](assets/showcase/refresh/growing-grounds-dock-spheres.webp)
+
 **Your world, your rules.** Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings.
 
 ![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](assets/showcase/refresh/growing-grounds-settings-list.png)
