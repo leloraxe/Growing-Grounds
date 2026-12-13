@@ -63,21 +63,18 @@ local nextWorld=base('OtherWorld.Base',1,3500)
 hooks['/Script/Pal.PalBaseCampModel'](nextWorld)
 assert(C.check(),'new world is discovered from notification')
 assert(scans==1)
-local menu={alive=true,active=false,CanLevelup=false,HasAnyFlags=function() return false end,
-    GetFullName=function() return 'World.Menu' end,IsActivated=function(self) return self.active end}
+-- Mission screens are no longer polled here (src/ui.lua's hooks redraw them; the 5 s refresh reconciles):
+-- an open screen, a readiness change and a reopening cause no refresh and no read of the screen.
+local reads=0
+local menu={alive=true,active=true,HasAnyFlags=function() return false end,GetFullName=function() return 'World.Menu' end,
+    IsActivated=function() reads=reads+1;return true end}
 live.WBP_IngameMenu_Mission_C={menu}
 E.objects.all('WBP_IngameMenu_Mission_C')
-assert(not C.check(),'a closed menu does not cause a refresh')
-menu.active=true
-assert(C.check() and not C.check(),'opening an existing menu refreshes once')
-menu.active=false;assert(not C.check())
-nextWorld.preview='2:105:110:true:20';assert(C.check())
-menu.active=true
-assert(C.check() and not C.check(),'reopening after closed-screen replication cannot wait for reconciliation')
-menu.CanLevelup=true
-assert(C.check() and not C.check(),'native readiness colors refresh without a level change')
-for _=1,1000 do assert(not C.check()) end
-assert(scans==2,'base/menu observers only use event-maintained sets')
+nextWorld.preview='2:105:110:true:20';assert(C.check() and not C.check())
+menu.CanLevelup=true;menu.active=false;menu.active=true
+for _=1,100 do assert(not C.check()) end
+assert(reads==0,'the mission screen is not read by the observer')
+assert(scans==2,'base observers only use event-maintained sets')
 
 -- A Palbox taken in hand: its build state becomes Simulation without any base changing, and
 -- after the notification of its creation. The observer must not leave it to the slow loop.
