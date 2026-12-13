@@ -11,7 +11,7 @@
 --    modify it and other players see their menacing base"): size, height, brightness and face-you, set in the colour card
 --    (src/color_ui.lua) by the base's guild and carried by the same record (X = shape + 32 * look, see G.lookCode), so every
 --    machine draws the base as its guild chose. A request of op 0x23 sets the look and keeps the shape; 0x22 sets the shape
---    and keeps the look. A record without a look reads as the default look (12 m, 25 m, 100 %, facing the player).
+--    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player).
 --    Face-you is the engine's own MaterialBillboardComponent (no Lua per frame, JEU.md); where it cannot be made the glyph keeps
 --    its slow turn and says so once. A size or face change rebuilds the actor; height and brightness move it in place.
 --  * Each player's two switches (config.lua showBaseGlyphs, Settings > Mod Settings) only decide whether THIS machine draws
@@ -79,14 +79,15 @@ return function(E)
 
     -- The look of a base's glyph: metres across, metres from the Palbox to its centre, percent of the approved brightness, and
     -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12). Size: bigger by
-    -- default, a higher floor and a higher top (PK, 2026-12-13); still eight steps, so a look's number keeps its form. The file
-    -- keeps metres: a base saved under the old steps (6 or 8 m) comes back on the nearest new one.
+    -- default, a higher floor and a higher top (PK, 2026-12-13); Height: higher by default and a higher top, same floor (PK,
+    -- 2026-12-13, after his first try in game). Still eight steps each, so a look's number keeps its form. The file keeps
+    -- metres: a base saved under the old steps (6 or 8 m, 30 or 40 m up) comes back on the nearest new one.
     G.STEPS = {
         size = {10, 12, 14, 16, 18, 20, 25, 30},
-        height = {10, 15, 20, 25, 30, 35, 40, 45},
+        height = {10, 15, 20, 25, 35, 45, 60, 80},
         brightness = {20, 40, 60, 80, 100, 120},    -- no Off: the glyph grid's Off already hides a base's glyph
     }
-    G.DEFAULT = {size = 16, height = 25, brightness = 100, face = true}
+    G.DEFAULT = {size = 16, height = 35, brightness = 100, face = true}
     local FIELDS = {'size', 'height', 'brightness'}
     -- One number for the whole look, in the record's X above the shape and in op 0x23's C. Mixed radix: a slider's digit is 0
     -- for "the default" and 1..n for its step, the face's is 0 default, 1 on, 2 off. So an old record (no look: 0) reads as
