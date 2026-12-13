@@ -152,6 +152,11 @@
         {
           "image": "glance/glyph-over-base.jpg",
           "alt": "In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks."
+        },
+        {
+          "image": "glance/glyph-fade.webp",
+          "gif": "glance/glyph-fade.gif",
+          "alt": "In game: the same glyph from 90 m, 45 m and 22 m: solid from afar, fainter and fainter as you get close."
         }
       ]
     },

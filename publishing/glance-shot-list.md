@@ -48,7 +48,7 @@ already in git; "new crop" means cut from a test-copy capture of 12–13 Dec.
 | Monitoring Stand | two stills: the panel, the Pal list with group letters (11 Dec) | `assets/showcase/refresh/growing-grounds-stand-panel.png`, `…-stand-pals.png` | reused, on the 0.2.5 page |
 | Base colours | still: the colour card beside the base menu (swatches, locks, glyph grid, look sliders) | `assets/showcase/glance/base-look-card.jpg` (from `probe/shots/r2-card-after.png`) | **new crop** |
 | A sphere in the dock | clip: walk, throw, dock, then green → yellow → red close-up (12 Dec, PK: "Keep it") | `assets/showcase/refresh/growing-grounds-dock-spheres.webp` (+ `.gif`) | reused |
-| Base glyphs | still: yellow castle glyph over the base, yellow border on the rocks | `assets/showcase/glance/glyph-over-base.jpg` (from `probe/shots/r2-glyph-30.png`) | **new crop**; the far-away shot is missing |
+| Base glyphs | still: yellow castle glyph over the base, yellow border on the rocks; clip: the same glyph at 90 m, 45 m, 22 m, fading as you near it (three stills, 1.5 s each) | `assets/showcase/glance/glyph-over-base.jpg` (from `probe/shots/r2-glyph-30.png`); `assets/showcase/glance/glyph-fade.webp` (+ `.gif`, from `probe/shots/fade-far.png`, `fade-mid.png`, `fade-near.png`, GG feature session, 13 Dec 02:47) | **new crops**; the far-away landmark shot is missing |
 | An upgrade you can see | — | — | **missing** |
 | Your world, your rules | still: World Settings list with GG's rows | `assets/showcase/refresh/growing-grounds-settings-list.png` | reused |
 
@@ -56,12 +56,12 @@ already in git; "new crop" means cut from a test-copy capture of 12–13 Dec.
 
 ## Still to capture (none taken this session)
 
-The game slot was not free: PK's own game was running (Steam, from 02:16), then the GG feature session took the test
-copy for the glyph fade. Captures go through the test copy only (`probe/launch.sh`, `send.sh`, `shot.sh`), inputs only
+No new capture was taken here: PK's own game was running (Steam, from 02:16), then the GG feature session had the
+test copy for the glyph fade (its fade photos are used above). Captures go through the test copy only (`probe/launch.sh`, `send.sh`, `shot.sh`), inputs only
 to its cgroup-proven window (`sandbox-window.sh`).
 
 1. **Base glyphs, the hook** (PK: "so cool, I know exactly where my base is"): a 5–7 s clip walking or gliding toward
-   the base from 150–300 m, the glyph standing over the trees, then fading as you get close. Default look (16 m wide,
+   the base from 150–300 m, the glyph standing over the trees, then fading as you get close (the fade clip above shows only the last part). Default look (16 m wide,
    35 m up, 100 %, faces you), current build with the fade (6190388). Replaces or joins `glyph-over-base.jpg`.
 2. **Upgrade wave**: a clean clip of a level-up, fixed camera, no frame counter: the wave over the ground, the border
    stepping out, the glow rising (also PK's wish of 10 Nov). Needs a base one level short of its next upgrade.
@@ -73,8 +73,8 @@ to its cgroup-proven window (`sandbox-window.sh`).
 
 ## Not verified
 
-- The fade up close: committed (6190388) and installed on PK's client and server by the GG feature session; this
-  session has not seen it in game.
+- The fade up close: seen in the test copy by the GG feature session (the three fade photos, 13 Dec 02:47); its fix
+  a9347ba is installed on PK's client and server. Not seen by this session in game.
 - Every sentence was checked against `config.lua` and `src/` (bonus starts and caps, Palbox 32 → 64, occupied slots
   kept, stand rules, 17 colours and work level 8, dock rules, 16 glyphs and their deeds, Size 10–30 m, Height 10–80 m,
   35 m default, brightness 20–120 %, wave and pulse). Not re-tried in game for this page.

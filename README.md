@@ -80,6 +80,8 @@ A glowing sign hangs over your Palbox in your base's colour, so you know where y
 
 ![In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks.](assets/showcase/glance/glyph-over-base.jpg)
 
+![In game: the same glyph from 90 m, 45 m and 22 m: solid from afar, fainter and fainter as you get close.](assets/showcase/glance/glyph-fade.webp)
+
 ## An upgrade you can see
 
 When your base levels up, a wave of light runs over the ground from the Palbox to the edge, the border steps out to its new size, and a glow rises. Placing a Palbox sends one pulse to its edge too. Each player can turn these effects off in Mod Settings.
