@@ -8,6 +8,7 @@ local function obj(name,t)
     serial=serial+1;t=t or {};t.alive=true;t.name=t.name or (name..serial)
     function t:IsValid()return self.alive end
     function t:GetFullName()return self.name end
+    function t:HasAnyFlags()return self.template==true end
     return t
 end
 local function g(n) return {A=n,B=0,C=0,D=0} end
@@ -183,6 +184,13 @@ do
     X.changed(never);for _=1,3 do pass() end
     never.BaseCampIdBelongTo=owner.id;pass()
     assert(never.Hp.MaxValue==2500 and scans==1,'a model without a base stops being retried after a few refreshes')
+    -- A class default or template announced in play is not read; a model whose id is not a whole id waits like one with no base
+    -- (seen in game, 13 Dec: a part read as userdata stopped the guid). Neither logs an error.
+    local template=structure(owner,2500);template.template=true
+    X.changed(template);pass();assert(template.Hp.MaxValue==2500 and scans==1,'a template is not changed')
+    local odd=structure(owner,2500);odd.BaseCampIdBelongTo={A=newproxy and newproxy() or io.stdout,B=0,C=0,D=0}
+    X.changed(odd);pass();assert(odd.Hp.MaxValue==2500 and #errors==0,'a part that is not a number: no error, untouched')
+    odd.BaseCampIdBelongTo=owner.id;pass();assert(odd.Hp.MaxValue==11250 and scans==1,'and its base is read at the next refresh')
     -- A destroyed model in the queue is dropped quietly.
     local gone=structure(owner,2500);X.changed(gone);gone.alive=false;pass()
     assert(scans==1 and #errors==0,table.concat(errors,' | '))

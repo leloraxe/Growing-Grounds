@@ -22,7 +22,14 @@ return function(E)
     local util = E.util
     local read, guid = util.read, util.guid
     local function positive(n) return type(n) == 'number' and n == n and n > 0 and n < 2^31 end
-    local function zero(g) return g.A == 0 and g.B == 0 and g.C == 0 and g.D == 0 end
+    -- The key of the base a model belongs to; nil for the zero id (no base yet) and for anything that is not a whole id.
+    local function baseKey(g)
+        if not g then return end
+        local a, b, c, d = g.A, g.B, g.C, g.D
+        if type(a) ~= 'number' or type(b) ~= 'number' or type(c) ~= 'number' or type(d) ~= 'number' then return end
+        if a == 0 and b == 0 and c == 0 and d == 0 then return end
+        return guid(g)
+    end
     local function round(n) return math.floor(n + 0.5) end
     -- A constructed model is only queued: it may still be initializing, so it is read at the next refresh.
     -- Without an object, the next refresh walks every model.
@@ -90,8 +97,8 @@ return function(E)
         local changed, count = 0, 0
         local function visit(model, name)
             E.guard('structure health', function()
-                local belong = model.BaseCampIdBelongTo
-                local bonus = not zero(belong) and bonuses[guid(belong)]
+                local key = baseKey(model.BaseCampIdBelongTo)
+                local bonus = key and bonuses[key]
                 -- Outside every base of ours: back to native if this module raised it.
                 if not bonus and written[name] then bonus = 0 end
                 if bonus then
@@ -110,10 +117,11 @@ return function(E)
             queue = {}
             for _, entry in ipairs(waiting) do
                 local model = entry.object
-                if E.valid(model) then
+                -- The game announces class defaults and templates too (a Blueprint class loading in play): like the full
+                -- walk (src/objects.lua), only real models are read; a template has no base id (seen in game, 13 Dec).
+                if E.valid(model) and not read(function() return model:HasAnyFlags(0x30) end) then
                     -- No base yet: look again at the next refresh, a few times.
-                    local belong = read(function() return model.BaseCampIdBelongTo end)
-                    local unset = not belong or zero(belong)
+                    local unset = not read(function() return baseKey(model.BaseCampIdBelongTo) end)
                     visit(model, model:GetFullName())
                     entry.tries = entry.tries + 1
                     if unset and entry.tries < TRIES then queue[#queue + 1] = entry end
