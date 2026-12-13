@@ -93,6 +93,7 @@ E.valid=function(o)return o~=nil and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
 E.log=function(m)logs[#logs+1]=m end
 E.runtime={isAuthority=function(b)return b.authority~=false end}
+E.preview={wire=dofile(root..'src/preview.lua')({range=dofile(root..'src/range.lua')}).wire,palboxes=function() return {} end}   -- the constants the stand reads
 E.objects={all=function(name)return lists[name] or {} end,first=function(name)return (lists[name] or {})[1] end,
     find=function()return utility end}
 local function new()return dofile(root..'src/stand.lua')(E)end

@@ -19,8 +19,8 @@
 -- is written once to cache/ and imported. Prism (hue along the map) ships its own three PNGs.
 return function(E)
     local C = {}
-    local MARK, OP = 0x47475300, 0x20
-    local RECORD = 13000001        -- no decoder of an older build reads this Z (src/preview.lua, src/stand.lua)
+    local WIRE = E.preview.wire   -- every op and record Z of GG, in src/preview.lua
+    local MARK, OP, RECORD = WIRE.MARK, WIRE.color.op, WIRE.color.z   -- no decoder of an older build reads this Z
     local STATE = (E.root or '') .. 'base-look.txt'
     local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
     local LAB = '/Game/Pal/DataTable/Lab/DT_LabResearchDataTable.DT_LabResearchDataTable'

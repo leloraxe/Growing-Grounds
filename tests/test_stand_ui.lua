@@ -125,6 +125,7 @@ E.objects={all=function()return {} end,first=function()end,find=function(path)
 end}
 local now=100
 E.clock=function()return now end
+E.preview={wire=dofile(root..'src/preview.lua')({range=dofile(root..'src/range.lua')}).wire,palboxes=function() return {} end}   -- the constants the stand reads
 E.stand=dofile(root..'src/stand.lua')(E)
 local X=E.stand
 local U=dofile(root..'src/stand_ui.lua')(E)

@@ -336,7 +336,8 @@ return function(E)
     -- with that id. Every client sees the group on a hidden replicated component of the Pal's actor, as the
     -- upgrade preview does on the Palbox: X = 0, Y = the stand's group count (3, 4 or 6, so a client cycles
     -- within it), Z = GROUP_MAGIC + index (exact in a float).
-    local MARK, GROUP_MAGIC = 0x47475300, 4747000
+    local WIRE = E.preview.wire   -- every op and record Z of GG, in src/preview.lua
+    local MARK, GROUP_MAGIC = WIRE.MARK, WIRE.stand.group
     local COUNTS = {3, 4, 6}   -- groups per stand tier: A-C, A-D, A-F
     local INDEX, COUNTED = {}, {}
     for i, g in ipairs(GROUPS) do INDEX[g] = i end
@@ -394,10 +395,10 @@ return function(E)
     -- are two groups' hours. The revision is bumped on any change, and a reader waits until all four agree.
     -- RECORDS is out of every older decoder's range: the preview's Palbox records stop at a Z whose
     -- Palbox cap passes 64 (Z over 9,328,320), and its other records sit at 100000..100127 and 4747001..4747006.
-    local OPS = {minFightLevel = 0x10, ignoreLucky = 0x11, restSanity = 0x12, breakHours = 0x13, groupHours = 0x14}
+    local OPS = WIRE.stand.ops
     local FIELDS = {}
     for field, op in pairs(OPS) do FIELDS[op] = field end
-    local RECORDS, REVISIONS, MASK24 = 12000000, 128, 0xFFFFFF
+    local RECORDS, REVISIONS, MASK24 = WIRE.stand.records, 128, 0xFFFFFF
     X.OPS = OPS
     local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
     local function signed(v)

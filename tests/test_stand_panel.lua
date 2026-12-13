@@ -146,7 +146,7 @@ end}
 local now=100
 E.clock=function()return now end
 local boxes={}
-E.preview={palboxes=function()return boxes end}
+E.preview={wire=dofile(root..'src/preview.lua')({range=dofile(root..'src/range.lua')}).wire,palboxes=function()return boxes end}   -- wire: the constants the stand reads
 E.stand=dofile(root..'src/stand.lua')(E)
 local X=E.stand
 local P=dofile(root..'src/stand_panel.lua')(E)

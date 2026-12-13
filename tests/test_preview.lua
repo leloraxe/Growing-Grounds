@@ -692,7 +692,7 @@ print('PASS: the five start levels ride the second record: packing, extremes und
 -- (a Z over 9,328,320), so the records are no preview record; they must also leave the preview's own alone.
 do
     local Stand=dofile(root..'src/stand.lua')({fs={open=function() end},config={},guard=function(_,f) return pcall(f) end,
-        log=function() end,valid=E.valid,objects=E.objects,runtime={isAuthority=function() return true end}})
+        log=function() end,valid=E.valid,objects=E.objects,runtime={isAuthority=function() return true end},preview=make(E)})
     -- Values that a preview decoder would take as its own if Z let them: X and Y inside 9999..40001.
     local s=Stand.settings({})
     s.minFightLevel,s.restSanity,s.breakHours=50,0,Stand.hourSet(20000)

@@ -79,9 +79,11 @@ local function machine(opts)
             if component.guildId then return component.guildId, component.guild end
         end},
     }
-    W.E.preview = {
-        palboxes = function() return W.palboxes end,
-        attach = function(palbox, want, check)
+    -- the real shared record code (src/preview.lua), with the game's own parts - the Palbox list and the component maker - the test's
+    W.E.range = dofile(root .. 'src/range.lua')
+    W.E.preview = dofile(root .. 'src/preview.lua')(W.E)
+    W.E.preview.palboxes = function() return W.palboxes end
+    W.E.preview.attach = function(palbox, want, check)
             local c = obj(palbox:GetFullName() .. '.Record', {RelativeLocation = {X = want.X + 0.0, Y = want.Y + 0.0, Z = want.Z + 0.0}})
             W.attached = W.attached + 1
             assert(check(c), 'the record reads back')
@@ -90,8 +92,7 @@ local function machine(opts)
             function c:K2_SetRelativeLocation(v) self.RelativeLocation = {X = v.X + 0.0, Y = v.Y + 0.0, Z = v.Z + 0.0} end
             palbox.components[#palbox.components + 1] = c
             return c
-        end,
-    }
+    end
     local function palboxOf(name, bReplicates)
         local palbox = obj(name, {bReplicates = bReplicates ~= false, components = {}, loc = {X = 100, Y = 200, Z = 300}})
         function palbox:FlushNetDormancy() end
@@ -279,7 +280,7 @@ do
     local C = dofile(root .. 'src/colors.lua')(E)
     local S = dofile(root .. 'src/dock_sphere.lua')(E)
     local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
-        guard = function(_, fn) return pcall(fn) end, objects = E.objects})
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
     -- preview.lua keeps its decoders local: the same source with them handed out.
     local source = assert(io.open(root .. 'src/preview.lua')):read('a')
     local patched, n = source:gsub('    return P\nend%s*$', '    P.decode, P.extraDecode = decode, extraDecode\n    return P\nend')
@@ -1035,7 +1036,7 @@ do
     local E = W.E
     local C = dofile(root .. 'src/colors.lua')(E)
     local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
-        guard = function(_, fn) return pcall(fn) end, objects = E.objects})
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
     assert(C.decode(g) == nil and Stand.decode(g) == nil and Stand.decodeSetting(g) == nil and G.decode(C.encode(77, 5)) == nil, 'op 0x23 crosses no other router')
     print('PASS: the wire: op 0x23 carries the look, 0x22 the shape, each strict, neither read by the other routers')
 end

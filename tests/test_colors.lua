@@ -27,7 +27,9 @@ local E = {root = root, fs = fs, config = config, valid = valid,
     objects = {all = function(name) return all[name] or {} end, find = function() end},
     runtime = {isAuthority = function() return true end, dedicatedServer = function() return false end},
     colorTexts = dofile(root .. 'src/color_texts.lua').get,
+    range = dofile(root .. 'src/range.lua'),
 }
+E.preview = dofile(root .. 'src/preview.lua')(E)   -- the shared record code; the tests below give it the game's Palbox list and component maker
 local C = dofile(root .. 'src/colors.lua')(E)
 
 -- The list: 17 colours, names unique, a hex each, a tree each, at most four materials once padded.
@@ -116,7 +118,7 @@ assert(C.mask({{id = 'GG_Color_Red', work = 10, required = 10}, {id = 'GG_Color_
     'finished colours only, game rows ignored')
 -- No older decoder takes the colour record (src/stand.lua's records sit at 12 000 000 .. 12 000 511).
 local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = config, valid = valid, log = E.log,
-    guard = function(_, fn) return pcall(fn) end, objects = E.objects})
+    guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
 assert(Stand.recordIndex(r) == nil and Stand.decode(g) == nil and Stand.decodeSetting(g) == nil, 'the stand reads neither')
 print('PASS: op 0x20 requests, the Z 13 000 001 record, research masks; the stand decoders ignore both')
 
@@ -312,11 +314,12 @@ do
     local records = {}
     local palbox = {bReplicates = true, FlushNetDormancy = function() end, ForceNetUpdate = function() end, GetFullName = function() return 'Palbox' end,
         K2_GetComponentsByClass = function() return {} end}
-    E.preview = {palboxes = function() return {['1:2:3:4'] = palbox} end, attach = function(_, at, check)
+    E.preview.palboxes = function() return {['1:2:3:4'] = palbox} end
+    E.preview.attach = function(_, at, check)
         local c = {RelativeLocation = {X = at.X, Y = at.Y, Z = at.Z}, GetFullName = function() return 'Record' end}
         c.K2_SetRelativeLocation = function(self, l) self.RelativeLocation = {X = l.X, Y = l.Y, Z = l.Z} end
         assert(check(c)); records[#records + 1] = c; return c
-    end}
+    end
     E.stand = {senderGuild = function() return '9:9:9:9', guild end}
     local fp = 1 ~ 2 ~ 3 ~ 4
     assert(C.onRequest({}, {A = 0x47475310, B = 1, C = 1, D = 0}) == nil, 'a stand setting is left to the stand')

@@ -67,9 +67,11 @@ local function machine(opts)
             end,
         },
     }
-    W.E.preview = {
-        palboxes = function() return W.palboxes end,
-        attach = function(palbox, want, check)
+    -- the real shared record code (src/preview.lua), with the game's own parts - the Palbox list and the component maker - the test's
+    W.E.range = dofile(root .. 'src/range.lua')
+    W.E.preview = dofile(root .. 'src/preview.lua')(W.E)
+    W.E.preview.palboxes = function() return W.palboxes end
+    W.E.preview.attach = function(palbox, want, check)
             local c = obj(palbox:GetFullName() .. '.Record' .. (W.attached + 1), {RelativeLocation = {X = want.X + 0.0, Y = want.Y + 0.0, Z = want.Z + 0.0}})
             W.attached = W.attached + 1
             assert(check(c), 'the record reads back')
@@ -78,8 +80,7 @@ local function machine(opts)
             function c:K2_SetRelativeLocation(v) self.RelativeLocation = {X = v.X + 0.0, Y = v.Y + 0.0, Z = v.Z + 0.0} end
             palbox.components[#palbox.components + 1] = c
             return c
-        end,
-    }
+    end
     -- A base and its Palbox, owned by guild {1, 1, 1, 1}.
     function W.addBase(n, replicates)
         local id = {A = n, B = 2, C = 3, D = 4}
@@ -155,7 +156,7 @@ do
     local E = W.E
     local C = dofile(root .. 'src/colors.lua')(E)
     local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
-        guard = function(_, fn) return pcall(fn) end, objects = E.objects})
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
     -- preview.lua keeps its decoders local: the same source with them handed out.
     local source = assert(io.open(root .. 'src/preview.lua')):read('a')
     local patched, n = source:gsub('    return P\nend%s*$', '    P.decode, P.extraDecode = decode, extraDecode\n    return P\nend')

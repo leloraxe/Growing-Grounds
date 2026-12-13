@@ -15,7 +15,7 @@
 -- build never reads this one (tests/test_dock_sphere.lua).
 return function(E)
     local S = {}
-    local RECORD = 13000002        -- no decoder of an older build reads this Z (src/preview.lua, src/stand.lua, src/colors.lua)
+    local RECORD = E.preview.wire.dock.z   -- no decoder of an older build reads this Z
     -- The docking effect (PK, 2026-12-12 14:16: "once reached the dock, it has an effect like a poof or sparkle"; 14:19: "dont
     -- make it size up and size down, just a click is nice"; 14:20: "make them configurable by the player in settings, id pick
     -- the first one by default, the one where you finish catching a pal"). The swap is a click; the effect plays once on it.
