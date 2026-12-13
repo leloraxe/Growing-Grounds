@@ -19,7 +19,7 @@ Share your experience and the credit line. Nothing here is published, pushed or 
 |---|---|---|
 | Still, 1920 × 1080, 11 tiles | `assets/showcase/banner/growing-grounds-banner-glance.png` | drawn (0.8 MB) |
 | Animated, each tile in turn, name under it, 13.75 s loop | `assets/showcase/banner/growing-grounds-banner-glance.webp` | rendered (2.0 MB, live one 1.7 MB); used by the draft page |
-| GIF for CurseForge | `.local/banner-glance/growing-grounds-banner-glance.gif` | 10.7 MB (live one 8.0 MB); kept out of git until PK approves |
+| GIF for CurseForge | `assets/showcase/banner/growing-grounds-banner-glance.gif` | 10.7 MB (live one 8.0 MB); in git for the 0.2.6 page (PK's go to publish, 13 Dec) |
 | Spec | `tools/banner/banner-glance.json` | the live banner's values (f63de84) + 5 tiles |
 
 - Same title, tagline ("The ultimate base upgrade mod") and backdrop as the live banner; six bonus tiles, then five new
