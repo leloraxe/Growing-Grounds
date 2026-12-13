@@ -247,22 +247,32 @@ do
     local allowed,report=X.allowed(workers,{foe{}},lv,sticky)
     assert(ids(allowed,5)=='01010','25 m and 28 m: w2 and w4; got '..ids(allowed,5))
     assert(X.describe(report)=='Foe lv 20 (above the level): nobody fight back, helpers W4, W2','the log line; got '..tostring(X.describe(report)))
-    -- One concerned Pal (its combat action targets the foe): it, plus the 2 nearest to IT, not to the foe.
+    -- A Pal already on the foe (its combat action targets it), nobody concerned: it is the first helper, the next is
+    -- the nearest to the foe.
     sticky={}
     workers=ws{{m=5},{m=10,target='f'},{m=16},{m=20},{m=25}}
     allowed,report=X.allowed(workers,{foe{}},lv,sticky)
-    assert(ids(allowed,5)=='11100','the concerned w2 and w1, w3 next to it; got '..ids(allowed,5))
-    assert(X.describe(report)=='Foe lv 20 (above the level): W2 fight back, helpers W1, W3','got '..tostring(X.describe(report)))
-    -- The foe targets a Pal: that Pal is concerned too.
+    assert(ids(allowed,5)=='01001','w2 (on it) and w5 (nearest to the foe); got '..ids(allowed,5))
+    assert(X.describe(report)=='Foe lv 20 (above the level): nobody fight back, helpers W2, W5','got '..tostring(X.describe(report)))
+    -- The foe targets a Pal: that Pal is concerned, the 2 helpers are the nearest to IT, not to the foe.
     sticky={}
     workers=ws{{m=5},{m=10,actor='hit'},{m=16},{m=20},{m=25}}
-    allowed=X.allowed(workers,{foe{target='hit'}},lv,sticky)
+    allowed,report=X.allowed(workers,{foe{target='hit'}},lv,sticky)
     assert(ids(allowed,5)=='11100','a Pal the foe targets is concerned; got '..ids(allowed,5))
-    -- The last hit counts only when no target is known: a stale last attacker does not widen the set.
+    assert(X.describe(report)=='Foe lv 20 (above the level): W2 fight back, helpers W1, W3','got '..tostring(X.describe(report)))
+    -- No target read: the Pal it hit is concerned; one already on it comes before a nearer one.
     sticky={}
     workers=ws{{m=5},{m=10,target='f'},{m=16,hitBy='iid'},{m=20},{m=25}}
-    allowed=X.allowed(workers,{foe{iid='iid'}},lv,sticky)
-    assert(ids(allowed,5)=='11100' and #report.foes==1,'targets first; got '..ids(allowed,5))
+    allowed,report=X.allowed(workers,{foe{iid='iid'}},lv,sticky)
+    assert(ids(allowed,5)=='01110' and report.foes[1].concerned[1]=='W3','w3 hit, w2 on it, w4 nearest to w3; got '..ids(allowed,5))
+    -- Four Pals already on a foe above the level: the Pal it fights and 2 of them, the other 2 are switched off.
+    sticky={}
+    workers=ws{{m=10,actor='hit'},{m=12,target='f'},{m=14,target='f'},{m=16,target='f'},{m=18,target='f'},{m=29}}
+    allowed=X.allowed(workers,{foe{target='hit'}},lv,sticky)
+    assert(ids(allowed,6)=='111000','target + 2 of the 4 on it, nearest to the target; got '..ids(allowed,6))
+    -- The same under the level: the Pal it fights back alone; the 4 that jumped on it are switched off.
+    allowed=X.allowed(workers,{foe{target='hit',level=5}},lv,{})
+    assert(ids(allowed,6)=='100000','under the level: the target alone; got '..ids(allowed,6))
     sticky={}
     workers=ws{{m=0},{m=1},{m=2},{m=3},{m=29,hitBy='iid'}}
     allowed,report=X.allowed(workers,{foe{iid='iid'}},lv,sticky)
@@ -271,7 +281,7 @@ do
     workers=ws{{m=0},{m=1},{m=2},{m=3},{m=29}}
     workers[2].id='the-hitter'
     allowed=X.allowed(workers,{foe{hitBy='the-hitter'}},lv,sticky)
-    assert(allowed['the-hitter'] and allowed.w1 and allowed.w3 and not allowed.w5 and not allowed.w4,'the Pal that last hit the foe is concerned; got '..ids(allowed,5))
+    assert(allowed['the-hitter'] and allowed.w5 and not allowed.w1 and not allowed.w3 and not allowed.w4,'the Pal that last hit the foe is its first helper, then the nearest to the foe; got '..ids(allowed,5))
     -- Helpers are chosen once and kept while the foe stays in reach, released when it leaves.
     sticky={}
     workers=ws{{m=5},{m=10},{m=16},{m=20},{m=25}}
@@ -296,14 +306,16 @@ do
     assert(table.concat(report.foes[1].helpers,',')=='W3,W2','w4 is no helper')
     -- Under the level (or Lucky while Lucky Pals are ignored): nobody helps; the concerned Pal fights back alone.
     sticky={}
-    workers=ws{{m=5},{m=10,target='f'},{m=16},{m=28}}
-    allowed,report=X.allowed(workers,{foe{level=5}},lv,sticky)
+    workers=ws{{m=5},{m=10,actor='hit'},{m=16},{m=28}}
+    allowed,report=X.allowed(workers,{foe{level=5,target='hit'}},lv,sticky)
     assert(ids(allowed,4)=='0100','under the level: only the concerned Pal; got '..ids(allowed,4))
     assert(X.describe(report)=='Foe lv 5 (under the level): W2 fight back, helpers none','got '..tostring(X.describe(report)))
     assert(next(sticky)==nil,'no helpers kept under the level')
     allowed=X.allowed(ws{{m=5},{m=28}},{foe{level=5}},lv,{})
     assert(ids(allowed,2)=='00','under the level and nobody concerned: nobody')
-    allowed=X.allowed(ws{{m=5},{m=28,target='f'}},{foe{level=40,lucky=true}},{minFightLevel=10,ignoreLucky=true},{})
+    allowed=X.allowed(ws{{m=5},{m=28,target='f'}},{foe{level=5}},lv,{})
+    assert(ids(allowed,2)=='00','under the level, a Pal that attacks it unhit is switched off')
+    allowed=X.allowed(ws{{m=5},{m=28,actor='hit'}},{foe{level=40,lucky=true,target='hit'}},{minFightLevel=10,ignoreLucky=true},{})
     assert(ids(allowed,2)=='01','a Lucky Pal while Lucky Pals are ignored: like under the level')
     allowed=X.allowed(ws{{m=5},{m=28}},{foe{level=40,lucky=true}},lv,{})
     assert(ids(allowed,2)=='11','a Lucky Pal while they are not ignored: above the level, the 2 helpers (here, both)')
@@ -319,8 +331,8 @@ do
     workers=ws{{m=-28},{m=-20},{m=-5},{m=5},{m=20},{m=28}}
     allowed,report=X.allowed(workers,{foe{key='east'},foe{key='west',m=-30},foe{key='slime',level=3,m=0}},lv,sticky)
     assert(ids(allowed,6)=='110011','2 helpers at each end, none for the slime nobody fights; got '..ids(allowed,6))
-    workers[3].target='slime'   -- w3 is on the slime: it fights alone
-    allowed=X.allowed(workers,{foe{key='east'},foe{key='west',m=-30},foe{key='slime',level=3,m=0}},lv,sticky)
+    -- the slime goes for w3: it fights back alone
+    allowed=X.allowed(workers,{foe{key='east'},foe{key='west',m=-30},foe{key='slime',level=3,m=0,target='a3'}},lv,sticky)
     assert(ids(allowed,6)=='111011','the union with the Pal on the small one; got '..ids(allowed,6))
     -- Not smart (level 1, only "ignore Lucky"): the old base-wide rule.
     allowed=X.allowed(ws{{m=5},{m=10,own=false}},{foe{level=40,lucky=true}},{minFightLevel=1,ignoreLucky=true},{})
@@ -383,12 +395,16 @@ do
         'one line: '..tostring(lines[1]))
     pass();pass()
     assert(#smartLines()==1,'no new line while the set stays the same')
-    -- A Pal comes to the foe's side: still the same 2 (chosen once), and the one that targets the foe is added.
+    -- A third Pal jumps on the foe: the 2 chosen helpers stay, it is switched off (2 helpers at most).
     fights(as[3],foe)
+    pass()
+    assert(sw(ps)=='000011' and #smartLines()==1,'a third attacker gets no switch; got '..sw(ps))
+    -- The foe goes for that Pal: it fights back, the helpers stay.
+    fights(foe,as[3])
     pass()
     assert(sw(ps)=='001011' and #smartLines()==2,'the concerned Pal keeps its value, the helpers stay; got '..sw(ps))
     -- The foe leaves: every Pal has its own value back, and the file keeps nothing.
-    lists.PalCharacter={};as[3].action=nil;pass()
+    lists.PalCharacter={};as[3].action=nil;foe.action=nil;pass()
     assert(sw(ps)=='111111' and not files['MEM/stand-state.txt']:find('fight',1,true),'back; got '..sw(ps))
     assert(smartLines()[3]:find('no foe in reach',1,true),'the end is logged')
     -- It comes back: the helpers are chosen anew.
@@ -412,7 +428,10 @@ do
     assert(sw(ps)=='0000','under the level, nobody hit: nobody; got '..sw(ps))
     assert(smartLines()[1]:find('(under the level): nobody fight back, helpers none',1,true),'line: '..tostring(smartLines()[1]))
     fights(as[3],slime);pass()
-    assert(sw(ps)=='0010','the Pal on the slime fights alone; got '..sw(ps))
+    assert(sw(ps)=='0000','a Pal that attacks it unhit is switched off; got '..sw(ps))
+    fights(slime,as[3]);pass()
+    assert(sw(ps)=='0010','the slime goes for w3: it fights back alone; got '..sw(ps))
+    as[3].action=nil;slime.action=nil
     -- A Pal whose own switch is off is never a helper and never turned on; nothing of it is kept on disk.
     _,ps,as=arena({true,true,true,false},{5,10,20,28})
     lists.PalCharacter={wild(20,30)};start(LEVEL10);pass()

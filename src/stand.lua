@@ -7,12 +7,13 @@
 --    while a wild Pal is in reach of the base:
 --      - a raid, a human, a boss (RAID_/BOSS_ character) or any character that cannot be read: every Pal has its own
 --        value, the whole base may fight, exactly as before;
---      - a wild Pal at or above the level: the concerned Pals (the one it targets, the ones whose combat action targets it,
---        failing both the one it last hit or that last hit it) keep their own value, and at most HELPERS = 2 more, the
---        nearest to the concerned Pal (to the foe while none is concerned) among the Pals whose own switch is on, chosen
---        once and kept while that foe stays in reach; every other Pal's switch is off;
+--      - the concerned Pal is the one the wild Pal targets, failing that the one it hit last;
+--      - a wild Pal at or above the level: the concerned Pal keeps its own value, and at most HELPERS = 2 more among the
+--        Pals whose own switch is on: those already chosen for this foe (kept while it stays in reach), then those already
+--        on it (their combat action targets it, or they hit it last), then the nearest to the concerned Pal (to the foe
+--        while none is concerned); every other Pal's switch is off, however many had jumped on it;
 --      - a wild Pal under the level (or Lucky while the stand ignores Lucky Pals): nobody helps, only the concerned Pal
---        keeps its value (it fights back alone); every other Pal's switch is off;
+--        keeps its value (it fights back alone); a Pal that attacks it unhit is switched off;
 --      - several wild Pals: a Pal allowed for any of them keeps its own value.
 --    At the default (level 1) nothing is read and nothing changes: a setting is the game's own behaviour until a player sets
 --    it. At level 1 with only "ignore Lucky Pals" set, the old base-wide rule stays: ignored Pals alone, all off; any other
@@ -157,30 +158,34 @@ return function(E)
         local report = {foes = {}}
         for _, f in ipairs(wilds) do
             local above = not X.ignored(s, f.level, f.lucky == true)
+            -- The Pal the foe fights back against: its combat target, else (no target read) the Pal it hit last.
             local concerned = {}
-            for _, w in ipairs(workers) do   -- who fights whom: the combat targets first
-                if (w.target ~= nil and w.target == f.key) or (w.actor ~= nil and f.target == w.actor) then
-                    concerned[#concerned + 1] = w
-                end
+            for _, w in ipairs(workers) do
+                if w.actor ~= nil and f.target == w.actor then concerned[#concerned + 1] = w end
             end
-            if #concerned == 0 then   -- no target read: the last hit, either way
+            if #concerned == 0 and f.iid ~= nil then
                 for _, w in ipairs(workers) do
-                    if (f.iid ~= nil and w.hitBy == f.iid) or (f.hitBy ~= nil and f.hitBy == w.id) then
-                        concerned[#concerned + 1] = w
-                    end
+                    if w.hitBy == f.iid then concerned[#concerned + 1] = w end
                 end
             end
             local taken, helpers = {}, {}
             for _, w in ipairs(concerned) do allowed[w.id] = true; taken[w.id] = true end
-            if above then
+            if above then   -- at most HELPERS more: those kept for this foe, then those already on it, then the nearest
                 local kept = {}
-                for _, id in ipairs(sticky[f.key] or {}) do
-                    local w = byId[id]
-                    if w and w.own == true and #kept < HELPERS then kept[#kept + 1] = w; taken[id] = true end
+                local function keep(w)
+                    if w and w.own == true and not taken[w.id] and #kept < HELPERS then kept[#kept + 1] = w; taken[w.id] = true end
+                end
+                for _, id in ipairs(sticky[f.key] or {}) do keep(byId[id]) end
+                local refs = #concerned > 0 and concerned or {f}   -- nearest to the Pal it fights, else to the foe
+                if #kept < HELPERS then
+                    local engaged = {}
+                    for _, w in ipairs(workers) do
+                        if (w.target ~= nil and w.target == f.key) or (f.hitBy ~= nil and f.hitBy == w.id) then engaged[#engaged + 1] = w end
+                    end
+                    for _, w in ipairs(nearest(engaged, refs, HELPERS - #kept, taken)) do keep(w) end
                 end
                 if #kept < HELPERS then
-                    local refs = #concerned > 0 and concerned or {f}   -- no one concerned yet: near the foe
-                    for _, w in ipairs(nearest(workers, refs, HELPERS - #kept, taken)) do kept[#kept + 1] = w end
+                    for _, w in ipairs(nearest(workers, refs, HELPERS - #kept, taken)) do keep(w) end
                 end
                 local ids = {}
                 for i, w in ipairs(kept) do ids[i] = w.id; allowed[w.id] = true; helpers[i] = w end
@@ -996,8 +1001,8 @@ return function(E)
                         smartLog(key, report, allowed, now)
                     else
                         smartSig[key] = nil
-                        local held = report and report.held
-                        note('fight', key, held and string.format('Pals hold their fight (%d ignored wild Pal(s) in reach)', held)
+                        local heldCount = report and report.held
+                        note('fight', key, heldCount and string.format('Pals hold their fight (%d ignored wild Pal(s) in reach)', heldCount)
                             or 'Pals fight as they choose', now)
                     end
                 end)
