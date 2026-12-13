@@ -213,8 +213,19 @@ Configuration
   false adds no research and leaves the lab and the game's teal alone. Each base's colour
   is kept on the server in base-look.txt (never in the save); the lab keeps a finished
   colour only while the mod runs. A colour research asks a Pal with work level 8 in its
-  tree's work, the work of that tree's dearest research, two themed materials and Ancient
+  tree's work (600,000 to 20,000,000 of it, by colour), two themed materials and Ancient
   Civilization items (a first guess, may change). A line you do not have means true.
+- colorResearch=true: the lock on the colours (also the "Colour research" row of World Settings;
+  this line is the value of a world that has none saved, and the one a dedicated server and a
+  guest follow). true: each colour is a research of the lab, as above. false: every colour is
+  free to pick on the colour card and the 17 colour researches are taken out of the lab. The
+  lab is read when a world loads, so it takes effect from the next world load, and a world that
+  has it On always loads with the researches. Turning it off forgets the colour research in
+  progress, and the finished ones at the next save; turning it on again does not bring them
+  back. If the game cannot take the researches out, UE4SS.log says "colour researches could not
+  be taken out of the lab; restart the game": the colours are free all the same, and the lab
+  loses its colour researches after that restart. A guest should keep it as its server has it.
+  A line you do not have means true. Needs baseColors.
 - dockSpheres=true: a Pal sphere thrown at your own Palbox docks there and every player sees
   it in the dock; the sphere is used up, and the same kind as the docked one flies on as in
   the game. false shows the game's own dock sphere everywhere. The server keeps each base's
@@ -232,8 +243,9 @@ Configuration
 
 
 Local/co-op hosts can change the range gain/cap, chest cap and start level, Palbox
-starting/total counts, torch bonus, base Pal EXP bonus and start level and structure
-health bonus at the end of custom World Settings. Values save per world
+starting/total counts, torch bonus, base Pal EXP bonus and start level, structure
+health bonus and the base colours, colour research and base glyphs switches at the end of
+custom World Settings. Values save per world
 after native confirmation, in world-settings.ini. The Monitoring Stand settings are
 set at each stand and kept in stand-state.txt, with config.lua's values as defaults.
 Dedicated servers use config.lua defaults unless that host has a per-world
