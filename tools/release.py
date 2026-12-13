@@ -18,7 +18,7 @@ RUNTIME = [
     'src/texts.lua', 'src/language.lua',
     'src/colors.lua', 'src/color_texts.lua', 'src/color_ui.lua', 'src/dock_sphere.lua', 'src/glyph.lua', 'src/lab_band.lua',
     'assets/colors/palbox-base.png', 'assets/colors/palbox-screen.png', 'assets/colors/palbox-sphere.png',
-    'assets/colors/prism-base.png', 'assets/colors/prism-screen.png', 'assets/colors/prism-sphere.png',
+    'assets/colors/prism-base.jpg', 'assets/colors/prism-screen.jpg', 'assets/colors/prism-sphere.jpg',
     'assets/glyphs/camp.png', 'assets/glyphs/guild.png', 'assets/glyphs/tower_grass.png', 'assets/glyphs/tower_forest.png', 'assets/glyphs/tower_desert.png',
     'assets/glyphs/tower_electric.png', 'assets/glyphs/tower_snow.png', 'assets/glyphs/tower_sakurajima.png', 'assets/glyphs/tower_viking.png', 'assets/glyphs/arena_bronze.png', 'assets/glyphs/arena_silver.png',
     'assets/glyphs/arena_gold.png', 'assets/glyphs/arena_platinum.png', 'assets/glyphs/arena_diamond.png', 'assets/glyphs/arena_master.png', 'assets/glyphs/arena_legend.png',

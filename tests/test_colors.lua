@@ -79,6 +79,18 @@ file:close()
 local red = assert(C.repaint(png, p), 'the shipped map is a palette PNG')
 assert(#red == #png and red ~= png and red:find(p, 1, true), 'same length, new palette')
 assert(C.repaint(png, p:sub(2)) == nil and C.repaint('not a png', p) == nil, 'a wrong palette or file is refused')
+for _, map in ipairs({'screen', 'sphere'}) do   -- all three maps: a recompressed one must keep the palette in front of the pixels
+    local f = assert(io.open(root .. 'assets/colors/palbox-' .. map .. '.png', 'rb'))
+    local data = f:read('a')
+    f:close()
+    local repainted = C.repaint(data, p)
+    assert(repainted and #repainted == #data and repainted:find(p, 1, true), map .. ': a palette PNG')
+end
+for _, map in ipairs({'base', 'screen', 'sphere'}) do   -- the Prism maps are JPEG: the game reads a file by its content
+    local f = assert(io.open(root .. 'assets/colors/prism-' .. map .. '.jpg', 'rb'))
+    assert(f:read(2) == '\xFF\xD8', map .. ': a JPEG')
+    f:close()
+end
 local scratch = os.getenv('GG_COLORS_OUT')
 if scratch then local out = io.open(scratch, 'wb'); out:write(red); out:close() end
 print('PASS: a colour is the shipped grey map with its palette rewritten')

@@ -2,7 +2,9 @@
 
 Each map becomes one grey palette PNG: pixel = the map's brightness (its brightest channel), palette entry i =
 (i, i, i). The mod makes a colour at run time by rewriting that palette (src/colors.lua), so a colour costs no file
-in the package. Prism cannot be a palette (its hue follows the texture's U), so its three maps ship whole.
+in the package. Prism cannot be a palette (its hue follows the texture's U), so its three maps ship whole, as JPEG
+(quality 85: smooth colour, a third of the PNG; the game reads a file by its content). The grey PNGs here are saved with
+PIL's optimiser; the shipped ones were recompressed further, without loss, by a stronger tool (still palette, PLTE first).
 
 Usage: python3 -I tools/base_colors.py <folder with T_PalBoxBase_E.png, T_PalBoxScreen_E.png, T_PalSphere_E.png>
 The source maps are the game's, decoded with the colorful-base pkgdump tool (.local/colorful-base-20261212).
@@ -45,8 +47,8 @@ def main(source):
     for name, file in MAPS.items():
         value = brightness(pathlib.Path(source) / file)
         grey_palette(value).save(OUT / f'palbox-{name}.png', optimize=True)
-        prism(value).save(OUT / f'prism-{name}.png', optimize=True)
-        print(name, value.shape, (OUT / f'palbox-{name}.png').stat().st_size, (OUT / f'prism-{name}.png').stat().st_size)
+        prism(value).save(OUT / f'prism-{name}.jpg', quality=85, optimize=True)
+        print(name, value.shape, (OUT / f'palbox-{name}.png').stat().st_size, (OUT / f'prism-{name}.jpg').stat().st_size)
 
 
 if __name__ == '__main__':

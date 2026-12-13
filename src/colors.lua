@@ -602,7 +602,7 @@ return function(E)
         local name = map .. '-' .. index
         local t = have(name)
         if t then return t end
-        local path = E.root .. 'assets/colors/prism-' .. map .. '.png'
+        local path = E.root .. 'assets/colors/prism-' .. map .. '.jpg'
         local passing = not C.COLORS[index].prism
         if passing then
             source[map] = source[map] or readFile(E.root .. 'assets/colors/palbox-' .. map .. '.png')
