@@ -14,6 +14,7 @@
 --    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player).
 --    Face-you is the engine's own MaterialBillboardComponent (no Lua per frame, JEU.md); where it cannot be made the glyph keeps
 --    its slow turn and says so once. A size or face change rebuilds the actor; height and brightness move it in place.
+--  * Close up, a glyph fades (PK, 2026-12-13): by this machine's camera, on this machine only (G.alpha, G.fadePass).
 --  * Each player's two switches (config.lua showBaseGlyphs, Settings > Mod Settings) only decide whether THIS machine draws
 --    glyphs: they never stop it serving records. The world's switches (World Settings, src/settings.lua; config.lua is the
 --    value of a world with none saved) are baseGlyphs and baseColors: glyphs need both.
@@ -60,7 +61,13 @@ return function(E)
     local SPINNER = '/Script/Engine.RotatingMovementComponent'
     local BILLBOARD = '/Script/Engine.MaterialBillboardComponent'   -- faces the camera by itself, on the render side
     local RENDER = '/Script/Engine.Default__KismetRenderingLibrary'
+    local STATICS = '/Script/Engine.Default__GameplayStatics'   -- the local camera, for the close-range fade
     local PALBOX = 'BP_BuildObject_PalBoxV2_C'
+    -- Close-range fade (PK, 2026-12-13: "I'd make it fade yes", a fade rather than a shrink): a landmark from afar, it fades as
+    -- this machine's camera nears it, so it does not fill the screen when you fly through it or stand under a low one. By the
+    -- camera's distance to the glyph's centre in glyph widths: full at FADE_FAR widths and beyond, FADE_FLOOR at FADE_NEAR and
+    -- closer, a straight line between, in steps of 1/FADE_STEPS (the material is written only when the step changes).
+    local FADE_NEAR, FADE_FAR, FADE_FLOOR, FADE_STEPS = 1, 2.5, 0.25, 20
     local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
 
     local util = E.util
@@ -515,7 +522,7 @@ return function(E)
         return textureOf(LIST[shape].id, context)
     end
 
-    local draws = {}   -- Palbox full name -> {record, recordPath, actor, actorName, mid, midName, shape, tint, at, look}
+    local draws = {}   -- Palbox full name -> {record, recordPath, actor, actorName, mid, midName, shape, tint, at, look, color, alpha}
     -- shape, mask, look of one Palbox as its record says now; nil without a record (or with glyphs off). The base screen reads this.
     function G.of(palbox)
         if not enabled() then return end
@@ -532,6 +539,7 @@ return function(E)
     local function destroy(p)
         if actorLive(p) then pcall(function() p.actor:K2_DestroyActor() end) end
         p.actor, p.actorName, p.mid, p.midName, p.shape, p.tint, p.at, p.look = nil, nil, nil, nil, nil, nil, nil, nil
+        p.color, p.alpha = nil, nil
     end
     local function luminance(r, g, b) return 0.2126 * r + 0.7152 * g + 0.0722 * b end   -- Rec. 709, on linear colour
     -- The base's colour as the material's tint: linear, its brightest channel at 1, times BRIGHT (the approved look), times the
@@ -550,6 +558,37 @@ return function(E)
         return {R = r, G = g, B = b, A = 1}
     end
     local function tintKey(t) return string.format('%.4f,%.4f,%.4f', t.R, t.G, t.B) end
+    -- The fade's opacity at a distance from a glyph of a size (both in centimetres); 1 when either is not a usable number.
+    function G.alpha(distance, size)
+        if type(distance) ~= 'number' or type(size) ~= 'number' or distance ~= distance or not (size > 0) then return 1 end
+        local t = (distance / size - FADE_NEAR) / (FADE_FAR - FADE_NEAR)
+        if t ~= t then return 1 end
+        t = math.max(0, math.min(1, t))
+        return math.floor((FADE_FLOOR + (1 - FADE_FLOOR) * t) * FADE_STEPS + 0.5) / FADE_STEPS
+    end
+    local function distance(a, b)
+        local x, y, z = a.X - b.X, a.Y - b.Y, a.Z - b.Z
+        return math.sqrt(x * x + y * y + z * z)
+    end
+    -- Where this machine's camera is, as a plain table; nil when there is none yet (loading, a dedicated server). The camera
+    -- manager is kept while it reads valid (G.forget drops it with the world).
+    local cameraManager
+    local function camera(context)
+        if not (cameraManager and E.valid(cameraManager)) then
+            local statics = E.objects.find(STATICS)
+            cameraManager = E.valid(statics) and E.valid(context) and read(function() return statics:GetPlayerCameraManager(context, 0) end) or nil
+            if not E.valid(cameraManager) then cameraManager = nil; return end
+        end
+        local at = read(function()
+            local v = cameraManager:GetCameraLocation()
+            return {X = v.X, Y = v.Y, Z = v.Z}
+        end)
+        if at and type(at.X) == 'number' and type(at.Y) == 'number' and type(at.Z) == 'number' then return at end
+        cameraManager = nil   -- an unreadable camera is asked for again next time, never kept
+    end
+    G.camera = camera
+    -- The glyph's tint at its opacity (the colour and brightness are the tint's; the fade is its alpha only).
+    local function faded(tint, alpha) return {R = tint.R, G = tint.G, B = tint.B, A = alpha} end
     local IDENTITY = {Rotation = {X = 0, Y = 0, Z = 0, W = 1}, Translation = {X = 0, Y = 0, Z = 0}, Scale3D = {X = 1, Y = 1, Z = 1}}
     local function above(palbox, look)
         local at = palbox:K2_GetActorLocation()
@@ -633,7 +672,7 @@ return function(E)
         local material = asset(WIDGET, true)
         if classes.actor and classes.mesh and classes.spinner and material then return classes, material end
     end
-    local function drawOne(palbox, p, shape, look, context)
+    local function drawOne(palbox, p, shape, look, context, cam)
         if shape == 0 then
             if p.actor then destroy(p) end
             return
@@ -654,7 +693,13 @@ return function(E)
                 once('assets', 'base glyph: the actor classes or the widget material are not loaded yet; tried again next second')
                 return
             end
-            local ok, actor, mid, at, faces = pcall(build, palbox, texture, tint, material, classes, look)
+            -- made at its fade already, so a glyph rebuilt close by (a size change at the Palbox) never shows at full first
+            local alpha = 1
+            if cam then
+                local over = read(function() return above(palbox, look) end)
+                alpha = over and G.alpha(distance(cam, over), look.size) or 1
+            end
+            local ok, actor, mid, at, faces = pcall(build, palbox, texture, faded(tint, alpha), material, classes, look)
             if not ok then
                 once('build ' .. tostring(actor), 'base glyph: drawing a glyph failed: ' .. tostring(actor) .. '; tried again next second')
                 return
@@ -668,6 +713,7 @@ return function(E)
             end
             p.actor, p.actorName, p.mid, p.midName = actor, actorName, mid, midName
             p.shape, p.tint, p.at, p.look = shape, key, at, {size = look.size, face = look.face}   -- face as asked: a fallback is not retried each second
+            p.color, p.alpha = tint, alpha
             once('drawn ' .. shape, 'base glyph: a Palbox now shows ' .. LIST[shape].id)
             if faces then once('faces', 'base glyph: a glyph made as a billboard (it faces the player)') end
             return
@@ -677,8 +723,8 @@ return function(E)
             p.shape = shape
         end
         if p.tint ~= key then
-            p.mid:SetVectorParameterValue(FName('TintColorAndOpacity'), tint)
-            p.tint = key
+            p.mid:SetVectorParameterValue(FName('TintColorAndOpacity'), faded(tint, p.alpha or 1))   -- the fade is kept
+            p.tint, p.color = key, tint
         end
         local want = above(palbox, look)
         if math.abs(want.X - p.at.X) > 1 or math.abs(want.Y - p.at.Y) > 1 or math.abs(want.Z - p.at.Z) > 1 then
@@ -727,6 +773,7 @@ return function(E)
         if not swept and asset(SPINNER) then E.guard('base glyph sweep', sweep) end
         local off = E.config.showBaseGlyphs == false   -- this player's switch: none drawn on this machine, those made are taken away
         local on = enabled()                            -- once a pass: the world's switches are read from a file
+        local cam = camera(context)                     -- once a pass: a new glyph is made at its fade
         for _, box in ipairs(walk) do
             local palbox, name = box.palbox, box.name
             draws[name] = draws[name] or {}
@@ -740,11 +787,33 @@ return function(E)
                 if not on or off then shape = 0
                 -- the search was skipped, not empty: a Palbox that had its record keeps its glyph until the next search
                 elseif skipped and p.actor then return end
-                drawOne(palbox, p, shape, look or G.defaultLook(), context)
+                drawOne(palbox, p, shape, look or G.defaultLook(), context, cam)
             end)
         end
         for name, p in pairs(draws) do
             if not walk.live[name] then destroy(p); draws[name] = nil end
+        end
+    end
+    -- Every 100 ms (main.lua's one fast loop, shared with the dock sphere's watch), every machine that draws glyphs: each glyph's
+    -- opacity by this camera's distance. Nothing is searched or made here: the glyphs the 1 s pass drew, one camera read, and a
+    -- write only for a glyph whose step changed. No glyph drawn (a dedicated server, or none on the map): nothing is read.
+    function G.fadePass()
+        local any = false
+        for _, p in pairs(draws) do
+            if p.actor and p.mid and p.color and p.look and p.at then any = true; break end
+        end
+        if not any then return end
+        local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
+        local cam = camera(list and list[1])
+        if not cam then return end
+        for _, p in pairs(draws) do
+            if p.actor and p.mid and p.color and p.look and p.at then
+                local alpha = G.alpha(distance(cam, p.at), p.look.size)
+                if alpha ~= p.alpha and E.valid(p.mid) then
+                    local mid = p.mid
+                    if pcall(function() mid:SetVectorParameterValue(FName('TintColorAndOpacity'), faded(p.color, alpha)) end) then p.alpha = alpha end
+                end
+            end
         end
     end
     -- A new world: the old one's objects may read valid again at other places (JEU.md), so nothing of them is kept. Its actors
@@ -753,6 +822,7 @@ return function(E)
         for key in pairs(boards) do boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end
         for path in pairs(handles) do handles[path] = nil end
+        cameraManager = nil
         E.preview.forgetRecords()   -- the records every client pass kept, shared
     end
 

@@ -201,8 +201,12 @@ if type(RegisterLoadMapPreHook) == 'function' then
 end
 -- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its
 -- game effect) the moment its record changes. It searches nothing, and does nothing on a dedicated server (no dock to dress).
--- The one loop: the docking has no animation of its own (PK, 12 Dec: "just a click is nice").
-LoopInGameThreadWithDelay(100,function() guard('dock sphere watch', env.dockSphere.watch) end)
+-- The one fast loop: the docking has no animation of its own (PK, 12 Dec: "just a click is nice"). It also fades each base glyph
+-- by this camera's distance (PK, 13 Dec), with what the 1 s pass drew: no search, a write only when a glyph's step changes.
+LoopInGameThreadWithDelay(100,function()
+    guard('dock sphere watch', env.dockSphere.watch)
+    guard('base glyph fade', env.glyph.fadePass)
+end)
 LoopInGameThreadWithDelay(1000,function()
     guard('Monitoring Stand refresh', Stand.refresh)
     guard('Monitoring Stand menu refresh', StandUI.refresh)

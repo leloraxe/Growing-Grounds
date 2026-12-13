@@ -162,7 +162,7 @@ local function machine(opts)
                 assert(i == 0 and material == W.assets[PATHS.material], 'the widget material, element 0')
                 local mid = obj('Mid', {params = {}})
                 function mid:SetTextureParameterValue(n, t) self.params[n:ToString()] = t end
-                function mid:SetVectorParameterValue(n, v) self.params[n:ToString()] = v end
+                function mid:SetVectorParameterValue(n, v) self.params[n:ToString()] = v; self.writes = (self.writes or 0) + 1 end
                 function mid:SetScalarParameterValue(n, v) self.params[n:ToString()] = v end
                 actor.mid = mid
                 return mid
@@ -1202,4 +1202,126 @@ do
     C.G.drawPass()
     assert(not C.actors[1].alive and C.G.of(box) == nil, 'the world\'s colours off: the glyph goes')
     print('PASS: the world\'s Base colours / Base glyphs: glyphs need both, config.lua is the value of a world with no line, serving, requests and drawing follow')
+end
+
+-- 17. The close-range fade (PK, 13 Dec: "I'd make it fade yes"): this camera's distance in glyph widths, the tint's alpha only,
+-- a write only when the step changes, nothing read when nothing is drawn -------------------------------------------------------
+do
+    local G = machine({server = false}).G
+    -- full at 2.5 widths and beyond, a quarter at 1 width and closer, a line between, in twentieths
+    assert(G.alpha(4000, 1600) == 1 and G.alpha(1600 * 2.5, 1600) == 1 and G.alpha(1e9, 1600) == 1, 'far: full')
+    assert(G.alpha(1600, 1600) == 0.25 and G.alpha(0, 1600) == 0.25 and G.alpha(100, 3000) == 0.25, 'close: a quarter')
+    assert(G.alpha(1600 * 1.75, 1600) == 0.65, 'half way: 0.625 on its twentieth (0.65)')
+    assert(G.alpha(1600 * 2.4, 1600) == 0.95, 'just inside: 0.95')
+    assert(G.alpha(nil, 1600) == 1 and G.alpha(1600, 0) == 1 and G.alpha(0 / 0, 1600) == 1 and G.alpha(1600, 0 / 0) == 1 and G.alpha('5', 1600) == 1 and G.alpha(math.huge, 1600) == 1,
+        'not a usable number: full')
+
+    local W = machine({server = false})
+    G = W.G
+    local STATICS = '/Script/Engine.Default__GameplayStatics'
+    local cam = {X = 100, Y = 200, Z = 300 + 3500 + 100000}   -- 1 km over the default glyph (16 m wide, 35 m up)
+    local managers, asks = 0, 0
+    local manager
+    local function newManager()
+        managers = managers + 1
+        manager = obj('CameraManager', {})
+        function manager:GetCameraLocation() return {X = cam.X, Y = cam.Y, Z = cam.Z} end
+        return manager
+    end
+    local statics = obj('GameplayStatics', {})
+    function statics:GetPlayerCameraManager(context, index)
+        asks = asks + 1
+        assert(context and context:GetFullName():find('PalTimeManager', 1, true) and index == 0, 'the game time manager, player 0')
+        return manager and manager.alive and manager or newManager()
+    end
+    W.assets[STATICS] = statics
+    -- nothing drawn: the fast pass reads no camera
+    G.fadePass()
+    assert(asks == 0, 'no glyph: no camera read')
+    local box = W.addBox('box1', {3, 7})
+    W.colorOf[box] = 5
+    G.drawPass()
+    local a = W.actors[1]
+    local t = a.mid.params.TintColorAndOpacity
+    assert(W.spawned == 1 and t.A == 1 and managers == 1, 'far: made at full')
+    local r, g, b = t.R, t.G, t.B
+    local writes = a.mid.writes
+    G.fadePass(); G.fadePass()
+    assert(a.mid.writes == writes and asks == 1 and managers == 1, 'far and still: no write; the camera manager is kept')
+    -- the camera comes to one width of the glyph's centre: a quarter, the colour untouched
+    cam = {X = 100 + 1600, Y = 200, Z = 300 + 3500}
+    G.fadePass()
+    t = a.mid.params.TintColorAndOpacity
+    assert(t.A == 0.25 and t.R == r and t.G == g and t.B == b and a.mid.writes == writes + 1, 'close: a quarter, the tint kept')
+    G.fadePass()
+    assert(a.mid.writes == writes + 1, 'the same step: no write')
+    cam = {X = 100 + 1600 * 1.75, Y = 200, Z = 300 + 3500}
+    G.fadePass()
+    assert(a.mid.params.TintColorAndOpacity.A == 0.65 and a.mid.writes == writes + 2, 'half way')
+    -- the 1 s pass keeps the fade: a new brightness changes the colour, not the alpha
+    W.setRecord(box, xOf(3, {brightness = 60}), 7)
+    G.drawPass()
+    t = a.mid.params.TintColorAndOpacity
+    assert(W.spawned == 1 and t.A == 0.65 and math.abs(t.R - r * 0.6) < 1e-9, 'brightness in place, the fade kept')
+    -- a size change close by: the new actor is made at its fade, never at full first
+    cam = {X = 100, Y = 200 + 1800, Z = 300 + 3500}   -- 1 width of the new 18 m glyph
+    W.setRecord(box, xOf(3, {brightness = 60, size = 18}), 7)
+    G.drawPass()
+    local b2 = W.actors[2]
+    assert(W.spawned == 2 and not a.alive and b2.mid.params.TintColorAndOpacity.A == 0.25 and b2.mid.writes == 2, 'rebuilt close: a quarter from the start (its two colour writes: the tint and the back)')
+    -- face-you off: the turning quad fades the same way
+    cam = {X = 100, Y = 200, Z = 300 + 3500 + 100000}
+    W.setRecord(box, xOf(3, {brightness = 60, size = 18, face = false}), 7)
+    G.drawPass()
+    local c = W.actors[3]
+    assert(c.quad and c.mid.params.TintColorAndOpacity.A == 1, 'the quad, far: full')
+    cam = {X = 100, Y = 200, Z = 300 + 3500 + 1800}
+    G.fadePass()
+    assert(c.mid.params.TintColorAndOpacity.A == 0.25, 'the quad, close: a quarter')
+    -- a material that went: no write, no error; a camera manager that went: asked again
+    local w = c.mid.writes
+    c.mid.alive = false
+    cam = {X = 100, Y = 200, Z = 300 + 3500 + 100000}
+    G.fadePass()
+    assert(c.mid.writes == w, 'a stale material is not written')
+    c.mid.alive = true
+    manager.alive = false
+    G.fadePass()
+    assert(managers == 2 and c.mid.params.TintColorAndOpacity.A == 1, 'a new camera manager; far again: full')
+    -- a camera manager whose location cannot be read is not kept
+    function manager:GetCameraLocation() error('stale') end
+    local m0 = managers
+    G.fadePass()
+    manager.GetCameraLocation = function() return {X = cam.X, Y = cam.Y, Z = cam.Z} end
+    G.fadePass()
+    assert(managers == m0 and asks >= 3, 'an unreadable location: the manager is asked for again')
+    -- a new world drops the kept camera manager
+    G.forget()
+    local before, asked = managers, asks
+    manager.alive = true
+    G.drawPass()
+    assert(asks == asked + 1 and managers == before, 'after a map load the camera manager is asked for again (the game gives the live one)')
+    -- no camera (loading): the fast pass does nothing, a new glyph is made at full
+    W.assets[STATICS] = nil
+    G.forget()
+    G.fadePass()
+    local box2 = W.addBox('box2', {3, 7})
+    G.drawPass()
+    local last = W.actors[#W.actors]
+    assert(last.mid.params.TintColorAndOpacity.A == 1, 'no camera: full')
+    -- the player's switch takes the glyphs away: nothing to fade, no camera read
+    W.config.showBaseGlyphs = false
+    G.drawPass()
+    W.assets[STATICS] = obj('GameplayStatics', {GetPlayerCameraManager = function() asks = asks + 1; return newManager() end})
+    local n = asks
+    G.fadePass()
+    assert(asks == n, 'no glyph drawn: no camera read')
+    W.config.showBaseGlyphs = nil
+    -- a dedicated server draws nothing, so it fades nothing
+    local D = machine({server = true, dedicated = true})
+    D.assets[STATICS] = obj('GameplayStatics', {GetPlayerCameraManager = function() error('a dedicated server reads no camera') end})
+    D.addBox('box1', {3, 7})
+    D.G.drawPass(); D.G.fadePass()
+    assert(D.spawned == 0)
+    print('PASS: the close-range fade: full at 2.5 widths, a quarter at 1, twentieths between; the alpha only, a write per step, kept by the 1 s pass, a glyph rebuilt close made at its fade, the quad too, stale handles, a new world, no camera, nothing drawn reads nothing')
 end
