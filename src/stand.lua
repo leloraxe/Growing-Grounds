@@ -284,33 +284,43 @@ return function(E)
         end
         return out
     end
+    -- Every character and where it stands, read once: the list and the places are the same for every base of a pass.
+    local function characters()
+        local out = {}
+        for _, ch in ipairs(E.objects.all('PalCharacter')) do
+            local at = read(function() return ch:K2_GetActorLocation() end)
+            if at then out[#out + 1] = {ch = ch, X = at.X, Y = at.Y, Z = at.Z} end
+        end
+        return out
+    end
+    -- The filter at its default (every level 1 and up fights, Lucky Pals too) ignores no Pal: X.ignored is false for
+    -- any level from 1, so reach() could only say "no ignored Pal", and the base's Pals keep their own switches.
+    local function ignoresNothing(s) return s.minFightLevel <= 1 and not s.ignoreLucky end
     -- Wild Pals in reach of a base: how many the filter ignores, and whether any other foe is there.
-    local function reach(base, s, extra)
+    local function reach(base, s, extra, around)
         local centre = base.Transform.Translation
         local r = (read(function() return base.AreaRange end) or 3500) + extra
         local u = U()
         local ignoredCount, foe = 0, false
-        for _, ch in ipairs(E.objects.all('PalCharacter')) do
-            local at = read(function() return ch:K2_GetActorLocation() end)
-            if at then
-                local dx, dy, dz = at.X - centre.X, at.Y - centre.Y, at.Z - centre.Z
-                if dx * dx + dy * dy + dz * dz <= r * r then
-                    local mine = read(function() return u:IsPlayerOrOtomo(ch) or u:IsBaseCampPal(ch) end)
-                    local comp = read(function() return ch.CharacterParameterComponent end)
-                    local dead = comp and read(function() return comp:IsDead() or comp:IsDying() end)
-                    if mine == false and dead == false then
-                        local pal = read(function() return u:IsPalMonster(ch) end)
-                        local param = pal and read(function() return comp:GetIndividualParameter() end)
-                        local level = param and read(function() return param:GetLevel() end)
-                        local lucky = param and read(function() return param:IsRarePal() end)
-                        if pal and level and X.ignored(s, level, lucky == true) then
-                            ignoredCount = ignoredCount + 1
-                        else
-                            foe = true   -- a Pal worth fighting, a human, or anything unreadable
-                        end
-                    elseif mine == nil then
-                        foe = true
+        for _, at in ipairs(around) do
+            local ch = at.ch
+            local dx, dy, dz = at.X - centre.X, at.Y - centre.Y, at.Z - centre.Z
+            if dx * dx + dy * dy + dz * dz <= r * r then
+                local mine = read(function() return u:IsPlayerOrOtomo(ch) or u:IsBaseCampPal(ch) end)
+                local comp = read(function() return ch.CharacterParameterComponent end)
+                local dead = comp and read(function() return comp:IsDead() or comp:IsDying() end)
+                if mine == false and dead == false then
+                    local pal = read(function() return u:IsPalMonster(ch) end)
+                    local param = pal and read(function() return comp:GetIndividualParameter() end)
+                    local level = param and read(function() return param:GetLevel() end)
+                    local lucky = param and read(function() return param:IsRarePal() end)
+                    if pal and level and X.ignored(s, level, lucky == true) then
+                        ignoredCount = ignoredCount + 1
+                    else
+                        foe = true   -- a Pal worth fighting, a human, or anything unreadable
                     end
+                elseif mine == nil then
+                    foe = true
                 end
             end
         end
@@ -778,17 +788,19 @@ return function(E)
         if lastFight and now >= lastFight and now - lastFight < FIGHT_PERIOD then return end
         lastFight = now
         local hit, all = raids()
+        local around   -- the characters, read at the first base that needs them
         for key, entry in pairs(stands(bases())) do
             local base = entry.base
             do
                 E.guard('Monitoring Stand fight', function()
                     local s = X.current(key)   -- this base's own settings, never another's
                     local off, ignoredCount = false, 0
-                    if not E.config.resetToVanilla and not hit[key] and not all then
+                    if not E.config.resetToVanilla and not hit[key] and not all and not ignoresNothing(s) then
                         local foe
                         -- The game's own reach of base Pals: the base radius + BaseCampPalCombatRange_AddCampRange (20 m).
                         local extra = read(function() return U():GetGameSetting(base).BaseCampPalCombatRange_AddCampRange end) or 2000
-                        ignoredCount, foe = reach(base, s, extra)
+                        around = around or characters()
+                        ignoredCount, foe = reach(base, s, extra, around)
                         off = ignoredCount > 0 and not foe
                     end
                     for _, w in ipairs(workers(base)) do

@@ -190,6 +190,48 @@ assert(allows()=='false,false,false','disk back: hold')
 lists.PalCharacter={};pass()
 assert(allows()=='true,true,false','no wild Pal: own switches')
 
+-- The fight pass's cost: 3 stand bases, 250 characters. A base left at the default filter (every wild Pal fought) is not
+-- walked at all; the others share one list of characters and their places, read once per pass.
+do
+    local keepFiles={};for k,v in pairs(files) do keepFiles[k]=v end
+    local keepConfig,keepBases,keepStands,keepAll,keepSetting=E.config,lists.PalBaseCampModel,lists.PalMapObjectBaseCampPassiveWorkHardModel,E.objects.all,utility.GetGameSetting
+    local ps,bs,stands={},{},{}
+    for i=1,3 do local w,p=worker(true);ps[i]=p;bs[i]=base({w});stands[i]=stand(bs[i]) end
+    lists.PalBaseCampModel=bs;lists.PalMapObjectBaseCampPassiveWorkHardModel=stands
+    local reads,scans,settings=0,0,0
+    local chars={}
+    for i=1,250 do
+        local c=character('wild',5,i==1 and 30 or 1000);local at=c.K2_GetActorLocation
+        c.K2_GetActorLocation=function(self)reads=reads+1;return at(self)end
+        chars[i]=c
+    end
+    lists.PalCharacter=chars
+    E.objects.all=function(name)if name=='PalCharacter' then scans=scans+1 end;return lists[name] or {} end
+    utility.GetGameSetting=function()settings=settings+1;return {BaseCampPalCombatRange_AddCampRange=2000} end
+    local function key(b)return table.concat({b.key.A,b.key.B,b.key.C,b.key.D},':') end
+    local function fresh(config,state)
+        E.config=config;files['MEM/stand-state.txt']=state
+        local Y=new();reads,scans,settings=0,0,0
+        clock=clock+5;Y.fightPass(clock)
+    end
+    local function holds()local out={};for i=1,3 do out[i]=tostring(ps[i].SaveParameter.WorkSuitabilityOptionInfo.bAllowBaseCampBattle) end;return table.concat(out,',') end
+    fresh({resetToVanilla=false},nil)
+    assert(holds()=='true,true,true' and reads==0 and scans==0 and settings==0,'the default filter at every base: no walk, no setting read; got '..reads..','..scans..','..settings)
+    fresh({resetToVanilla=false,standMinFightLevel=10},nil)
+    assert(holds()=='false,false,false','a level filter at every base: the level 5 Pal is ignored by all three')
+    assert(scans==1 and reads==250 and settings==3,'one list and one place each for all three bases, not three walks; got '..reads..','..scans..','..settings)
+    for i=1,3 do ps[i].SaveParameter.WorkSuitabilityOptionInfo.bAllowBaseCampBattle=true end
+    fresh({resetToVanilla=false},'level '..key(bs[2])..' 10\n')
+    assert(holds()=='true,false,true','only the base whose players set a level holds its fight')
+    assert(scans==1 and reads==250 and settings==1,'the one filtered base reads once; got '..reads..','..scans..','..settings)
+    for i=1,3 do ps[i].SaveParameter.WorkSuitabilityOptionInfo.bAllowBaseCampBattle=true end
+    fresh({resetToVanilla=false},'lucky '..key(bs[3])..' 1\n')
+    assert(holds()=='true,true,true' and scans==1 and settings==1,'Lucky ignored at a base with no Lucky Pal near: the walk is made, nothing held')
+    E.config,lists.PalBaseCampModel,lists.PalMapObjectBaseCampPassiveWorkHardModel,E.objects.all,utility.GetGameSetting=keepConfig,keepBases,keepStands,keepAll,keepSetting
+    files={};for k,v in pairs(keepFiles) do files[k]=v end
+    lists.PalCharacter={}
+end
+
 -- Breaks: the base's hours; own work lists kept and put back exactly.
 local w4,p4=worker(true,{3,5});local w5,p5=worker(true,{})
 local b2=base({w4,w5})
