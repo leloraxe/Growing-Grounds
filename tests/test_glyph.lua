@@ -1247,7 +1247,9 @@ do
     local r, g, b = t.R, t.G, t.B
     local writes = a.mid.writes
     G.fadePass(); G.fadePass()
-    assert(a.mid.writes == writes and asks == 1 and managers == 1, 'far and still: no write; the camera manager is kept')
+    assert(a.mid.writes == writes and asks == 3 and managers == 1, 'far and still: no write; the camera asked for fresh each pass')
+    G.drawPass()
+    assert(asks == 3, 'the 1 s pass asks for the camera only to make a glyph')
     -- the camera comes to one width of the glyph's centre: a quarter, the colour untouched
     cam = {X = 100 + 1600, Y = 200, Z = 300 + 3500}
     G.fadePass()
@@ -1288,19 +1290,19 @@ do
     manager.alive = false
     G.fadePass()
     assert(managers == 2 and c.mid.params.TintColorAndOpacity.A == 1, 'a new camera manager; far again: full')
-    -- a camera manager whose location cannot be read is not kept
+    -- a camera manager whose location cannot be read: no fade change, no error
     function manager:GetCameraLocation() error('stale') end
     local m0 = managers
     G.fadePass()
     manager.GetCameraLocation = function() return {X = cam.X, Y = cam.Y, Z = cam.Z} end
     G.fadePass()
-    assert(managers == m0 and asks >= 3, 'an unreadable location: the manager is asked for again')
-    -- a new world drops the kept camera manager
+    assert(managers == m0, 'an unreadable location: nothing changes, the next pass reads it again')
+    -- a new world: the glyphs are made again, each at its fade (the camera asked for once in that pass)
     G.forget()
     local before, asked = managers, asks
     manager.alive = true
     G.drawPass()
-    assert(asks == asked + 1 and managers == before, 'after a map load the camera manager is asked for again (the game gives the live one)')
+    assert(asks == asked + 1 and managers == before, 'after a map load: one camera read for the pass that makes the glyph again')
     -- no camera (loading): the fast pass does nothing, a new glyph is made at full
     W.assets[STATICS] = nil
     G.forget()

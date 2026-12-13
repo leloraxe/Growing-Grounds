@@ -570,21 +570,20 @@ return function(E)
         local x, y, z = a.X - b.X, a.Y - b.Y, a.Z - b.Z
         return math.sqrt(x * x + y * y + z * z)
     end
-    -- Where this machine's camera is, as a plain table; nil when there is none yet (loading, a dedicated server). The camera
-    -- manager is kept while it reads valid (G.forget drops it with the world).
-    local cameraManager
+    -- Where this machine's camera is, as a plain table; nil when there is none yet (loading, a dedicated server). Asked for
+    -- fresh each time and never kept: a handle kept across a world load can point at the dying world's camera (JEU.md), and
+    -- only a glyph that is drawn asks (the fast pass with a glyph on screen, the 1 s pass when it makes one).
     local function camera(context)
-        if not (cameraManager and E.valid(cameraManager)) then
-            local statics = E.objects.find(STATICS)
-            cameraManager = E.valid(statics) and E.valid(context) and read(function() return statics:GetPlayerCameraManager(context, 0) end) or nil
-            if not E.valid(cameraManager) then cameraManager = nil; return end
-        end
+        if not E.valid(context) then return end
+        local statics = E.objects.find(STATICS)
+        if not E.valid(statics) then return end
+        local manager = read(function() return statics:GetPlayerCameraManager(context, 0) end)
+        if not E.valid(manager) then return end
         local at = read(function()
-            local v = cameraManager:GetCameraLocation()
+            local v = manager:GetCameraLocation()
             return {X = v.X, Y = v.Y, Z = v.Z}
         end)
         if at and type(at.X) == 'number' and type(at.Y) == 'number' and type(at.Z) == 'number' then return at end
-        cameraManager = nil   -- an unreadable camera is asked for again next time, never kept
     end
     G.camera = camera
     -- The glyph's tint at its opacity (the colour and brightness are the tint's; the fade is its alpha only).
@@ -672,7 +671,7 @@ return function(E)
         local material = asset(WIDGET, true)
         if classes.actor and classes.mesh and classes.spinner and material then return classes, material end
     end
-    local function drawOne(palbox, p, shape, look, context, cam)
+    local function drawOne(palbox, p, shape, look, context, camNow)
         if shape == 0 then
             if p.actor then destroy(p) end
             return
@@ -694,7 +693,7 @@ return function(E)
                 return
             end
             -- made at its fade already, so a glyph rebuilt close by (a size change at the Palbox) never shows at full first
-            local alpha = 1
+            local alpha, cam = 1, camNow and camNow()
             if cam then
                 local over = read(function() return above(palbox, look) end)
                 alpha = over and G.alpha(distance(cam, over), look.size) or 1
@@ -773,7 +772,11 @@ return function(E)
         if not swept and asset(SPINNER) then E.guard('base glyph sweep', sweep) end
         local off = E.config.showBaseGlyphs == false   -- this player's switch: none drawn on this machine, those made are taken away
         local on = enabled()                            -- once a pass: the world's switches are read from a file
-        local cam = camera(context)                     -- once a pass: a new glyph is made at its fade
+        local cam, asked = nil, false                   -- the camera, asked for once a pass and only to make a glyph at its fade
+        local function camNow()
+            if not asked then asked, cam = true, camera(context) end
+            return cam
+        end
         for _, box in ipairs(walk) do
             local palbox, name = box.palbox, box.name
             draws[name] = draws[name] or {}
@@ -787,7 +790,7 @@ return function(E)
                 if not on or off then shape = 0
                 -- the search was skipped, not empty: a Palbox that had its record keeps its glyph until the next search
                 elseif skipped and p.actor then return end
-                drawOne(palbox, p, shape, look or G.defaultLook(), context, cam)
+                drawOne(palbox, p, shape, look or G.defaultLook(), context, camNow)
             end)
         end
         for name, p in pairs(draws) do
@@ -822,7 +825,6 @@ return function(E)
         for key in pairs(boards) do boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end
         for path in pairs(handles) do handles[path] = nil end
-        cameraManager = nil
         E.preview.forgetRecords()   -- the records every client pass kept, shared
     end
 
