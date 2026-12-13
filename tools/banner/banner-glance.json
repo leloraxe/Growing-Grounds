@@ -1,5 +1,5 @@
 {
-  "_about": "Draft (PK, 2026-12-13: lay GG's page out like Palished's): the live banner (tools/banner/banner.json at f63de84) with one tile per feature, eleven in one row. Render: python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json",
+  "_about": "PK, 2026-12-13: the live banner (tools/banner/banner.json at f63de84) with one tile per feature; PK then kept eight: the six bonuses, colours and glyph last, at his 152 px. Render: python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json",
   "canvas": {
     "width": 1920,
     "height": 1080
@@ -55,9 +55,9 @@
     "gapAbove": 48
   },
   "icons": {
-    "size": 136,
-    "gap": 24,
-    "padding": 24,
+    "size": 152,
+    "gap": 40,
+    "padding": 27,
     "radius": 0,
     "gapAbove": 58,
     "list": [
@@ -92,28 +92,13 @@
         "value": "+150%"
       },
       {
-        "id": "monitoring-stand",
-        "title": "Monitoring Stand",
-        "suffix": null
-      },
-      {
         "id": "base-colors",
         "title": "Base colours",
         "suffix": null
       },
       {
-        "id": "dock-sphere",
-        "title": "Dock spheres",
-        "suffix": null
-      },
-      {
         "id": "base-glyph",
         "title": "Base glyphs",
-        "suffix": null
-      },
-      {
-        "id": "upgrade-wave",
-        "title": "Upgrade wave",
         "suffix": null
       }
     ]
@@ -205,7 +190,7 @@
     "webp": {
       "file": "assets/showcase/banner/growing-grounds-banner-glance.webp",
       "width": 1280,
-      "quality": 80
+      "quality": 70
     },
     "gif": {
       "file": ".local/banner-glance/growing-grounds-banner-glance.gif",

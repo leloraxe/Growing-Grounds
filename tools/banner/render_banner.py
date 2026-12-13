@@ -17,7 +17,7 @@ Usage, from the mod folder:
   python3 tools/banner/render_banner.py --still          the still only
   python3 tools/banner/render_banner.py --frames 12 40   only these frames (to check a moment)
   python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json   the same from another spec (a draft)
-Needs rsvg-convert, magick and ffmpeg, as the other showcase tools. Runs on 3 cores at most (PK at the machine).
+Needs rsvg-convert, magick, ffmpeg and Pillow, as the other showcase tools. Runs on 3 cores at most (PK at the machine).
 """
 from __future__ import annotations
 
@@ -31,6 +31,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC_PATH = ROOT / "tools/banner/banner.json"
@@ -318,15 +320,21 @@ SWATCHES = ["#FF2A1A", "#FFE81A", "#4AB8FF", "#9A4AFF"]              # Red, Yell
 
 
 def ic_colors(spec, p, t):
-    """A painter's palette (four swatches in a grid read as another brand's logo); selected, its dabs take base colours
-    one after the other, then go dark again."""
-    out = [f'<circle cx="12" cy="12" r="10.6" fill="#fff"/><circle cx="19.6" cy="19.4" r="3.6" fill="{TILE}"/>'
-           f'<circle cx="15.4" cy="15.6" r="2.3" fill="{TILE}"/>']
-    for i, (x, y) in enumerate(((7.0, 9.2), (11.4, 5.9), (16.6, 7.6), (6.9, 14.6))):
+    """A painter's palette: an oval with a notch on its right and a thumb hole kept apart from it (PK, 13 Dec.: the
+    hole run into the notch read as a bitten cookie), four dabs along the top (four swatches in a grid read as another
+    brand's logo); selected, its dabs take base colours one after the other, then go dark again."""
+    dabs = ((5.6, 13.4), (6.9, 8.6), (11.2, 5.9), (16.2, 6.4))
+    holes = "".join(f'<circle cx="{x}" cy="{y}" r="2.0" fill="#000"/>' for x, y in dabs)
+    # Notch, thumb hole and dabs are cut out (a mask), not painted in the tile's colour: the tiles are see-through,
+    # and a painted notch showed as a dark disc past the palette's edge.
+    out = ['<mask id="palette-cut" maskUnits="userSpaceOnUse" x="-2" y="-2" width="28" height="28">'
+           '<rect x="-2" y="-2" width="28" height="28" fill="#fff"/>'
+           f'<circle cx="21.4" cy="15.6" r="3.3" fill="#000"/><circle cx="15.0" cy="16.2" r="1.75" fill="#000"/>{holes}</mask>'
+           '<g mask="url(#palette-cut)"><ellipse cx="11.6" cy="12.2" rx="10.9" ry="9.2" transform="rotate(-14 11.6 12.2)" fill="#fff"/></g>']
+    for i, (x, y) in enumerate(dabs):
         on = ease((p - 0.08 - 0.12 * i) / 0.1) * (1 - ease((p - 0.82) / 0.12)) if 0 < p < 1 else 0.0
-        out.append(f'<circle cx="{x}" cy="{y}" r="2.1" fill="{TILE}"/>')
         if on > 0:
-            out.append(f'<circle cx="{x}" cy="{y}" r="{2.1 + 0.5*on:.2f}" fill="{SWATCHES[i]}" opacity="{on:.3f}"/>')
+            out.append(f'<circle cx="{x}" cy="{y}" r="{2.0 + 0.5*on:.2f}" fill="{SWATCHES[i]}" opacity="{on:.3f}"/>')
     return "".join(out)
 
 
@@ -530,10 +538,16 @@ def encode(spec, out):
     fps, o = spec["animation"]["fps"], spec["outputs"]
     webp, gif = ROOT / o["webp"]["file"], ROOT / o["gif"]["file"]
     webp.parent.mkdir(parents=True, exist_ok=True)
+    # Every frame a key frame (kmax 1). ffmpeg's libwebp_anim keeps none: each frame is drawn over the last, and the
+    # encoder leaves 8 px squares that barely changed as they were, so the panning backdrop broke into blocks (PK,
+    # 13 Dec., on Nexus). Key frames every 6 frames still showed steps on the cliff before each key frame.
     w = o["webp"]["width"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-threads", "3", "-framerate", str(fps), "-i", str(out / "%03d.png"),
-                    "-vf", f"scale={w}:-2:flags=lanczos", "-c:v", "libwebp_anim", "-quality", str(o["webp"]["quality"]),
-                    "-compression_level", "6", "-loop", "0", str(webp)], check=True)
+    names = sorted(out.glob("*.png"))
+    pics = [Image.open(p).convert("RGB") for p in names]
+    pics = [im.resize((w, round(im.height * w / im.width / 2) * 2), Image.LANCZOS) for im in pics]
+    pics[0].save(webp, save_all=True, append_images=pics[1:], duration=round(1000 / fps), loop=0,
+                 quality=o["webp"]["quality"], method=4, kmin=0, kmax=1, allow_mixed=False, minimize_size=False)
+    del pics
     # The GIF (CurseForge) is lighter than the WebP: an ordered dither and its own rate. 960 px, 15 fps and an
     # error-diffusion dither weighed 18.4 MB; 800 px, 12 fps and bayer 8.4 MB, the words and icons as clean.
     g = o["gif"]
