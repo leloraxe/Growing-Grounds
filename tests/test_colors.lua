@@ -176,7 +176,8 @@ do
         for _, t in ipairs(assign) do t.rows['Lab_' .. tree .. '_7'] = band(tree, tree == 'Medicine' and 2 or 0) end
     end
     for name in pairs(secondColumn) do labRows[name] = low end
-    local lab = {FindRow = function(_, k) return labRows[k] end, AddRow = function(_, k, v)
+    -- Strict as the engine is: a row id is a Lua string (FindRow with an FName crashes the game outside pcall; RemoveRow is held to the same).
+    local lab = {FindRow = function(_, k) assert(type(k) == 'string', 'FindRow needs a Lua string'); return labRows[k] end, AddRow = function(_, k, v)
         local copy = {}
         for key, value in pairs(v) do copy[key] = value end
         copy.LabCategorySubType = 0   -- written only in part, as AddRow does on this loader
@@ -238,8 +239,42 @@ do
     E2.culture = function() return 'de' end
     C2.writeTexts()
     assert(textRows.NAME_GG_COLOR_RED.TextData.text == 'Lagerfarbe: Rot', 'a language change rewrites them')
+
+    -- Colour research Off (PK, 13 Dec): the rows leave the lab's table, by RemoveRow with a Lua string, each checked with FindRow.
+    local function said(text) local n = 0; for _, m in ipairs(logs) do if m:find(text, 1, true) then n = n + 1 end end; return n end
+    local RESTART = 'colour researches could not be taken out of the lab; restart the game to take them out'
+    local removed = {}
+    function lab.RemoveRow(_, k) assert(type(k) == 'string', 'RemoveRow needs a Lua string, never an FName'); removed[#removed + 1] = k; labRows[k] = nil end
+    local bandsBefore, textsBefore = #assign[1].adds, 0
+    for _ in pairs(textRows) do textsBefore = textsBefore + 1 end
+    assert(C2.rowsIn() == true and labRows.GG_Color_Red and labRows.EmitFlame1_6)
+    assert(C2.removeRows() == true and #removed == 17, 'every colour row is taken out, once')
+    for i = 1, 17 do assert(labRows[C.id(i)] == nil, C.id(i) .. ' is gone') end
+    assert(C2.rowsIn() == false, 'rowsIn reads false: a later world with the lock On adds them again')
+    assert(labRows.EmitFlame1_6 and labRows.Seeding1_6, 'the game\'s own rows are untouched')
+    assert(assign[1].rows.GG_Lab_EmitFlame_8 and assign[2].rows.GG_Lab_EmitFlame_8 and #assign[1].adds == bandsBefore, 'the rank-8 work bands stay (inert without the colour rows)')
+    local textsAfter = 0
+    for _ in pairs(textRows) do textsAfter = textsAfter + 1 end
+    assert(textsAfter == textsBefore and said(RESTART) == 0, 'the text rows stay, nothing is said')
+    assert(C2.removeRows() == true and #removed == 17, 'again with no rows: nothing to remove, nothing called')
+    assert(C2.addRows() == true and C2.rowsIn() == true and labRows.GG_Color_Red.LabCategorySubType == 29 and labRows.GG_Color_Prism, 'a world with the lock On puts them back')
+    -- RemoveRow that is not there / raises: not thrown, said once, the rows stay and rowsIn still reads true
+    local realRemove = lab.RemoveRow
+    lab.RemoveRow = nil
+    assert(C2.removeRows() == false and C2.rowsIn() == true and labRows.GG_Color_Red, 'no RemoveRow in this loader: false, the rows stay in')
+    assert(said(RESTART) == 1, 'the restart line, once')
+    lab.RemoveRow = function() error('engine refused', 0) end
+    assert(C2.removeRows() == false and C2.rowsIn() == true and said(RESTART) == 1, 'a RemoveRow that raises: false, not said again')
+    lab.RemoveRow = function() end   -- returns, but the row is still there when read again
+    assert(C2.removeRows() == false and said(RESTART) == 1, 'a RemoveRow that leaves the row in is a failure too (the return value is not trusted)')
+    -- some rows gone, then a failure: the whole is not in any more, the next add completes it
+    local n = 0
+    lab.RemoveRow = function(_, k) n = n + 1; if n > 3 then error('engine refused', 0) end; labRows[k] = nil end
+    assert(C2.removeRows() == false and C2.rowsIn() == false and labRows.GG_Color_Red == nil and labRows.GG_Color_Orange == nil and labRows.GG_Color_Prism, 'part removed: rowsIn false')
+    assert(C2.addRows() == true and C2.rowsIn() == true and labRows.GG_Color_Red, 'the next add writes the missing ones')
+    lab.RemoveRow = realRemove
 end
-print('PASS: a rank-8 work band per tree in both assign tables, the 17 rows point at it and read back; their words follow the game\'s language')
+print('PASS: a rank-8 work band per tree in both assign tables, the 17 rows point at it and read back; their words follow the game\'s language; removeRows takes them out by Lua string, keeps the bands, and a failing RemoveRow is said once')
 
 -- Words: every culture names the teal and the 17 colours, and each line holds one %s.
 local ColorTexts = dofile(root .. 'src/color_texts.lua')
@@ -338,8 +373,28 @@ do
     config.resetToVanilla = false
     assert(C.onRequest({}, C.encode(fp, 0)) == true and C.colorOf('1:2:3:4') == 0, 'the teal is always allowed')
     assert(records[1].RelativeLocation.X == 0, 'the record moved in place')
+    -- Colour research Off (PK, 13 Dec): no lock. Every guild is served every colour and a request needs no research.
+    local ALL = (1 << 17) - 1
+    local world = {colorResearch = false}
+    E.worldOn = function(key) return world[key] ~= false end
+    assert(C.ALL == ALL)
+    assert(C.onRequest({}, C.encode(fp, 10)) == true and C.colorOf('1:2:3:4') == 10, 'Blue is not researched but the lock is Off: kept')
+    assert(records[1].RelativeLocation.X == 10 and records[1].RelativeLocation.Y == ALL, 'the record shows the colour with every colour free')
+    C.serve()
+    assert(records[1].RelativeLocation.Y == ALL and records[1].RelativeLocation.Z == 13000001, 'the next serve writes mask ALL, record format unchanged')
+    assert(C.readRecord(records[1].RelativeLocation) == 10 and select(2, C.readRecord(records[1].RelativeLocation)) == ALL, 'a 0.2.6 client reads it')
+    all.PalGroupGuild = {}   -- a guild the server cannot find is served all the same
+    C.serve()
+    assert(records[1].RelativeLocation.Y == ALL, 'every guild gets the full mask, found or not')
+    all.PalGroupGuild = {guild}
+    world.colorResearch = true
+    C.serve()
+    assert(records[1].RelativeLocation.Y == 1, 'the lock On again: the guild\'s own mask')
+    assert(C.onRequest({}, C.encode(fp, 11)) == false and C.colorOf('1:2:3:4') == 10, 'Indigo is not researched and the lock is On: refused')
+    C.set('1:2:3:4', 0)
+    E.worldOn = nil
 end
-print('PASS: a request needs the sender\'s guild to own the base and to have finished the colour\'s research')
+print('PASS: a request needs the sender\'s guild to own the base and to have finished the colour\'s research; with the lock Off every colour is served and accepted')
 
 -- Paint: a Palbox with a record wears its colour; the teal puts the game's maps back.
 do

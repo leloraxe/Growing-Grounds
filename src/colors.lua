@@ -11,10 +11,15 @@
 --    component of the base's Palbox: RelativeLocation {X = colour, Y = the guild's researched colours, Z = RECORD}.
 --  * Every machine but a dedicated server: paints each Palbox that carries a record (glow textures, screen tint, dock
 --    sphere glow, the build-mode boundary curtain) and tints GG's own level-up effects (E.colors.tint, src/ribbon.lua).
---    Two switches (PK, 2026-12-12): the world's (World Settings "Base colours", config.lua baseColors when the world has no
---    line) decides whether colours exist at all (served, shown, asked for; the lab rows follow config.lua alone and stay listed,
---    C.rowsIn tells the lab's label); the player's showBaseColors (Mod Settings) only shows every Palbox in the
---    game's teal on THIS machine: records are still served, and the card still sets the base's colour.
+--    Switches: the world's (PK, 2026-12-12; World Settings "Base colours", config.lua baseColors when the world has no
+--    line) decides whether colours exist at all (served, shown, asked for); the world's "Colour research" (PK, 2026-12-13: "an
+--    option in the world settings to desactivated the lock, which also effectivly remove them from the research facility") decides
+--    whether each colour must be researched: Off, the server serves the mask of every colour to every guild and accepts any
+--    colour (a record of that mask is what a 0.2.6 client already reads as "all researched"), and the 17 rows leave the lab
+--    (C.removeRows, called by main.lua from the map pre-hook only, for a world known to have it Off; a world whose lock is On is never
+--    loaded without them, because the game drops a finished colour whose row is absent at the next save). C.rowsIn tells the
+--    lab's label whether the rows are in this machine's table; the player's showBaseColors (Mod Settings) only shows every
+--    Palbox in the game's teal on THIS machine: records are still served, and the card still sets the base's colour.
 -- Textures: one grey palette PNG per map (assets/colors, tools/base_colors.py); a colour rewrites the 768-byte palette,
 -- is written once to cache/ and imported. Prism (hue along the map) ships its own three PNGs.
 return function(E)
@@ -351,8 +356,39 @@ return function(E)
         return true
     end
     -- The rows' names and descriptions in the game's language; again when it changes.
-    -- True once every colour row is in the lab: the lab's Lv.8 label follows this (src/lab_band.lua), never the world's switch.
+    -- True once every colour row is in this machine's table: the lab's Lv.8 label follows this (src/lab_band.lua), together
+    -- with what the guild's lab actually lists.
     function C.rowsIn() return rowsDone end
+    -- Take the 17 colour rows out of the lab's table (the world about to load has "Colour research" Off). Called by main.lua from
+    -- the map pre-hook only, never from a Blueprint hook, and no row wrapper is kept between calls: a wrapper is dead once its
+    -- row is removed (UE4SS API notes) and RemoveRow, like FindRow, takes a Lua string, never an FName (JEU.md). The call's
+    -- return value is not trusted: each row is read again with FindRow and must be nil. The work bands (GG_Lab_<tree>_8) and the
+    -- NAME_/DESC_ text rows stay: only the colour rows name the bands, so without them they are inert. rowsIn() reads false
+    -- afterwards, so a later world with the lock On adds the rows again (C.addRows). true when every row is gone (or the table is
+    -- not loaded, so there is nothing of ours in it); false when one could not be taken out: said once, the colours are still
+    -- free (serve and request follow the switch), only the lab keeps the researches until the game restarts.
+    function C.removeRows()
+        local lab = E.objects.find(LAB)
+        if not E.valid(lab) then rowsDone = false; return true end
+        local gone, wrong = 0, {}
+        for i = 1, COUNT do
+            local id = C.id(i)
+            local ok, err = pcall(function()
+                if lab:FindRow(id) then lab:RemoveRow(id) end
+                if lab:FindRow(id) then error('still there after RemoveRow') end
+            end)
+            if ok then gone = gone + 1 else wrong[#wrong + 1] = id .. ': ' .. tostring(err) end
+        end
+        if #wrong > 0 then
+            once('remove rows', 'base colours: colour researches could not be taken out of the lab; restart the game to take them out')
+            once('remove detail', 'base colours: ' .. wrong[1])
+            if gone > 0 then rowsDone = false end   -- some rows are gone: the whole is not in any more, a later add completes it
+            return false
+        end
+        if rowsDone then E.log('base colours: ' .. COUNT .. ' colour research rows taken out of the lab (Colour research is Off)') end
+        rowsDone = false
+        return true
+    end
     function C.writeTexts()
         local words = E.objects.find(LAB_TEXT)
         if not E.valid(words) then return end
@@ -408,12 +444,16 @@ return function(E)
     C.chosen = chosen
 
     -- Server: guilds, labs, records ---------------------------------------------------------------------
-    -- The world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
-    local function worldOn()
-        if E.worldOn then return E.worldOn('baseColors') end
-        return E.config.baseColors ~= false
+    -- The world's switches (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
+    local function worldOn(key)
+        if E.worldOn then return E.worldOn(key) end
+        return E.config[key] ~= false
     end
-    local function enabled() return worldOn() and not E.config.resetToVanilla end
+    local function enabled() return worldOn('baseColors') and not E.config.resetToVanilla end
+    -- The colour lock off (World Settings "Colour research"): every colour is free to pick. Asked each time, never kept.
+    local ALL = (1 << COUNT) - 1
+    local function free() return not worldOn('colorResearch') end
+    C.ALL = ALL
     local function entries(guild)
         local list = {}
         local lab = read(function() return guild.Lab end)
@@ -456,14 +496,17 @@ return function(E)
         if next(own) == nil and next(boards) == nil then return end   -- a client owns no base
         local palboxes = E.preview.palboxes()
         local byGuild, masks = guilds(), {}
+        local isFree = free()   -- no lock: every guild's mask is every colour
         local seen = {}
         for key, entry in pairs(own) do
             local palbox = palboxes[key]
             if E.valid(palbox) and read(function() return palbox.bReplicates end) then
                 local gid = entry.guild
-                if gid and masks[gid] == nil then masks[gid] = byGuild[gid] and C.guildMask(byGuild[gid]) or 0 end
+                if gid and masks[gid] == nil then
+                    masks[gid] = isFree and ALL or byGuild[gid] and C.guildMask(byGuild[gid]) or 0
+                end
                 seen[key] = true
-                E.guard('base colour record', function() show(key, palbox, C.colorOf(key), masks[gid] or 0) end)
+                E.guard('base colour record', function() show(key, palbox, C.colorOf(key), masks[gid] or (isFree and ALL or 0)) end)
             end
         end
         for key in pairs(boards) do if not seen[key] then hide(key) end end
@@ -486,7 +529,7 @@ return function(E)
             E.log('base colours: a request from guild ' .. guildId .. ' was refused: ' .. (matches == 0 and 'not a base of this guild' or 'several bases match'))
             return false
         end
-        local mask = C.guildMask(guild)
+        local mask = free() and ALL or C.guildMask(guild)
         if not C.unlocked(mask, d.index) then
             E.log('base colours: guild ' .. guildId .. ' asked for ' .. C.COLORS[d.index].name .. ', not researched; refused')
             return false
@@ -590,7 +633,7 @@ return function(E)
     function C.paintPass(walk)
         if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
         -- the world's switch and this player's own: either one off, every Palbox is the game's teal on this machine
-        local shown = worldOn() and E.config.showBaseColors ~= false
+        local shown = worldOn('baseColors') and E.config.showBaseColors ~= false
         for _, box in ipairs(walk) do
             local palbox, name = box.palbox, box.name
             painted[name] = painted[name] or {}
