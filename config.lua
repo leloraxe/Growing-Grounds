@@ -84,8 +84,9 @@ return {
     -- and the one a dedicated server and a guest follow). true: each colour is a research at the end of a lab tree, as above.
     -- false: every colour is free to pick on the colour card and the 17 colour researches are not in the lab. The lab is
     -- read when a world loads, so a change takes effect from the next load; the rows leave the lab (the game drops what it
-    -- no longer knows) and a colour research in progress or finished is forgotten at the next save, turning it on again
-    -- does not bring it back. A guest keeps it as its server has it. Needs baseColors.
+    -- no longer knows) and a colour research in progress is forgotten at the next save; the colours a guild finished come
+    -- back when it is on again (color-costs.txt beside this file keeps them). A guest keeps it as its server has it.
+    -- Needs baseColors.
     colorResearch = true,
     -- Dock spheres (server and every player). A guild member throws a Pal sphere at their own Palbox: it is used up and
     -- every player sees that sphere in the dock. false shows the game's own dock sphere everywhere.

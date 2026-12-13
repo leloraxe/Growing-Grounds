@@ -1,16 +1,18 @@
--- Colour costs raised, finished colours kept (PK, 2026-12-13: "increase the workload from the color from 10m to 20m",
--- then "double all"). The game does not keep a research's cost in the save: at each load a guild's lab entry takes its
--- RequiredWorkAmount from the table again (server copy, 13 Dec 15:59: Red finished at 10000000 read 10000000/20000000 and
--- Blue 3000000/6000000 after the new table, record Y=0: both unfinished). So a colour a guild finished under the 0.2.6 costs
--- would come back half done.
---  * Once per guild, on the machine that owns the bases, the first time its lab lists GG's colour entries: each colour whose
---    work reached its 0.2.6 cost (OLD) and is under its cost now was finished then, since a research never passes its cost;
---    its WorkAmount is set to the new cost. Writing WorkAmount this way was seen to survive a save and a restart on a
---    server copy (12 Dec, .local/colors-install-20261212/RESULT.txt). A colour in progress keeps its work and goes on to the
---    new cost (its materials were paid at the start).
---  * The guilds done are kept in color-costs.txt beside config.lua (`guild <id> 2`), never in the save, so a colour
---    researched under the new costs is never touched again, even past an old cost.
---  * A guild whose lab lists no colour entry (rows not in, or the world's colour research Off) is left for a later pass.
+-- Finished colours kept (PK, 2026-12-13). The game does not keep a research's cost, nor a research whose row is missing:
+--  * Costs raised ("increase the workload from the color from 10m to 20m", then "double all"): at each load a guild's lab
+--    entry takes its RequiredWorkAmount from the table again (server copy, 13 Dec 15:59: Red finished at 10000000 read
+--    10000000/20000000 and Blue 3000000/6000000 after the new table: both unfinished). So once per guild, the first time its
+--    lab lists GG's colours, each colour whose work reached its 0.2.6 cost (OLD) and is under its cost now was finished then
+--    (a research never passes its cost): its WorkAmount is set to the new cost. A colour in progress keeps its work and goes
+--    on to the new cost (its materials were paid at the start).
+--  * Colour research Off, then On (World Settings): Off takes the rows out of the lab, and a world saved without a row
+--    forgets that colour (server copy, 13 Dec 16:18: Red and Blue finished, a run Off, then On: both back to 0). So while the
+--    lab lists the colours, the ones each guild finished are written down, and one listed again unfinished is finished again:
+--    in the vanilla game a finished research never goes back, so Off then On is a pause, not a loss.
+-- Writing WorkAmount this way survives a save and a restart (server copy, 12 Dec, .local/colors-install-20261212/RESULT.txt;
+-- again 13 Dec 16:17). Only on the machine that owns the bases (C.serve hands the guilds of its own bases). The guilds done
+-- and their finished colours are kept in color-costs.txt beside config.lua (`guild <id> 2`, `kept <id> Red,Blue`), never in
+-- the save. A guild whose lab lists no colour (rows not in, or colour research Off) is left for a later pass.
 return function(E)
     local M = {}
     local util = E.util
@@ -21,7 +23,7 @@ return function(E)
     M.OLD = {Red = 10000000, Orange = 10000000, Amber = 3000000, Yellow = 10000000, Lime = 3000000, Green = 3000000,
         Mint = 3000000, Sky = 300000, Ice = 300000, Blue = 3000000, Indigo = 3000000, Violet = 10000000, Purple = 10000000,
         Magenta = 10000000, Pink = 10000000, White = 3000000, Prism = 5000000}
-    local done, loaded = {}, false
+    local done, kept, broken, loaded, warned = {}, {}, {}, false, false
 
     local function load()
         if loaded then return end
@@ -31,54 +33,83 @@ return function(E)
         for line in file:lines() do
             local id, v = line:match('^guild ([%-%d:]+) (%d+)$')
             if id and tonumber(v) >= VERSION then done[id] = true end
+            local kid, names = line:match('^kept ([%-%d:]+) ([%a,]+)$')
+            if kid then
+                kept[kid] = kept[kid] or {}
+                for name in names:gmatch('%a+') do kept[kid][name] = true end
+            end
         end
         file:close()
     end
+    local function sorted(set)
+        local out = {}
+        for k in pairs(set) do out[#out + 1] = k end
+        table.sort(out)
+        return out
+    end
     local function save()
-        local lines = {'; Growing Grounds: guilds whose colour researches were brought to the new costs. Keep while the mod runs.'}
-        local ids = {}
-        for id in pairs(done) do ids[#ids + 1] = id end
-        table.sort(ids)
-        for _, id in ipairs(ids) do lines[#lines + 1] = 'guild ' .. id .. ' ' .. VERSION end
+        local lines = {'; Growing Grounds: the colour researches each guild finished. Keep while the mod runs.'}
+        for _, id in ipairs(sorted(done)) do lines[#lines + 1] = 'guild ' .. id .. ' ' .. VERSION end
+        for _, id in ipairs(sorted(kept)) do
+            local names = sorted(kept[id])
+            if #names > 0 then lines[#lines + 1] = 'kept ' .. id .. ' ' .. table.concat(names, ',') end
+        end
         return util.writeState(E.fs, STATE, lines)
     end
 
-    -- One guild's lab: nil when it lists no colour entry; else the names it finished again.
-    local function bring(guild)
+    -- One guild's lab: nil when it lists no colour; else the names raised to the new costs, the names finished again, and
+    -- whether its list of finished colours grew.
+    local function bring(id, guild)
         local lab = read(function() return guild.Lab end)
         if not E.valid(lab) then return end
-        local seen, kept = false, {}
+        local seen, raised, back, grew = false, {}, {}, false
+        local have = kept[id] or {}
         lab.ResearchRepInfoArray.Items:ForEach(function(_, item)
             local e = item:get()
-            local id = e.ResearchId:ToString()
-            if id:sub(1, 9) == 'GG_Color_' then
+            local rid = e.ResearchId:ToString()
+            if rid:sub(1, 9) == 'GG_Color_' then
                 seen = true
-                local name = id:sub(10)
+                local name = rid:sub(10)
                 local old, work, cost = M.OLD[name], e.WorkAmount, e.RequiredWorkAmount
-                if old and type(work) == 'number' and type(cost) == 'number' and cost > old and work >= old and work < cost then
-                    e.WorkAmount = cost
-                    kept[#kept + 1] = name
+                if type(work) == 'number' and type(cost) == 'number' and cost > 0 then
+                    if work < cost and not done[id] and old and cost > old and work >= old then
+                        e.WorkAmount = cost; work = cost; raised[#raised + 1] = name
+                    elseif work < cost and have[name] then
+                        e.WorkAmount = cost; work = cost; back[#back + 1] = name
+                    end
+                    if work >= cost and not have[name] then have[name] = true; grew = true end
                 end
             end
         end)
-        if seen then return kept end
+        if not seen then return end
+        kept[id] = have
+        return raised, back, grew
     end
 
     -- guilds: guild id -> guild object, as C.serve reads them on the machine that owns the bases.
     function M.pass(guilds)
         load()
         for id, guild in pairs(guilds or {}) do
-            if not done[id] then
-                local ok, kept = pcall(bring, guild)
+            if not broken[id] then
+                local ok, raised, back, grew = pcall(bring, id, guild)
                 if not ok then
-                    E.log('base colours: guild ' .. id .. ': colour costs not checked: ' .. tostring(kept))
-                    done[id] = true   -- not tried again until a restart: a failing read must not run every 5 s
-                elseif kept then
-                    done[id] = true
-                    if #kept > 0 then
-                        E.log('base colours: guild ' .. id .. ': ' .. table.concat(kept, ', ') .. ' finished under the old costs, kept finished')
+                    E.log('base colours: guild ' .. id .. ': colour researches not checked: ' .. tostring(raised))
+                    broken[id] = true   -- not tried again until a restart: a failing read must not run every pass
+                elseif raised then
+                    local write = grew
+                    if not done[id] then
+                        done[id], write = true, true
+                        if #raised > 0 then
+                            E.log('base colours: guild ' .. id .. ': ' .. table.concat(raised, ', ') .. ' finished under the old costs, kept finished')
+                        end
                     end
-                    if not save() then E.log('base colours: color-costs.txt could not be written; guild ' .. id .. ' is checked again at the next start') end
+                    if #back > 0 then
+                        E.log('base colours: guild ' .. id .. ': ' .. table.concat(back, ', ') .. ' finished before, finished again')
+                    end
+                    if write and not save() and not warned then
+                        warned = true
+                        E.log('base colours: color-costs.txt could not be written; the finished colours are checked again at the next start')
+                    end
                 end
             end
         end

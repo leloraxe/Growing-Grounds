@@ -221,8 +221,8 @@ Configuration
   free to pick on the colour card and the 17 colour researches are taken out of the lab. The
   lab is read when a world loads, so it takes effect from the next world load, and a world that
   has it On always loads with the researches. Turning it off forgets the colour research in
-  progress, and the finished ones at the next save; turning it on again does not bring them
-  back. If the game cannot take the researches out, UE4SS.log says "colour researches could not
+  progress at the next save; the colours a guild finished come back when it is on again
+  (color-costs.txt beside config.lua keeps them: keep that file). If the game cannot take the researches out, UE4SS.log says "colour researches could not
   be taken out of the lab; restart the game": the colours are free all the same, and the lab
   loses its colour researches after that restart. A guest should keep it as its server has it.
   A line you do not have means true. Needs baseColors.

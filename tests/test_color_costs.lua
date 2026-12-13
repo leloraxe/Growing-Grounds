@@ -79,7 +79,7 @@ assert(late.WorkAmount == COST.Violet and files['/mod/color-costs.txt']:find('gu
 logs = {}
 local broken = {Lab = {ResearchRepInfoArray = {Items = {ForEach = function() error('stale') end}}}}
 M2.pass({['5:5:5:5'] = broken, ['6:6:6:6'] = {Lab = nil}})
-assert(has('guild 5:5:5:5: colour costs not checked:'), 'a failing read is said')
+assert(has('guild 5:5:5:5: colour researches not checked:'), 'a failing read is said')
 assert(not files['/mod/color-costs.txt']:find('5:5:5:5', 1, true), 'and not kept as done in the file')
 
 -- 6. A colour finished under the new costs is never lowered or raised: work equal to the cost is left as it is.
@@ -87,4 +87,29 @@ local M3 = make()
 local done = entry('GG_Color_Green', COST.Green, COST.Green)
 M3.pass({['7:7:7:7'] = guild({done})})
 assert(done.WorkAmount == COST.Green, 'finished stays finished')
+assert(files['/mod/color-costs.txt']:find('kept 7:7:7:7 Green', 1, true), 'and written down')
+
+-- 7. Colour research Off, then On: a world saved without the rows lists the colours again at 0. The ones the guild finished
+--    are finished again, said by name; one it never finished stays as it is. A pass while Off (no colour listed) forgets nothing.
+logs = {}
+local M4 = make()   -- a restart: the file names Red and Blue for 1:2:3:4
+assert(files['/mod/color-costs.txt']:find('kept 1:2:3:4 Blue,Red', 1, true), 'Red and Blue were written down when seen finished')
+M4.pass({['1:2:3:4'] = guild({entry('Handcraft1_6', 1, 2)})})
+assert(files['/mod/color-costs.txt']:find('kept 1:2:3:4 Blue,Red', 1, true), 'a pass while Off forgets nothing')
+local red2, blue2, amber2 = entry('GG_Color_Red', 0, COST.Red), entry('GG_Color_Blue', 0, COST.Blue), entry('GG_Color_Amber', 0, COST.Amber)
+M4.pass({['1:2:3:4'] = guild({red2, blue2, amber2})})
+assert(red2.WorkAmount == COST.Red and blue2.WorkAmount == COST.Blue, 'finished before: finished again')
+assert(amber2.WorkAmount == 0, 'a colour never finished stays as it is')
+assert(has('guild 1:2:3:4: Red, Blue finished before, finished again'), 'said by name')
+assert(not has('finished under the old costs'), 'the cost raise is not done twice')
+-- a colour finished during the run is written down at once
+local white = entry('GG_Color_White', COST.White, COST.White)
+M4.pass({['1:2:3:4'] = guild({red2, blue2, white})})
+assert(files['/mod/color-costs.txt']:find('kept 1:2:3:4 Blue,Red,White', 1, true), 'White written down as it finishes')
+-- a failing read is said once, then left until a restart
+logs = {}
+M4.pass({['5:5:5:5'] = broken}); M4.pass({['5:5:5:5'] = broken})
+local said = 0
+for _, l in ipairs(logs) do if l:find('5:5:5:5', 1, true) then said = said + 1 end end
+assert(said == 1, 'said once; got ' .. said)
 print('test_color_costs: ok')

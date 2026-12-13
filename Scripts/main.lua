@@ -211,7 +211,7 @@ local function mapLoad()
         local research, id = loadingResearch()
         local remove = okGuest and not guest and research == false
         log('base colours: map load, world ' .. tostring(id) .. ', Colour research '
-            .. (research == nil and 'unknown (config.lua)' or research and 'On' or 'Off')
+            .. (research == nil and ((Config.colorResearch ~= false and 'On' or 'Off') .. ' (world not known: config.lua)') or research and 'On' or 'Off')
             .. ((okGuest and guest) and ' (a guest: config.lua decides)' or (not okGuest and ' (guest unknown)' or ''))
             .. (remove and ': the colour researches are taken out of the lab' or ''))
         if remove then
