@@ -397,6 +397,152 @@ return function(E)
     function P.attach(palbox,location,check)
         return newComponent(palbox,location,{X=1,Y=1,Z=1},check)
     end
+    -- Hidden Palbox records, shared by the colours, the dock sphere and the glyphs ----------------------
+    -- The wire: every mark, op and record Z of GG over RequestRepair_ToServer and the Palbox, in one place so a new
+    -- feature sees what is taken (tests/test_preview.lua checks that no two share an op or a Z). Saved and sent as they are.
+    P.wire={
+        MARK=0x47475300,
+        stand={ops={minFightLevel=0x10,ignoreLucky=0x11,restSanity=0x12,breakHours=0x13,groupHours=0x14},
+            records=12000000,group=4747000},   -- records..+511 on the Palbox; group+1..+6 on a Pal
+        color={op=0x20,z=13000001},
+        dock={z=13000002},
+        glyph={op=0x22,lookOp=0x23,z=13000003},
+    }
+    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true}
+    local PALBOX='BP_BuildObject_PalBoxV2_C'
+    local SCENE='Class /Script/Engine.SceneComponent'
+    local function read(fn)
+        local ok,value=pcall(fn)
+        if ok then return value end
+    end
+    local function nameOf(object) return read(function() return object:GetFullName() end) end
+    -- A kept object is {object, name}: held again only while it is valid and still has its name (a stale handle can read
+    -- valid as another object, JEU.md). One check for every module that keeps a class, a texture or a record.
+    function P.keep(object)
+        if E.valid(object) then return {object=object,name=nameOf(object)} end
+    end
+    function P.held(handle)
+        if handle and E.valid(handle.object) and nameOf(handle.object)==handle.name then return handle.object end
+    end
+    local function u32(v) v=math.tointeger(v);return v and (v&0xFFFFFFFF) end
+    -- The bases this machine is the authority of, by base id: {base, fingerprint, guild} (the fingerprint is what a
+    -- request names, the guild what it must belong to).
+    function P.ownBases()
+        local out={}
+        for _,base in ipairs(E.objects.all('PalBaseCampModel')) do
+            if E.valid(base) and read(function() return base:IsAvailable() and not base.bTemporary end) and E.runtime.isAuthority(base) then
+                local id=read(function() local g=base:GetId();return {A=g.A,B=g.B,C=g.C,D=g.D} end)
+                if id then
+                    out[guid(id)]={base=base,guild=read(function() return guid(base:GetGroupIdBelongTo()) end),
+                        fingerprint=read(function() return u32(id.A)~u32(id.B)~u32(id.C)~u32(id.D) end)}
+                end
+            end
+        end
+        return out
+    end
+    -- Every GG record on one Palbox, by Z: {[Z]={component, ...}} in the order the engine lists them.
+    local function scan(palbox)
+        local found={}
+        local class=find(componentPath)
+        if not E.valid(class) then return found end
+        for _,item in ipairs(read(function() return palbox:K2_GetComponentsByClass(class) end) or {}) do
+            local c=read(function() return item:get() end)
+            if E.valid(c) and read(function() return c:GetClass():GetFullName() end)==SCENE then
+                local z=read(function() return c.RelativeLocation.Z end)
+                if RECORD_Z[z] then
+                    found[z]=found[z] or {}
+                    table.insert(found[z],c)
+                end
+            end
+        end
+        return found
+    end
+    -- The record of one Z on a Palbox, and the copies of it beyond the first (nil, {} when there is none).
+    function P.findRecord(palbox,Z)
+        local list=scan(palbox)[Z] or {}
+        return list[1],{table.unpack(list,2)}
+    end
+    -- Server: the one record per Palbox that a module keeps, for its Z. show() makes it once and then moves it in place;
+    -- extra copies are destroyed; hide() takes it away. want is the record's {X, Y, Z}; noCreate is for a request hook,
+    -- where nothing is constructed (JEU.md): a missing record is left to the next serve.
+    function P.board(Z)
+        local B={boards={}}   -- base key -> {record = kept component, palbox}
+        local boards=B.boards
+        local function current(board,palbox)
+            return board and P.held(board.record) and E.valid(board.palbox) and nameOf(board.palbox)==nameOf(palbox)
+        end
+        local function drop(palbox,component)
+            pcall(function() palbox:FlushNetDormancy();component:K2_DestroyComponent(palbox);palbox:ForceNetUpdate() end)
+        end
+        function B.show(key,palbox,want,noCreate)
+            local board=boards[key]
+            local component=current(board,palbox) and board.record.object or nil
+            if not component then
+                local extra
+                component,extra=P.findRecord(palbox,Z)
+                for _,c in ipairs(extra) do drop(palbox,c) end
+            end
+            if not component and noCreate then return end
+            if not component then
+                component=P.attach(palbox,want,function(c)
+                    local at=c.RelativeLocation
+                    return at and at.X==want.X and at.Y==want.Y and at.Z==want.Z
+                end)
+            else
+                local at=component.RelativeLocation
+                if at.X~=want.X or at.Y~=want.Y or at.Z~=want.Z then
+                    palbox:FlushNetDormancy()
+                    component:K2_SetRelativeLocation(want,false,{},true)
+                    palbox:ForceNetUpdate()
+                end
+            end
+            boards[key]={record=P.keep(component),palbox=palbox}
+        end
+        function B.hide(key)
+            local board=boards[key]
+            boards[key]=nil
+            if board and current(board,board.palbox) then drop(board.palbox,board.record.object) end
+        end
+        return B
+    end
+    -- Clients: one walk of the Palbox class a second for the dock, glyph and colour passes, and one search of a Palbox's
+    -- components for all three records. walk(now) -> list of {palbox, name, now, pass} plus .live (names); recordOf(box, Z)
+    -- -> record, skipped, its full name. A record is kept by name; one gone or never seen is looked for again at most every
+    -- 5 s per Palbox (then skipped is true: the caller keeps what it shows), by the first pass that needs it.
+    local index,passes={},0   -- Palbox full name -> {found = {[Z] = kept record}, at, pass}
+    function P.walk(now)
+        passes=passes+1
+        local list={now=now,live={}}
+        local live=list.live
+        local boxes,names=E.objects.all(PALBOX)
+        for i,palbox in ipairs(boxes) do
+            local name=names and names[i] or nameOf(palbox)
+            if name then
+                live[name]=true
+                index[name]=index[name] or {found={}}
+                list[#list+1]={palbox=palbox,name=name,now=now,pass=passes}
+            end
+        end
+        for name in pairs(index) do
+            if not live[name] then index[name]=nil end
+        end
+        return list
+    end
+    function P.recordOf(box,Z)
+        local e=index[box.name]
+        local c=P.held(e.found[Z])
+        if c then return c,false,e.found[Z].name end
+        e.found[Z]=nil
+        if e.pass~=box.pass then
+            if e.at and box.now-e.at<5 then return nil,true end
+            e.at,e.pass=box.now,box.pass
+            for z,list in pairs(scan(box.palbox)) do e.found[z]=P.keep(list[1]) end
+        end
+        local h=e.found[Z]
+        return h and h.object,false,h and h.name
+    end
+    -- A new world: nothing of the old one is kept.
+    function P.forgetRecords() index={} end
     function P.finish()
         for id,state in pairs(marker) do
             if not state.live then
