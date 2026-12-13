@@ -145,7 +145,7 @@ assert(allows()=='false,false,false','a level 5 alone: the base holds its fight,
 local kept={}
 for v in files['MEM/stand-state.txt']:gmatch('fight [%-%d:]+ (%d)') do kept[#kept+1]=v end
 table.sort(kept)
-assert(table.concat(kept)=='011','own values on disk: on, on, off; got '..table.concat(kept))
+assert(table.concat(kept)=='11','own values on disk: on, on; a Pal whose own switch is off has nothing to hold; got '..table.concat(kept))
 -- A level 20 walks in: every Pal's own switch is back, the SmallYeti's off as before.
 local high=character('wild',20,40)
 lists.PalCharacter={low,high};pass()
@@ -234,6 +234,252 @@ do
     lists.PalCharacter={}
 end
 
+-- Smart defence (PK, 2026-12-13): the choice itself, on plain tables.
+do
+    local lv={minFightLevel=10,ignoreLucky=false}
+    local function ws(spec)local out={};for i,t in ipairs(spec)do out[i]={id='w'..i,own=t.own~=false,x=t.m and t.m*100,y=0,z=0,actor=t.actor or ('a'..i),
+        name='W'..i,target=t.target,hitBy=t.hitBy}end;return out end
+    local function ids(allowed,n)local out={};for i=1,n do out[i]=allowed['w'..i] and '1' or '0' end;return table.concat(out)end
+    local function foe(t)t.key=t.key or 'f';t.name=t.name or 'Foe';t.level=t.level or 20;t.y=0;t.z=0;t.x=(t.m or 30)*100;return t end
+    local sticky={}
+    -- At or above the level, nobody concerned yet: the 2 nearest to the foe, whatever their order in the list.
+    local workers=ws{{m=5},{m=25},{m=10},{m=28},{m=20}}
+    local allowed,report=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,5)=='01010','25 m and 28 m: w2 and w4; got '..ids(allowed,5))
+    assert(X.describe(report)=='Foe lv 20 (above the level): nobody fight back, helpers W4, W2','the log line; got '..tostring(X.describe(report)))
+    -- One concerned Pal (its combat action targets the foe): it, plus the 2 nearest to IT, not to the foe.
+    sticky={}
+    workers=ws{{m=5},{m=10,target='f'},{m=16},{m=20},{m=25}}
+    allowed,report=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,5)=='11100','the concerned w2 and w1, w3 next to it; got '..ids(allowed,5))
+    assert(X.describe(report)=='Foe lv 20 (above the level): W2 fight back, helpers W1, W3','got '..tostring(X.describe(report)))
+    -- The foe targets a Pal: that Pal is concerned too.
+    sticky={}
+    workers=ws{{m=5},{m=10,actor='hit'},{m=16},{m=20},{m=25}}
+    allowed=X.allowed(workers,{foe{target='hit'}},lv,sticky)
+    assert(ids(allowed,5)=='11100','a Pal the foe targets is concerned; got '..ids(allowed,5))
+    -- The last hit counts only when no target is known: a stale last attacker does not widen the set.
+    sticky={}
+    workers=ws{{m=5},{m=10,target='f'},{m=16,hitBy='iid'},{m=20},{m=25}}
+    allowed=X.allowed(workers,{foe{iid='iid'}},lv,sticky)
+    assert(ids(allowed,5)=='11100' and #report.foes==1,'targets first; got '..ids(allowed,5))
+    sticky={}
+    workers=ws{{m=0},{m=1},{m=2},{m=3},{m=29,hitBy='iid'}}
+    allowed,report=X.allowed(workers,{foe{iid='iid'}},lv,sticky)
+    assert(ids(allowed,5)=='00111' and report.foes[1].concerned[1]=='W5','no target: the Pal that was hit is concerned; got '..ids(allowed,5))
+    sticky={}
+    workers=ws{{m=0},{m=1},{m=2},{m=3},{m=29}}
+    workers[2].id='the-hitter'
+    allowed=X.allowed(workers,{foe{hitBy='the-hitter'}},lv,sticky)
+    assert(allowed['the-hitter'] and allowed.w1 and allowed.w3 and not allowed.w5 and not allowed.w4,'the Pal that last hit the foe is concerned; got '..ids(allowed,5))
+    -- Helpers are chosen once and kept while the foe stays in reach, released when it leaves.
+    sticky={}
+    workers=ws{{m=5},{m=10},{m=16},{m=20},{m=25}}
+    allowed=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,5)=='00011','w4 and w5; got '..ids(allowed,5))
+    workers=ws{{m=29.9},{m=10},{m=16},{m=20},{m=25}}   -- w1 runs next to the foe
+    allowed=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,5)=='00011','kept: w1 is closer now and is not taken; got '..ids(allowed,5))
+    workers[4].own=false   -- a helper whose own switch went off is replaced, the other stays
+    allowed=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,5)=='10011','w4 (own off: keeps it) leaves, w1 comes; got '..ids(allowed,5))
+    assert(next(sticky)=='f','kept for foe f')
+    allowed=X.allowed(workers,{},lv,sticky)
+    assert(ids(allowed,5)=='11111' and next(sticky)==nil,'no foe: everyone, helpers released')
+    allowed=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,5)=='10011','chosen anew: w1 (now next to it) and w5, w4 keeps its own; got '..ids(allowed,5))
+    -- A Pal whose own switch is off is never a helper, and never turned on.
+    sticky={}
+    workers=ws{{m=5},{m=10},{m=20},{m=28,own=false}}
+    allowed,report=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,4)=='0111','helpers w3, w2; w4 keeps its own (off); got '..ids(allowed,4))
+    assert(table.concat(report.foes[1].helpers,',')=='W3,W2','w4 is no helper')
+    -- Under the level (or Lucky while Lucky Pals are ignored): nobody helps; the concerned Pal fights back alone.
+    sticky={}
+    workers=ws{{m=5},{m=10,target='f'},{m=16},{m=28}}
+    allowed,report=X.allowed(workers,{foe{level=5}},lv,sticky)
+    assert(ids(allowed,4)=='0100','under the level: only the concerned Pal; got '..ids(allowed,4))
+    assert(X.describe(report)=='Foe lv 5 (under the level): W2 fight back, helpers none','got '..tostring(X.describe(report)))
+    assert(next(sticky)==nil,'no helpers kept under the level')
+    allowed=X.allowed(ws{{m=5},{m=28}},{foe{level=5}},lv,{})
+    assert(ids(allowed,2)=='00','under the level and nobody concerned: nobody')
+    allowed=X.allowed(ws{{m=5},{m=28,target='f'}},{foe{level=40,lucky=true}},{minFightLevel=10,ignoreLucky=true},{})
+    assert(ids(allowed,2)=='01','a Lucky Pal while Lucky Pals are ignored: like under the level')
+    allowed=X.allowed(ws{{m=5},{m=28}},{foe{level=40,lucky=true}},lv,{})
+    assert(ids(allowed,2)=='11','a Lucky Pal while they are not ignored: above the level, the 2 helpers (here, both)')
+    -- Whole base: anything that is not an ordinary wild Pal, or cannot be read.
+    for _,case in ipairs{{whole='a human or other non-Pal'},{key=false,level=20},{level='x'},{whole='boss RAID_Anubis'}} do
+        local f=foe(case.key==false and {key=false} or case);if case.key==false then f.key=nil end
+        allowed,report=X.allowed(ws{{m=5},{m=10},{m=16},{m=28}},{foe{level=5},f},lv,{})
+        assert(ids(allowed,4)=='1111' and report.whole,'whole base for '..tostring(case.whole or 'unreadable')..'; got '..ids(allowed,4))
+        assert(X.describe(report):find('^whole base fights %(.+%)$'),'the log line; got '..tostring(X.describe(report)))
+    end
+    -- Two foes: the union of what each allows.
+    sticky={}
+    workers=ws{{m=-28},{m=-20},{m=-5},{m=5},{m=20},{m=28}}
+    allowed,report=X.allowed(workers,{foe{key='east'},foe{key='west',m=-30},foe{key='slime',level=3,m=0}},lv,sticky)
+    assert(ids(allowed,6)=='110011','2 helpers at each end, none for the slime nobody fights; got '..ids(allowed,6))
+    workers[3].target='slime'   -- w3 is on the slime: it fights alone
+    allowed=X.allowed(workers,{foe{key='east'},foe{key='west',m=-30},foe{key='slime',level=3,m=0}},lv,sticky)
+    assert(ids(allowed,6)=='111011','the union with the Pal on the small one; got '..ids(allowed,6))
+    -- Not smart (level 1, only "ignore Lucky"): the old base-wide rule.
+    allowed=X.allowed(ws{{m=5},{m=10,own=false}},{foe{level=40,lucky=true}},{minFightLevel=1,ignoreLucky=true},{})
+    assert(ids(allowed,2)=='01','only ignored Pals: all hold (the Pal that is off has nothing to hold)')
+    allowed=X.allowed(ws{{m=5},{m=10}},{foe{level=40,lucky=true},foe{key='g',level=40}},{minFightLevel=1,ignoreLucky=true},{})
+    assert(ids(allowed,2)=='11','any other foe: everyone')
+    -- A worker whose place cannot be read ranks last; the 2 helpers are still found.
+    sticky={}
+    workers=ws{{},{},{},{m=1}}
+    allowed=X.allowed(workers,{foe{}},lv,sticky)
+    assert(ids(allowed,4)=='1001','two helpers: the one place that is read first, then the first by id; got '..ids(allowed,4))
+end
+
+-- Smart defence, in the pass: fakes with an actor, a place, an AI action and a damage component per Pal.
+do
+    local keepConfig,keepLists={},{}
+    for k,v in pairs(lists) do keepLists[k]=v end
+    local function brain(a)   -- the controller's action component, as the engine hands it (no action: nothing valid)
+        function a:GetController()return {AIActionComponent={GetCurrentAction_BP=function()return a.action end}}end
+        return a
+    end
+    local function fights(a,target)a.action=obj('PalAIActionCombat_Standard',{TargetActor=target})end
+    local actorReads=0
+    local function arena(owns,metres)
+        local slots,params,actors={},{},{}
+        for i,own in ipairs(owns)do
+            local slot,param=worker(own);slots[i]=slot;params[i]=param
+            local a=brain(obj('worker',{at={X=metres[i]*100,Y=0,Z=0}}))
+            function a:K2_GetActorLocation()return self.at end
+            slot.Handle.TryGetIndividualActor=function()actorReads=actorReads+1;return a end
+            actors[i]=a
+        end
+        local b=base(slots)
+        lists.PalBaseCampModel={b};lists.PalMapObjectBaseCampPassiveWorkHardModel={stand(b)};lists.PalInvaderIncidentBase={}
+        return b,params,actors
+    end
+    local function sw(params)local out={};for i,p in ipairs(params)do out[i]=p.SaveParameter.WorkSuitabilityOptionInfo.bAllowBaseCampBattle and '1' or '0' end;return table.concat(out)end
+    local function wild(level,metres,cid)
+        local c=brain(character('wild',level,metres))
+        local param=c.CharacterParameterComponent:GetIndividualParameter()
+        param.SaveParameter={CharacterID={ToString=function()return cid or 'Anubis' end}}
+        c.CharacterParameterComponent.IndividualHandle={ID={InstanceId={A=level,B=metres,C=1,D=2}}}   -- as the earlier probes read it
+        return c
+    end
+    local function fightOnly()clock=clock+5;X.fightPass(clock)end
+    local function start(config)files={};E.config=config;X=new();logs={}end
+    local LEVEL10={resetToVanilla=false,standMinFightLevel=10}
+    local function smartLines()local out={};for _,l in ipairs(logs)do if l:find('smart defence',1,true)then out[#out+1]=l end end;return out end
+
+    -- At or above the level, nobody concerned: the 2 nearest to the foe help, everyone else holds.
+    local _,ps,as=arena({true,true,true,true,true,true},{5,10,15,20,25,28})
+    local foe=wild(20,30)
+    lists.PalCharacter={foe,character('player',60,5)}
+    lists.PalCharacter={};start(LEVEL10);pass()
+    assert(sw(ps)=='111111' and #smartLines()==0,'nothing in reach: own values, nothing logged')
+    lists.PalCharacter={foe,character('player',60,5)};pass()
+    assert(sw(ps)=='000011','the 2 nearest to the foe; got '..sw(ps))
+    local lines=smartLines()
+    assert(#lines==1 and lines[1]:find('smart defence: character%d+ lv 20 %(above the level%): nobody fight back, helpers worker%d+, worker%d+'),
+        'one line: '..tostring(lines[1]))
+    pass();pass()
+    assert(#smartLines()==1,'no new line while the set stays the same')
+    -- A Pal comes to the foe's side: still the same 2 (chosen once), and the one that targets the foe is added.
+    fights(as[3],foe)
+    pass()
+    assert(sw(ps)=='001011' and #smartLines()==2,'the concerned Pal keeps its value, the helpers stay; got '..sw(ps))
+    -- The foe leaves: every Pal has its own value back, and the file keeps nothing.
+    lists.PalCharacter={};as[3].action=nil;pass()
+    assert(sw(ps)=='111111' and not files['MEM/stand-state.txt']:find('fight',1,true),'back; got '..sw(ps))
+    assert(smartLines()[3]:find('no foe in reach',1,true),'the end is logged')
+    -- It comes back: the helpers are chosen anew.
+    lists.PalCharacter={foe};pass()
+    assert(sw(ps)=='000011','chosen again; got '..sw(ps))
+    -- A restart in the middle: the next instance puts every Pal's own value back from the file.
+    lists.PalCharacter={};X=new();pass()
+    assert(sw(ps)=='111111','after a restart: own values back from disk; got '..sw(ps))
+    -- The foe hits a far Pal: that Pal fights, with the helpers kept.
+    lists.PalCharacter={foe};pass()
+    assert(sw(ps)=='000011')
+    foe.action=obj('PalAIActionCombat_Standard',{TargetActor=as[1]})
+    pass()
+    assert(sw(ps)=='100011','the Pal the foe targets keeps its value; got '..sw(ps))
+    foe.action=nil;lists.PalCharacter={}
+
+    -- Under the level: the hit Pal fights back alone.
+    _,ps,as=arena({true,true,true,true},{5,10,20,28})
+    local slime=wild(5,30)
+    lists.PalCharacter={slime};start(LEVEL10);pass()
+    assert(sw(ps)=='0000','under the level, nobody hit: nobody; got '..sw(ps))
+    assert(smartLines()[1]:find('(under the level): nobody fight back, helpers none',1,true),'line: '..tostring(smartLines()[1]))
+    fights(as[3],slime);pass()
+    assert(sw(ps)=='0010','the Pal on the slime fights alone; got '..sw(ps))
+    -- A Pal whose own switch is off is never a helper and never turned on; nothing of it is kept on disk.
+    _,ps,as=arena({true,true,true,false},{5,10,20,28})
+    lists.PalCharacter={wild(20,30)};start(LEVEL10);pass()
+    assert(sw(ps)=='0110','w3 and w2 help; w4 (own off) neither helps nor changes; got '..sw(ps))
+    assert(not files['MEM/stand-state.txt']:find(' 0\n',1,true),'its own off is not kept')
+    -- Two foes: the union.
+    _,ps,as=arena({true,true,true,true,true,true},{-28,-20,-5,5,20,28})
+    lists.PalCharacter={wild(20,30),wild(21,-30)};start(LEVEL10);pass()
+    assert(sw(ps)=='110011','two foes, two helpers at each; got '..sw(ps))
+    -- A raid at this base, a human, a boss, a character that cannot be read, a level that cannot be read: the whole base.
+    local b0
+    b0,ps,as=arena({true,true,true,true},{5,10,20,28})
+    lists.PalCharacter={wild(20,30)};start(LEVEL10);pass()
+    assert(sw(ps)=='0011','one ordinary foe: capped; got '..sw(ps))
+    lists.PalInvaderIncidentBase={incident(b0,1)};pass()
+    assert(sw(ps)=='1111','a raid: whole base; got '..sw(ps))
+    lists.PalInvaderIncidentBase={};pass()
+    assert(sw(ps)=='0011','the raid is over')
+    lists.PalCharacter={wild(20,30),character('human',1,25)};pass()
+    assert(sw(ps)=='1111','a human: whole base; got '..sw(ps))
+    assert(smartLines()[#smartLines()]:find('whole base fights (a human or other non-Pal)',1,true),'reason in the log: '..smartLines()[#smartLines()])
+    for _,cid in ipairs{'RAID_Anubis','BOSS_Anubis'} do
+        lists.PalCharacter={wild(20,30,cid)};pass()
+        assert(sw(ps)=='1111','a boss ('..cid..'): whole base; got '..sw(ps))
+    end
+    local summoned=wild(20,30);summoned.StaticCharacterParameterComponent={SpawnedCharacterType=6}
+    lists.PalCharacter={summoned};pass()
+    assert(sw(ps)=='1111','a raid boss by its spawn type: whole base; got '..sw(ps))
+    local broken=character('broken',20,30);function utility:IsPlayerOrOtomo(c)if c.kind=='broken' then error('stale') end;return c.kind=='player' or c.kind=='otomo' end
+    lists.PalCharacter={broken};pass()
+    assert(sw(ps)=='1111','a character that cannot be read: whole base; got '..sw(ps))
+    function utility:IsPlayerOrOtomo(c)return c.kind=='player' or c.kind=='otomo' end
+    local blind=wild(20,30);blind.CharacterParameterComponent.param.GetLevel=function()return nil end
+    lists.PalCharacter={blind};pass()
+    assert(sw(ps)=='1111','a level that cannot be read: whole base; got '..sw(ps))
+    lists.PalCharacter={wild(20,30)};pass()
+    assert(sw(ps)=='0011','an ordinary one again: capped')
+    -- Reads that fail never throw: actors that are gone, a controller that errors, a damage component that is missing.
+    for _,a in ipairs(as) do a.GetController=function()error('stale')end end
+    as[1].alive=false
+    pass()
+    assert(sw(ps)=='0011','stale reads degrade to the helpers already kept; got '..sw(ps))
+    assert(#errors==0,table.concat(errors,' | '))
+
+    -- (the work pass reads the Pals' actors for the groups, so the reads are counted on the fight pass alone)
+    -- The default (level 1): nothing is read, nothing changes. Only "ignore Lucky Pals" set: the old rule, nothing read either.
+    _,ps,as=arena({true,true,true},{5,10,20})
+    lists.PalCharacter={wild(20,30),wild(3,25)};actorReads=0
+    start({resetToVanilla=false});fightOnly()
+    assert(sw(ps)=='111' and actorReads==0,'the default: nothing changes, no worker read; got '..sw(ps)..','..actorReads)
+    assert(#smartLines()==0,'and nothing to say')
+    local lucky=wild(40,30);lucky.CharacterParameterComponent.param.lucky=true
+    lists.PalCharacter={lucky};start({resetToVanilla=false,standIgnoreLuckyPals=true});fightOnly()
+    assert(sw(ps)=='000' and actorReads==0,'only Lucky ignored: the base holds; got '..sw(ps)..','..actorReads)
+    lists.PalCharacter={lucky,wild(20,30)};fightOnly()
+    assert(sw(ps)=='111' and actorReads==0,'any other foe: every Pal its own value; got '..sw(ps))
+    -- resetToVanilla puts everything back.
+    lists.PalCharacter={wild(20,30)};start(LEVEL10);pass()
+    E.config={resetToVanilla=true};pass()
+    assert(sw(ps)=='111','reset: own values back; got '..sw(ps))
+    assert(#errors==0,table.concat(errors,' | '))
+
+    for k in pairs(lists) do lists[k]=nil end
+    for k,v in pairs(keepLists) do lists[k]=v end
+    files={};X=new();logs={}
+end
+
 -- Breaks: the base's hours; own work lists kept and put back exactly.
 local w4,p4=worker(true,{3,5});local w5,p5=worker(true,{})
 local b2=base({w4,w5})
@@ -273,7 +519,7 @@ assert(offs(p4)=='3,5','no stand any more: own list back, got '..offs(p4))
 assert(not files['MEM/stand-state.txt']:find('work',1,true),'nothing kept at the end')
 -- The log tells changes, once a minute per base at most.
 local fightLines=0
-for _,l in ipairs(logs) do if l:find('fight',1,true) then fightLines=fightLines+1 end end
+for _,l in ipairs(logs) do if l:find('fight',1,true) and not l:find('smart defence',1,true) then fightLines=fightLines+1 end end
 assert(fightLines>=2 and fightLines<20,'a few log lines, got '..fightLines)
 assert(#errors==0,table.concat(errors,' | '))
 print('PASS: Monitoring Stand: fight filter, raids, breaks, SAN rest, groups, own values kept and put back')

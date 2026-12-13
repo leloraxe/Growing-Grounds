@@ -1,7 +1,23 @@
 -- Monitoring Stand settings, server side (PK, 2026-12-09). The base Pals' own switches do the work:
---  * Fight filter, every stand: while the only wild Pals in reach of a base are ignored ones (under the
---    minimum level, or Lucky), the base workers' "fight at base" switch (bAllowBaseCampBattle) is off;
---    the moment any other foe is in reach, or a raid targets the base, each Pal's own value is back.
+--  * Fight filter, every stand (smart defence, PK, 2026-12-13: "lets say there is a higher level then the set level in
+--    the monitor stand, the pals dont all jump the small pals, but rather maybe 1 or 2, in the surounding, maximum,
+--    help out the concerned pal being attack or in the attack." and "As for the under the minimal level, well nobody
+--    helps"; settled the same day: under the level the hit Pal fights back ALONE). The lever is each Pal's own "fight at
+--    base" switch (bAllowBaseCampBattle). Once a player has set "Fight wild Pals from level" above 1, every second,
+--    while a wild Pal is in reach of the base:
+--      - a raid, a human, a boss (RAID_/BOSS_ character) or any character that cannot be read: every Pal has its own
+--        value, the whole base may fight, exactly as before;
+--      - a wild Pal at or above the level: the concerned Pals (the one it targets, the ones whose combat action targets it,
+--        failing both the one it last hit or that last hit it) keep their own value, and at most HELPERS = 2 more, the
+--        nearest to the concerned Pal (to the foe while none is concerned) among the Pals whose own switch is on, chosen
+--        once and kept while that foe stays in reach; every other Pal's switch is off;
+--      - a wild Pal under the level (or Lucky while the stand ignores Lucky Pals): nobody helps, only the concerned Pal
+--        keeps its value (it fights back alone); every other Pal's switch is off;
+--      - several wild Pals: a Pal allowed for any of them keeps its own value.
+--    At the default (level 1) nothing is read and nothing changes: a setting is the game's own behaviour until a player sets
+--    it. At level 1 with only "ignore Lucky Pals" set, the old base-wide rule stays: ignored Pals alone, all off; any other
+--    foe, every Pal's own value. X.allowed is the pure choice; the pass reads the game and logs each change of the set.
+--    A Pal whose own value is off is never turned on (X.fight puts its own value back, whatever that is).
 --  * Breaks, every stand: during the chosen hours every work type of the base's Pals is switched off
 --    (OffWorkSuitabilityList, the game's per-Pal work switches); they idle, eat and rest on their own.
 --  * SAN rest, iron stand (tier 2) and up: a Pal under the SAN threshold stops working until it is
@@ -77,6 +93,118 @@ return function(E)
     function X.ignored(s, level, lucky)
         if lucky and s.ignoreLucky then return true end
         return type(level) == 'number' and level < s.minFightLevel
+    end
+    -- Smart defence, the pure choice ------------------------------------------------------------------
+    -- Who keeps their own fight value this pass. Inputs are plain tables, positions in cm:
+    --   workers: {id, own (the Pal's own switch is on), x, y, z, actor (its actor's key), name, target (the actor key its
+    --            combat action targets), hitBy (instance key of the last Pal that hit it)};
+    --   wilds:   {key (its actor's key), iid (its instance key), name, level, lucky, x, y, z, target (actor key of its
+    --            combat target), hitBy (instance key of the last attacker it took), whole (a reason: this is no ordinary
+    --            wild Pal: a human, a boss, a character that cannot be read)};
+    --   sticky:  one base's table, foe key -> the helpers chosen for it; changed here (a foe gone is forgotten).
+    -- Returns allowed (worker id -> true: keeps its own value; every other Pal's switch goes off) and a report for the log.
+    local HELPERS = 2
+    X.HELPERS = HELPERS
+    local function dist2(a, b)
+        if not (a.x and a.y and b.x and b.y) then return math.huge end   -- an unread place ranks last
+        local dx, dy, dz = a.x - b.x, a.y - b.y, (a.z or 0) - (b.z or 0)
+        return dx * dx + dy * dy + dz * dz
+    end
+    -- The n workers nearest to any of refs among those with their own switch on, outside `taken`; ties by id.
+    local function nearest(workers, refs, n, taken)
+        local ranked = {}
+        for _, w in ipairs(workers) do
+            if w.own == true and not taken[w.id] then
+                local d = math.huge
+                for _, r in ipairs(refs) do d = math.min(d, dist2(w, r)) end
+                ranked[#ranked + 1] = {w = w, d = d}
+            end
+        end
+        table.sort(ranked, function(a, b)
+            if a.d ~= b.d then return a.d < b.d end
+            return tostring(a.w.id) < tostring(b.w.id)
+        end)
+        local out = {}
+        for i = 1, math.min(n, #ranked) do out[i] = ranked[i].w end
+        return out
+    end
+    local function label(x) return x.name or tostring(x.id or x.key) end
+    function X.allowed(workers, wilds, s, sticky)
+        sticky = sticky or {}
+        local present = {}
+        for _, f in ipairs(wilds) do if f.key then present[f.key] = true end end
+        for key in pairs(sticky) do if not present[key] then sticky[key] = nil end end   -- a foe gone: its helpers are free
+        local allowed, byId = {}, {}
+        for _, w in ipairs(workers) do byId[w.id] = w end
+        local function everyone(reason)
+            for id in pairs(byId) do allowed[id] = true end
+            return allowed, {whole = reason, foes = {}}
+        end
+        if #wilds == 0 then return everyone(nil) end
+        local whole, fights = nil, false
+        for _, f in ipairs(wilds) do
+            if f.whole then whole = whole or f.whole
+            elseif not f.key then whole = whole or 'a wild Pal that cannot be read'
+            elseif type(f.level) ~= 'number' then whole = whole or 'a wild Pal whose level cannot be read'
+            elseif not X.ignored(s, f.level, f.lucky == true) then fights = true end
+        end
+        if whole then return everyone(whole) end
+        if s.minFightLevel <= 1 then   -- the old base-wide rule (only "ignore Lucky Pals" is set)
+            if fights then return everyone('a wild Pal worth fighting') end
+            for _, w in ipairs(workers) do if w.own == false then allowed[w.id] = true end end
+            return allowed, {foes = {}, held = #wilds}
+        end
+        local report = {foes = {}}
+        for _, f in ipairs(wilds) do
+            local above = not X.ignored(s, f.level, f.lucky == true)
+            local concerned = {}
+            for _, w in ipairs(workers) do   -- who fights whom: the combat targets first
+                if (w.target ~= nil and w.target == f.key) or (w.actor ~= nil and f.target == w.actor) then
+                    concerned[#concerned + 1] = w
+                end
+            end
+            if #concerned == 0 then   -- no target read: the last hit, either way
+                for _, w in ipairs(workers) do
+                    if (f.iid ~= nil and w.hitBy == f.iid) or (f.hitBy ~= nil and f.hitBy == w.id) then
+                        concerned[#concerned + 1] = w
+                    end
+                end
+            end
+            local taken, helpers = {}, {}
+            for _, w in ipairs(concerned) do allowed[w.id] = true; taken[w.id] = true end
+            if above then
+                local kept = {}
+                for _, id in ipairs(sticky[f.key] or {}) do
+                    local w = byId[id]
+                    if w and w.own == true and #kept < HELPERS then kept[#kept + 1] = w; taken[id] = true end
+                end
+                if #kept < HELPERS then
+                    local refs = #concerned > 0 and concerned or {f}   -- no one concerned yet: near the foe
+                    for _, w in ipairs(nearest(workers, refs, HELPERS - #kept, taken)) do kept[#kept + 1] = w end
+                end
+                local ids = {}
+                for i, w in ipairs(kept) do ids[i] = w.id; allowed[w.id] = true; helpers[i] = w end
+                sticky[f.key] = ids
+            end
+            local entry = {foe = label(f), level = f.level, above = above, concerned = {}, helpers = {}}
+            for i, w in ipairs(concerned) do entry.concerned[i] = label(w) end
+            for i, w in ipairs(helpers) do entry.helpers[i] = label(w) end
+            report.foes[#report.foes + 1] = entry
+        end
+        -- A Pal whose own switch is off has nothing to hold: it keeps it, and nothing of its is written to disk.
+        for _, w in ipairs(workers) do if w.own == false then allowed[w.id] = true end end
+        return allowed, report
+    end
+    -- The log text of a report, nil when there is nothing to say (no foe, or the old rule).
+    function X.describe(report)
+        if report.whole then return 'whole base fights (' .. report.whole .. ')' end
+        local parts = {}
+        for _, e in ipairs(report.foes) do
+            parts[#parts + 1] = string.format('%s lv %s (%s the level): %s fight back, helpers %s', e.foe, tostring(e.level),
+                e.above and 'above' or 'under', #e.concerned > 0 and table.concat(e.concerned, ', ') or 'nobody',
+                #e.helpers > 0 and table.concat(e.helpers, ', ') or 'none')
+        end
+        if #parts > 0 then return table.concat(parts, ' | ') end
     end
     -- One Pal's work this pass: off during a base break, its group's break or a SAN rest (tier 2+).
     -- Returns off, resting (the new rest state).
@@ -279,12 +407,59 @@ return function(E)
     -- The filter at its default (every level 1 and up fights, Lucky Pals too) ignores no Pal: X.ignored is false for
     -- any level from 1, so reach() could only say "no ignored Pal", and the base's Pals keep their own switches.
     local function ignoresNothing(s) return s.minFightLevel <= 1 and not s.ignoreLucky end
-    -- Wild Pals in reach of a base: how many the filter ignores, and whether any other foe is there.
+    -- Reads below are all under read(): a stale or odd value is nil, never an error, and nil means "unknown" to X.allowed.
+    local function validNow(o) return read(function() return E.valid(o) end) == true end
+    local function actorKey(actor) return validNow(actor) and read(function() return actor:GetFullName() end) or nil end
+    -- A key of an instance id read from the game: a FGuid, or a struct holding one as InstanceId.
+    local function instanceKey(id)
+        if id == nil then return nil end
+        local g = read(function() return id.InstanceId end)
+        if g == nil then g = id end
+        return read(function() return guid({A = g.A, B = g.B, C = g.C, D = g.D}) end)
+    end
+    -- The actor the character's current combat action targets (a PalAIActionCombatBase has TargetActor), else nil.
+    local function targetOf(actor)
+        local action = read(function() return actor:GetController().AIActionComponent:GetCurrentAction_BP() end)
+        local target = validNow(action) and read(function() return action.TargetActor end)
+        return target and actorKey(target) or nil
+    end
+    local function lastAttackerOf(actor)
+        local comp = read(function() return actor.DamageReactionComponent end)
+        return validNow(comp) and instanceKey(read(function() return comp:GetLastAttackerInstanceID() end)) or nil
+    end
+    -- A readable name for the log: the tail of the actor's full name.
+    local function shortName(key) return key and (key:match('([^%.:]+)$') or key) or nil end
+    -- A base worker for X.allowed: place, action target, last attacker, and its own switch (the one on disk when we turned it off).
+    local function workerView(w)
+        local v = {id = w.id}
+        local saved = own.fight[w.id]
+        if saved ~= nil then v.own = saved else v.own = read(function() return info(w.param).bAllowBaseCampBattle end) == true end
+        local actor = read(function() return w.handle:TryGetIndividualActor() end)
+        if not validNow(actor) then return v end
+        v.actor = actorKey(actor)
+        v.name = shortName(v.actor)
+        local at = read(function() return actor:K2_GetActorLocation() end)
+        if at then v.x, v.y, v.z = at.X, at.Y, at.Z end
+        v.target = targetOf(actor)
+        v.hitBy = lastAttackerOf(actor)
+        return v
+    end
+    -- Not an ordinary wild Pal: a summoned raid boss or a boss. The character's id starts with RAID_ or BOSS_ (the game's
+    -- own row names; not seen in game yet), or its spawn type is RaidBoss or RaidBossServant (EPalSpawnedCharacterType 6, 7).
+    -- Neither readable: ordinary (a read that never works must not switch the smart defence off for every foe).
+    local function bossOf(ch, param)
+        local cid = read(function() return param.SaveParameter.CharacterID:ToString() end)
+        if type(cid) == 'string' and (cid:match('^RAID_') or cid:match('^BOSS_')) then return 'boss ' .. cid end
+        local kind = read(function() return ch.StaticCharacterParameterComponent.SpawnedCharacterType end)
+        if kind == 6 or kind == 7 then return 'raid boss' end
+    end
+    -- Wild Pals in reach of a base, each for X.allowed. Anything that is not clearly an ordinary wild Pal (a human, a character
+    -- that cannot be read, a boss) is a {whole = reason}: the whole base fights it.
     local function reach(base, s, extra, around)
         local centre = base.Transform.Translation
         local r = (read(function() return base.AreaRange end) or 3500) + extra
         local u = U()
-        local ignoredCount, foe = 0, false
+        local out = {}
         for _, at in ipairs(around) do
             local ch = at.ch
             local dx, dy, dz = at.X - centre.X, at.Y - centre.Y, at.Z - centre.Z
@@ -297,17 +472,27 @@ return function(E)
                     local param = pal and read(function() return comp:GetIndividualParameter() end)
                     local level = param and read(function() return param:GetLevel() end)
                     local lucky = param and read(function() return param:IsRarePal() end)
-                    if pal and level and X.ignored(s, level, lucky == true) then
-                        ignoredCount = ignoredCount + 1
+                    if not pal then
+                        out[#out + 1] = {whole = pal == false and 'a human or other non-Pal' or 'a character that cannot be read'}
+                    elseif not level then
+                        out[#out + 1] = {whole = 'a wild Pal whose level cannot be read'}
                     else
-                        foe = true   -- a Pal worth fighting, a human, or anything unreadable
+                        local key = actorKey(ch)
+                        local f = {key = key, name = shortName(key), level = level, lucky = lucky == true,
+                            x = at.X, y = at.Y, z = at.Z, whole = bossOf(ch, param)}
+                        if not f.whole and s.minFightLevel > 1 then   -- only the smart rule needs who fights whom
+                            f.iid = instanceKey(read(function() return comp.IndividualHandle.ID end)) or instanceKey(read(function() return param:GetIndividualID() end))
+                            f.target = targetOf(ch)
+                            f.hitBy = lastAttackerOf(ch)
+                        end
+                        out[#out + 1] = f
                     end
                 elseif mine == nil then
-                    foe = true
+                    out[#out + 1] = {whole = 'a character that cannot be read'}
                 end
             end
         end
-        return ignoredCount, foe
+        return out
     end
 
     -- Groups ----------------------------------------------------------------------------------------
@@ -758,35 +943,67 @@ return function(E)
             end
         end
     end
+    -- Smart defence, per base: the helpers kept for each foe, and the last allowed set that went to the log.
+    local helpersOf, smartSig, smartAt = {}, {}, {}
+    local function smartLog(key, report, allowed, now)
+        local ids = {}
+        for id in pairs(allowed) do ids[#ids + 1] = id end
+        table.sort(ids)
+        local text = X.describe(report)
+        local sig = text and (report.whole and 'whole:' .. report.whole or 'set:' .. table.concat(ids, ',')) or ''
+        if (smartSig[key] or '') == sig then return end   -- nothing to say before the first foe
+        if smartAt[key] and now >= smartAt[key] and now - smartAt[key] < 3 then return end   -- a flicker: next pass says it
+        smartSig[key], smartAt[key] = sig, now
+        E.log('Monitoring Stand: smart defence: ' .. (text or 'no foe in reach, every Pal has its own value') .. ' [base ' .. key .. ']')
+    end
     function X.fightPass(now)
         now = now or os.time()
         if lastFight and now >= lastFight and now - lastFight < FIGHT_PERIOD then return end
         lastFight = now
         local hit, all = raids()
         local around   -- the characters, read at the first base that needs them
+        local live = {}
         for key, entry in pairs(stands(bases())) do
             local base = entry.base
+            live[key] = true
             do
                 E.guard('Monitoring Stand fight', function()
                     local s = X.current(key)   -- this base's own settings, never another's
-                    local off, ignoredCount = false, 0
+                    local list = workers(base)
+                    local allowed, report
                     if not E.config.resetToVanilla and not hit[key] and not all and not ignoresNothing(s) then
-                        local foe
                         -- The game's own reach of base Pals: the base radius + BaseCampPalCombatRange_AddCampRange (20 m).
                         local extra = read(function() return U():GetGameSetting(base).BaseCampPalCombatRange_AddCampRange end) or 2000
                         around = around or characters()
-                        ignoredCount, foe = reach(base, s, extra, around)
-                        off = ignoredCount > 0 and not foe
+                        local wilds = reach(base, s, extra, around)
+                        local views = {}
+                        if #wilds > 0 and s.minFightLevel > 1 then   -- who fights whom is read only while something is in reach
+                            for i, w in ipairs(list) do views[i] = workerView(w) end
+                        else
+                            for i, w in ipairs(list) do views[i] = {id = w.id} end
+                        end
+                        helpersOf[key] = helpersOf[key] or {}
+                        allowed, report = X.allowed(views, wilds, s, helpersOf[key])
+                    else
+                        helpersOf[key] = nil
                     end
-                    for _, w in ipairs(workers(base)) do
+                    for _, w in ipairs(list) do
+                        local off = allowed ~= nil and not allowed[w.id]
                         if off then held[w.id] = w.param end
                         X.fight(w.id, w.param, off)
                     end
-                    note('fight', key, off and string.format('Pals hold their fight (%d ignored wild Pal(s) in reach)', ignoredCount)
-                        or 'Pals fight as they choose', now)
+                    if report and s.minFightLevel > 1 then
+                        smartLog(key, report, allowed, now)
+                    else
+                        smartSig[key] = nil
+                        local held = report and report.held
+                        note('fight', key, held and string.format('Pals hold their fight (%d ignored wild Pal(s) in reach)', held)
+                            or 'Pals fight as they choose', now)
+                    end
                 end)
             end
         end
+        for key in pairs(helpersOf) do if not live[key] then helpersOf[key] = nil end end
         X.save()
     end
     function X.workPass(now)
