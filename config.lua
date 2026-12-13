@@ -80,6 +80,13 @@ return {
     -- false adds no research to the lab and shows every base in the game's own teal. The lab keeps a finished
     -- colour only while the mod runs: saved once without it, the research is gone.
     baseColors = true,
+    -- Colour research (the "Colour research" row of World Settings, this line being the value of a world that has none saved
+    -- and the one a dedicated server and a guest follow). true: each colour is a research at the end of a lab tree, as above.
+    -- false: every colour is free to pick on the colour card and the 17 colour researches are not in the lab. The lab is
+    -- read when a world loads, so a change takes effect from the next load; the rows leave the lab (the game drops what it
+    -- no longer knows) and a colour research in progress or finished is forgotten at the next save, turning it on again
+    -- does not bring it back. Needs baseColors.
+    colorResearch = true,
     -- Dock spheres (server and every player). A guild member throws a Pal sphere at their own Palbox: it is used up and
     -- every player sees that sphere in the dock. false shows the game's own dock sphere everywhere.
     dockSpheres = true,

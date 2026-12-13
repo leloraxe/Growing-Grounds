@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse','modsDock','modsDockCatch','modsDockClose','modsDockSparkles','modsLooksTitle','modsShowColors','modsShowGlyphs','baseColorsTitle','baseColorsTip','baseGlyphsTitle','baseGlyphsTip','on'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse','modsDock','modsDockCatch','modsDockClose','modsDockSparkles','modsLooksTitle','modsShowColors','modsShowGlyphs','baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip','on'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -388,14 +388,14 @@ do
     print('PASS: the Mod Settings tab has its thirteen texts in all 17 cultures, one line each, the four docking names apart, the stand under the game\'s own name')
 end
 
--- The cosmetic switches (PK, 2026-12-12): two rows in Mod Settings under "Base looks", two in World Settings, and the On word
+-- The cosmetic switches (PK, 2026-12-12): two rows in Mod Settings under "Base looks", three in World Settings (colours, colour research since 13 Dec, glyphs), and the On word
 -- the World Settings rows show beside Off; in every culture, one line, each its own words.
 do
     local rows = {'modsLooksTitle','modsShowColors','modsShowGlyphs'}
-    local world = {'baseColorsTitle','baseColorsTip','baseGlyphsTitle','baseGlyphsTip'}
+    local world = {'baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip'}
     local en = Texts.get('en')
     assert(en.modsLooksTitle == 'Base looks' and en.modsShowColors == 'Show base colours' and en.modsShowGlyphs == 'Show base glyphs')
-    assert(en.baseColorsTitle == 'Growing Grounds: Base colours' and en.baseGlyphsTitle == 'Growing Grounds: Base glyphs' and en.on == 'On')
+    assert(en.colorResearchTitle == 'Growing Grounds: Colour research' and en.baseColorsTitle == 'Growing Grounds: Base colours' and en.baseGlyphsTitle == 'Growing Grounds: Base glyphs' and en.on == 'On')
     for _, culture in ipairs(cultures) do
         local texts = Texts.get(culture)
         local seen = {}
@@ -412,7 +412,7 @@ do
             assert(type(text) == 'string' and text ~= '' and not text:find('\n'), culture .. '.' .. key .. ' is missing or not one line')
             if culture ~= 'en' then assert(text ~= en[key], culture .. '.' .. key .. ' is still the English text') end
         end
-        assert(has(texts.baseColorsTitle, 'Growing Grounds') and has(texts.baseGlyphsTitle, 'Growing Grounds'), culture .. ' lost the mod name')
+        assert(has(texts.baseColorsTitle, 'Growing Grounds') and has(texts.baseGlyphsTitle, 'Growing Grounds') and has(texts.colorResearchTitle, 'Growing Grounds'), culture .. ' lost the mod name')
         assert(texts.on ~= '' and texts.on ~= texts.off, culture .. ' needs an On that is not its Off')
         if culture ~= 'en' then assert(texts.on ~= en.on, culture .. '.on is still English') end
     end
