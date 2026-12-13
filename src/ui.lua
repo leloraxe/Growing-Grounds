@@ -574,7 +574,7 @@ return function(E, Runtime)
         end
     end
     function UI.refresh()
-        UI.installHooks()
+        if E.runtime.dedicatedServer() ~= true then UI.installHooks() end   -- a server never loads the screen
         local live = {}
         local screens=E.objects.all('WBP_IngameMenu_Mission_C')
         for _, screen in ipairs(screens) do

@@ -114,7 +114,8 @@ local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return ni
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
-E.runtime={isAuthority=function()return false end}
+local onServer=false
+E.runtime={isAuthority=function()return false end,dedicatedServer=function()return onServer end}
 E.texts=function()return {standGroupTip='Break group tip'} end
 E.objects={all=function()return {} end,first=function()end,find=function(path)
     if path=='/Script/UMG.Default__WidgetBlueprintLibrary' then return library end
@@ -190,6 +191,16 @@ call(menuPath..':SetTargetContainer',obj('early menu',{}))
 assert(not hooks[clickPath],'no hook goes in from inside the menu\'s opening')
 U.refresh();U.installHooks()
 assert(hooks[menuPath..':SetupSuitabilityIcon'] and hooks[rowPath..':SetupCheckBox'] and hooks[rowPath..':BindFromSlot'] and hooks[clickPath])
+-- A dedicated server never loads these classes: the 1 s refresh looks no hook path up there (and still does elsewhere).
+do
+    local finds,find=0,E.objects.find
+    E.objects.find=function(p) finds=finds+1;return find(p) end
+    local fresh=dofile(root..'src/stand_ui.lua')(E)
+    onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no hook path')
+    local register=RegisterHook;RegisterHook=function() end
+    onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: hooks are still tried')
+    RegisterHook=register;onServer=false;E.objects.find=find
+end
 
 -- The header icon and the cells go after the game's own, at once (no tick), collapsed at first.
 local m=menu()

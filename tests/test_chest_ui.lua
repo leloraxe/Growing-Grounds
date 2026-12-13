@@ -104,7 +104,8 @@ local function call(path,screen) hooks[path]({get=function() return screen end})
 local queue={}
 ExecuteInGameThreadWithDelay=function(_,fn) queue[#queue+1]=fn end
 local function tick() local q=queue;queue={};for _,fn in ipairs(q) do fn() end end
-local E={valid=function(o) return o and o:IsValid() end,texts=function() return texts.get(culture) end,
+local onServer=false
+local E={runtime={dedicatedServer=function() return onServer end},valid=function(o) return o and o:IsValid() end,texts=function() return texts.get(culture) end,
     log=function(s) logs[#logs+1]=s end,guard=function(_,fn) local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end,
     objects={find=function(s)
         if s=='/Script/Pal.PalMapObjectItemChestParameterComponent' then return nativeClass end
@@ -118,6 +119,16 @@ local E={valid=function(o) return o and o:IsValid() end,texts=function() return 
         tracked=function(name) assert(name=='WBP_ItemChest_C');return tracked end}}
 local C=make(E)
 C.check();assert(scans==0,'frequent observer cannot start discovery')
+do -- a dedicated server never loads the chest screen: its refresh looks no hook path up there
+    local finds,find=0,E.objects.find
+    E.objects.find=function(s) if s:find('WBP_ItemChest.WBP_ItemChest_C',1,true) then finds=finds+1 end;return find(s) end
+    local fresh=make(E)
+    local held=screens;screens={}
+    onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no chest screen path')
+    local register=RegisterHook;RegisterHook=function() end
+    onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: the hook is still tried')
+    RegisterHook=register;onServer=false;E.objects.find=find;screens=held;scans=0
+end
 local screen,view,overlay,grid,header=chest('Chest',24,34)
 screens={screen};C.refresh();tracked=screens
 assert(#errors==0,table.concat(errors,';'))

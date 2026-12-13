@@ -199,7 +199,10 @@ return function(E)
             end
         end
     end
-    function C.refresh() C.installHooks();visit(E.objects.all('WBP_ItemChest_C')) end
+    function C.refresh()
+        if E.runtime.dedicatedServer()~=true then C.installHooks() end -- a server never loads the screen
+        visit(E.objects.all('WBP_ItemChest_C'))
+    end
     function C.check()
         local screens=E.objects.tracked('WBP_ItemChest_C')
         if screens then visit(screens) end -- no global scan on the frequent observer

@@ -75,7 +75,8 @@ local menu=obj('menu',{ScrollBox_DifficultySetting=panel,
 local outer=obj('outer',{WBP_Title_WorldSettings=menu})
 local current=a
 local logs={}
-local E={range=Range,settings=store,worldId=function() return current end,
+local onServer=false
+local E={runtime={dedicatedServer=function() return onServer end},range=Range,settings=store,worldId=function() return current end,
     valid=function(o) return o and o:IsValid() end,log=function(m) logs[#logs+1]=m end,guard=function(_,fn) return fn() end}
 E.objects={find=function(p) return StaticFindObject(p) end,all=function(n) return FindAllOf and FindAllOf(n) or {} end,first=function(n) return FindFirstOf and FindFirstOf(n) end}
 local Texts=dofile(root..'src/texts.lua')
@@ -115,6 +116,19 @@ assert(store.get(a).maxRangeBonusPercent==65,'new world must not overwrite selec
 current=string.rep('C',32);W.refresh()
 assert(store.get(current).maxRangeBonusPercent==300 and not W.pendingNew)
 assert(store.get(current).maxRangeBonusPercent==300 and store.get(current).maxChestBonusSlots==50)
+do -- a dedicated server never loads the settings screen: no hook path is looked up, a new world's settings are still saved
+    local finds,find=0,E.objects.find
+    E.objects.find=function(p) finds=finds+1;return find(p) end
+    local fresh=dofile(root..'src/world_settings.lua')(E)
+    local previous=current;current=string.rep('D',32)
+    fresh.pendingNew={draft=Range.settings({maxRangeBonusPercent=77}),previous=previous}
+    onServer=true;fresh.refresh()
+    assert(finds==0,'a dedicated server looks up no hook path')
+    assert(store.get(current).maxRangeBonusPercent==77 and not fresh.pendingNew,'the new world\'s settings are still saved there')
+    local register=RegisterHook;RegisterHook=function() end
+    onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: hooks are still tried')
+    RegisterHook=register;onServer=false;E.objects.find=find;current=previous
+end
 print('PASS: native menu draft/confirm/failure/cancel, no duplicate rows, correct world and new-world identity')
 
 -- The world's cosmetic switches (PK, 2026-12-12): two 0/1 rows closing the list, shown Off / On, saved per world, and the value of

@@ -271,7 +271,8 @@ return function(E)
     end
     -- The 1 s timer: hooks for classes that appeared since, then every cell.
     function U.refresh(now)
-        U.installHooks()
+        -- A dedicated server never loads these classes: looking their paths up every second finds nothing.
+        if E.runtime.dedicatedServer() ~= true then U.installHooks() end
         paintAll(now)
     end
     -- One row, at once, as the game binds it: the menu paints its first frame with the group in place.

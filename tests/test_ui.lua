@@ -218,7 +218,9 @@ FindAllOf=function() return {screen} end
 local snapshot={currentPercent=145,nextPercent=150,radius=5075,baseline=3500,atMaximum=false}
 local E={root=root,log=function() end,guard=function(_,fn) fn() end,valid=function(o) return o and o:IsValid() end}
 E.objects={find=function(p) return StaticFindObject(p) end,all=function(n) return FindAllOf and FindAllOf(n) or {} end,first=function(n) return FindFirstOf and FindFirstOf(n) end}
+local onServer=false
 local Runtime={snapshot=function() return snapshot end}
+E.runtime={dedicatedServer=function() return onServer end}
 local Texts=dofile(root..'src/texts.lua')
 local language='en'
 E.texts=function() return Texts.get(language) end
@@ -266,6 +268,16 @@ if ...=='fixture' then
     return {env=E,runtime=Runtime,ui=UI,screen=screen,model=model,parent=parent,rows=gridRows,
         reconstruct=reconstruct,setLanguage=function(value) language=value end,
         counters=function() return created,writes,prepasses end}
+end
+do
+    local finds,find=0,E.objects.find
+    E.objects.find=function(p) if p:find('WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C',1,true) then finds=finds+1 end;return find(p) end
+    local fresh=dofile(root..'src/ui.lua')(E,Runtime)
+    local scan=FindAllOf;FindAllOf=function() return {} end   -- no screen to paint: only the hook lookup is asked about
+    onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no screen path')
+    local register=RegisterHook;RegisterHook=function() end
+    onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: the hook is still tried')
+    RegisterHook=register;FindAllOf=scan;onServer=false;E.objects.find=find
 end
 UI.refresh()
 assert(created==1 and #gridRows()==3 and constructed==4, 'exactly one row and two number/percent groups')

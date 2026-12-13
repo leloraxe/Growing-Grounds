@@ -240,7 +240,8 @@ return function(E)
         end)
     end
     function W.refresh()
-        W.installHooks()
+        -- No hooks on a dedicated server (the screens never load there); the saves below still run.
+        if E.runtime.dedicatedServer() ~= true then W.installHooks() end
         if W.pendingNew then
             local id = E.worldId()
             if id and id ~= W.pendingNew.previous then
