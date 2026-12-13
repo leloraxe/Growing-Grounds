@@ -696,7 +696,7 @@ do
 end
 print('PASS: a Lua reload reuses the row and replaces the column, no name used twice')
 
--- The probe: the tick after a layout logs each button's level, row and mark; no mark shown -> selection put back.
+-- The probe: the tick after a layout logs how many buttons show their mark; none shown -> selection put back.
 do
     local s3=newScreen()
     serve(setting(),2,1)
@@ -704,12 +704,12 @@ do
     fire(screenPath..':OnSetup',context(s3))
     for _,b in ipairs(s3.buttons) do b.selected=nil end   -- a Destruct that came after our reselect
     now=now+1;P.refresh(now)
-    local line=lastLog('buttons after the move')
-    assert(line and line:find('screen pace 1 (number)',1,true) and line:find('selection put back',1,true),'the probe says it and fixes it')
+    local line=lastLog('their mark after the move')
+    assert(line and line:find('0 of 4 buttons',1,true) and line:find('selection put back',1,true),'the probe says it and fixes it')
     assert(s3.buttons[2].selected==true,'Normal shows its mark again')
-    local said=count('buttons after the move')
+    local said=count('their mark after the move')
     now=now+1;P.refresh(now)
-    assert(count('buttons after the move')==said,'once per layout')
+    assert(count('their mark after the move')==said,'once per layout')
     -- A mark that shows is left alone, and the line says the screen is activated.
     local s7=newScreen()
     for _,b in ipairs(s7.buttons) do b.Select=widget('select');b.Select.v.Visibility=1 end
@@ -717,10 +717,10 @@ do
     fire(screenPath..':OnSetup',context(s7))
     for _,b in ipairs(s7.buttons) do b.selected=nil end
     now=now+1;P.refresh(now)
-    local line7=lastLog('buttons after the move')
-    assert(not line7:find('put back',1,true) and line7:find('activated true',1,true) and s7.buttons[2].selected==nil,'a shown mark is left alone')
+    local line7=lastLog('their mark after the move')
+    assert(not line7:find('put back',1,true) and line7:find('1 of 4 buttons',1,true) and s7.buttons[2].selected==nil,'a shown mark is left alone')
 end
-print('PASS: the tick after a layout logs the buttons and puts a lost selection back')
+print('PASS: the tick after a layout counts the marks and puts a lost selection back')
 
 -- Every name the panel read or wrote on the game's classes is one the dumps show.
 assert(#unknownNames==0,'names the game\'s classes do not have: '..table.concat(unknownNames,', '))

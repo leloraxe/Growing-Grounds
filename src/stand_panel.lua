@@ -639,23 +639,20 @@ return function(E)
             E.guard('Monitoring Stand panel OnSetup', function() P.sawSetup(screen); P.setup(screen) end)
         end)
     end
-    -- One line, the tick after a layout: what the game made of the moved buttons (its Destruct collapses a moved
-    -- button's selection; reselect puts it back, unless the Destruct comes later) and how it gives its pace. If
-    -- no button shows the selection though the model is there, it is put back here, and the line says so.
-    function probe(S, active)
+    -- One line, the tick after a layout: the game's Destruct collapses a moved button's selection and reselect
+    -- puts it back, unless the Destruct comes later. If no button shows the selection though the model is
+    -- there, it is put back here, and the line says so.
+    function probe(S)
         S.probe = false
-        local parts, selected = {}, 0
-        for _, b in ipairs(buttons(S)) do
+        local list, selected = buttons(S), 0
+        for _, b in ipairs(list) do
             local v = read(function() return b.Select:GetVisibility() end)
             if v ~= nil and v ~= Collapsed and v ~= Hidden then selected = selected + 1 end
-            parts[#parts + 1] = string.format('%s in %s, mark %s', tostring(read(function() return b.WorkHardLevel end)),
-                tostring(nameOf(read(function() return b:GetParent() end))), tostring(v))
         end
-        local level = read(function() return S.screen.WorkHardLevel end)
         local fixed = selected == 0 and E.valid(read(function() return S.screen.PalWorkHardModel end))
         if fixed then reselect(S) end
-        E.log(string.format('Monitoring Stand panel: buttons after the move: %s; screen pace %s (%s); activated %s%s',
-            table.concat(parts, '; '), tostring(level), type(level), tostring(active), fixed and '; no mark shown: selection put back' or ''))
+        E.log(string.format('Monitoring Stand panel: %d of %d buttons show their mark after the move%s',
+            selected, #list, fixed and '; none shown: selection put back' or ''))
     end
     -- Every second (and once after a hook found a part missing): load the classes, hook them, draw what waits,
     -- keep the values in step with the records.
@@ -682,7 +679,7 @@ return function(E)
                 -- A closed screen stays alive and Visible (the HUD keeps it): CommonUI deactivates it, and then
                 -- its Palbox is no longer read every second. Controls still waiting are drawn all the same.
                 local active = read(function() return S.screen:IsActivated() end)
-                if S.probe and not S.waiting then probe(S, active) end
+                if S.probe and not S.waiting then probe(S) end
                 if active == false and not S.waiting then
                     once('closed', 'Monitoring Stand panel: a closed screen reads as deactivated; its records are read again at its next opening')
                 else
