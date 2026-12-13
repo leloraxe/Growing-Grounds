@@ -306,7 +306,9 @@ do
     local ours = {A = 1, B = 2, C = 3, D = 4}
     local base = {bTemporary = false, IsAvailable = function() return true end, GetId = function() return ours end,
         GetGroupIdBelongTo = function() return {A = 9, B = 9, C = 9, D = 9} end}
+    guild.GetId = function() return {A = 9, B = 9, C = 9, D = 9} end
     all.PalBaseCampModel = {base}
+    all.PalGroupGuild = {guild}
     local records = {}
     local palbox = {bReplicates = true, FlushNetDormancy = function() end, ForceNetUpdate = function() end, GetFullName = function() return 'Palbox' end,
         K2_GetComponentsByClass = function() return {} end}
@@ -321,7 +323,9 @@ do
     assert(C.onRequest({}, C.encode(fp, 10)) == false, 'Blue is not finished: refused')
     assert(C.onRequest({}, C.encode(fp ~ 1, 1)) == false, 'another base: refused')
     assert(C.onRequest({}, C.encode(fp, 1)) == true and C.colorOf('1:2:3:4') == 1, 'Red is finished: kept')
-    assert(#records == 1 and records[1].RelativeLocation.X == 1 and records[1].RelativeLocation.Y == 1, 'the record shows Red and the guild\'s mask')
+    assert(#records == 0, 'nothing is constructed inside the request hook: the record is left to the next serve')
+    C.serve()
+    assert(#records == 1 and records[1].RelativeLocation.X == 1 and records[1].RelativeLocation.Y == 1, 'the next serve makes the record: Red and the guild\'s mask')
     config.resetToVanilla = true
     assert(C.onRequest({}, C.encode(fp, 0)) == false and C.colorOf('1:2:3:4') == 1, 'reset to vanilla: refused')
     config.resetToVanilla = false

@@ -487,7 +487,8 @@ return function(E)
             and E.valid(board.palbox) and read(function() return board.palbox:GetFullName() end) == read(function() return palbox:GetFullName() end)
     end
     -- Make one base's record say {colour, mask}; created once, then moved in place.
-    local function show(key, palbox, index, mask)
+    -- noCreate: from the request hook, where nothing is constructed (JEU.md); a missing record is left to the next serve.
+    local function show(key, palbox, index, mask, noCreate)
         local want = C.record(index, mask)
         local board = boards[key]
         local component = current(board, palbox) and board.component or nil
@@ -496,6 +497,7 @@ return function(E)
             component, extra = findRecord(palbox)
             for _, c in ipairs(extra or {}) do pcall(function() palbox:FlushNetDormancy(); c:K2_DestroyComponent(palbox); palbox:ForceNetUpdate() end) end
         end
+        if not component and noCreate then return end
         if not component then
             component = E.preview.attach(palbox, want, function(c)
                 local at = c.RelativeLocation
@@ -570,7 +572,7 @@ return function(E)
         if not ok then return false end
         if changed then
             local palbox = E.preview.palboxes()[key]
-            if E.valid(palbox) then E.guard('base colour record', function() show(key, palbox, d.index, mask) end) end
+            if E.valid(palbox) then E.guard('base colour record', function() show(key, palbox, d.index, mask, true) end) end
             E.log('base colours: base ' .. key .. ' now wears ' .. (d.index == 0 and 'the game\'s teal' or C.COLORS[d.index].name))
         end
         return true
