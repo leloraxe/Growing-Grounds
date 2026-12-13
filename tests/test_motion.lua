@@ -56,7 +56,8 @@ local function obj(p,t)
 end
 StaticFindObject=function(p) lookups=lookups+1;return objects[p] end
 FName=function(s) return s end
-ExecuteInGameThreadWithDelay=function(delay,fn) assert(delay==16);queue[#queue+1]=fn end
+local delays={}
+ExecuteInGameThreadWithDelay=function(delay,fn) assert(delay==16 or delay==100);delays[#delays+1]=delay;queue[#queue+1]=fn end
 ExecuteWithDelay=function() error('Animation must never schedule asynchronous Lua') end
 LoadAsset=function(p) obj(p) end
 local function height(x,y) return 100+x*0.1+y*0.05+terrainOffset end
@@ -444,13 +445,30 @@ assert(not events.wave and component.alive and not component.visible,'menu holds
 assert(menuReads==beforeMenus+1,'widgets discovered once, never scanned each frame')
 near(actor.AreaRange.RelativeScale3D.X,98)
 local preparedTraces=traces
+assert(delays[#delays]==100,'only waiting for the screen to close: the next look is 100 ms away, not 16')
+local mark=#delays
 pump(time,10);assert(traces==preparedTraces,'ready effect does no more terrain work while the screen stays open')
+assert(#delays==mark+10 and delays[#delays]==100,'every look of the wait is 100 ms apart')
+for i=mark+1,#delays do assert(delays[i]==100) end
 screenActive=false;frame(time+0.016)
 assert(events.wave==time,'closing a prepared menu starts the wave in that update, without a fixed delay')
 local readsAfterClose=menuReads
+assert(delays[#delays]==16,'the screen closed: the playing wave keeps its 16 ms steps')
 frame(time+0.016);assert(menuReads==readsAfterClose,'closed screen is no longer polled')
 assert(traces==preparedTraces and #errors==0,table.concat(errors,';'))
 clear();frame(time+0.016)
+
+-- A faster request replaces the slow wait: the old call still comes, and does nothing.
+refresh();events={};screenActive=true;upgrade();pump(time,200)
+assert(delays[#delays]==100 and #queue==1,'waiting for the screen: one call, 100 ms away')
+B.update(actor,base,'placed',radius,true) -- new work for another base asks for a 16 ms look
+assert(#queue==2 and delays[#delays]==16,'the new work is not made to wait 100 ms')
+local slow,fast=queue[1],queue[2];queue={}
+local looks=systemChecks
+slow();assert(systemChecks==looks and #queue==0,'the outdated slow call does nothing')
+fast();assert(systemChecks>looks and #queue==1,'the 16 ms call runs one look')
+screenActive=false;clear();frame(time+0.016)
+assert(#errors==0,table.concat(errors,';'))
 
 -- Closing before setup is finished releases the UI gate but still requires
 -- complete terrain/meshes. Destroyed screens also release the gate safely.

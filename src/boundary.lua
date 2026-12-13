@@ -63,12 +63,18 @@ return function(E,Motion)
         end
     end
     local schedule
+    local TICK,IDLE_TICK=16,100 -- ms
+    -- Only waiting for the Base Upgrade screen to close: wave mesh built, wave not started. Nothing to draw.
+    local function idle(s)
+        local wave=s.ribbon and s.ribbon.wave
+        return s.upgradeScreens and s.animation and s.animation.waiting and wave and wave.mesh and not wave.started
+    end
     local function tick()
         queued=false
         -- Count and elapsed-time limits are shared by every active base.
         -- Each run samples fresh terrain. Spread work over short, bounded
         -- batches rather than retaining heights between upgrades.
-        local pending,budget,deadline=false,Ribbon.sampleLimit,os.clock()+Ribbon.sampleBudget
+        local pending,busy,budget,deadline=false,false,Ribbon.sampleLimit,os.clock()+Ribbon.sampleBudget
         for key,s in pairs(states) do
             if active(s) then
                 local actor=resolve(s.actor)
@@ -102,7 +108,10 @@ return function(E,Motion)
                                 end
                             end
                         end
-                        if active(s) then pending=true end
+                        if active(s) then
+                            pending=true
+                            if not idle(s) then busy=true end
+                        end
                     end)
                     if not ok then
                         E.guard('boundary fallback',function() scale(actor,s.radius,true) end)
@@ -111,12 +120,17 @@ return function(E,Motion)
                 end
             end
         end
-        if pending then schedule() end
+        if pending then schedule(busy and TICK or IDLE_TICK) end
     end
-    schedule=function()
-        if queued then return end
-        queued=true
-        ExecuteInGameThreadWithDelay(16,tick)
+    -- A faster request replaces a slower one that is still waiting; the old call then finds itself outdated.
+    local waitingMs,generation=nil,0
+    schedule=function(ms)
+        ms=ms or TICK
+        if queued and waitingMs<=ms then return end
+        queued,waitingMs=true,ms
+        generation=generation+1
+        local mine=generation
+        ExecuteInGameThreadWithDelay(ms,function() if mine==generation then tick() end end)
     end
     local function start(s,actor)
         Ribbon.cleanup(s)
