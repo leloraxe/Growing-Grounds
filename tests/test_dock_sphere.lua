@@ -1,5 +1,6 @@
 -- Dock sphere (src/dock_sphere.lua) on fakes: no game, files only in a scratch table.
 local root = assert(arg[1], 'pass the mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 FName = function(s) return {ToString = function() return s end, name = s} end
 
 local files, failWrite = {}, false
@@ -69,7 +70,7 @@ local function machine(opts)
     }
     -- the real shared record code (src/preview.lua), with the game's own parts - the Palbox list and the component maker - the test's
     W.E.range = dofile(root .. 'src/range.lua')
-    W.E.preview = dofile(root .. 'src/preview.lua')(W.E)
+    W.E.preview = dofile(root .. 'src/preview.lua')(withUtil(W.E))
     W.E.preview.palboxes = function() return W.palboxes end
     W.E.preview.attach = function(palbox, want, check)
             local c = obj(palbox:GetFullName() .. '.Record' .. (W.attached + 1), {RelativeLocation = {X = want.X + 0.0, Y = want.Y + 0.0, Z = want.Z + 0.0}})
@@ -121,7 +122,7 @@ local function machine(opts)
         for _, t in ipairs(list) do t[2]() end
     end
     LoadAsset = nil
-    W.S = dofile(root .. 'src/dock_sphere.lua')(W.E)
+    W.S = dofile(root .. 'src/dock_sphere.lua')(withUtil(W.E))
     -- main.lua's one walk of the Palboxes per second: the pass is handed it
     local dressPass = W.S.dressPass
     function W.S.dressPass(walk) return dressPass(walk or W.E.preview.walk(os.time())) end
@@ -157,15 +158,15 @@ do
     local W = machine()
     local S = W.S
     local E = W.E
-    local C = dofile(root .. 'src/colors.lua')(E)
-    local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
-        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
+    local C = dofile(root .. 'src/colors.lua')(withUtil(E))
+    local Stand = dofile(root .. 'src/stand.lua')(withUtil({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview}))
     -- preview.lua keeps its decoders local: the same source with them handed out.
     local source = assert(io.open(root .. 'src/preview.lua')):read('a')
     local patched, n = source:gsub('    return P\nend%s*$', '    P.decode, P.extraDecode = decode, extraDecode\n    return P\nend')
     assert(n == 1, 'preview.lua ends as expected')
-    local Preview = assert(load(patched, '@src/preview.lua'))()({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
-        runtime = {}, objects = E.objects})
+    local Preview = assert(load(patched, '@src/preview.lua'))()(withUtil({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
+        runtime = {}, objects = E.objects}))
     -- the preview's own records do decode (so the two checks below prove something)
     assert(Preview.decode({X = 14000, Y = 14500, Z = 441050}), 'a real preview record decodes')
     for k = 0, 10 do

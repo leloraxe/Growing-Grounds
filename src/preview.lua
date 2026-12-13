@@ -45,9 +45,9 @@ return function(E)
     assert(E.range.limits.maxStructureHealthBonusPercent < CAP_RADIX
         and CAP_RADIX*START_RADIX*START_RADIX < 2^24, 'start levels do not fit the preview')
     local extraMarker, extraRecords = {}, {}
-    local function find(path) return E.objects.find(path) end
+    local util = E.util
+    local find, guid, read, u32 = util.find, util.guid, util.read, util.u32
     local function finite(n) return type(n)=='number' and n==n and math.abs(n)<math.huge end
-    local function guid(g) return table.concat({g.A,g.B,g.C,g.D},':') end
     local function authority(actor)
         return find('/Script/Pal.Default__PalUtility'):IsServer(actor)
     end
@@ -411,10 +411,6 @@ return function(E)
     local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true}
     local PALBOX='BP_BuildObject_PalBoxV2_C'
     local SCENE='Class /Script/Engine.SceneComponent'
-    local function read(fn)
-        local ok,value=pcall(fn)
-        if ok then return value end
-    end
     local function nameOf(object) return read(function() return object:GetFullName() end) end
     -- A kept object is {object, name}: held again only while it is valid and still has its name (a stale handle can read
     -- valid as another object, JEU.md). One check for every module that keeps a class, a texture or a record.
@@ -424,7 +420,6 @@ return function(E)
     function P.held(handle)
         if handle and E.valid(handle.object) and nameOf(handle.object)==handle.name then return handle.object end
     end
-    local function u32(v) v=math.tointeger(v);return v and (v&0xFFFFFFFF) end
     -- The bases this machine is the authority of, by base id: {base, fingerprint, guild} (the fingerprint is what a
     -- request names, the guild what it must belong to).
     function P.ownBases()

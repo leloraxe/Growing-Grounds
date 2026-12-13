@@ -1,4 +1,5 @@
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local Range=dofile(root..'src/range.lua')
 local make=dofile(root..'src/palbox.lua')
 local serial,created,timers,errors,logs=0,0,{},{},{}
@@ -91,7 +92,7 @@ local function drain()
     local n=0
     while #timers>0 do n=n+1;assert(n<10000);table.remove(timers,1)() end
 end
-local P=make(E)
+local P=make(withUtil(E))
 local p,s,c,g=newPlayer(1,true)
 local client,cs,cc=newPlayer(35,false)
 P.refresh();drain();assert(c:Num()==960 and created==0 and #errors==0)

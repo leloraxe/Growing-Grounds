@@ -1,5 +1,6 @@
 -- Exercise the inventory adapter and lifecycle without touching a game save.
 local root=assert(arg[1])
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local Range=dofile(root..'src/range.lua')
 local tasks,notifications,errors={}, {}, {}
 local allocations,scans=0,{}
@@ -103,7 +104,7 @@ local function drain()
         table.remove(tasks,1)()
     end
 end
-local S=dofile(root..'src/storage.lua')(E)
+local S=dofile(root..'src/storage.lua')(withUtil(E))
 local original=wood:Get(0)
 S.refresh();assert(wood:Num()==10,'writes wait for game-thread work')
 drain()
@@ -121,7 +122,7 @@ for i=1,20 do S.refresh();drain() end
 assert(scans.PalMapObjectItemChestModel==1 and allocations==15,'stable levels do not enumerate chests or allocate')
 -- A process restart gives loaded slots native ownership and a fresh game instance.
 owner.ReferencedObjects={foreign}
-S=dofile(root..'src/storage.lua')(E);S.refresh();drain()
+S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh();drain()
 assert(wood:Num()==15 and allocations==15,'reload uses native baseline, never compounds the previous bonus')
 base.level=12;S.refresh();drain()
 assert(wood:Num()==16 and metal:Num()==30 and guild:Num()==86)
@@ -213,7 +214,7 @@ lists.PalMapObjectItemChestModel={chest('spare model',spare,24),chest('edge mode
 group.ItemStorage.ItemContainer=sharedOld
 owner.ReferencedObjects={foreign}
 local built=allocations
-S=dofile(root..'src/storage.lua')(E);S.refresh();drain()
+S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh();drain()
 assert(#errors==0,table.concat(errors,'\n'))
 assert(spare:Num()==29,'unused old extra slots shrink to the new 18-slot schedule')
 assert(edge:Num()==32,'trailing empty slots go, the occupied slot and those before it stay')
@@ -240,7 +241,7 @@ print('PASS: a 0.1.6 world under the lower schedule keeps every occupied slot, r
 local plain=container('plain',10);plain:Get(0).amount=0
 lists.PalMapObjectItemChestModel={(chest('plain model',plain,10))}
 tableLevels=nil;base.level=35
-S=dofile(root..'src/storage.lua')(E);S.refresh();drain()
+S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh();drain()
 assert(plain:Num()==28 and #errors==0,'missing level table falls back to 35 levels')
 tableLevels=40;S.refresh();drain()
 assert(plain:Num()==26,'level 35 of 40 gives 16 of 18 slots')
@@ -288,7 +289,7 @@ local reset={busy,tidy,unnamed,sharedBusy}
 local start=census(reset)
 -- A lowered cap reports the slots it keeps, and no reset line.
 E.config.maxChestBonusSlots=0
-S=dofile(root..'src/storage.lua')(E);S.refresh();drain();S.refresh();drain()
+S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh();drain();S.refresh();drain()
 assert(#errors==0,table.concat(errors,'\n'))
 assert(logged('busy model keeps 13 slots instead of 10 until the slots above are emptied')==1 and logged('reset ')==0)
 E.config.resetToVanilla=true;S.refresh();drain();S.refresh();drain()
@@ -338,7 +339,7 @@ local idle=saved('idle',16,{1,12})                -- emptied above native size b
 lists.PalMapObjectItemChestModel={chest('grown model',grown,10),chest('roomy model',roomy,10),
     chest('crowded model',crowded,10),(chest('idle model',idle,10))}
 group.ItemStorage.ItemContainer=sharedRoomy
-S=dofile(root..'src/storage.lua')(E);S.refresh();drain()
+S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh();drain()
 assert(grown:Num()==16 and #owner.ReferencedObjects==7 and #errors==0)
 grown:Get(14).amount=5
 local packed={grown,roomy,crowded,sharedRoomy,idle}
@@ -407,7 +408,7 @@ do
         if path:find('PalUtility',1,true) then return {GetGameSetting=function()return {GuildChestSlotNum=54}end} end
         return find(path)
     end
-    S=dofile(root..'src/storage.lua')(E);S.refresh();drain()
+    S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh();drain()
     assert(guild54:Num()==74 and guild54:Get(73)==last and last.amount==7,'20 -> 18 keeps occupied overflow')
     last.amount=0;S.refresh();drain()
     assert(guild54:Num()==72 and guild54:Get(0)==first and first.amount==7,'default18 gives 12 complete rows once emptied')
@@ -476,7 +477,7 @@ do
     lateActor.ready=false
     lists.PalMapObjectPalFoodBoxModel={feedModel,coldModel,strayModel,looseModel,lateModel}
     local kept=feed:Get(0)
-    S=dofile(root..'src/storage.lua')(E);S.refresh()
+    S=dofile(root..'src/storage.lua')(withUtil(E));S.refresh()
     assert(feed:Num()==30,'writes wait for game-thread work')
     drain()
     assert(#errors==0,table.concat(errors,'\n'))

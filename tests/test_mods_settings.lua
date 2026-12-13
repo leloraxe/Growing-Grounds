@@ -5,6 +5,7 @@ local say=print -- the harness takes print over (the loader logs through it)
 -- Blueprint dumps (tests/fixtures/game_widgets.lua: a name a class lacks gives a dead object in game, not nil).
 -- Values come from the live config table and go to config.lua when the game applies.
 local root=arg[1] or './'
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local SRC=root..'src/mods_settings.lua'
 local TEXTS=dofile(root..'src/texts.lua')
 local MODS=assert(io.open(root..'Scripts/mods_tab.lua')):read('a')
@@ -345,7 +346,7 @@ local function start(opts)
         guard=function(label,fn) local ok,r=pcall(fn);if not ok then errors[#errors+1]=label..': '..tostring(r) end;return ok,r end,
         runtime={dedicatedServer=function() return E.dedicated==true end},
         texts=function() return TEXTS.get(opts.language or 'en') end}
-    dofile(root..'src/widgets.lua')(GG)
+    dofile(root..'src/widgets.lua')(withUtil(GG))
     Mod=dofile(SRC)(GG)
     return assert(Mod.install(),'installs')
 end

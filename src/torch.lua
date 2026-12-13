@@ -22,10 +22,8 @@ return function(E)
     local function positive(n) return type(n)=='number' and n==n and n>0 and n<math.huge end
     local function round(n) return math.floor(n+0.5) end
     local function integer(n) return math.tointeger and math.tointeger(n) or n end
-    local function read(fn)
-        local ok,value=pcall(fn)
-        if ok then return value end
-    end
+    local util = E.util
+    local read = util.read
     -- The native burn time of this torch: the actor's component first, the model's own
     -- value only when the component cannot be read and we have not written it yet.
     local function native(model,name)

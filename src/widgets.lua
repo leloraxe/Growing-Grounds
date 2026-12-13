@@ -20,11 +20,8 @@ return function(E)
     -- The game's slider: its bar is three fixed slots (380 / 408 / 380 wide), narrowed by 220 into a 240 x 42 box.
     K.SLIDER_W, K.SLIDER_H, K.SLIDER_SHRINK = 240, 42, 220
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function object(path) return E.objects.find(path) end
+    local util = E.util
+    local read, object = util.read, util.find
 
     -- Hooks ----------------------------------------------------------------------------------------------------------
     -- One RegisterHook per path and one dispatcher that calls every function added for it, in the order added: UE4SS keeps

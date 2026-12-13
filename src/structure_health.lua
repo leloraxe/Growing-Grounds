@@ -19,12 +19,9 @@ return function(E)
     local queue = {}
     local QUEUE_MAX = 1000 -- a flood (a world loading) is cheaper as one full walk
     local TRIES = 3 -- a new model may not know its base yet: it waits for up to this many refreshes
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
+    local util = E.util
+    local read, guid = util.read, util.guid
     local function positive(n) return type(n) == 'number' and n == n and n > 0 and n < 2^31 end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
     local function zero(g) return g.A == 0 and g.B == 0 and g.C == 0 and g.D == 0 end
     local function round(n) return math.floor(n + 0.5) end
     -- A constructed model is only queued: it may still be initializing, so it is read at the next refresh.

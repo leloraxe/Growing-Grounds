@@ -1,5 +1,6 @@
 -- The torch burn-time bonus on a fake game: no save, no game files.
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local Range=dofile(root..'src/range.lua')
 local errors,logs,calls={}, {}, {base=0}
 local serial=0
@@ -41,7 +42,7 @@ local cap=350
 E.runtime={isAuthority=function(b)return b.authority~=false end,levels=function()return 35 end,
     policy=function()return {maxTorchBonusPercent=cap} end}
 E.objects={find=function(path)return classes[path] end,all=function(name)return lists[name] or {} end}
-local function new()return dofile(root..'src/torch.lua')(E)end
+local function new()return dofile(root..'src/torch.lua')(withUtil(E))end
 local T=new()
 local IGN='/Script/Pal.PalMapObjectTorchModel:RequestTriggerIgnition_ToServer'
 local BOOT='/Script/Pal.PalMapObjectTorchModel:OnWorkBootUp_ServerInternal'

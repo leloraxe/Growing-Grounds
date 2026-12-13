@@ -66,16 +66,9 @@ return function(E)
     S.SPHERES, S.RECORD, S.ORB_SCALE = SPHERES, RECORD, ORB_SCALE
     S.EFFECTS, S.EFFECT_SCALE, S.NIAGARA = EFFECTS, EFFECT_SCALE, NIAGARA
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
-    local said = {}
-    local function once(key, message)
-        if not said[key] then said[key] = true; E.log(message) end
-    end
+    local util = E.util
+    local read, int, guid = util.read, util.int, util.guid
+    local once = util.newOnce()
     local function enabled() return E.config.dockSpheres ~= false and not E.config.resetToVanilla end
     S.enabled = enabled
 

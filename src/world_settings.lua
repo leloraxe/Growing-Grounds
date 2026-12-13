@@ -8,7 +8,7 @@ return function(E)
     local outerPath = '/Game/Pal/Blueprint/UI/Title/WBP_WorldSetting.WBP_WorldSetting_C'
     local screens, owned, sliders = {}, {}, {}
     local fields = E.range.settingFields()
-    local function object(path) return E.objects.find(path) end
+    local object = E.util.find
     local function stringValue(value)
         return type(value)=='string' and value or value:ToString()
     end

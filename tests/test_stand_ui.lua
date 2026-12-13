@@ -1,5 +1,6 @@
 -- Monitoring Stand group column on a fake work menu: no game, no files.
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local errors,logs,serial={},{},0
 local function obj(name,t)
     serial=serial+1;t=t or {};t.alive=true;t.name=name..serial
@@ -111,7 +112,7 @@ end
 class('/Script/UMG.SizeBox','SizeBox');class('/Script/UMG.Overlay','Overlay');class('/Script/UMG.TextBlock','TextBlock');class('/Script/UMG.Image','Image')
 local loaded=true
 local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
-dofile(root..'src/widgets.lua')(E)
+dofile(root..'src/widgets.lua')(withUtil(E))
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
@@ -126,10 +127,10 @@ E.objects={all=function()return {} end,first=function()end,find=function(path)
 end}
 local now=100
 E.clock=function()return now end
-E.preview={wire=dofile(root..'src/preview.lua')({range=dofile(root..'src/range.lua')}).wire,palboxes=function() return {} end}   -- the constants the stand reads
-E.stand=dofile(root..'src/stand.lua')(E)
+E.preview={wire=dofile(root..'src/preview.lua')(withUtil({range=dofile(root..'src/range.lua')})).wire,palboxes=function() return {} end}   -- the constants the stand reads
+E.stand=dofile(root..'src/stand.lua')(withUtil(E))
 local X=E.stand
-local U=dofile(root..'src/stand_ui.lua')(E)
+local U=dofile(root..'src/stand_ui.lua')(withUtil(E))
 assert(U.menuPath==folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C')
 
 -- A Pal and its actor; marker(index) puts the server's group on it.
@@ -197,8 +198,8 @@ assert(hooks[menuPath..':SetupSuitabilityIcon'] and hooks[rowPath..':SetupCheckB
 do
     local finds,find=0,E.objects.find
     E.objects.find=function(p) finds=finds+1;return find(p) end
-    local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(E)   -- its own registry: nothing hooked yet
-    local fresh=dofile(root..'src/stand_ui.lua')(E)
+    local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))   -- its own registry: nothing hooked yet
+    local fresh=dofile(root..'src/stand_ui.lua')(withUtil(E))
     onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no hook path')
     local register=RegisterHook;RegisterHook=function() end
     onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: hooks are still tried')

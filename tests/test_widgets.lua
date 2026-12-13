@@ -1,5 +1,6 @@
 -- The shared hook registry (src/widgets.lua): one RegisterHook per path, one dispatcher over every function added.
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local logs,registered,registerFails,found={}, {}, 0, {}
 function RegisterHook(path,fn,extra)
     assert(extra==nil,'one callback only (a post-hook)')
@@ -8,9 +9,9 @@ function RegisterHook(path,fn,extra)
 end
 local E={root=root,valid=function(o) return o and o:IsValid() end,log=function(m) logs[#logs+1]=m end}
 E.objects={find=function(path) return found[path] and {IsValid=function() return true end} or nil end}
-local K=dofile(root..'src/widgets.lua')(E)
+local K=dofile(root..'src/widgets.lua')(withUtil(E))
 assert(E.widgets==K and E.hook==K.hook,'the kit is on the env')
-assert(dofile(root..'src/widgets.lua')(E)==K,'loading it again gives the same kit')
+assert(dofile(root..'src/widgets.lua')(withUtil(E))==K,'loading it again gives the same kit')
 
 local A,B='/Game/A.A_C:Event','/Game/B.B_C:Event'
 local seen={}

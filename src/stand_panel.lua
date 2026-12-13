@@ -34,22 +34,17 @@ return function(E)
     local PENDING = 5                                -- seconds a clicked value shows before the server's own word
     local Visible, Collapsed, Hidden, SelfHitTestInvisible = K.Visible, K.Collapsed, K.Hidden, K.SelfHitTestInvisible
     local Center, Right = K.Center, K.Right
-    local screens, cells, sliders, wishes, said = {}, {}, {}, {}, {}
+    local screens, cells, sliders, wishes = {}, {}, {}, {}
     local m = K.maker('GG_StandPanel_')
     local native, sized, have = m.native, m.sized, K.have
     local clock = E.clock or os.time
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function once(key, message)
-        if not said[key] then said[key] = true; E.log(message) end
-    end
+    local util = E.util
+    local read, object = util.read, util.find
+    local once = util.newOnce()
     local function nameOf(w) return w and read(function() return w:GetFName():ToString() end) end
     local function fullName(w) return E.valid(w) and read(function() return w:GetFullName() end) end
     local function live(S) return E.valid(S.screen) and fullName(S.screen) == S.name end
-    local function object(path) return E.objects.find(path) end
     local probe
 
     -- The game's slider and work cell are kept by the widget kit: checked before every use, asked for again once gone. Only

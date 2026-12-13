@@ -1,6 +1,7 @@
 -- Real settings -> range/runtime -> preview wire -> runtime -> reward painter.
 -- Only native objects, network delivery and settings file I/O are simulated.
 local root=assert(arg[1])
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local fixture=assert(loadfile(root..'tests/test_ui.lua'))('fixture')
 local E,UI,screen=fixture.env,fixture.ui,fixture.screen
 local Range=dofile(root..'src/range.lua')
@@ -96,14 +97,14 @@ end
 local server={root=root,range=Range,config={},valid=E.valid,log=E.log,
     guard=function(_,fn) return pcall(fn) end,objects=objects(host,hostBox),
     policy=function() return store.get(worldId) end}
-server.runtime=runtimeFactory(server)
-server.preview=previewFactory(server)
+server.runtime=runtimeFactory(withUtil(server))
+server.preview=previewFactory(withUtil(server))
 E.range=Range
 E.config={growthPercentPerLevel=20,maxRangeBonusPercent=300,maxChestBonusSlots=42,
     startingPalboxBoxes=96,maxPalboxBoxes=96,maxTorchBonusPercent=1000,maxPalExpBonusPercent=350,maxStructureHealthBonusPercent=1000} -- deliberately incompatible local defaults
 E.objects=objects(remote,clientBox)
-E.runtime=runtimeFactory(E)
-E.preview=previewFactory(E)
+E.runtime=runtimeFactory(withUtil(E))
+E.preview=previewFactory(withUtil(E))
 fixture.runtime.snapshot=E.runtime.snapshot
 screen.GetBaseCampModel=function() return remote end
 screen.CanLevelup=true

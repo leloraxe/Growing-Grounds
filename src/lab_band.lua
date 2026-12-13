@@ -34,10 +34,8 @@ return function(E)
         return E.config.baseColors ~= false
     end
     local function later(ms, fn) ExecuteInGameThreadWithDelay(ms, function() E.guard('lab band timer', fn) end) end
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
+    local util = E.util
+    local read = util.read
     -- A live tree widget, never the class default object (full name and flags both).
     local function nameOf(tree)
         if not E.valid(tree) then return end

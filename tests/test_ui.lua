@@ -1,4 +1,5 @@
 local root = assert(arg[1])
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 -- EStretch in the game's enum order: None, Fill, ScaleToFit, ScaleToFitX, ScaleToFitY, ScaleToFill, ScaleBySafeZone, UserSpecified, UserSpecifiedWithClipping.
 local EStretch={None=0,Fill=1,ScaleToFit=2,ScaleToFitX=3,ScaleToFitY=4,ScaleToFill=5,ScaleBySafeZone=6,UserSpecified=7,UserSpecifiedWithClipping=8}
 local function obj(t) t.IsValid=function() return true end; return t end
@@ -224,7 +225,7 @@ E.runtime={dedicatedServer=function() return onServer end}
 local Texts=dofile(root..'src/texts.lua')
 local language='en'
 E.texts=function() return Texts.get(language) end
-local UI=dofile(root..'src/ui.lua')(E,Runtime)
+local UI=dofile(root..'src/ui.lua')(withUtil(E),Runtime)
 -- Reward rows in grid order (native, ours shown, then ours parked); fillers are skipped.
 local function gridRows()
     local list={}
@@ -272,7 +273,7 @@ end
 do
     local finds,find=0,E.objects.find
     E.objects.find=function(p) if p:find('WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C',1,true) then finds=finds+1 end;return find(p) end
-    local fresh=dofile(root..'src/ui.lua')(E,Runtime)
+    local fresh=dofile(root..'src/ui.lua')(withUtil(E),Runtime)
     local scan=FindAllOf;FindAllOf=function() return {} end   -- no screen to paint: only the hook lookup is asked about
     onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no screen path')
     local register=RegisterHook;RegisterHook=function() end
@@ -1005,7 +1006,7 @@ print('PASS: eight rows fill the fourth grid row, Chest beside Pal EXP, rise 44 
 -- A grid left in the tree by an earlier run is adopted; the section returns to its native frame.
 -- A script reload starts a fresh mod environment: the hook registry (src/widgets.lua) is made again too.
 hook=nil;for path in pairs(hooks) do hooks[path]=nil end;E.widgets,E.hook=nil,nil
-UI=dofile(root..'src/ui.lua')(E,Runtime)
+UI=dofile(root..'src/ui.lua')(withUtil(E),Runtime)
 setTasks(3)
 assert(rewardSection.Slot.position.Y<148,'the section is risen when the script reloads')
 UI.refresh()

@@ -1,5 +1,6 @@
 -- Monitoring Stand settings on a fake game: no save, no game files.
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local errors,logs={},{}
 local serial=0
 local function obj(name,t)
@@ -93,10 +94,10 @@ E.valid=function(o)return o~=nil and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end
 E.log=function(m)logs[#logs+1]=m end
 E.runtime={isAuthority=function(b)return b.authority~=false end}
-E.preview={wire=dofile(root..'src/preview.lua')({range=dofile(root..'src/range.lua')}).wire,palboxes=function() return {} end}   -- the constants the stand reads
+E.preview={wire=dofile(root..'src/preview.lua')(withUtil({range=dofile(root..'src/range.lua')})).wire,palboxes=function() return {} end}   -- the constants the stand reads
 E.objects={all=function(name)return lists[name] or {} end,first=function(name)return (lists[name] or {})[1] end,
     find=function()return utility end}
-local function new()return dofile(root..'src/stand.lua')(E)end
+local function new()return dofile(root..'src/stand.lua')(withUtil(E))end
 local X=new()
 local clock=1000
 local function pass()clock=clock+5;X.refresh(clock)end
@@ -433,7 +434,7 @@ do
     -- Fixtures: guild A owns a1 (ancient stand), a2 (wooden); guild B owns b1 (iron). Each has a Palbox.
     for k in pairs(files) do files[k]=nil end
     E.range=dofile(root..'src/range.lua')
-    E.preview=dofile(root..'src/preview.lua')(E)
+    E.preview=dofile(root..'src/preview.lua')(withUtil(E))
     local scene='Class /Script/Engine.SceneComponent'
     local function palbox(b)
         local concrete=obj('concrete',{BaseCampId=b.key})

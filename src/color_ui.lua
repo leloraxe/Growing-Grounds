@@ -84,17 +84,11 @@ return function(E)
     local m = K.maker('GG_Colors_')
     local native, have = m.native, K.have
     local clock = E.clock or os.time
-    local said = {}
+    local util = E.util
+    local read, object = util.read, util.find
+    local once = util.newOnce()
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function once(key, message)
-        if not said[key] then said[key] = true; E.log(message) end
-    end
     local function fullName(w) return E.valid(w) and read(function() return w:GetFullName() end) end
-    local function object(path) return E.objects.find(path) end
     local function words()
         return E.colorTexts(E.culture and read(E.culture) or 'en')
     end

@@ -1,5 +1,6 @@
 -- Monitoring Stand screen panel on a fake screen: no game, no files.
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local logs,errors,serial={},{},0
 local inHook=false
 -- Objects, widgets and slots. A slot or widget answers Set<X>(v) and Get<X>() from a table; the tests read it.
@@ -130,7 +131,7 @@ function library:Create(outer,cls)
     return w
 end
 local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return nil end}}
-dofile(root..'src/widgets.lua')(E)
+dofile(root..'src/widgets.lua')(withUtil(E))
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
@@ -147,10 +148,10 @@ end}
 local now=100
 E.clock=function()return now end
 local boxes={}
-E.preview={wire=dofile(root..'src/preview.lua')({range=dofile(root..'src/range.lua')}).wire,palboxes=function()return boxes end}   -- wire: the constants the stand reads
-E.stand=dofile(root..'src/stand.lua')(E)
+E.preview={wire=dofile(root..'src/preview.lua')(withUtil({range=dofile(root..'src/range.lua')})).wire,palboxes=function()return boxes end}   -- wire: the constants the stand reads
+E.stand=dofile(root..'src/stand.lua')(withUtil(E))
 local X=E.stand
-local P=dofile(root..'src/stand_panel.lua')(E)
+local P=dofile(root..'src/stand_panel.lua')(withUtil(E))
 assert(P.menuPath==screenPath)
 
 -- The base and its Palbox with the four records the server keeps.
@@ -688,7 +689,7 @@ do
     local s6=newScreen()
     serve(setting(),2,1)
     fire(screenPath..':OnSetup',context(s6))
-    local P2=dofile(root..'src/stand_panel.lua')(E)
+    local P2=dofile(root..'src/stand_panel.lua')(withUtil(E))
     P2.load()      -- its timer's first tick: the classes (its hooks would double the old load's in this stand-in)
     P2.setup(s6)   -- the reloaded module's first opening of the same screen
     local rows=#find(s6.content,function(c)return c.fname and c.fname:find('^GG_PaceRow2')end)

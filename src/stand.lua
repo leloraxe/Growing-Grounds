@@ -29,11 +29,8 @@ return function(E)
     local STATE = (E.root or '') .. 'stand-state.txt'
     local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
+    local util = E.util
+    local read, guid, u32, int, signed = util.read, util.guid, util.u32, util.int, util.signed
 
     -- Settings ------------------------------------------------------------------------------------
     local function hours(list)
@@ -344,10 +341,6 @@ return function(E)
     for _, n in ipairs(COUNTS) do COUNTED[n] = true end
     X.GROUPS, X.MARK, X.GROUP_MAGIC = GROUPS, MARK, GROUP_MAGIC
     function X.groupCount(tier) return COUNTS[tier] or 0 end
-    local function u32(v)
-        v = math.tointeger(v)
-        return v and (v & 0xFFFFFFFF)
-    end
     function X.key(instance) return guid(instance) end
     function X.encode(instance, index)
         assert(GROUPS[index], 'group index 1..6')
@@ -400,11 +393,6 @@ return function(E)
     for field, op in pairs(OPS) do FIELDS[op] = field end
     local RECORDS, REVISIONS, MASK24 = WIRE.stand.records, 128, 0xFFFFFF
     X.OPS = OPS
-    local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
-    local function signed(v)
-        v = v & 0xFFFFFFFF
-        return v >= 0x80000000 and v - 0x100000000 or v
-    end
     -- The base id (A, B, C, D) as a 32-bit fingerprint; nil if a part is unreadable.
     function X.fingerprint(id)
         local a, b, c, d = u32(id.A), u32(id.B), u32(id.C), u32(id.D)

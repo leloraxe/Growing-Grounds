@@ -3,6 +3,7 @@ local say=print -- the harness takes print over (the loader logs through it)
 -- 12 Dec probe saw in the test copy (runs/lv-hook.lua, runs/lv8-try.lua): the tree widget with its ResearchType and seven labels
 -- in VerticalBox_Lv, each label's slot, the game's widget library, the engine's timers, hooks and new-object notices.
 local root=arg[1] or './'
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local TREE='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Research/WBP_Research_Tree.WBP_Research_Tree_C'
 local HOOK=TREE..':TreeConstruct'
 local LV='WBP_Research_TreeLv_C'
@@ -108,7 +109,7 @@ local function fresh()
     config.baseColors=nil;config.resetToVanilla=false
     dedicatedAnswer=false
     E.root,E.widgets=root,nil   -- a new registry for each run: its tries count
-    return dofile(root..'src/lab_band.lua')(E)
+    return dofile(root..'src/lab_band.lua')(withUtil(E))
 end
 -- The game builds a tree (the class announces its first object), the hook goes in, then the game runs TreeConstruct.
 local function arrive(tree) notices[TREE](tree);runTimers() end

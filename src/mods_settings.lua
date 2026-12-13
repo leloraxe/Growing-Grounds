@@ -238,13 +238,11 @@ return function(E)
 
     -- The tab -------------------------------------------------------------------------------------------------------
     local ModsTab
-    local pages, said = {}, {}
+    local pages = {}
     local load
     local function valid(o) return E.valid(o) end
     local function live(o) return valid(o) and not o:HasAnyFlags(0x30) end
-    local function once(message)
-        if not said[message] then said[message] = true; E.log(message) end
-    end
+    local once = E.util.newOnce()
     local function later(ms, fn) ExecuteInGameThreadWithDelay(ms, function() E.guard('Mod Settings tab timer', fn) end) end
     local function child(panel, name)
         for i = 0, panel:GetChildrenCount() - 1 do

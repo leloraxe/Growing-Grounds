@@ -35,11 +35,8 @@ return function(E)
     local anyShown = false               -- a row of the open menu shows a group: the column and header show
     local clock = E.clock or os.time
 
-    local function object(path) return E.objects.find(path) end
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
+    local util = E.util
+    local read, object = util.read, util.find
     local function same(a, b) return E.valid(a) and E.valid(b) and a:GetFullName() == b:GetFullName() end
     local function construct(class, outer, name)
         serial = serial + 1

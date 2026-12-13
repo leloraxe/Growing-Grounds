@@ -78,14 +78,9 @@ return function(E)
         curtain = {R = 0, G = 0.65, B = 2.5, A = 1},
     }
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
-    local function u32(v) v = math.tointeger(v); return v and (v & 0xFFFFFFFF) end
-    local function signed(v) v = v & 0xFFFFFFFF; return v >= 0x80000000 and v - 0x100000000 or v end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
+    local util = E.util
+    local read, int, u32, signed, guid = util.read, util.int, util.u32, util.signed, util.guid
+    local once = util.newOnce()
 
     -- Colour values -----------------------------------------------------------------------------------
     function C.id(index) return 'GG_Color_' .. C.COLORS[index].name end
@@ -241,10 +236,6 @@ return function(E)
         return a == b
     end
     local rowsDone, textsFor = false, nil
-    local said = {}
-    local function once(key, message)
-        if not said[key] then said[key] = true; E.log(message) end
-    end
     local function texts()
         local culture = 'en'
         if E.culture then culture = read(E.culture) or 'en' end

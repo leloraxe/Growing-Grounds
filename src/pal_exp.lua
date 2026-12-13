@@ -25,11 +25,8 @@ return function(E)
     local HOLD = 10 -- seconds a Pal's gains stay out of the bonus after an item is used on it
     local seen, carry, held = {}, {}, {}
     local last, reportedAt, grantedExp, grantedPals, failed
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
+    local util = E.util
+    local read, guid = util.read, util.guid
     local function count(value) return type(value) == 'number' and value == value and value >= 0 and value < 2^62 end
     -- Percent for this base's workers; nil when the base is not ours to change.
     local function bonusOf(base)

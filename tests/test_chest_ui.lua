@@ -1,4 +1,5 @@
 local root=assert(arg[1])
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local make=dofile(root..'src/chest_ui.lua')
 local created,writes,logs,errors,capacityReads,visibilityWrites=0,0,{},{},0,0
 local failAttach=false
@@ -117,12 +118,12 @@ local E={runtime={dedicatedServer=function() return onServer end},valid=function
         return s
     end,all=function(name) assert(name=='WBP_ItemChest_C');scans=scans+1;return screens end,
         tracked=function(name) assert(name=='WBP_ItemChest_C');return tracked end}}
-local C=make(E)
+local C=make(withUtil(E))
 C.check();assert(scans==0,'frequent observer cannot start discovery')
 do -- a dedicated server never loads the chest screen: its refresh looks no hook path up there
     local finds,find=0,E.objects.find
     E.objects.find=function(s) if s:find('WBP_ItemChest.WBP_ItemChest_C',1,true) then finds=finds+1 end;return find(s) end
-    local fresh=make(E)
+    local fresh=make(withUtil(E))
     local held=screens;screens={}
     onServer=true;fresh.refresh();assert(finds==0,'a dedicated server looks up no chest screen path')
     local register=RegisterHook;RegisterHook=function() end

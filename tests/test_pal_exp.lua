@@ -1,5 +1,6 @@
 -- The EXP bonus of base Pals on a fake game: no save, no game files.
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local Range=dofile(root..'src/range.lua')
 local errors,logs={},{}
 local serial=0
@@ -38,7 +39,7 @@ E.runtime={isAuthority=function(b)return b.authority~=false end,levels=function(
 E.objects={all=function(name)return lists[name] or {} end}
 local hooks={}
 RegisterHook=function(path,pre,post)hooks[path]=pre end
-local function new()return dofile(root..'src/pal_exp.lua')(E)end
+local function new()return dofile(root..'src/pal_exp.lua')(withUtil(E))end
 local X=new()
 local clock=1000
 local function pass(seconds)clock=clock+(seconds or 5);X.refresh(clock)end

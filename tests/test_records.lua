@@ -1,6 +1,7 @@
 -- The Palbox record code the colours, the dock sphere and the glyphs share (src/preview.lua): the wire constants, kept
 -- handles, own bases, the server's record board and the clients' one walk and one record search.
 local root = assert(arg[1])
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local function valid(o) return o and o:IsValid() end
 local serial = 0
 local function obj(name, t)
@@ -25,7 +26,7 @@ local E = {range = dofile(root .. 'src/range.lua'), valid = valid, log = functio
             return {}
         end,
     }}
-local P = dofile(root .. 'src/preview.lua')(E)
+local P = dofile(root .. 'src/preview.lua')(withUtil(E))
 local W = P.wire
 
 -- Wire: the values are the ones saved records and old clients know; no two features share an op or a Z.

@@ -16,10 +16,7 @@ return function(E)
         end
         if record then record.written=nil end
     end
-    local function id(value)
-        local g=value.ID
-        return table.concat({g.A,g.B,g.C,g.D},':')
-    end
+    local function id(value) return E.util.guid(value.ID) end
     local function nativeCapacity(screen,container)
         local key=screen:GetFullName()
         local cached=capacities[key]

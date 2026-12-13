@@ -7,8 +7,8 @@ return function(E)
     local signature,jobs,cursor,pending=nil,{},1,false
     local overflow,failed,retained,reported={},{},{},{}
     local checked,waiting=0,nil
-    local function object(path)return E.objects.find(path)end
-    local function guid(id)return table.concat({id.A,id.B,id.C,id.D},':')end
+    local util = E.util
+    local object, guid = util.find, util.guid
     local function integer(n)return type(n)=='number' and n>=0 and n<math.huge and n%1==0 end
     local function current(job)
         return E.valid(job.container) and job.container:GetFullName()==job.name

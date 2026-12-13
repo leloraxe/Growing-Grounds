@@ -1,5 +1,6 @@
 -- Base glyph (src/glyph.lua) on fakes: no game, files only in a scratch table.
 local root = assert(arg[1], 'pass the mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 FName = function(s) return {ToString = function() return s end, name = s} end
 
 local files, failWrite = {}, false
@@ -81,7 +82,7 @@ local function machine(opts)
     }
     -- the real shared record code (src/preview.lua), with the game's own parts - the Palbox list and the component maker - the test's
     W.E.range = dofile(root .. 'src/range.lua')
-    W.E.preview = dofile(root .. 'src/preview.lua')(W.E)
+    W.E.preview = dofile(root .. 'src/preview.lua')(withUtil(W.E))
     W.E.preview.palboxes = function() return W.palboxes end
     W.E.preview.attach = function(palbox, want, check)
             local c = obj(palbox:GetFullName() .. '.Record', {RelativeLocation = {X = want.X + 0.0, Y = want.Y + 0.0, Z = want.Z + 0.0}})
@@ -202,7 +203,7 @@ local function machine(opts)
         return actor
     end
     LoadAsset = nil
-    W.G = dofile(root .. 'src/glyph.lua')(W.E)
+    W.G = dofile(root .. 'src/glyph.lua')(withUtil(W.E))
     -- main.lua's one walk of the Palboxes per second, here at the test's own clock: the pass is handed it
     local drawPass = W.G.drawPass
     function W.G.drawPass(walk) return drawPass(walk or W.E.preview.walk(W.now)) end
@@ -280,16 +281,16 @@ end
 do
     local W = machine()
     local G, E = W.G, W.E
-    local C = dofile(root .. 'src/colors.lua')(E)
-    local S = dofile(root .. 'src/dock_sphere.lua')(E)
-    local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
-        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
+    local C = dofile(root .. 'src/colors.lua')(withUtil(E))
+    local S = dofile(root .. 'src/dock_sphere.lua')(withUtil(E))
+    local Stand = dofile(root .. 'src/stand.lua')(withUtil({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview}))
     -- preview.lua keeps its decoders local: the same source with them handed out.
     local source = assert(io.open(root .. 'src/preview.lua')):read('a')
     local patched, n = source:gsub('    return P\nend%s*$', '    P.decode, P.extraDecode = decode, extraDecode\n    return P\nend')
     assert(n == 1, 'preview.lua ends as expected')
-    local Preview = assert(load(patched, '@src/preview.lua'))()({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
-        runtime = {}, objects = E.objects})
+    local Preview = assert(load(patched, '@src/preview.lua'))()(withUtil({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
+        runtime = {}, objects = E.objects}))
     assert(Preview.decode({X = 14000, Y = 14500, Z = 441050}), 'a real preview record decodes, so the checks below prove something')
     assert(C.readRecord(C.record(3, 5)) == 3 and S.readSphere(S.record(3)) == 3, 'and so do the colours and the dock sphere')
     for _, mask in ipairs({0, 1, 5, 65535}) do
@@ -1037,9 +1038,9 @@ do
     assert(not pcall(G.encodeLook, 1, 1701) and not pcall(G.encodeLook, 1, -1) and not pcall(G.encodeLook, 1, 1.5), 'the encoder refuses a number that is no look')
     -- no older router reads it as a colour, a group or a setting
     local E = W.E
-    local C = dofile(root .. 'src/colors.lua')(E)
-    local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
-        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
+    local C = dofile(root .. 'src/colors.lua')(withUtil(E))
+    local Stand = dofile(root .. 'src/stand.lua')(withUtil({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview}))
     assert(C.decode(g) == nil and Stand.decode(g) == nil and Stand.decodeSetting(g) == nil and G.decode(C.encode(77, 5)) == nil, 'op 0x23 crosses no other router')
     print('PASS: the wire: op 0x23 carries the look, 0x22 the shape, each strict, neither read by the other routers')
 end

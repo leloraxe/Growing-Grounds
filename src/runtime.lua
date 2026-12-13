@@ -8,11 +8,11 @@ return function(E)
     -- asked only inside that window, so the usual refresh reads nothing more.
     local heldAt
     local PLACED_WINDOW = 15
-    local function find(path) return E.objects.find(path) end
+    local util = E.util
+    local find, guid = util.find, util.guid
     local function all(name) return E.objects.all(name) end
     local function first(name) return E.objects.first(name) end
     local function utility() return find('/Script/Pal.Default__PalUtility') end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
     local function zeroGuid(g) return g.A == 0 and g.B == 0 and g.C == 0 and g.D == 0 end
     local function positive(n) return type(n) == 'number' and n == n and n > 0 and n < math.huge end
     -- Values that cannot change inside one synchronous refresh. The table exists

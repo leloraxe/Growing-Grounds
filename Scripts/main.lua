@@ -25,6 +25,8 @@ end
 local function valid(object) return object and object:IsValid() end
 local VERSION = '0.2.6-beta'
 local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
+-- The helpers every module shares (src/util.lua): read, guid, find, int, u32, signed, newOnce.
+env.util=dofile(root..'src/util.lua')(env)
 env.objects=dofile(root..'src/objects.lua')(env)
 local TextData=dofile(root..'src/texts.lua')
 env.texts=dofile(root..'src/language.lua')(env,TextData)

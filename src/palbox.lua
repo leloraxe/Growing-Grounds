@@ -6,7 +6,7 @@ return function(E)
     local retained,failed,reported={},{},{}
     local dimensions={}
     local jobs,cursor,pending={},1,false
-    local function find(path) return E.objects.find(path) end
+    local find = E.util.find
     local function integer(n) return type(n)=='number' and n>=0 and n<math.huge and n%1==0 end
     local function identity(a,b)
         return E.valid(a) and E.valid(b) and a:GetAddress()==b:GetAddress()

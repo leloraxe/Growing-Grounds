@@ -1,4 +1,5 @@
 local root=assert(arg[1],'pass mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local Range=dofile(root..'src/range.lua')
 local factory=dofile(root..'src/settings.lua')
 local files, failCommit = {}, false
@@ -82,7 +83,7 @@ E.objects={find=function(p) return StaticFindObject(p) end,all=function(n) retur
 local Texts=dofile(root..'src/texts.lua')
 local language='en'
 E.texts=function() return Texts.get(language) end
-local W=dofile(root..'src/world_settings.lua')(E)
+local W=dofile(root..'src/world_settings.lua')(withUtil(E))
 W.setup(menu,a,false);assert(#panel.children==15,'World Settings shows fifteen rows: thirteen sliders and the two switches')
 assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level, structure health cap/start level and base colours/glyphs sliders ready',tostring(logs[#logs]))
 assert(panel.children[2].Text_OptionTitle.text=='Growing Grounds: Maximum range bonus')
@@ -119,7 +120,7 @@ assert(store.get(current).maxRangeBonusPercent==300 and store.get(current).maxCh
 do -- a dedicated server never loads the settings screen: no hook path is looked up, a new world's settings are still saved
     local finds,find=0,E.objects.find
     E.objects.find=function(p) finds=finds+1;return find(p) end
-    local fresh=dofile(root..'src/world_settings.lua')(E)
+    local fresh=dofile(root..'src/world_settings.lua')(withUtil(E))
     local previous=current;current=string.rep('D',32)
     fresh.pendingNew={draft=Range.settings({maxRangeBonusPercent=77}),previous=previous}
     onServer=true;fresh.refresh()
@@ -326,8 +327,8 @@ panel2.GetChildrenCount,panel2.GetChildAt,panel2.AddChild=panel.GetChildrenCount
 local menu2=obj('menu2',{ScrollBox_DifficultySetting=panel2,
     WorldSettings_BaseCampWorkerNum=obj('nativeRow2',{OptionType=1}),GetOwningPlayer=function() end})
 local outer2=obj('outer2',{WBP_Title_WorldSettings=menu2})
-local W2=dofile(root..'src/world_settings.lua')({range=raised,settings=store2,worldId=function() return a end,
-    objects=E.objects,valid=E.valid,log=E.log,guard=E.guard,texts=E.texts,root=root})
+local W2=dofile(root..'src/world_settings.lua')(withUtil({range=raised,settings=store2,worldId=function() return a end,
+    objects=E.objects,valid=E.valid,log=E.log,guard=E.guard,texts=E.texts,root=root}))
 W2.setup(menu2,a,false)
 assert(panel2.children[3].max==56,'slider maximum follows the raised limit')
 W2.change(panel2.children[3],56);W2.saved(outer2,true)

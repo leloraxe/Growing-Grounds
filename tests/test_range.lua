@@ -1,4 +1,5 @@
 local root = assert(arg[1], 'pass the mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local Range = dofile(root .. 'src/range.lua')
 local function near(a,b) assert(math.abs(a-b)<0.00001, tostring(a)..' != '..tostring(b)) end
 local function ref(level,cap,levels,growth)
@@ -113,13 +114,13 @@ end
 local eligible=structure(groupId,zero,true)
 mapObjects={eligible,structure({A=8,B=0,C=0,D=0},zero,true),structure(groupId,baseId,true),structure(groupId,zero,false)}
 local function at(level,cap,baseline) return (baseline or 3500)*(100+ref(level,cap or 100))/100 end
-local Runtime=dofile(root..'src/runtime.lua')(E)
+local Runtime=dofile(root..'src/runtime.lua')(withUtil(E))
 base=newBase(8,3500,true)
 assert(Runtime.apply(base)); near(base.AreaRange,at(8))
 assert(#registered==1 and registered[1]==eligible, 'only unassigned same-guild in-range structure qualifies')
 for i=1,20 do assert(not Runtime.apply(base)); near(base.AreaRange,at(8)) end
 base.level=9; assert(Runtime.apply(base)); near(base.AreaRange,at(9))
-local reloaded=dofile(root..'src/runtime.lua')(E)
+local reloaded=dofile(root..'src/runtime.lua')(withUtil(E))
 assert(not reloaded.apply(base)); near(base.AreaRange,at(9))
 local second=newBase(2,3500,true); reloaded.apply(second); near(second.AreaRange,at(2))
 local client=newBase(8,3500,false)
@@ -162,7 +163,7 @@ print('PASS: growth, reload idempotence, authority, guild ownership, client disp
 
 -- A guest is a machine the engine says is NOT the server for the game's time manager; no manager yet, or a failing call, is not one.
 do
-    local RT=dofile(root..'src/runtime.lua')(E)
+    local RT=dofile(root..'src/runtime.lua')(withUtil(E))
     local manager=obj({authority=true})
     assert(RT.isGuest()==false,'no tracking in this fake: not a guest')
     E.objects.tracked=function(name) assert(name=='PalTimeManager');return {manager} end
@@ -184,7 +185,7 @@ do
     E.config={resetToVanilla=false}
     local logs={}
     E.log=function(line) logs[#logs+1]=line end
-    local RT=dofile(root..'src/runtime.lua')(E)
+    local RT=dofile(root..'src/runtime.lua')(withUtil(E))
     local SIMULATION,AVAILABLE=1,3
     local count=0
     local function box(state,model)
@@ -281,7 +282,7 @@ do
     for _=1,50 do assert(RT.isDedicated(host)==true) end
     assert(kindAsked==1,'the kind of process is asked once')
     util.IsDedicatedServer=function() kindAsked=kindAsked+1;return false end
-    local player=dofile(root..'src/runtime.lua')(E)
+    local player=dofile(root..'src/runtime.lua')(withUtil(E))
     for _=1,50 do assert(player.isDedicated(host)==false) end
     assert(kindAsked==2,'a machine with a player is asked once too')
     util.IsDedicatedServer=nil
@@ -307,7 +308,7 @@ do
     E.config={resetToVanilla=false}
     local clock=1000
     os.time=function() return clock end
-    local RT=dofile(root..'src/runtime.lua')(E)
+    local RT=dofile(root..'src/runtime.lua')(withUtil(E))
     local asked,calls=0,{}
     local function concreteOf(own)
         return obj({BaseCampId={A=21,B=0,C=0,D=0},bForRaidBossArea=false,
@@ -517,7 +518,7 @@ print('PASS: preview rows follow the spread schedule on host and client, unchang
 local function capRuntime(baseline)
     settings.BaseCampAreaRange=baseline
     settings.GetFullName=function() return 'settings'..baseline end
-    return dofile(root..'src/runtime.lua')(E)
+    return dofile(root..'src/runtime.lua')(withUtil(E))
 end
 for _,baselineRadius in ipairs({3500,2700}) do
     local capped=capRuntime(baselineRadius)
@@ -666,7 +667,7 @@ do
             end})
     end
     E.config={maxRangeBonusPercent=300}
-    local watcher=dofile(root..'src/runtime.lua')(E)
+    local watcher=dofile(root..'src/runtime.lua')(withUtil(E))
     local first=watched(newBase(10,3500,false))
     local second=watched(newBase(20,4200,false))
     second.GetId=function() return {A=2,B=0,C=0,D=0} end
@@ -706,7 +707,7 @@ do
     FindFirstOf=function() levelCalls=levelCalls+1; return obj({GetMaxLevel=function() return maxLevel end}) end
     E.policy=function() policyCalls=policyCalls+1; return {maxRangeBonusPercent=cap,maxChestBonusSlots=20} end
     E.config={resetToVanilla=false}
-    local memoRuntime=dofile(root..'src/runtime.lua')(E)
+    local memoRuntime=dofile(root..'src/runtime.lua')(withUtil(E))
     local five={}
     for i=1,5 do
         local one=newBase(10,3500,true)
@@ -744,7 +745,7 @@ print('PASS: a refresh resolves policy and level table once, remembers nothing a
 -- The level-table size is public for planning and storage: nil until the table loads.
 do
     local plain=FindFirstOf
-    local levelRuntime=dofile(root..'src/runtime.lua')(E)
+    local levelRuntime=dofile(root..'src/runtime.lua')(withUtil(E))
     FindFirstOf=function() return nil end
     assert(levelRuntime.levels()==nil, 'an unloaded level table gives nil, not an error')
     FindFirstOf=function() return obj({GetMaxLevel=function() return 40 end}) end
@@ -779,7 +780,7 @@ do
         shrinks.GetTransform=function() return {Translation={X=50000,Y=0,Z=0}} end
         local list=shrinkFirst and {shrinks,grows} or {grows,shrinks}
         FindAllOf=function(class) return class=='PalBaseCampModel' and list or {} end
-        dofile(root..'src/runtime.lua')(E).refresh()
+        dofile(root..'src/runtime.lua')(withUtil(E)).refresh()
         assert(#order==2 and order[1]=='shrinks' and order[2]=='grows',
             'shrink is written before expand, got '..table.concat(order,','))
         near(shrinks.AreaRange,3500);near(grows.AreaRange,7000)

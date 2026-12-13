@@ -1,4 +1,5 @@
 local root=assert(arg[1])
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 local function obj(name,t)
     t=t or {};t.alive=true
     function t:IsValid() return self.alive end
@@ -63,7 +64,7 @@ assert(wakes==1 and updates==1,'new component wakes the existing Palbox channel 
 publisher.refresh();publisher.publish(host,base,145);publisher.finish()
 assert(created==1 and wakes==1 and updates==1,'unchanged metadata does not create or wake anything')
 server=false;boxes={remote}
-local client=make(E)
+local client=make(withUtil(E))
 client.refresh();assert(client.read(base,3500,9,4900)==nil,'no assumed network delivery')
 -- Copy the wire fields to a separate simulated client component. This verifies
 -- decoding/lifecycle, not the engine's delivery; live client proof is required.
@@ -105,7 +106,7 @@ deliver();assert(client.read(base,3500,9,4900)==140,'server cap/proximity can st
 publisher.refresh();publisher.publish(host,base,nil);publisher.finish()
 deliver();assert(client.read(base,3500,9,4900)==nil,'reset/unknown never invents a next value')
 publisher.refresh();publisher.publish(host,base,145);publisher.finish()
-local reloaded=make(E)
+local reloaded=make(withUtil(E))
 reloaded.refresh();reloaded.publish(host,base,145);reloaded.finish()
 assert(#host.components==1,'reload adopts existing component instead of leaking a duplicate')
 reloaded.refresh();reloaded.finish()
@@ -179,7 +180,7 @@ assert(probe(40002,-100,top)==nil and probe(14000,40002,top)==nil,'range bonus o
 local raised=dofile(root..'src/range.lua')
 raised.limits.maxChestBonusSlots=55;raised.limits.maxRangeBonusPercent=350
 local E2={range=raised,runtime=E.runtime,objects=E.objects,valid=E.valid,log=E.log}
-local wide=make(E2)
+local wide=make(withUtil(E2))
 wide.refresh()
 local function wideRead(x,y,flags)
     cc.RelativeLocation={X=x,Y=y,Z=400000+9+1001*flags}
@@ -268,7 +269,7 @@ print('PASS: maximum preview round-trip, split replication, legacy absence, malf
 server=true;local totalHost=box('totalPublisher');boxes={totalHost}
 local start,finish=1,16
 E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=start,palboxMaximum=finish} end
-local totals=make(E);totals.refresh();totals.publish(totalHost,base,145,200);totals.finish()
+local totals=make(withUtil(E));totals.refresh();totals.publish(totalHost,base,145,200);totals.finish()
 local tc=totalHost.components[1]
 local function readTotals(location,scale)
     cc.RelativeLocation=location;cc.RelativeScale3D=scale
@@ -514,7 +515,7 @@ do
     local structureCap=350
     E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=18,palboxStart=32,palboxMaximum=64,
         torchCap=350,palExpCap=70,structureCap=structureCap} end
-    local pub=make(E)
+    local pub=make(withUtil(E))
     local function publishStructure(cap)
         structureCap=cap;server=true;boxes={extraHost};pub.refresh();pub.publish(extraHost,base,145,200);pub.finish()
     end
@@ -553,7 +554,7 @@ do
     assert(updates==writes,'no idle writes for the second record')
     for i=1,260 do publishStructure((i*10)%1001);assert(second.RelativeLocation.Z>=100000 and second.RelativeLocation.Z<100128) end
     -- A reloaded publisher adopts both records instead of adding new ones.
-    local reloaded=make(E);local count=created
+    local reloaded=make(withUtil(E));local count=created
     structureCap=350;server=true;boxes={extraHost};reloaded.refresh();reloaded.publish(extraHost,base,145,200);reloaded.finish()
     assert(created==count and #extraHost.components==2 and second.RelativeLocation.X==350,'reload adopts the second record')
     -- A policy without the field removes the second record; the first stays.
@@ -587,7 +588,7 @@ do
         for k,v in pairs(starts) do b[k]=v end
         return b
     end
-    local pub=make(E)
+    local pub=make(withUtil(E))
     local function publishStarts() server=true;boxes={startHost};pub.refresh();pub.publish(startHost,base,145,200);pub.finish() end
     publishStarts()
     local main,second=startHost.components[1],startHost.components[2]
@@ -691,8 +692,8 @@ print('PASS: the five start levels ride the second record: packing, extremes und
 -- Z = 12,000,000 + k*128 + revision. Every preview decoder from 0.2.0 on drops a Z whose Palbox cap passes 64
 -- (a Z over 9,328,320), so the records are no preview record; they must also leave the preview's own alone.
 do
-    local Stand=dofile(root..'src/stand.lua')({fs={open=function() end},config={},guard=function(_,f) return pcall(f) end,
-        log=function() end,valid=E.valid,objects=E.objects,runtime={isAuthority=function() return true end},preview=make(E)})
+    local Stand=dofile(root..'src/stand.lua')(withUtil({fs={open=function() end},config={},guard=function(_,f) return pcall(f) end,
+        log=function() end,valid=E.valid,objects=E.objects,runtime={isAuthority=function() return true end},preview=make(withUtil(E))}))
     -- Values that a preview decoder would take as its own if Z let them: X and Y inside 9999..40001.
     local s=Stand.settings({})
     s.minFightLevel,s.restSanity,s.breakHours=50,0,Stand.hourSet(20000)
@@ -710,7 +711,7 @@ do
     trapped(standHost,records)
     E.runtime.bonuses=function() return {rangeEnabled=true,chestCap=20} end
     server=true;boxes={standHost}
-    local pub=make(E);local before=created
+    local pub=make(withUtil(E));local before=created
     pub.refresh();pub.publish(standHost,base,145);pub.finish()
     assert(created==before+1 and #standHost.components==5,'the preview adds its one record beside the four')
     local preview=standHost.components[5]
@@ -728,7 +729,7 @@ do
     local remote2=box('clientWithStand')
     trapped(remote2,records)
     server=false;boxes={remote2}
-    local reader=make(E);reader.refresh()
+    local reader=make(withUtil(E));reader.refresh()
     assert(reader.read(base,3500,9,4900)==nil and reader.revision(base)==nil,'stand records alone are no preview')
     trapped(remote2,{{X=14000,Y=14500,Z=441050}})
     reader.refresh()

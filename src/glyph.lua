@@ -64,18 +64,9 @@ return function(E)
     local PALBOX = 'BP_BuildObject_PalBoxV2_C'
     local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
 
-    local function read(fn)
-        local ok, value = pcall(fn)
-        if ok then return value end
-    end
-    local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
-    local function u32(v) v = int(v); return v and (v & 0xFFFFFFFF) end
-    local function signed(v) v = v & 0xFFFFFFFF; return v >= 0x80000000 and v - 0x100000000 or v end
-    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
-    local said = {}
-    local function once(key, message)
-        if not said[key] then said[key] = true; E.log(message) end
-    end
+    local util = E.util
+    local read, int, u32, signed, guid = util.read, util.int, util.u32, util.signed, util.guid
+    local once = util.newOnce()
     -- A world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
     local function worldOn(key)
         if E.worldOn then return E.worldOn(key) end

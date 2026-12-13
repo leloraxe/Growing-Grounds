@@ -23,14 +23,16 @@ local function run()
     local objects={install=function(callback) created=callback end,all=function() return {} end,first=function() return instance end}
     local realTime=os.time
     os.time=function() return fakeTime end
+    local realDofile=dofile
     dofile=function(path)
         local name=assert(path:match('([^/]+)%.lua$'))
         requested[name]=true
         if name=='config' then return config end
         if name=='range' or name=='motion' or name=='texts' then return {} end
         if name=='color_texts' then return {get=noop} end
+        if name=='util' then return realDofile(path) end   -- the shared helpers are real
         return function(env)
-            if name=='objects' then return objects end
+            if name=='objects' then assert(env.util and env.util.read and env.util.newOnce,'the shared helpers exist before any module');return objects end
             if name=='language' then return noop end
             if name=='settings' then return {key=function(v) return v end,get=function(id) return worldPolicy[id] or {} end} end
             if name=='boundary' then return {} end

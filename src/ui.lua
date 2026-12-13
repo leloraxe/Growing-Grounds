@@ -7,7 +7,7 @@ return function(E, Runtime)
     local screenHooks = {}
     -- Engine enum values: ESlateVisibility and EVerticalAlignment/EHorizontalAlignment.
     local SelfHitTestInvisible, Hidden, Collapsed, Center = 4, 2, 1, 2
-    local function object(path) return E.objects.find(path) end
+    local object = E.util.find
     local function text(value) return FText(value) end
     -- label names the row in the log; text is its title's key in the game's language.
     local specs = {

@@ -1,5 +1,6 @@
 -- Base colours (src/colors.lua, src/color_texts.lua) on fakes: no game, files only in a scratch table.
 local root = assert(arg[1], 'pass the mod root with trailing slash')
+local function withUtil(e) if not e.util then e.util=dofile(root..'src/util.lua')(e) end return e end   -- the shared helpers (src/util.lua) a module reads from its env
 FName = function(s) return {ToString = function() return s end, name = s} end
 FText = function(s) return {text = s} end
 local logs = {}
@@ -29,8 +30,8 @@ local E = {root = root, fs = fs, config = config, valid = valid,
     colorTexts = dofile(root .. 'src/color_texts.lua').get,
     range = dofile(root .. 'src/range.lua'),
 }
-E.preview = dofile(root .. 'src/preview.lua')(E)   -- the shared record code; the tests below give it the game's Palbox list and component maker
-local C = dofile(root .. 'src/colors.lua')(E)
+E.preview = dofile(root .. 'src/preview.lua')(withUtil(E))   -- the shared record code; the tests below give it the game's Palbox list and component maker
+local C = dofile(root .. 'src/colors.lua')(withUtil(E))
 -- main.lua's one walk of the Palboxes per second: the pass is handed it
 local paintPass = C.paintPass
 function C.paintPass(walk) return paintPass(walk or E.preview.walk(os.time())) end
@@ -120,8 +121,8 @@ assert(C.mask({{id = 'GG_Color_Red', work = 10, required = 10}, {id = 'GG_Color_
     {id = 'Handcraft1_2', work = 5, required = 5}, {id = 'GG_Color_Prism', work = 5000000, required = 5000000}}) == (1 | (1 << 16)),
     'finished colours only, game rows ignored')
 -- No older decoder takes the colour record (src/stand.lua's records sit at 12 000 000 .. 12 000 511).
-local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = config, valid = valid, log = E.log,
-    guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview})
+local Stand = dofile(root .. 'src/stand.lua')(withUtil({root = '/nonexistent/', fs = fs, config = config, valid = valid, log = E.log,
+    guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview}))
 assert(Stand.recordIndex(r) == nil and Stand.decode(g) == nil and Stand.decodeSetting(g) == nil, 'the stand reads neither')
 print('PASS: op 0x20 requests, the Z 13 000 001 record, research masks; the stand decoders ignore both')
 
@@ -192,7 +193,7 @@ do
         return path:find('Text') and words or lab
     end, all = E.objects.all}
     E2.culture = function() return 'fr' end
-    local C2 = dofile(root .. 'src/colors.lua')(E2)
+    local C2 = dofile(root .. 'src/colors.lua')(withUtil(E2))
     assert(C2.rowsIn() == false, 'rowsIn: not before the rows are in')
     assert(C2.addRows() == false and C2.rowsIn() == false and labRows.GG_Color_Red.AssignDefineId.name == 'Lab_EmitFlame_7' and labRows.GG_Color_Green.AssignDefineId.name == 'Lab_Seeding_7',
         'no assign table yet: every research row still goes in, on its tree\'s own rank-7 band')
@@ -297,7 +298,7 @@ assert(select(2, C.set('1:2:3:4', 3)) == false, 'the same colour changes nothing
 C.set('1:2:3:4', 0)
 assert(not files[root .. 'base-look.txt']:find('1:2:3:4', 1, true), 'teal is the absence of a line')
 files[root .. 'base-look.txt'] = 'color -5:6:7:8 17\ncolor 1:1:1:1 99\njunk\n'
-local C3 = dofile(root .. 'src/colors.lua')(E)
+local C3 = dofile(root .. 'src/colors.lua')(withUtil(E))
 assert(C3.colorOf('-5:6:7:8') == 17 and C3.colorOf('1:1:1:1') == 0)
 print('PASS: base-look.txt keeps each base\'s colour; the teal and bad lines are not kept')
 
@@ -498,7 +499,7 @@ do
     local LIST = {}
     for i, id in ipairs(ids) do LIST[i] = {id = id} end
     -- the look's own functions are the real module's (its steps, its numbers); the rest is the stub of the card's other tests
-    local Real = dofile(root .. 'src/glyph.lua')(E)
+    local Real = dofile(root .. 'src/glyph.lua')(withUtil(E))
     ui.glyph = {LIST = LIST, enabled = function() return true end,
         STEPS = Real.STEPS, stepIndex = Real.stepIndex, defaultLook = Real.defaultLook, lookCode = Real.lookCode, sameLook = Real.sameLook,
         encodeLook = Real.encodeLook, LOOKS = Real.LOOKS,
@@ -506,7 +507,7 @@ do
         unlocked = function(mask, shape) return shape == 0 or (mask >> (shape - 1)) & 1 == 1 end,
         encode = function(fp, shape) return {A = 0x47475322, B = fp, C = shape, D = 0} end,
         icon = function(i) iconCalls = iconCalls + 1; return icons[i] end}
-    local U = dofile(root .. 'src/color_ui.lua')(ui)
+    local U = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
     local t = ui.colorTexts('en')
 
     local function texts() local r = {}; for _, w in ipairs(made) do if w.kind == 'Text' then r[#r + 1] = w end end; return r end
@@ -735,7 +736,7 @@ do
     -- A mod without glyphs at all: no section is built.
     ui.glyph = nil
     made = {}
-    local U2 = dofile(root .. 'src/color_ui.lua')(ui)
+    local U2 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
     U2.refresh(500)
     local n = 0
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
