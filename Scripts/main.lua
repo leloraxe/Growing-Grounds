@@ -170,7 +170,7 @@ guard('lab band', LabBand.install)
 -- research stays listed; the lab's Lv.8 label follows the rows (E.colors.rowsIn), not the switch.
 local function colourRows()
     if Config.baseColors ~= false then return env.colors.addRows() end
-    return false
+    return true   -- off: nothing to add, so the loop below ends (the map hook still runs this on a later load)
 end
 guard('base colour rows', colourRows)
 if type(RegisterLoadMapPreHook) == 'function' then

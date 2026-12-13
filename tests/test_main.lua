@@ -3,6 +3,7 @@ local realDofile=dofile
 local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
+    local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
     local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0}
     local order,mapHooks,watchError={},{},false
     -- A preserved old config must not bring back the archived companion.
@@ -97,7 +98,7 @@ local function run()
     ExecuteInGameThreadWithDelay=function(delay,callback)
         timers[delay]=timers[delay] or {};table.insert(timers[delay],callback)
     end
-    LoopInGameThreadWithDelay=function(delay,callback) loops[delay]=callback end
+    LoopInGameThreadWithDelay=function(delay,callback) loops[delay]=callback;loopList[#loopList+1]={delay=delay,callback=callback} end
     RegisterHook=function(path,_,post) hooks[path]=post end
     RegisterLoadMapPreHook=function(callback) mapHooks[#mapHooks+1]=callback end
     local notified={}
@@ -148,6 +149,13 @@ local function run()
         config.baseColors=nil;worldPolicy.W1={};world=nil;fakeTime=fakeTime+1
         for _,callback in ipairs(mapHooks) do callback() end
         assert(counters.colorRows==rows+2,'config.lua on again: the rows are tried')
+        -- The 1 s colour-row loop ends when every row reads back, or when config.lua has colours off (nothing will ever be added).
+        local rowLoop
+        for _,l in ipairs(loopList) do if l.delay==1000 then rowLoop=l.callback;break end end
+        assert(rowLoop and rowLoop()==nil and counters.colorRows==rows+3,'rows not all in yet: the loop goes on')
+        config.baseColors=false
+        assert(rowLoop()==true and counters.colorRows==rows+3,'config.lua off: the loop ends and adds nothing')
+        config.baseColors=nil
     end
     -- The world's switch (World Settings) answers on the machine that owns the bases only: a guest's own world-settings.ini names
     -- some other world of its own, so on a guest config.lua answers and the server's switch is the records it serves.
