@@ -302,6 +302,16 @@ return function(E)
         if dedicated == nil then dedicated = utility():IsDedicatedServer(context) and true or false end
         return dedicated
     end
+    -- The same answer for any module, found through the world's clock (a tracked object, no global search).
+    -- nil while the world is not up yet or the call fails: the caller asks again later, nothing is cached.
+    function R.dedicatedServer()
+        if dedicated ~= nil then return dedicated end
+        local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
+        local context = list and list[1]
+        if not E.valid(context) then return nil end
+        local ok, answer = pcall(R.isDedicated, context)
+        if ok then return answer end
+    end
     -- True only when the engine says this machine is a client of someone else's world (a guest). A host, a solo player and a
     -- dedicated server own their bases; an unknown answer (no time manager yet, a failed call) is not a guest.
     function R.isGuest()
