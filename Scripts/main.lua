@@ -118,7 +118,7 @@ end)
 guard('client level hook', function()
     RegisterHook('/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty', function() end, refresh)
 end)
-env.objects.install(function(name)
+env.objects.install(function(name,object)
     -- A screen's class is loaded once its first object exists: its hooks go in now, before its first
     -- opening, so GG's part is drawn in the frame the game fills the screen.
     if name=='WBP_IngameMenu_Mission_C' then guard('reward row hooks',UI.installHooks);guard('colour picker hooks',ColorUI.installHooks)
@@ -129,12 +129,18 @@ env.objects.install(function(name)
     elseif name=='PalMapObjectItemChestModel' or name=='PalMapObjectPalFoodBoxModel' or name=='PalGroupGuild' then
         Storage.changed()
     elseif name=='PalMapObjectTorchModel' then ExecuteInGameThreadWithDelay(500,refresh)
-    elseif name=='PalMapObjectModel' then Structure.changed()
+    elseif name=='PalMapObjectModel' then Structure.changed(object)
     end
 end)
 -- Keep the slow reconciliation, but do not make a real upgrade wait for it.
 -- No terrain work or full runtime refresh occurs while level/radius are stable.
 dofile(root..'src/changes.lua')(env).install(refresh)
+-- Model handles of the old world can read valid in the next one: structure health forgets its queue and walks every model once.
+if type(RegisterLoadMapPreHook) == 'function' then
+    guard('structure health map hook', function()
+        RegisterLoadMapPreHook(function() guard('structure health forget', Structure.forget) end)
+    end)
+end
 guard('world settings notification', function()
     NotifyOnNewObject('/Script/Pal.PalUIWorldSettingBase', function()
         guard('World Settings hooks',WorldSettings.installHooks)

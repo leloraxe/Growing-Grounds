@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
     local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
     -- A preserved old config must not bring back the archived companion.
@@ -46,7 +46,7 @@ local function run()
             if name=='storage' then return {refresh=count('storage'),changed=count('changed')} end
             if name=='torch' then return {refresh=count('torch')} end
             if name=='pal_exp' then return {refresh=count('pal_exp')} end
-            if name=='structure_health' then return {refresh=count('structure'),changed=count('structureChanged')} end
+            if name=='structure_health' then return {refresh=count('structure'),forget=count('structureForget'),changed=function(object) counters.structureChanged=counters.structureChanged+1;counters.structureObject=object end} end
             if name=='changes' then return {install=noop} end
             if name=='stand' then
                 assert(env.colors and env.colors.onRequest and env.glyph and env.glyph.onRequest,'the stand hook routes colour and glyph requests: both exist first')
@@ -137,6 +137,7 @@ local function run()
     assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
     for _,callback in ipairs(mapHooks) do callback() end
     assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
+    assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
     -- The lab's colour rows follow config.lua alone (they go in once and are never taken out, so a world's switch cannot gate
     -- them): a world with "Base colours" Off in its world-settings.ini still lists the research, and the lab's label (which follows
     -- the rows, tests/test_lab_band.lua) stays with it. config.lua off adds none.
@@ -189,7 +190,8 @@ local function run()
     created('PalGroupGuild');assert(counters.changed==3)
     -- A new torch only schedules a refresh; it is not a storage change.
     created('PalMapObjectTorchModel');assert(counters.changed==3 and #timers[500]>=1)
-    created('PalMapObjectModel');assert(counters.structureChanged==1 and counters.changed==3,'a new structure marks structure health changed, nothing else')
+    local model={}
+    created('PalMapObjectModel',model);assert(counters.structureChanged==1 and counters.structureObject==model and counters.changed==3,'a new structure marks structure health changed, nothing else')
     dofile=realDofile
     os.time=realTime
     os.execute=realExecute

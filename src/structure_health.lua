@@ -15,6 +15,10 @@ return function(E)
     local SAFETY = 120 -- seconds between two full passes when nothing announced a change
     local written = {} -- full name -> {native=, target=} for every structure this module changed
     local dirty, lastKey, lastFull = true, nil, nil
+    -- New models wait here for the next refresh, so a build costs a few models and not the whole world.
+    local queue = {}
+    local QUEUE_MAX = 1000 -- a flood (a world loading) is cheaper as one full walk
+    local TRIES = 3 -- a new model may not know its base yet: it waits for up to this many refreshes
     local function read(fn)
         local ok, value = pcall(fn)
         if ok then return value end
@@ -23,7 +27,17 @@ return function(E)
     local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
     local function zero(g) return g.A == 0 and g.B == 0 and g.C == 0 and g.D == 0 end
     local function round(n) return math.floor(n + 0.5) end
-    function H.changed() dirty = true end
+    -- A constructed model is only queued: it may still be initializing, so it is read at the next refresh.
+    -- Without an object, the next refresh walks every model.
+    function H.changed(object)
+        if not object or #queue >= QUEUE_MAX then
+            queue, dirty = {}, true
+            return
+        end
+        queue[#queue + 1] = {object = object, tries = 0}
+    end
+    -- Handles of the old world may read valid in the next one: forget them and walk everything once.
+    function H.forget() queue = {}; dirty = true end
     local function nativeOf(model, name)
         local record = written[name]
         if record then return record.native end
@@ -71,15 +85,13 @@ return function(E)
             end
         end
         -- A client owns no base: it never scans the structures.
-        if not any and next(written) == nil then return end
+        if not any and next(written) == nil then queue = {}; return end
         local key = table.concat(parts, '|')
         local due = not lastFull or now < lastFull or now - lastFull >= SAFETY
-        if not dirty and key == lastKey and not due then return end
-        dirty = false
+        local full = dirty or key ~= lastKey or due
+        if not full and #queue == 0 then return end
         local changed, count = 0, 0
-        local models, names = E.objects.all(MODEL)
-        for i, model in ipairs(models) do
-            local name = names and names[i] or model:GetFullName()
+        local function visit(model, name)
             E.guard('structure health', function()
                 local belong = model.BaseCampIdBelongTo
                 local bonus = not zero(belong) and bonuses[guid(belong)]
@@ -91,7 +103,27 @@ return function(E)
                 end
             end)
         end
-        lastKey, lastFull = key, now
+        if full then
+            -- Every model is looked at: whatever waited in the queue is covered.
+            dirty, queue = false, {}
+            local models, names = E.objects.all(MODEL)
+            for i, model in ipairs(models) do visit(model, names and names[i] or model:GetFullName()) end
+        else
+            local waiting = queue
+            queue = {}
+            for _, entry in ipairs(waiting) do
+                local model = entry.object
+                if E.valid(model) then
+                    -- No base yet: look again at the next refresh, a few times.
+                    local belong = read(function() return model.BaseCampIdBelongTo end)
+                    local unset = not belong or zero(belong)
+                    visit(model, model:GetFullName())
+                    entry.tries = entry.tries + 1
+                    if unset and entry.tries < TRIES then queue[#queue + 1] = entry end
+                end
+            end
+        end
+        if full then lastKey, lastFull = key, now end
         if changed > 0 then
             E.log(string.format('structure health: %d of %d structure(s) set to their base bonus', changed, count))
         end

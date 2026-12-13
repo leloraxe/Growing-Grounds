@@ -148,3 +148,54 @@ do
     E.runtime.policy=function()return {maxStructureHealthBonusPercent=cap} end
 end
 
+
+-- A build brings only its new models, not the whole world; the full walk stays for the first pass, a changed key,
+-- a map load and the safety pass. The values are the same ones a full walk gives.
+do
+    E.runtime.policy=function()return {maxStructureHealthBonusPercent=cap} end
+    X=new();logs={};errors={}
+    local owner=base(20,35)
+    local old1,old2=structure(owner,2500),structure(owner,10000,5000,'Stone_Wall')
+    lists.PalBaseCampModel={owner};lists.PalMapObjectModel={old1,old2}
+    scans=0
+    pass();assert(scans==1,'the first pass walks everything')
+    -- A new fence: queued with its object, applied at the next refresh, without a walk.
+    local fresh=structure(owner,2500)
+    lists.PalMapObjectModel={old1,old2,fresh}
+    X.changed(fresh)
+    assert(fresh.Hp.MaxValue==2500,'nothing is read in the notification')
+    pass();assert(scans==1,'a new model does not walk the world')
+    assert(fresh.Hp.MaxValue==11250 and fresh.Hp.CurrentValue==11250,'the new fence gets its base bonus')
+    assert(logs[#logs]=='structure health: 1 of 1 structure(s) set to their base bonus',tostring(logs[#logs]))
+    pass();assert(scans==1 and fresh.Hp.MaxValue==11250,'a queue is applied once')
+    -- The same values as a full walk gives.
+    local twin=structure(owner,2500);lists.PalMapObjectModel={twin}
+    local w=new();w.refresh(5000)
+    assert(twin.Hp.MaxValue==fresh.Hp.MaxValue and twin.Hp.CurrentValue==fresh.Hp.CurrentValue,'incremental and full walk agree')
+    -- A model that does not know its base yet is looked at again at the next refreshes, a few times.
+    scans=1
+    local late=structure(nil,2500);lists.PalMapObjectModel={old1,old2,fresh,late}
+    X.changed(late);pass();assert(late.Hp.MaxValue==2500 and scans==1,'no base yet: untouched, no walk')
+    late.BaseCampIdBelongTo=owner.id
+    pass();assert(late.Hp.MaxValue==11250 and scans==1,'its base arrived: applied at the next refresh, no walk')
+    local never=structure(nil,2500);lists.PalMapObjectModel={old1,old2,fresh,late,never}
+    X.changed(never);for _=1,3 do pass() end
+    never.BaseCampIdBelongTo=owner.id;pass()
+    assert(never.Hp.MaxValue==2500 and scans==1,'a model without a base stops being retried after a few refreshes')
+    -- A destroyed model in the queue is dropped quietly.
+    local gone=structure(owner,2500);X.changed(gone);gone.alive=false;pass()
+    assert(scans==1 and #errors==0,table.concat(errors,' | '))
+    -- A changed key (a level) walks everything; the safety pass and a map load do too.
+    owner.level=34;pass();assert(scans==2,'a changed bonus walks every model')
+    X.forget();pass();assert(scans==3,'a map load walks every model once')
+    pass(120);assert(scans==4,'the safety pass still walks every model')
+    -- A queue past its cap becomes one walk.
+    for _=1,1001 do X.changed(structure(owner,2500)) end
+    pass();assert(scans==5,'a flood of new models is one full walk')
+    -- A client keeps no queue: it owns no base and never scans.
+    X=new();scans=0
+    lists.PalBaseCampModel={client};lists.PalMapObjectModel={c1}
+    for _=1,2000 do X.changed(c1) end
+    pass();pass();assert(scans==0 and c1.Hp.MaxValue==2500,'a client never scans and holds no queue')
+end
+print('PASS: a build is applied from its queued models without a world walk; full walks stay on the first pass, a changed key, a map load and the safety pass')
