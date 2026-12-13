@@ -26,7 +26,7 @@ return function(E)
     local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
     P.menuPath = screenPath
     -- Sizes, in the screen's own units (window coordinates: x right, y down from the window's top left).
-    local WIN_W, WIN_H, WIN_H0 = 1040, 888, 660     -- the window grows by 228 px; nothing shrinks
+    local WIN_W, WIN_H = 1040, 888     -- the window grows by 228 px from 660 in the game; nothing shrinks
     local CONTENT_H = 816                            -- its content frame, 588 in the game
     local ROW_X, ROW_Y, GAP, BUTTON_H = 24, 106, 24, 240   -- the first row in the content frame; the gap clears "(Current setting)"
     local LEFT_CENTER = 278                          -- the middle of the 472 px grid, window x

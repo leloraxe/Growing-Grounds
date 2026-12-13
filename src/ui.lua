@@ -40,10 +40,11 @@ return function(E, Runtime)
     local rowInset = 24 -- the native line sits 12 in from each side of its cell
     local titleGap = 12 -- fixed clearance between a title and its values
     local titleScaleMin = 0.25 -- the one title scale never goes below this, whatever the language
-    local taskBottom, taskClearance, titleLift, titleFallback = 92, 4, 4, 21 -- 4th task slot, margin, title offset, title height
+    local taskClearance, titleLift, titleFallback = 4, 4, 21 -- margin, title offset, title height
     -- The level-up screen's task rows: VerticalBox_1 stacks up to four from -212, each 72 high plus 4 padding.
     local taskNames = {'WBP_IngameMenu_MissionList', 'WBP_IngameMenu_MissionList_1', 'WBP_IngameMenu_MissionList_2', 'WBP_IngameMenu_MissionList_3'}
     local taskTop, taskRow, taskPadding = -212, 72, 4
+    local taskBottom = taskTop + #taskNames * (taskRow + taskPadding) -- 4th task slot: 92
     -- The reward section's native frame (CampInfo canvas: Top 148, 656 x 152; inner box 138 high).
     local nativeTop, nativeHeight, nativeInner = 148, 152, 138
     local nativeArea = 108 -- the game's room for rewards: three rows of 32 + 4
