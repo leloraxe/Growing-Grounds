@@ -4,20 +4,22 @@
     "file": "fly-d.mkv",
     "start": 3.3,
     "end": 9.5,
-    "speed": 1.4,
+    "speed": "1.4x, then falling evenly to zero over the last 2 s",
     "crop": "1280x720 at 300,147 of the 1960x1014 window",
-    "hold": "last frame held 1.5 s"
+    "hold": "last frame held 1 s"
   },
   "fps": 15,
   "width": 900,
-  "frames": 66,
+  "frames": 83,
   "gif": {
     "width": 640,
     "fps": 12,
-    "note": "ffmpeg palettegen/paletteuse, 96 colours, no dither, last frame held 1.5 s"
+    "frames": 67,
+    "note": "ffmpeg palettegen/paletteuse, 96 colours, no dither, last frame held 1 s"
   },
-  "recipe": ".local/colorful-base-20261212/probe/take.sh + gif/rec-fly.sh + gif/make-clips.sh fly2",
+  "recipe": ".local/colorful-base-20261212/probe/take.sh + gif/rec-fly.sh + gif/make-clips.sh fly3 (fly-ease.py, webp-keys.py)",
   "build": "GG bdabb6c (= the 0.2.6-beta release code)",
   "cut": "PK, 13 Dec.: \"stop earlier so it stops with the full glyph full plan\": cut at 9.5 s, the last moment the whole glyph is in frame",
-  "webp": "Pillow, every frame a key frame (gif/webp-keys.py), quality 70"
+  "webp": "Pillow, every frame a key frame (gif/webp-keys.py), quality 70",
+  "ease": "PK, 13 Dec.: \"slow down a bit the end so it doesnt stop too abrutly\". The capture repeats or skips a frame now and then; fly-ease.py times frames by the view's motion and blends neighbours when slow"
 }

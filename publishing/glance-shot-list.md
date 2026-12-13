@@ -50,7 +50,7 @@ already in git; "new crop" means cut from a test-copy capture of 12–13 Dec.
 | Monitoring Stand | two stills: the panel, the Pal list with group letters (11 Dec) | `assets/showcase/refresh/growing-grounds-stand-panel.png`, `…-stand-pals.png` | reused, on the 0.2.5 page |
 | Base colours | still: the colour card beside the base menu (swatches, locks, glyph grid, look sliders) | `assets/showcase/glance/base-look-card.jpg` (from `probe/shots/r2-card-after.png`) | **new crop** |
 | A sphere in the dock | clip: walk, throw, dock, then green → yellow → red close-up (12 Dec, PK: "Keep it") | `assets/showcase/refresh/growing-grounds-dock-spheres.webp` (+ `.gif`) | reused |
-| Base glyphs | clip: a flight from 250 m to the glyph, stopping with the whole glyph in frame, held 1.5 s; HUD removed (13 Dec, release code bdabb6c). The turning giant glyph was on the page for a morning; PK preferred the flight ("i think id prefer that"), it is at 70e3411 | `assets/showcase/glance/glyph-fly.webp` (+ `.gif`, `.json`) | **new** |
+| Base glyphs | clip: a flight from 250 m to the glyph, slowing evenly to a stop on the whole glyph, held 1 s; HUD removed (13 Dec, release code bdabb6c). The turning giant glyph was on the page for a morning; PK preferred the flight ("i think id prefer that"), it is at 70e3411 | `assets/showcase/glance/glyph-fly.webp` (+ `.gif`, `.json`) | **new** |
 | An upgrade you can see | — | — | **missing** |
 | Your world, your rules | still: World Settings list with GG's rows | `assets/showcase/refresh/growing-grounds-settings-list.png` | reused |
 
@@ -68,6 +68,8 @@ to its cgroup-proven window (`sandbox-window.sh`).
    Recipe: `.local/colorful-base-20261212/probe/take.sh` then `gif/make-clips.sh`. Captures for the page: HUD off.
    Then PK, 13 Dec.: "i think id prefer that, you just need to stop earlier so it stop with the full glyph full plan":
    the flight alone, cut at 9.5 s (`make-clips.sh fly2`); the spin left the page.
+   Then "slow down a bit the end so it doesnt stop too abrutly": the speed falls to zero over the last 2 s
+   (`make-clips.sh fly3`).
 2. **Upgrade wave**: a clean clip of a level-up, fixed camera, no frame counter: the wave over the ground, the border
    stepping out, the glow rising (also PK's wish of 10 Nov). Needs a base one level short of its next upgrade.
 3. **Walls that hold**: the HP bar of a damaged wall. The 5 Dec capture (`.local/structure-hp-proof-20261205/`) shows
