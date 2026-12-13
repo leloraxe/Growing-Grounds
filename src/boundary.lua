@@ -23,7 +23,10 @@ return function(E,Motion)
     local function now(actor)
         return resolve('/Script/Engine.Default__KismetSystemLibrary'):GetGameTimeInSeconds(actor)
     end
+    -- The runtime's cached answer; before the world's clock exists it is nil, and the engine is asked as before.
     local function dedicated(actor)
+        local answer = E.runtime and E.runtime.dedicatedServer and E.runtime.dedicatedServer()
+        if answer ~= nil then return answer end
         return resolve('/Script/Pal.Default__PalUtility'):IsDedicatedServer(actor)
     end
     local scale=dofile(E.root..'src/ring.lua')(E)

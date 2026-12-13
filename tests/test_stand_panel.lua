@@ -133,7 +133,7 @@ local E={root='ROOT/',config={resetToVanilla=false},fs={open=function()return ni
 E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
-E.runtime={isAuthority=function()return false end}
+E.runtime={isAuthority=function()return false end,dedicatedServer=function()return false end}
 E.texts=function()return {standPanelTitle='This base',standFightLevel='Fight level',standFightLucky='Fight Lucky',standRestSanity='Rest SAN',
     standWorkHours='Work hours',standGroupAll='All',standLegend='legend %s'} end
 E.objects={all=function()return {} end,first=function()end,find=function(path)
@@ -568,14 +568,16 @@ print('PASS: standPanel = false leaves the stand vanilla and undoes an earlier l
 
 -- A dedicated server: the panel neither loads nor holds the UI classes.
 do
-    local clock=obj('clock',{});P.dedicated=nil
-    E.runtime.isDedicated=function(c)assert(c==clock);return true end
-    E.objects.tracked=function(n)return n=='PalTimeManager' and {clock} or nil end
+    local answer=true
+    local real=E.runtime.dedicatedServer
+    E.runtime.dedicatedServer=function() return answer end
     loaded[cellPath]=nil;classes[cellPath].alive=false
     local before=#loadCalls
     P.refresh(now);P.refresh(now)
-    assert(#loadCalls==before and P.dedicated==true,'a dedicated server loads no UI class')
-    E.runtime.isDedicated=nil;E.objects.tracked=nil;P.dedicated=nil
+    assert(#loadCalls==before,'a dedicated server loads no UI class')
+    answer=nil;P.refresh(now)
+    assert(#loadCalls==before,'an answer not known yet waits')
+    E.runtime.dedicatedServer=real
 end
 print('PASS: a dedicated server loads no UI class')
 

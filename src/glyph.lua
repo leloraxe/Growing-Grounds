@@ -807,17 +807,12 @@ return function(E)
         if found > 0 then E.log('base glyph: ' .. found .. ' glyph(s) left by an earlier load taken away') end
     end
     G.sweep = sweep
-    local dedicated
     -- Every second, every machine but a dedicated server (which has nothing to draw on): one actor over each Palbox whose
     -- record says a shape. Runs from a timer: the actor, the texture and the material are made here, never in a hook.
     function G.drawPass()
+        if E.runtime.dedicatedServer() ~= false then return end   -- a dedicated server, or not known yet: wait
         local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
         local context = list and list[1]
-        if dedicated == nil then
-            if not E.valid(context) then return end
-            dedicated = read(function() return E.runtime.isDedicated(context) end) == true
-        end
-        if dedicated then return end
         if not E.valid(context) then return end
         if not swept and asset(SPINNER) then E.guard('base glyph sweep', sweep) end
         local live, now = {}, clock()
@@ -852,7 +847,6 @@ return function(E)
         for key in pairs(boards) do boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end
         for path in pairs(handles) do handles[path] = nil end
-        -- the machine stays a dedicated server or not for its whole life
     end
 
     E.guard('base glyph state', G.load)

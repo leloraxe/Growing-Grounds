@@ -251,11 +251,6 @@ return function(E)
             if valid(c) and c:GetFName():ToString() == name then return c end
         end
     end
-    local function dedicated(context)
-        if not (E.runtime and E.runtime.isDedicated) then return false end
-        local ok, answer = pcall(E.runtime.isDedicated, context)
-        return ok and answer == true
-    end
     -- A row's value as its control holds it now: ON/OFF, or for a choice the word it shows.
     local function value(row)
         if row.choices then return M.DOCK_EFFECTS[row.row.WBP_OptionSettings_ListContentLR.Current + 1] or M.DOCK_EFFECTS[1] end
@@ -525,7 +520,7 @@ return function(E)
         if not loaded then ModsTab = nil; return false end
         RegisterLoadMapPreHook(function() pages = {}; E.guard('Mod Settings menu', ModsTab.forget) end) -- handles of the world being left (JEU.md)
         NotifyOnNewObject(WINDOW, function(owner)
-            if dedicated(owner) then return end
+            if E.runtime.dedicatedServer() == true then return end   -- not known yet reads as not dedicated
             pages = {} -- one Settings window at a time: a record is of a window that is gone, its address may be this one's
             later(100, function() adopt(owner, true) end) -- after the window ran its Construct and made its pages
         end)

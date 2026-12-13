@@ -241,6 +241,17 @@ failMesh=false;dedicated=true;time=time+1;level=10;radius=5075;refresh()
 assert(created==3 and #queue==0,'dedicated server never constructs effects')
 near(actor.AreaRange.RelativeScale3D.X,101.5)
 dedicated=false;refresh()
+-- The runtime's cached answer wins when it has one; the engine's is asked only while it has none.
+do
+    local made,priorRuntime=created,E.runtime
+    E.runtime={dedicatedServer=function() return true end}
+    upgrade()
+    assert(created==made and #queue==0,'a dedicated answer from the runtime stops the animation though the engine says no')
+    E.runtime={dedicatedServer=function() return nil end}
+    upgrade()
+    assert(#queue>0,'no answer from the runtime asks the engine, which says no')
+    E.runtime=priorRuntime
+end
 upgrade()
 actor.GetFullName=function() return 'Mock /World.ReusedAddressOtherObject' end
 frame(time+0.016);assert(#queue==0,'cached address reuse rejected')

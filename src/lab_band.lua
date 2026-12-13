@@ -37,11 +37,6 @@ return function(E)
         local ok, value = pcall(fn)
         if ok then return value end
     end
-    local function dedicated(context)
-        if not (E.runtime and E.runtime.isDedicated) then return false end
-        local ok, answer = pcall(E.runtime.isDedicated, context)
-        return ok and answer == true
-    end
     -- A live tree widget, never the class default object (full name and flags both).
     local function nameOf(tree)
         if not E.valid(tree) then return end
@@ -131,7 +126,7 @@ return function(E)
     function M.install()
         NotifyOnNewObject(TREE, function(tree)
             if hooked or given or trying then return end   -- one run of tries at a time
-            if dedicated(tree) then return end
+            if E.runtime.dedicatedServer() == true then return end   -- not known yet reads as not dedicated
             local name = nameOf(tree)
             if not name then return end
             trying = true

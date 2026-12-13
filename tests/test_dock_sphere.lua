@@ -51,7 +51,7 @@ local function machine(opts)
     W.E = {root = root, fs = fs, config = W.config, valid = valid, dockSettle = opts.settle or 0, clock = function() return W.now end,
         log = function(m) W.logs[#W.logs + 1] = m end,
         guard = function(_, fn) local ok, err = pcall(fn); if not ok then error(err, 0) end; return ok end,
-        runtime = {isAuthority = function() return server end, isDedicated = function() return opts.dedicated == true end},
+        runtime = {isAuthority = function() return server end, dedicatedServer = function() if opts.dedicated == 'unknown' then return nil end return opts.dedicated == true end},
         objects = {
             all = function(name)
                 if name == 'PalBaseCampModel' then return bases end
@@ -739,6 +739,13 @@ do
     D2.run()
     assert(#D2.calls == 0 and #D2.spawns == 0 and D2.c.moves == 0 and #D2.W.loopCalls == 0, 'a dedicated server draws nothing')
     D2.close()
+    local U2 = dockWorld(6, {dedicated = 'unknown'})
+    U2.run()
+    U2.set(9)
+    U2.S.watch()
+    U2.run()
+    assert(#U2.calls == 0 and #U2.spawns == 0 and U2.c.moves == 0 and #U2.W.loopCalls == 0, 'an answer not known yet draws nothing')
+    U2.close()
     print('PASS: a dedicated server draws no dock and spawns no effect')
 end
 

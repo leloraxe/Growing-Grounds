@@ -713,14 +713,11 @@ return function(E)
             end
         end
     end
-    local dedicated
     function U.refresh(now)
         local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
         local context = list and list[1]
-        if dedicated == nil then
-            if not E.valid(context) then return end
-            dedicated = read(function() return E.runtime.isDedicated(context) end) == true
-        end
+        local dedicated = E.runtime.dedicatedServer()
+        if dedicated == nil then return end   -- not known yet: wait
         if dedicated or not colorsOn() then return end
         U.load()
         U.installHooks()

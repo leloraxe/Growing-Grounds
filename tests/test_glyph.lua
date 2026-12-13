@@ -58,7 +58,7 @@ local function machine(opts)
     W.E = {root = root, fs = fs, config = W.config, valid = valid, clock = function() return W.now end,
         log = function(m) W.logs[#W.logs + 1] = m end,
         guard = function(_, fn) local ok, err = pcall(fn); if not ok then error(err, 0) end; return ok end,
-        runtime = {isAuthority = function() return server end, isDedicated = function() return opts.dedicated == true end},
+        runtime = {isAuthority = function() return server end, dedicatedServer = function() if opts.dedicated == 'unknown' then return nil end return opts.dedicated == true end},
         objects = {
             all = function(name)
                 if name == 'PalBaseCampModel' then return bases end
@@ -571,6 +571,11 @@ do
     D.addBox('boxD', {3 + SLOW, 5})
     D.G.drawPass(); D.G.drawPass()
     assert(D.spawned == 0 and #D.imports == 0, 'no actor and no import on a dedicated server')
+    -- no answer yet (no world clock): it waits and draws nothing
+    local U = machine({dedicated = 'unknown'})
+    U.addBox('boxU', {3 + SLOW, 5})
+    U.G.drawPass(); U.G.drawPass()
+    assert(U.spawned == 0 and #U.imports == 0, 'no actor and no import while the answer is not known')
 
     local W = machine({server = false})
     local G = W.G

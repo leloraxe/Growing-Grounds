@@ -343,7 +343,7 @@ local function start(opts)
     GG={root=dir..'/',config=config,version='0.2.5-beta',valid=function(o) return o and o:IsValid() end,
         log=function(m) E.logs[#E.logs+1]='[GG] '..m end,
         guard=function(label,fn) local ok,r=pcall(fn);if not ok then errors[#errors+1]=label..': '..tostring(r) end;return ok,r end,
-        runtime={isDedicated=function() return E.dedicated==true end},
+        runtime={dedicatedServer=function() return E.dedicated==true end},
         texts=function() return TEXTS.get(opts.language or 'en') end}
     Mod=dofile(SRC)(GG)
     return assert(Mod.install(),'installs')

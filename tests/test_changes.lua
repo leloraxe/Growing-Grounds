@@ -112,16 +112,17 @@ do
     -- A dedicated server has no player to hold a Palbox: it reads no build state at all.
     local third=palbox('World.PalboxInHand3',SIMULATION)
     hooks['/Game/Pal/Blueprint/MapObject/BuildObject/BP_BuildObject_PalBoxV2.BP_BuildObject_PalBoxV2_C'](third)
-    local asked,real,context=0,E.runtime.isPlacing,nil
+    local asked,real=0,E.runtime.isPlacing
     E.runtime.isPlacing=function(o) asked=asked+1;return real(o) end
-    E.runtime.isDedicated=function(o) context=o;return true end
+    E.runtime.dedicatedServer=function() return true end
     for _=1,100 do assert(not C.check()) end
     assert(asked==0,'a dedicated server reads no build state')
-    assert(context and context.alive and context.GetLevel,'a tracked base gives the context')
-    E.runtime.isDedicated=function() return false end
-    assert(C.check() and asked>0 and not C.check(),'a client or a host watches its Palboxes')
+    E.runtime.dedicatedServer=function() return nil end
+    assert(C.check() and asked>0 and not C.check(),'an answer not known yet is a machine with a player')
+    E.runtime.dedicatedServer=function() return false end
+    assert(not C.check(),'a client or a host watches its Palboxes')
     -- A runtime without the predicates (older module beside a newer observer) is left alone.
-    E.runtime.isDedicated=nil
+    E.runtime.dedicatedServer=nil
     assert(not C.check(),'no dedicated answer means a machine with a player')
     E.runtime.isPlacing=nil
     assert(C.check() and not C.check(),'without the predicate nothing is in hand, said once')

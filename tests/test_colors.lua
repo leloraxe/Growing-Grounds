@@ -25,7 +25,7 @@ local E = {root = root, fs = fs, config = config, valid = valid,
     log = function(m) logs[#logs + 1] = m end,
     guard = function(_, fn) local ok, err = pcall(fn); if not ok then error(err, 0) end; return ok end,
     objects = {all = function(name) return all[name] or {} end, find = function() end},
-    runtime = {isAuthority = function() return true end, isDedicated = function() return false end},
+    runtime = {isAuthority = function() return true end, dedicatedServer = function() return false end},
     colorTexts = dofile(root .. 'src/color_texts.lua').get,
 }
 local C = dofile(root .. 'src/colors.lua')(E)
@@ -478,7 +478,7 @@ do
                 end
                 return {path = path}
             end},
-        runtime = {isDedicated = function() return false end},
+        runtime = {dedicatedServer = function() return false end},
         stand = {key = function() return '1:2:3:4' end, fingerprint = function() return 7 end},
         preview = {palboxes = function() return {['1:2:3:4'] = palbox} end}}
     ui.colors = setmetatable({of = function() return paletteIndex, 0x3FFFF end}, {__index = C})

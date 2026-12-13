@@ -674,15 +674,8 @@ return function(E)
         local index = name and colorsByActor[name]
         if index and index > 0 then return index end
     end
-    local dedicated
     function C.paintPass()
-        if dedicated == nil then
-            local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
-            local context = list and list[1]
-            if not E.valid(context) then return end
-            dedicated = read(function() return E.runtime.isDedicated(context) end) == true
-        end
-        if dedicated then return end
+        if E.runtime.dedicatedServer() ~= false then return end   -- a dedicated server, or not known yet: wait
         local live = {}
         local now = os.time()
         -- the world's switch and this player's own: either one off, every Palbox is the game's teal on this machine

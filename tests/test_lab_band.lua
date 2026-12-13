@@ -91,7 +91,7 @@ local config={}
 local dedicatedAnswer=false
 local E={config=config,valid=function(o) return o and o:IsValid() end,
     log=function(m) logs[#logs+1]=m end,
-    runtime={isDedicated=function() return dedicatedAnswer end},
+    runtime={dedicatedServer=function() return dedicatedAnswer end},
     objects={find=function(path) assert(path=='/Script/UMG.Default__WidgetBlueprintLibrary','no /Game path is looked up: '..path);return library end}}
 E.guard=function(label,fn)
     local ok,err=pcall(fn)

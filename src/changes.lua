@@ -32,7 +32,7 @@ return function(E)
         local runtime=E.runtime
         local isPlacing=runtime and runtime.isPlacing
         -- A dedicated server has no player to hold a Palbox: it reads none of these states.
-        if isPlacing and not (runtime.isDedicated and models[1] and runtime.isDedicated(models[1])) then
+        if isPlacing and not (runtime.dedicatedServer and runtime.dedicatedServer()) then
             for _,box in ipairs(E.objects.tracked('BP_BuildObject_PalBoxV2_C') or {}) do
                 if isPlacing(box) then held=held..box:GetFullName()..';' end
             end

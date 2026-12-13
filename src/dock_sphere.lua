@@ -423,7 +423,6 @@ return function(E)
         keyByAddress, gidByKey, taken = {}, {}, {}
         for key in pairs(boards) do boards[key] = nil end
         S.dressed = {}
-        -- S.dedicated stays: a machine is a dedicated server or not for its whole life
     end
 
     -- Every machine but a dedicated server: dress the dock ---------------------------------------------------
@@ -498,7 +497,7 @@ return function(E)
     -- One effect at the dock sphere's place in the world. Never the swap's business: any failure is logged once and passes.
     local function play(palbox)
         local name = effectName()
-        if name == 'off' or S.dedicated then return end
+        if name == 'off' or E.runtime.dedicatedServer() == true then return end
         local ok, err = pcall(function()
             local library, system = asset(NIAGARA, true), asset(EFFECTS[name])
             if not (library and system) then return once('fx assets ' .. name, 'dock sphere: the ' .. name .. ' effect is not loaded; none played') end
@@ -543,13 +542,7 @@ return function(E)
     S.dressed = {}   -- Palbox full name -> {sphere, seen, owed, record, ...}
     -- Runs before the base colours' paint pass in the same second: the paint then reads the dock's materials as dressed.
     function S.dressPass()
-        if S.dedicated == nil then
-            local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
-            local context = list and list[1]
-            if not E.valid(context) then return end
-            S.dedicated = read(function() return E.runtime.isDedicated(context) end) == true
-        end
-        if S.dedicated then return end
+        if E.runtime.dedicatedServer() ~= false then return end   -- a dedicated server, or not known yet: wait
         preload()
         local live, now = {}, os.time()
         local boxes, names = E.objects.all('BP_BuildObject_PalBoxV2_C')
@@ -590,7 +583,7 @@ return function(E)
     -- one read each of their record, by name. It searches nothing; a different kind than the last one seen is swapped
     -- at once, with its effect, instead of at the next dressPass.
     function S.watch()
-        if S.dedicated ~= false then return end
+        if E.runtime.dedicatedServer() ~= false then return end
         for name, p in pairs(S.dressed) do
             local palbox, record = p.palbox, p.record
             if p.seen ~= nil and record and E.valid(palbox) and E.valid(record) then

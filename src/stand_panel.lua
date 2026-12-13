@@ -657,18 +657,9 @@ return function(E)
     -- Every second (and once after a hook found a part missing): load the classes, hook them, draw what waits,
     -- keep the values in step with the records.
     function P.refresh(now)
-        -- A dedicated server never draws this screen: it neither loads nor holds the UI classes. The engine is
-        -- asked once, through the world's clock (a tracked object, no global search); not known yet, wait.
-        if P.dedicated == nil then
-            if not (E.runtime and E.runtime.isDedicated) then P.dedicated = false
-            else
-                local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
-                local context = list and list[1]
-                if not E.valid(context) then return end
-                P.dedicated = read(function() return E.runtime.isDedicated(context) end) == true
-            end
-        end
-        if P.dedicated then return end
+        -- A dedicated server never draws this screen: it neither loads nor holds the UI classes. Not known yet
+        -- (no world clock): wait.
+        if E.runtime.dedicatedServer() ~= false then return end
         P.load()
         installControls()
         now = now or clock()
