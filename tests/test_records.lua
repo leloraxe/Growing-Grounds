@@ -160,21 +160,26 @@ do
     local glyph = component(p1, SCENE, 7, 7, W.glyph.z)
     walk = P.walk(105)
     assert(P.recordOf(walk[1], W.glyph.z) == glyph and scans == 2)
-    -- a record gone: skipped within 5 s of the last search, then searched by the first module to ask
+    -- a record held a long time and then lost is searched for at once, as when each module searched alone (the glyph's
+    -- search at +5 does not make the dock wait)
     dock.alive = false
     walk = P.walk(106)
     local d, ds = P.recordOf(walk[1], W.dock.z)
-    assert(d == nil and ds == true, 'gone 1 s after the last search: skipped, the caller keeps its look')
-    walk = P.walk(110)
-    local d2, ds2 = P.recordOf(walk[1], W.dock.z)
-    assert(d2 == nil and ds2 == false and scans == 3, 'the first to ask after 5 s searches: found empty')
+    assert(d == nil and ds == false and scans == 3, 'held, then lost: searched at once, found empty')
     local color2, cs = P.recordOf(walk[1], W.color.z)
     assert(color2 == color and not cs and scans == 3, 'the next module reads that search, none of its own')
     local gone, gs2 = P.recordOf(walk[1], W.glyph.z)
     assert(gone == glyph and not gs2 and scans == 3)
+    -- missed at that search: it waits 5 s for the next one, the caller keeping its look meanwhile
+    walk = P.walk(108)
+    local d3, ds3 = P.recordOf(walk[1], W.dock.z)
+    assert(d3 == nil and ds3 == true and scans == 3, 'missed 2 s ago: skipped')
+    walk = P.walk(111)
+    local d4, ds4 = P.recordOf(walk[1], W.dock.z)
+    assert(d4 == nil and ds4 == false and scans == 4, '5 s after the miss: searched again')
     -- a Palbox with no records is searched once per 5 s for all modules
     scans = 0
-    walk = P.walk(110)
+    walk = P.walk(112)
     for _, z in ipairs({W.color.z, W.dock.z, W.glyph.z}) do P.recordOf(walk[2], z) end
     assert(scans == 1, 'three modules, one search of a Palbox without records')
     -- a Palbox that is gone loses its entry; a new world forgets all

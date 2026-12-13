@@ -399,7 +399,7 @@ return function(E)
     end
     -- Hidden Palbox records, shared by the colours, the dock sphere and the glyphs ----------------------
     -- The wire: every mark, op and record Z of GG over RequestRepair_ToServer and the Palbox, in one place so a new
-    -- feature sees what is taken (tests/test_preview.lua checks that no two share an op or a Z). Saved and sent as they are.
+    -- feature sees what is taken (tests/test_records.lua checks that no two share an op or a Z). Saved and sent as they are.
     P.wire={
         MARK=0x47475300,
         stand={ops={minFightLevel=0x10,ignoreLucky=0x11,restSanity=0x12,breakHours=0x13,groupHours=0x14},
@@ -509,7 +509,7 @@ return function(E)
     -- components for all three records. walk(now) -> list of {palbox, name, now, pass} plus .live (names); recordOf(box, Z)
     -- -> record, skipped, its full name. A record is kept by name; one gone or never seen is looked for again at most every
     -- 5 s per Palbox (then skipped is true: the caller keeps what it shows), by the first pass that needs it.
-    local index,passes={},0   -- Palbox full name -> {found = {[Z] = kept record}, at, pass}
+    local index,passes={},0   -- Palbox full name -> {found = {[Z] = kept record}, at = {[Z] = last missed}, pass}
     function P.walk(now)
         passes=passes+1
         local list={now=now,live={}}
@@ -519,7 +519,7 @@ return function(E)
             local name=names and names[i] or nameOf(palbox)
             if name then
                 live[name]=true
-                index[name]=index[name] or {found={}}
+                index[name]=index[name] or {found={},at={}}
                 list[#list+1]={palbox=palbox,name=name,now=now,pass=passes}
             end
         end
@@ -530,12 +530,16 @@ return function(E)
     end
     function P.recordOf(box,Z)
         local e=index[box.name]
+        if not e then e={found={},at={}}; index[box.name]=e end
         local c=P.held(e.found[Z])
         if c then return c,false,e.found[Z].name end
         e.found[Z]=nil
         if e.pass~=box.pass then
-            if e.at and box.now-e.at<5 then return nil,true end
-            e.at,e.pass=box.now,box.pass
+            -- Each record waits 5 s from the last search that missed it, as when each module searched alone: a record held a
+            -- long time and then lost is searched for at once. One scan per pass still serves all three.
+            if e.at[Z] and box.now-e.at[Z]<5 then return nil,true end
+            e.pass=box.pass
+            for z in pairs(RECORD_Z) do if not P.held(e.found[z]) then e.at[z]=box.now end end
             for z,list in pairs(scan(box.palbox)) do e.found[z]=P.keep(list[1]) end
         end
         local h=e.found[Z]
