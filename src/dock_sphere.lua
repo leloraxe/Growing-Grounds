@@ -63,7 +63,7 @@ return function(E)
     local ORB_SCALE = DOCK.scale * 5.072517 / 25.302132
     local KIND = {}
     for i, s in ipairs(SPHERES) do KIND[s.id] = i end
-    S.SPHERES, S.RECORD, S.ORB, S.ORB_SCALE, S.DOCK = SPHERES, RECORD, ORB, ORB_SCALE, DOCK
+    S.SPHERES, S.RECORD, S.ORB_SCALE = SPHERES, RECORD, ORB_SCALE
     S.EFFECTS, S.EFFECT_SCALE, S.NIAGARA = EFFECTS, EFFECT_SCALE, NIAGARA
 
     local function read(fn)

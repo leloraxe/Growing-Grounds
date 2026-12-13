@@ -138,6 +138,5 @@ return function(E)
             later(WAIT_MS, function() try(tree, name) end)
         end)
     end
-    M.HOOK, M.TREE = HOOK, TREE
     return M
 end

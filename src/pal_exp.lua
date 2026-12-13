@@ -93,7 +93,6 @@ return function(E)
         seen[id] = exp
         return 0
     end
-    X.visit = visit
     -- Pre-hook of the item use: `target` is the Pal's FPalInstanceID.
     function X.onItemUse(target, now)
         local id = read(function() return guid(target:get().InstanceId) end)

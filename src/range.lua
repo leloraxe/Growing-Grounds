@@ -160,7 +160,6 @@ local function ramp(cap, level, maxLevel, start)
     -- Integer numerators keep an exact half rounding up.
     return math.min(cap, math.floor((2 * cap * done + span) / (2 * span)))
 end
-Range.ramp = ramp
 
 -- A replicated cap is already server-authored. Do not round a legacy server's
 -- 20 or 40 to our new settings grid and display slots it did not grant.

@@ -34,7 +34,6 @@ return function(E)
     local capBegin = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
     local moved = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
     local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
-    U.screenPath, U.swatchPath = screenPath, swatchPath
     -- A card of its own just left of the base screen's frame, its top on the frame's top: inside the frame the game's
     -- circuit lines run across the free corner and the task box sits under it (seen in game, 12 Dec). The card wears
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).

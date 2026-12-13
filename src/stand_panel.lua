@@ -24,7 +24,7 @@ return function(E)
     local grabbed = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_1_OnMouseCaptureBeginEvent__DelegateSignature'
     local stepped = ':BndEvt__WBP_OptionSettings_ListContentSlider_Slider_K2Node_ComponentBoundEvent_0_OnFloatValueChangedEvent__DelegateSignature'
     local clicked = ':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP_PalInvisibleButton_0_K2Node_ComponentBoundEvent_0_CommonButtonBaseClicked__DelegateSignature'
-    P.menuPath, P.sliderPath, P.cellPath = screenPath, sliderPath, cellPath
+    P.menuPath = screenPath
     -- Sizes, in the screen's own units (window coordinates: x right, y down from the window's top left).
     local WIN_W, WIN_H, WIN_H0 = 1040, 888, 660     -- the window grows by 228 px; nothing shrinks
     local CONTENT_H = 816                            -- its content frame, 588 in the game

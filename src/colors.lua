@@ -668,7 +668,6 @@ return function(E)
         return found
     end
     local colorsByActor = {}
-    C.colorsByActor = colorsByActor
     -- The colour a Palbox wears, as last read (for GG's own effects): nil when none or the game's teal.
     function C.tint(actor)
         local name = E.valid(actor) and read(function() return actor:GetFullName() end)

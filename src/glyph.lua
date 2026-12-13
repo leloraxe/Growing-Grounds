@@ -203,7 +203,7 @@ return function(E)
     -- default look is in none of them. The file writes a look as its values (12.25.100.1: metres across, metres up, percent,
     -- faces the player) so it does not depend on the order of the steps; a line without one is the default look.
     local chosen, looks, unlocks, dirty = {}, {}, {}, false
-    G.chosen, G.looks, G.unlocks = chosen, looks, unlocks
+    G.chosen = chosen
     local function lookText(code)
         local look = G.readLook(code)
         return string.format('%d.%d.%d.%d', look.size, look.height, look.brightness, look.face and 1 or 0)

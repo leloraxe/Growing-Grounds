@@ -164,7 +164,6 @@ return function(E)
         dirty = false
         return true
     end
-    X.own = own
 
     -- A Pal's switches ----------------------------------------------------------------------------
     local function info(param) return param.SaveParameter.WorkSuitabilityOptionInfo end
@@ -389,7 +388,7 @@ return function(E)
     local FIELDS = {}
     for field, op in pairs(OPS) do FIELDS[op] = field end
     local RECORDS, REVISIONS, MASK24 = 12000000, 128, 0xFFFFFF
-    X.OPS, X.RECORDS, X.REVISIONS = OPS, RECORDS, REVISIONS
+    X.OPS = OPS
     local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
     local function signed(v)
         v = v & 0xFFFFFFFF
@@ -649,7 +648,6 @@ return function(E)
             pcall(function() record.component:K2_DestroyComponent(owner) end)
         end
     end
-    X.published = published
     -- A base's settings on its Palbox: four hidden replicated components made with the preview's recipe
     -- (src/preview.lua, shared through E.preview), found again by their Z, so a reload adopts them.
     local boards = {}   -- base key -> {palbox}; the bases whose records this machine keeps
