@@ -203,6 +203,9 @@ local function machine(opts)
     end
     LoadAsset = nil
     W.G = dofile(root .. 'src/glyph.lua')(W.E)
+    -- main.lua's one walk of the Palboxes per second, here at the test's own clock: the pass is handed it
+    local drawPass = W.G.drawPass
+    function W.G.drawPass(walk) return drawPass(walk or W.E.preview.walk(W.now)) end
     W.E.glyph = W.G
     return W
 end

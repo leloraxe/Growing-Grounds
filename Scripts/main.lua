@@ -200,10 +200,15 @@ LoopInGameThreadWithDelay(1000,function()
     guard('Monitoring Stand menu refresh', StandUI.refresh)
     guard('Monitoring Stand panel refresh', StandPanel.refresh)
     guard('dock sphere tick', env.dockSphere.tick)
+    -- One walk of the Palboxes and one search of each one's records, for the three passes below (clients and hosts only).
+    local walk
+    guard('Palbox walk', function()
+        if env.runtime.dedicatedServer() == false then walk = env.preview.walk(os.time()) end
+    end)
     -- Before the paint: it reads the dock's materials, which the sphere has just replaced.
-    guard('dock sphere dress', env.dockSphere.dressPass)
-    guard('base glyph draw', env.glyph.drawPass)
-    guard('base colour paint', env.colors.paintPass)
+    guard('dock sphere dress', function() env.dockSphere.dressPass(walk) end)
+    guard('base glyph draw', function() env.glyph.drawPass(walk) end)
+    guard('base colour paint', function() env.colors.paintPass(walk) end)
     guard('base colour picker', ColorUI.refresh)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)

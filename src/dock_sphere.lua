@@ -365,6 +365,7 @@ return function(E)
         keyByAddress, gidByKey, taken = {}, {}, {}
         for key in pairs(boards) do boards[key] = nil end
         S.dressed = {}
+        E.preview.forgetRecords()   -- the records every client pass kept, shared
     end
 
     -- Every machine but a dedicated server: dress the dock ---------------------------------------------------
@@ -470,55 +471,42 @@ return function(E)
         put(palbox, p, kind)
     end
 
-    -- The record a Palbox carries, kept by path; a Palbox without one is looked at again every 5 s, not every tick.
-    -- The second value says a search was skipped for that reason.
-    local function recordOf(palbox, p, now)
-        if p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then return p.record end
-        p.record, p.recordPath = nil, nil
-        if p.searched and now - p.searched < 5 then return nil, true end
-        p.searched = now
-        local found = E.preview.findRecord(palbox, RECORD)
-        if found then p.record, p.recordPath = found, found:GetFullName() end
-        return found
-    end
     S.dressed = {}   -- Palbox full name -> {sphere, seen, owed, record, ...}
     -- Runs before the base colours' paint pass in the same second: the paint then reads the dock's materials as dressed.
-    function S.dressPass()
-        if E.runtime.dedicatedServer() ~= false then return end   -- a dedicated server, or not known yet: wait
+    -- walk: the second's one walk of the Palboxes (E.preview.walk), shared with the glyph and colour passes.
+    function S.dressPass(walk)
+        if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
         preload()
-        local live, now = {}, os.time()
-        local boxes, names = E.objects.all('BP_BuildObject_PalBoxV2_C')
-        for i, palbox in ipairs(boxes) do
-            local name = names and names[i] or read(function() return palbox:GetFullName() end)
-            if name then
-                live[name] = true
-                S.dressed[name] = S.dressed[name] or {}
-                local p = S.dressed[name]
-                p.palbox = palbox   -- the watcher reads this Palbox's record from here, by name
-                E.guard('dock sphere dress', function()
-                    local component, skipped = recordOf(palbox, p, now)
-                    local kind = component and S.readSphere(read(function() return component.RelativeLocation end)) or 0
-                    if not enabled() then kind = 0
-                    -- the search was skipped, not empty: a Palbox that had its record keeps its look until the next search
-                    elseif skipped and p.seen ~= nil then return end
-                    if component or p.seen ~= nil then observe(palbox, p, kind) end
-                    if kind > 0 then
-                        -- the game may put its own mesh or materials back (a hover in dismantle mode, damage): then the sphere is dressed again
-                        local c = p.sphere == kind and read(function() return palbox.PalSphereLight end)
-                        local sphere = SPHERES[kind]
-                        local shell, crystal = handles[sphere.shell], handles[sphere.crystal]
-                        local function nameAt(i) return read(function() return c:GetMaterial(i):GetFullName() end) end
-                        local still = c and E.valid(c) and (read(function() return c:GetStaticMesh():GetFullName() end) or ''):find(ORB, 1, true)
-                            and shell and crystal and nameAt(0) == shell.name and nameAt(1) == crystal.name
-                        if not still then put(palbox, p, kind) end
-                    elseif (p.sphere or 0) > 0 then
-                        put(palbox, p, 0)
-                    end
-                end)
-            end
+        for _, box in ipairs(walk) do
+            local palbox, name = box.palbox, box.name
+            S.dressed[name] = S.dressed[name] or {}
+            local p = S.dressed[name]
+            p.palbox = palbox   -- the watcher reads this Palbox's record from here, by name
+            E.guard('dock sphere dress', function()
+                -- skipped: the record is not there and a search is not due; it is kept by name (S.watch reads it)
+                local component, skipped, path = E.preview.recordOf(box, RECORD)
+                p.record, p.recordPath = component, path
+                local kind = component and S.readSphere(read(function() return component.RelativeLocation end)) or 0
+                if not enabled() then kind = 0
+                -- the search was skipped, not empty: a Palbox that had its record keeps its look until the next search
+                elseif skipped and p.seen ~= nil then return end
+                if component or p.seen ~= nil then observe(palbox, p, kind) end
+                if kind > 0 then
+                    -- the game may put its own mesh or materials back (a hover in dismantle mode, damage): then the sphere is dressed again
+                    local c = p.sphere == kind and read(function() return palbox.PalSphereLight end)
+                    local sphere = SPHERES[kind]
+                    local shell, crystal = handles[sphere.shell], handles[sphere.crystal]
+                    local function nameAt(i) return read(function() return c:GetMaterial(i):GetFullName() end) end
+                    local still = c and E.valid(c) and (read(function() return c:GetStaticMesh():GetFullName() end) or ''):find(ORB, 1, true)
+                        and shell and crystal and nameAt(0) == shell.name and nameAt(1) == crystal.name
+                    if not still then put(palbox, p, kind) end
+                elseif (p.sphere or 0) > 0 then
+                    put(palbox, p, 0)
+                end
+            end)
         end
         for name in pairs(S.dressed) do
-            if not live[name] then S.dressed[name] = nil end
+            if not walk.live[name] then S.dressed[name] = nil end
         end
     end
     -- Every 100 ms, a client or a host (never a dedicated server, which has no dock to dress): the Palboxes dressPass knows,

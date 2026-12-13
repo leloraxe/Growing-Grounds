@@ -6,6 +6,7 @@ local function run()
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
     local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0}
     local order,mapHooks,watchError={},{},false
+    local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -33,12 +34,12 @@ local function run()
             if name=='language' then return noop end
             if name=='settings' then return {key=function(v) return v end,get=function(id) return worldPolicy[id] or {} end} end
             if name=='boundary' then return {} end
-            if name=='runtime' then mainEnv=env;return {refresh=count('runtime'),isGuest=function() return guest end} end
+            if name=='runtime' then mainEnv=env;return {refresh=count('runtime'),isGuest=function() return guest end,dedicatedServer=function() return false end} end
             if name=='ui' or name=='world_settings' then
                 assert(env.texts==noop,'the rows are built after the language reader exists')
             end
             if name=='ui' then return {refresh=count('ui'),installHooks=noop} end
-            if name=='preview' then return {} end
+            if name=='preview' then return {walk=function() walkCount=walkCount+1;return {live={},walkCount} end} end
             if name=='chest_ui' then return {refresh=noop,check=noop} end
             if name=='world_settings' then return {refresh=noop,installHooks=noop} end
             if name=='palbox' then return {refresh=count('palbox')} end
@@ -55,18 +56,18 @@ local function run()
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
                 return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,serve=count('colorServe'),
-                    writeTexts=count('colorTexts'),paintPass=function() counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint' end,onRequest=noop}
+                    writeTexts=count('colorTexts'),paintPass=function(walk) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk end,onRequest=noop}
             end
             if name=='dock_sphere' then
                 assert(env.colors and env.preview and env.runtime,'the dock sphere reads the preview recipe and the runtime; the colours are built first')
                 return {serve=count('dockServe'),tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
-                    dressPass=function() counters.dockDress=counters.dockDress+1;order[#order+1]='dress' end,forget=count('dockForget'),
+                    dressPass=function(walk) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk end,forget=count('dockForget'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
             end
             if name=='glyph' then
                 assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
                 return {serve=function() counters.glyphServe=counters.glyphServe+1 end,
-                    drawPass=function() counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph' end,forget=count('glyphForget'),onRequest=noop}
+                    drawPass=function(walk) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk end,forget=count('glyphForget'),onRequest=noop}
             end
             if name=='lab_band' then
                 assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
@@ -120,6 +121,7 @@ local function run()
     assert(counters.dockTick==1 and counters.dockDress==1,'the same loop looks for thrown spheres and dresses the docks')
     assert(table.concat(order,',')=='tick,dress,glyph,paint','the dock is dressed, then the glyphs drawn, before the colours paint')
     assert(counters.glyphDraw==1,'the same loop draws the base glyphs')
+    assert(walkCount==1 and #walks==3 and walks[1] and walks[1]==walks[2] and walks[2]==walks[3],'one walk of the Palboxes a second, the same one for the three passes')
     -- The docking's watcher: its own 100 ms loop, under the guard (an error in it must not reach the loader).
     assert(loops[100],'the dock sphere watcher runs every 100 ms')
     loops[100]();loops[100]();assert(counters.dockWatch==2 and counters.dockDress==1,'it only watches: the 1 s loop still dresses')

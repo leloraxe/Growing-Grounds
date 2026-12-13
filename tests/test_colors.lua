@@ -31,6 +31,9 @@ local E = {root = root, fs = fs, config = config, valid = valid,
 }
 E.preview = dofile(root .. 'src/preview.lua')(E)   -- the shared record code; the tests below give it the game's Palbox list and component maker
 local C = dofile(root .. 'src/colors.lua')(E)
+-- main.lua's one walk of the Palboxes per second: the pass is handed it
+local paintPass = C.paintPass
+function C.paintPass(walk) return paintPass(walk or E.preview.walk(os.time())) end
 
 -- The list: 17 colours, names unique, a hex each, a tree each, at most four materials once padded.
 assert(#C.COLORS == 17, 'way more colours: 17 and the teal')

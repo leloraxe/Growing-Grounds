@@ -600,16 +600,6 @@ return function(E)
         end
         return names
     end
-    -- The record a Palbox carries, kept by path; a Palbox without one is looked at again every 5 s, not every tick.
-    local function recordOf(palbox, p, now)
-        if p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then return p.record end
-        p.record, p.recordPath = nil, nil
-        if p.searched and now - p.searched < 5 then return end
-        p.searched = now
-        local found = E.preview.findRecord(palbox, RECORD)
-        if found then p.record, p.recordPath = found, found:GetFullName() end
-        return found
-    end
     local colorsByActor = {}
     -- The colour a Palbox wears, as last read (for GG's own effects): nil when none or the game's teal.
     function C.tint(actor)
@@ -617,41 +607,37 @@ return function(E)
         local index = name and colorsByActor[name]
         if index and index > 0 then return index end
     end
-    function C.paintPass()
-        if E.runtime.dedicatedServer() ~= false then return end   -- a dedicated server, or not known yet: wait
-        local live = {}
-        local now = os.time()
+    -- walk: the second's one walk of the Palboxes (E.preview.walk), shared with the dock and glyph passes.
+    function C.paintPass(walk)
+        if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
         -- the world's switch and this player's own: either one off, every Palbox is the game's teal on this machine
         local shown = worldOn() and E.config.showBaseColors ~= false
-        local boxes, names = E.objects.all('BP_BuildObject_PalBoxV2_C')
-        for i, palbox in ipairs(boxes) do
-            local name = names and names[i] or read(function() return palbox:GetFullName() end)
-            if name then
-                live[name] = true
-                painted[name] = painted[name] or {}
-                local p = painted[name]
-                local component = recordOf(palbox, p, now)
-                local index, mask = nil, nil
-                if component then index, mask = C.readRecord(read(function() return component.RelativeLocation end)) end
-                if index and not shown then index = 0 end
-                -- A Palbox once painted whose record is gone goes back to the game's teal; one never painted is left
-                -- alone (a server without colours, or a record not arrived yet).
-                if not index and p.index and p.index ~= 0 then index = 0 end
-                colorsByActor[name] = index
-                p.mask = mask
-                if index and (index ~= p.index or select(2, materialsOf(palbox)) ~= p.names) then
-                    E.guard('base colour paint', function()
-                        p.names = C.paint(palbox, index)
-                        if p.index ~= index then
-                            E.log('base colours: a Palbox now wears ' .. (index == 0 and 'the game\'s teal' or C.COLORS[index].name))
-                        end
-                        p.index = index
-                    end)
-                end
+        for _, box in ipairs(walk) do
+            local palbox, name = box.palbox, box.name
+            painted[name] = painted[name] or {}
+            local p = painted[name]
+            local component, _, path = E.preview.recordOf(box, RECORD)
+            p.record, p.recordPath = component, path
+            local index, mask = nil, nil
+            if component then index, mask = C.readRecord(read(function() return component.RelativeLocation end)) end
+            if index and not shown then index = 0 end
+            -- A Palbox once painted whose record is gone goes back to the game's teal; one never painted is left
+            -- alone (a server without colours, or a record not arrived yet).
+            if not index and p.index and p.index ~= 0 then index = 0 end
+            colorsByActor[name] = index
+            p.mask = mask
+            if index and (index ~= p.index or select(2, materialsOf(palbox)) ~= p.names) then
+                E.guard('base colour paint', function()
+                    p.names = C.paint(palbox, index)
+                    if p.index ~= index then
+                        E.log('base colours: a Palbox now wears ' .. (index == 0 and 'the game\'s teal' or C.COLORS[index].name))
+                    end
+                    p.index = index
+                end)
             end
         end
         for name in pairs(painted) do
-            if not live[name] then painted[name], colorsByActor[name] = nil, nil end
+            if not walk.live[name] then painted[name], colorsByActor[name] = nil, nil end
         end
     end
     -- What the base screen's picker reads: colour and mask of one Palbox as the last tick saw them; nil without a record.

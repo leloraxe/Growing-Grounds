@@ -122,6 +122,9 @@ local function machine(opts)
     end
     LoadAsset = nil
     W.S = dofile(root .. 'src/dock_sphere.lua')(W.E)
+    -- main.lua's one walk of the Palboxes per second: the pass is handed it
+    local dressPass = W.S.dressPass
+    function W.S.dressPass(walk) return dressPass(walk or W.E.preview.walk(os.time())) end
     return W
 end
 

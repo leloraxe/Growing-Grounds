@@ -534,18 +534,7 @@ return function(E)
         return textureOf(LIST[shape].id, context)
     end
 
-    local draws = {}   -- Palbox full name -> {record, recordPath, searched, actor, actorName, mid, midName, shape, tint, at, look}
-    -- The record a Palbox carries, kept by path; a Palbox without one is looked at again every 5 s, not every second.
-    -- The second value says a search was skipped for that reason.
-    local function recordOf(palbox, p, now)
-        if p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then return p.record end
-        p.record, p.recordPath = nil, nil
-        if p.searched and now - p.searched < 5 then return nil, true end
-        p.searched = now
-        local found = E.preview.findRecord(palbox, RECORD)
-        if found then p.record, p.recordPath = found, read(function() return found:GetFullName() end) end
-        return found
-    end
+    local draws = {}   -- Palbox full name -> {record, recordPath, actor, actorName, mid, midName, shape, tint, at, look}
     -- shape, mask, look of one Palbox as its record says now; nil without a record (or with glyphs off). The base screen reads this.
     function G.of(palbox)
         if not enabled() then return end
@@ -748,36 +737,33 @@ return function(E)
     G.sweep = sweep
     -- Every second, every machine but a dedicated server (which has nothing to draw on): one actor over each Palbox whose
     -- record says a shape. Runs from a timer: the actor, the texture and the material are made here, never in a hook.
-    function G.drawPass()
-        if E.runtime.dedicatedServer() ~= false then return end   -- a dedicated server, or not known yet: wait
+    -- walk: the second's one walk of the Palboxes (E.preview.walk), shared with the dock and colour passes.
+    function G.drawPass(walk)
+        if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
         local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
         local context = list and list[1]
         if not E.valid(context) then return end
         if not swept and asset(SPINNER) then E.guard('base glyph sweep', sweep) end
-        local live, now = {}, clock()
         local off = E.config.showBaseGlyphs == false   -- this player's switch: none drawn on this machine, those made are taken away
         local on = enabled()                            -- once a pass: the world's switches are read from a file
-        local boxes, names = E.objects.all(PALBOX)
-        for i, palbox in ipairs(boxes) do
-            local name = names and names[i] or read(function() return palbox:GetFullName() end)
-            if name then
-                live[name] = true
-                draws[name] = draws[name] or {}
-                local p = draws[name]
-                E.guard('base glyph draw', function()
-                    local component, skipped = recordOf(palbox, p, now)
-                    local shape, _, look = nil, nil, nil
-                    if component then shape, _, look = G.readRecord(read(function() return component.RelativeLocation end)) end
-                    shape = shape or 0
-                    if not on or off then shape = 0
-                    -- the search was skipped, not empty: a Palbox that had its record keeps its glyph until the next search
-                    elseif skipped and p.actor then return end
-                    drawOne(palbox, p, shape, look or G.defaultLook(), context)
-                end)
-            end
+        for _, box in ipairs(walk) do
+            local palbox, name = box.palbox, box.name
+            draws[name] = draws[name] or {}
+            local p = draws[name]
+            E.guard('base glyph draw', function()
+                local component, skipped, path = E.preview.recordOf(box, RECORD)
+                p.record, p.recordPath = component, path
+                local shape, _, look = nil, nil, nil
+                if component then shape, _, look = G.readRecord(read(function() return component.RelativeLocation end)) end
+                shape = shape or 0
+                if not on or off then shape = 0
+                -- the search was skipped, not empty: a Palbox that had its record keeps its glyph until the next search
+                elseif skipped and p.actor then return end
+                drawOne(palbox, p, shape, look or G.defaultLook(), context)
+            end)
         end
         for name, p in pairs(draws) do
-            if not live[name] then destroy(p); draws[name] = nil end
+            if not walk.live[name] then destroy(p); draws[name] = nil end
         end
     end
     -- A new world: the old one's objects may read valid again at other places (JEU.md), so nothing of them is kept. Its actors
@@ -786,6 +772,7 @@ return function(E)
         for key in pairs(boards) do boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end
         for path in pairs(handles) do handles[path] = nil end
+        E.preview.forgetRecords()   -- the records every client pass kept, shared
     end
 
     E.guard('base glyph state', G.load)
