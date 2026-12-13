@@ -54,7 +54,7 @@ for i, c in ipairs(C.COLORS) do
     assert(not used[c.parent], c.name .. ': one colour per parent, so no column splits')
     used[c.parent] = true
     trees[c.rank] = true
-    assert(#c.materials >= 2 and #c.materials <= 4 and c.work >= 300000, c.name)
+    assert(#c.materials >= 2 and #c.materials <= 4 and c.work >= 600000, c.name)
     assert(C.index(c.name) == i and C.id(i) == 'GG_Color_' .. c.name)
 end
 local n = 0
@@ -136,7 +136,7 @@ local low = {LabCategoryWorkSuitability = 3, AssignDefineId = FName('Lab_Fire_6'
     ResearchSpaceClassPath = {soft = true}}
 local orange = C.row(2, low, parent)
 assert(orange.AssignDefineId.name == 'Lab_Fire_7' and orange.RequiredResearchId.name == 'EmitFlame4_4', 'the second colour: rank 7 band, under the second column')
-assert(row.RequiredResearchId.name == 'EmitFlame1_6' and row.RequiredWorkAmount == 10000000 and row.LabCategorySubType == 29 and row.EffectType == 0)
+assert(row.RequiredResearchId.name == 'EmitFlame1_6' and row.RequiredWorkAmount == 20000000 and row.LabCategorySubType == 29 and row.EffectType == 0)
 assert(row.Material1_Id.name == 'Ruby' and row.Material3_Id.name == 'PalCrystal_Ex' and row.Material4_Id.name == 'AncientParts3' and row.Material4_Count == 50)
 local gg = C.row(1, parent, parent, 'GG_Lab_Fire_8')
 assert(gg.AssignDefineId.name == 'GG_Lab_Fire_8' and gg.RequiredResearchId.name == 'EmitFlame1_6', 'a GG band replaces the rank row\'s')

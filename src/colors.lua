@@ -34,7 +34,8 @@ return function(E)
         'AffectSanityValue', 'AffectFullStomachValue', 'MultiWorkSuitability1', 'MultiWorkType1', 'MultiWorkActionType1',
         'MultiRequiredRank1', 'MultiWorkSuitability2', 'MultiWorkType2', 'MultiWorkActionType2', 'MultiRequiredRank2'}
     local PARTS, MANUSCRIPTS = {'PalCrystal_Ex', 20}, {'AncientParts3', 50}
-    -- name, glow hex (sRGB), parent row, rank row, work (its tree's dearest research), two materials.
+    -- name, glow hex (sRGB), parent row, rank row, work (twice its tree's dearest research: PK, 13 Dec, "from 10m to 20m"),
+    -- two materials.
     -- The lab draws each tree from the data: columns in depth-first table order, a node in its parent's column, one
     -- band below the parent when it shares its rank; two children split the column and push left (seen in game, PK,
     -- 12 Dec). So no split: a tree's primary colour hangs under the last research of its first column (the band below
@@ -46,23 +47,23 @@ return function(E)
     -- should bring the grind, on the Pal's working level, not its actual level). A tree whose band lists tribes keeps
     -- rank 7.
     C.COLORS = {
-        {name = 'Red', hex = 'FF2A1A', parent = 'EmitFlame1_6', rank = 'EmitFlame1_6', work = 10000000, materials = {{'Ruby', 20}, {'PalAwakening_Material_Fire', 10}}},
-        {name = 'Orange', hex = 'FF6A00', parent = 'EmitFlame4_4', rank = 'EmitFlame1_6', work = 10000000, materials = {{'PalAwakening_Material_Fire', 20}, {'Thermal_Core', 20}}},
-        {name = 'Amber', hex = 'FFA200', parent = 'Deforest1_6', rank = 'Deforest1_6', work = 3000000, materials = {{'PalAwakening_Material_Ground', 20}, {'Wood_Ancient', 100}}},
-        {name = 'Yellow', hex = 'FFE81A', parent = 'GenerateEnergy1_6', rank = 'GenerateEnergy1_6', work = 10000000, materials = {{'PalAwakening_Material_Electric', 20}, {'Bio_Battery', 30}}},
-        {name = 'Lime', hex = 'A8FF1A', parent = 'Seeding2_6', rank = 'Seeding1_6', work = 3000000, materials = {{'PalAwakening_Material_Grass', 20}, {'PalItem_PlantSlime', 50}}},
-        {name = 'Green', hex = '1AFF3A', parent = 'Seeding1_6', rank = 'Seeding1_6', work = 3000000, materials = {{'Eemerald', 10}, {'PalAwakening_Material_Grass', 10}}},
-        {name = 'Mint', hex = '3AFFB0', parent = 'Deforest2_6', rank = 'Deforest1_6', work = 3000000, materials = {{'Wood_WorldTree', 100}, {'PalAwakening_Material_Grass', 10}}},
-        {name = 'Sky', hex = '4AB8FF', parent = 'Cool1_6', rank = 'Cool1_6', work = 300000, materials = {{'PalAwakening_Material_Ice', 20}, {'Bio_Coolant', 30}}},
-        {name = 'Ice', hex = 'C8F0FF', parent = 'Cool4_3', rank = 'Cool1_6', work = 300000, materials = {{'Quartz', 100}, {'PalAwakening_Material_Ice', 10}}},
-        {name = 'Blue', hex = '2A5CFF', parent = 'Watering1_6', rank = 'Watering1_6', work = 3000000, materials = {{'Sapphire', 20}, {'PalAwakening_Material_Water', 10}}},
-        {name = 'Indigo', hex = '5A3AFF', parent = 'Watering4_2', rank = 'Watering1_6', work = 3000000, materials = {{'PalAwakening_Material_Water', 20}, {'NightStone', 50}}},
-        {name = 'Violet', hex = '9A4AFF', parent = 'Handcraft4_4', rank = 'Handcraft1_6', work = 10000000, materials = {{'NightStone', 100}, {'PalAwakening_Material_Dark', 10}}},
-        {name = 'Purple', hex = 'C02AFF', parent = 'Handcraft1_6', rank = 'Handcraft1_6', work = 10000000, materials = {{'PalAwakening_Material_Dark', 20}, {'PalDarkParts', 50}}},
-        {name = 'Magenta', hex = 'FF2AD8', parent = 'Medicine3_3', rank = 'Medicine1_6', work = 10000000, materials = {{'PalAwakening_Material_Dragon', 20}, {'PalItem_ToSell_03', 10}}},
-        {name = 'Pink', hex = 'FF7AB8', parent = 'Medicine1_6', rank = 'Medicine1_6', work = 10000000, materials = {{'Poppy', 100}, {'PalAwakening_Material_Neutral', 10}}},
-        {name = 'White', hex = 'FFFFFF', parent = 'Mining1_6', rank = 'Mining1_6', work = 3000000, materials = {{'Diamond', 10}, {'PalAwakening_Material_Neutral', 10}}},
-        {name = 'Prism', hex = 'D8C8FF', parent = 'Mining4_3', rank = 'Mining1_6', work = 5000000, prism = true,
+        {name = 'Red', hex = 'FF2A1A', parent = 'EmitFlame1_6', rank = 'EmitFlame1_6', work = 20000000, materials = {{'Ruby', 20}, {'PalAwakening_Material_Fire', 10}}},
+        {name = 'Orange', hex = 'FF6A00', parent = 'EmitFlame4_4', rank = 'EmitFlame1_6', work = 20000000, materials = {{'PalAwakening_Material_Fire', 20}, {'Thermal_Core', 20}}},
+        {name = 'Amber', hex = 'FFA200', parent = 'Deforest1_6', rank = 'Deforest1_6', work = 6000000, materials = {{'PalAwakening_Material_Ground', 20}, {'Wood_Ancient', 100}}},
+        {name = 'Yellow', hex = 'FFE81A', parent = 'GenerateEnergy1_6', rank = 'GenerateEnergy1_6', work = 20000000, materials = {{'PalAwakening_Material_Electric', 20}, {'Bio_Battery', 30}}},
+        {name = 'Lime', hex = 'A8FF1A', parent = 'Seeding2_6', rank = 'Seeding1_6', work = 6000000, materials = {{'PalAwakening_Material_Grass', 20}, {'PalItem_PlantSlime', 50}}},
+        {name = 'Green', hex = '1AFF3A', parent = 'Seeding1_6', rank = 'Seeding1_6', work = 6000000, materials = {{'Eemerald', 10}, {'PalAwakening_Material_Grass', 10}}},
+        {name = 'Mint', hex = '3AFFB0', parent = 'Deforest2_6', rank = 'Deforest1_6', work = 6000000, materials = {{'Wood_WorldTree', 100}, {'PalAwakening_Material_Grass', 10}}},
+        {name = 'Sky', hex = '4AB8FF', parent = 'Cool1_6', rank = 'Cool1_6', work = 600000, materials = {{'PalAwakening_Material_Ice', 20}, {'Bio_Coolant', 30}}},
+        {name = 'Ice', hex = 'C8F0FF', parent = 'Cool4_3', rank = 'Cool1_6', work = 600000, materials = {{'Quartz', 100}, {'PalAwakening_Material_Ice', 10}}},
+        {name = 'Blue', hex = '2A5CFF', parent = 'Watering1_6', rank = 'Watering1_6', work = 6000000, materials = {{'Sapphire', 20}, {'PalAwakening_Material_Water', 10}}},
+        {name = 'Indigo', hex = '5A3AFF', parent = 'Watering4_2', rank = 'Watering1_6', work = 6000000, materials = {{'PalAwakening_Material_Water', 20}, {'NightStone', 50}}},
+        {name = 'Violet', hex = '9A4AFF', parent = 'Handcraft4_4', rank = 'Handcraft1_6', work = 20000000, materials = {{'NightStone', 100}, {'PalAwakening_Material_Dark', 10}}},
+        {name = 'Purple', hex = 'C02AFF', parent = 'Handcraft1_6', rank = 'Handcraft1_6', work = 20000000, materials = {{'PalAwakening_Material_Dark', 20}, {'PalDarkParts', 50}}},
+        {name = 'Magenta', hex = 'FF2AD8', parent = 'Medicine3_3', rank = 'Medicine1_6', work = 20000000, materials = {{'PalAwakening_Material_Dragon', 20}, {'PalItem_ToSell_03', 10}}},
+        {name = 'Pink', hex = 'FF7AB8', parent = 'Medicine1_6', rank = 'Medicine1_6', work = 20000000, materials = {{'Poppy', 100}, {'PalAwakening_Material_Neutral', 10}}},
+        {name = 'White', hex = 'FFFFFF', parent = 'Mining1_6', rank = 'Mining1_6', work = 6000000, materials = {{'Diamond', 10}, {'PalAwakening_Material_Neutral', 10}}},
+        {name = 'Prism', hex = 'D8C8FF', parent = 'Mining4_3', rank = 'Mining1_6', work = 10000000, prism = true,
             materials = {{'RainbowCrystal', 200}, {'Diamond', 20}, {'AncientParts2', 10}, {'AncientParts3', 70}}},
     }
     C.MARK, C.OP, C.RECORD = MARK, OP, RECORD
