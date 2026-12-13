@@ -181,6 +181,8 @@ guard('lab band', LabBand.install)
 --  * Taken out (src/colors.lua removeRows) only from the map pre-hook, only when the world about to load is KNOWN to have
 --    "Colour research" Off: its id read fresh from the game (no cached answer), its saved line (else config.lua's) Off, and
 --    this machine not a guest (a guest follows config.lua and never removes: the server's switch is what its lab shows).
+--    Known gap: joining a server from the title, the pre-hook cannot tell a guest yet (no server clock), so a last local
+--    world with the lock Off takes the rows out; the 1 s loop adds them back once the guest is known (config.lua decides).
 --    Never inside a Blueprint hook, no row wrapper kept between calls (JEU.md). A failure is said once by removeRows; the
 --    colours are still free (src/colors.lua), only the lab keeps the researches until the game restarts.
 --  * The lab's Lv.8 label follows the rows and a guild lab that lists a colour (src/lab_band.lua).
@@ -207,7 +209,8 @@ local function mapLoad()
         local research, id = loadingResearch()
         local remove = okGuest and not guest and research == false
         log('base colours: map load, world ' .. tostring(id) .. ', Colour research '
-            .. (research == nil and 'unknown (config.lua)' or research and 'On' or 'Off') .. (guest and ' (a guest: config.lua decides)' or '')
+            .. (research == nil and 'unknown (config.lua)' or research and 'On' or 'Off')
+            .. ((okGuest and guest) and ' (a guest: config.lua decides)' or (not okGuest and ' (guest unknown)' or ''))
             .. (remove and ': the colour researches are taken out of the lab' or ''))
         if remove then
             env.colors.removeRows()

@@ -142,7 +142,7 @@ local function run()
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
     -- The lab's colour rows (PK, 13 Dec: a "Colour research" switch in World Settings that also takes the researches out of the lab).
     -- Added at start, in every map pre-hook and each second while config.lua's baseColors is on and the best-known world's research is
-    -- On or not known; taken out ONLY by the map pre-hook, for a world known (read fresh) to have it Off, never on a guest.
+    -- On or not known; taken out ONLY by the map pre-hook, for a world known (read fresh) to have it Off, never on a known guest.
     do
         local adds,removes=counters.colorRows,counters.colorRemoved
         -- each step says how many add tries and how many removals it made
@@ -201,6 +201,14 @@ local function run()
         config.colorResearch=false;fakeTime=fakeTime+1
         load();check('a guest with config.lua colorResearch=false: none added, none taken out',0,0)
         config.colorResearch=nil;guest=false
+        -- Joining a server from the title: at the pre-hook the game cannot tell a guest yet (no server clock), so a last local
+        -- world with Colour research Off takes the rows out; once the guest is known, the loop adds them back (a known gap).
+        world='W1';worldPolicy.W1={colorResearch=0};fakeTime=fakeTime+1
+        said=load()
+        check('a join from the title, last local world Off: taken out (not yet known as a guest)',0,1)
+        guest=true;fakeTime=fakeTime+1
+        assert(rowLoop()==nil);check('the guest known: the loop adds them back from config.lua',1,0)
+        guest=false
         -- config.lua baseColors off: no rows at all, nothing to take out, whatever the world says
         config.baseColors=false;worldPolicy.W1={colorResearch=0};fakeTime=fakeTime+1
         load();check('config.lua baseColors off: no rows, no removal',0,0)
