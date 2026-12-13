@@ -139,67 +139,12 @@ return function(E)
     S.chosen = chosen
 
     -- Server: the bases this machine owns, their records -----------------------------------------------------
-    local function ownBases()
-        local out = {}
-        for _, base in ipairs(E.objects.all('PalBaseCampModel')) do
-            if E.valid(base) and read(function() return base:IsAvailable() and not base.bTemporary end) and E.runtime.isAuthority(base) then
-                local id = read(function() local g = base:GetId(); return {A = g.A, B = g.B, C = g.C, D = g.D} end)
-                if id then out[guid(id)] = base end
-            end
-        end
-        return out
-    end
-    local boards = {}   -- base key -> {component, path, palbox}
-    local SCENE = 'Class /Script/Engine.SceneComponent'
-    local function findRecord(palbox)
-        local class = E.objects.find('/Script/Engine.SceneComponent')
-        if not E.valid(class) then return end
-        local found, extra = nil, {}
-        for _, item in ipairs(read(function() return palbox:K2_GetComponentsByClass(class) end) or {}) do
-            local c = read(function() return item:get() end)
-            if E.valid(c) and read(function() return c:GetClass():GetFullName() end) == SCENE
-                and read(function() return c.RelativeLocation.Z end) == RECORD then
-                if found then extra[#extra + 1] = c else found = c end
-            end
-        end
-        return found, extra
-    end
-    local function current(board, palbox)
-        return board and E.valid(board.component) and read(function() return board.component:GetFullName() end) == board.path
-            and E.valid(board.palbox) and read(function() return board.palbox:GetFullName() end) == read(function() return palbox:GetFullName() end)
-    end
-    -- Make one base's record say {kind}; created once, then moved in place (the same calls as src/colors.lua).
-    local function show(key, palbox, kind)
-        local want = S.record(kind)
-        local board = boards[key]
-        local component = current(board, palbox) and board.component or nil
-        if not component then
-            local extra
-            component, extra = findRecord(palbox)
-            for _, c in ipairs(extra or {}) do pcall(function() palbox:FlushNetDormancy(); c:K2_DestroyComponent(palbox); palbox:ForceNetUpdate() end) end
-        end
-        if not component then
-            component = E.preview.attach(palbox, want, function(c)
-                local at = c.RelativeLocation
-                return at and at.X == want.X and at.Y == want.Y and at.Z == want.Z
-            end)
-        else
-            local at = component.RelativeLocation
-            if at.X ~= want.X or at.Y ~= want.Y or at.Z ~= want.Z then
-                palbox:FlushNetDormancy()
-                component:K2_SetRelativeLocation(want, false, {}, true)
-                palbox:ForceNetUpdate()
-            end
-        end
-        boards[key] = {component = component, path = component:GetFullName(), palbox = palbox}
-    end
-    local function hide(key)
-        local board = boards[key]
-        boards[key] = nil
-        if board and current(board, board.palbox) then
-            pcall(function() board.palbox:FlushNetDormancy(); board.component:K2_DestroyComponent(board.palbox); board.palbox:ForceNetUpdate() end)
-        end
-    end
+    -- The record of each base this machine owns: one per Palbox, kept by the shared board (src/preview.lua).
+    local board = E.preview.board(RECORD)
+    local boards = board.boards   -- base key -> {record, palbox}
+    -- Make one base's record say {kind}; created once, then moved in place.
+    local function show(key, palbox, kind) board.show(key, palbox, S.record(kind), false) end
+    local hide = board.hide
     S.boards = boards
 
     -- What the hook looks at: Palbox address -> base key, base key -> its guild; rebuilt every 5 s and at each map load.
@@ -214,15 +159,15 @@ return function(E)
             keyByAddress, gidByKey, ownedSince = {}, {}, nil
             return
         end
-        local own = ownBases()
+        local own = E.preview.ownBases()
         if next(own) == nil and next(boards) == nil then keyByAddress, gidByKey, ownedSince = {}, {}, nil; return end   -- a client owns no base
         local palboxes = E.preview.palboxes()
         local addresses, gids, seen = {}, {}, {}
-        for key, base in pairs(own) do
+        for key, entry in pairs(own) do
             local palbox = palboxes[key]
             if E.valid(palbox) and read(function() return palbox.bReplicates end) then
                 seen[key] = true
-                local gid = read(function() return guid(base:GetGroupIdBelongTo()) end)
+                local gid = entry.guild
                 local address = read(function() return palbox:GetAddress() end)
                 if gid and address then addresses[address], gids[key] = key, gid end
                 local kind = S.kindOf(key)
@@ -532,7 +477,7 @@ return function(E)
         p.record, p.recordPath = nil, nil
         if p.searched and now - p.searched < 5 then return nil, true end
         p.searched = now
-        local found = findRecord(palbox)
+        local found = E.preview.findRecord(palbox, RECORD)
         if found then p.record, p.recordPath = found, found:GetFullName() end
         return found
     end

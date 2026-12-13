@@ -415,72 +415,13 @@ return function(E)
     end
 
     -- Server: the bases this machine owns, their records ----------------------------------------------------
-    local function ownBases()
-        local out = {}
-        for _, base in ipairs(E.objects.all('PalBaseCampModel')) do
-            if E.valid(base) and read(function() return base:IsAvailable() and not base.bTemporary end) and E.runtime.isAuthority(base) then
-                local id = read(function() local g = base:GetId(); return {A = g.A, B = g.B, C = g.C, D = g.D} end)
-                if id then
-                    out[guid(id)] = {base = base, fingerprint = u32(id.A) ~ u32(id.B) ~ u32(id.C) ~ u32(id.D),
-                        guild = read(function() return guid(base:GetGroupIdBelongTo()) end)}
-                end
-            end
-        end
-        return out
-    end
-    local boards = {}   -- base key -> {component, path, palbox}
-    local SCENE = 'Class /Script/Engine.SceneComponent'
-    local function findRecord(palbox)
-        local class = E.objects.find('/Script/Engine.SceneComponent')
-        if not E.valid(class) then return end
-        local found, extra = nil, {}
-        for _, item in ipairs(read(function() return palbox:K2_GetComponentsByClass(class) end) or {}) do
-            local c = read(function() return item:get() end)
-            if E.valid(c) and read(function() return c:GetClass():GetFullName() end) == SCENE
-                and read(function() return c.RelativeLocation.Z end) == RECORD then
-                if found then extra[#extra + 1] = c else found = c end
-            end
-        end
-        return found, extra
-    end
-    local function current(board, palbox)
-        return board and E.valid(board.component) and read(function() return board.component:GetFullName() end) == board.path
-            and E.valid(board.palbox) and read(function() return board.palbox:GetFullName() end) == read(function() return palbox:GetFullName() end)
-    end
-    -- Make one base's record say {shape, mask, look}; created once, then moved in place (the same calls as src/colors.lua).
+    -- The record of each base this machine owns: one per Palbox, kept by the shared board (src/preview.lua).
+    local board = E.preview.board(RECORD)
+    local boards = board.boards   -- base key -> {record, palbox}
+    -- Make one base's record say {shape, mask, look}; created once, then moved in place.
     -- noCreate: from the request hook, where nothing is constructed (JEU.md); a missing record is left to the next serve.
-    local function show(key, palbox, shape, mask, noCreate)
-        local want = G.record(shape, mask, G.lookOf(key))
-        local board = boards[key]
-        local component = current(board, palbox) and board.component or nil
-        if not component then
-            local extra
-            component, extra = findRecord(palbox)
-            for _, c in ipairs(extra or {}) do pcall(function() palbox:FlushNetDormancy(); c:K2_DestroyComponent(palbox); palbox:ForceNetUpdate() end) end
-        end
-        if not component and noCreate then return end
-        if not component then
-            component = E.preview.attach(palbox, want, function(c)
-                local at = c.RelativeLocation
-                return at and at.X == want.X and at.Y == want.Y and at.Z == want.Z
-            end)
-        else
-            local at = component.RelativeLocation
-            if at.X ~= want.X or at.Y ~= want.Y or at.Z ~= want.Z then
-                palbox:FlushNetDormancy()
-                component:K2_SetRelativeLocation(want, false, {}, true)
-                palbox:ForceNetUpdate()
-            end
-        end
-        boards[key] = {component = component, path = component:GetFullName(), palbox = palbox}
-    end
-    local function hide(key)
-        local board = boards[key]
-        boards[key] = nil
-        if board and current(board, board.palbox) then
-            pcall(function() board.palbox:FlushNetDormancy(); board.component:K2_DestroyComponent(board.palbox); board.palbox:ForceNetUpdate() end)
-        end
-    end
+    local function show(key, palbox, shape, mask, noCreate) board.show(key, palbox, G.record(shape, mask, G.lookOf(key)), noCreate) end
+    local hide = board.hide
     G.boards = boards
     -- Every 5 s on the machine that owns bases (dedicated server, host, solo): the deeds are read and latched, then every base's
     -- record is what it shows (X = 0 until a pick, so a client has the component from load) and what its guild has earned; a
@@ -490,7 +431,7 @@ return function(E)
             for key in pairs(boards) do hide(key) end
             return
         end
-        local own = ownBases()
+        local own = E.preview.ownBases()
         if next(own) == nil and next(boards) == nil then return end   -- a client owns no base
         E.guard('base glyph deeds', G.readDeeds)
         local palboxes = E.preview.palboxes()
@@ -521,7 +462,7 @@ return function(E)
             return false
         end
         local key, matches = nil, 0
-        for k, entry in pairs(ownBases()) do
+        for k, entry in pairs(E.preview.ownBases()) do
             if entry.fingerprint == d.fingerprint and entry.guild == guildId then key, matches = k, matches + 1 end
         end
         if matches ~= 1 then
@@ -601,7 +542,7 @@ return function(E)
         p.record, p.recordPath = nil, nil
         if p.searched and now - p.searched < 5 then return nil, true end
         p.searched = now
-        local found = findRecord(palbox)
+        local found = E.preview.findRecord(palbox, RECORD)
         if found then p.record, p.recordPath = found, read(function() return found:GetFullName() end) end
         return found
     end
