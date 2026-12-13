@@ -25,7 +25,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_all_loaded_lua_and_dynamic_icons_must_ship(self):
         release.validate_sources(release.ROOT)
-        for missing in ('src/ring.lua', 'assets/palbox-bonus.png', 'assets/torch-bonus.png'):
+        for missing in ('src/ring.lua', 'assets/palbox-bonus.png', 'assets/torch-bonus.png',
+                        'assets/settings-stand-panel.jpg'):
             with self.subTest(missing=missing), patch.object(
                     release, 'RUNTIME', [p for p in release.RUNTIME if p != missing]):
                 with self.assertRaisesRegex(ValueError, 'Loaded at runtime'):

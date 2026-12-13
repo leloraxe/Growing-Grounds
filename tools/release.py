@@ -74,7 +74,7 @@ def validate_sources(root):
         if name.endswith('.lua'):
             source = (root/name).read_text()
             require('RegisterKeyBind' not in source, 'Developer keyboard control in '+name)
-            loaded.update(re.findall(r"'((?:src|assets)/[\w-]+\.(?:lua|png))'", source))
+            loaded.update(re.findall(r"'((?:src|assets)/[\w-]+\.(?:lua|png|jpg))'", source))
             # Reward icons are assembled from assets/ and each row specification.
             loaded.update('assets/'+icon for icon in re.findall(r"icon='([\w-]+\.png)'", source))
     missing = sorted(loaded-set(RUNTIME))
