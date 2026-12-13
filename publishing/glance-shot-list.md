@@ -17,17 +17,19 @@ Share your experience and the credit line. Nothing here is published, pushed or 
 
 | What | File | State |
 |---|---|---|
-| Still, 1920 × 1080, 11 tiles | `assets/showcase/banner/growing-grounds-banner-glance.png` | drawn (0.8 MB) |
-| Animated, each tile in turn, name under it, 13.75 s loop | `assets/showcase/banner/growing-grounds-banner-glance.webp` | rendered (2.0 MB, live one 1.7 MB); used by the draft page |
-| GIF for CurseForge | `assets/showcase/banner/growing-grounds-banner-glance.gif` | 10.7 MB (live one 8.0 MB); in git for the 0.2.6 page (PK's go to publish, 13 Dec) |
-| Spec | `tools/banner/banner-glance.json` | the live banner's values (f63de84) + 5 tiles |
+| Still, 1920 × 1080, 8 tiles | `assets/showcase/banner/growing-grounds-banner-glance.png` | drawn (0.8 MB) |
+| Animated, each tile in turn, name under it, 10 s loop | `assets/showcase/banner/growing-grounds-banner-glance.webp` | 5.7 MB, every frame a key frame (the 2.0 MB one broke the backdrop into blocks on Nexus) |
+| GIF for CurseForge | `assets/showcase/banner/growing-grounds-banner-glance.gif` | 9.2 MB |
+| Spec | `tools/banner/banner-glance.json` | the live banner's values (f63de84) + 2 tiles |
 
-- Same title, tagline ("The ultimate base upgrade mod") and backdrop as the live banner; six bonus tiles, then five new
-  ones: Monitoring Stand (the stand's break cup), Base colours (a palette whose dabs take Red, Yellow, Sky, Violet),
-  Dock spheres (a Pal Sphere that drops in), Base glyphs (diamond with the camp castle, one slow turn), Upgrade wave
-  (rings leaving the Palbox).
-- Tiles are 136 px (the live banner has 6 at 152 px, enlarged on PK's ask for the Nexus card). Eleven at 152 do not fit
-  one row. Check it at card size: `.local/banner-glance/preview.html` shows the Nexus card size.
+- Same title, tagline ("The ultimate base upgrade mod") and backdrop as the live banner; six bonus tiles, then Base
+  colours (a painter's palette whose dabs take Red, Yellow, Sky, Violet) and Base glyphs (diamond with the camp castle,
+  one slow turn), at the live banner's 152 px. PK, 13 Dec.: the stand's cup, the sphere and the wave tiles removed,
+  "so we only keep the color and the Glyph at the end"; the palette redrawn (its thumb hole ran into the notch: a
+  bitten cookie), notch and holes cut out so the see-through tile shows through them.
+- WebP: Pillow, every frame a key frame. ffmpeg's libwebp_anim drew each frame over the last and left 8 px squares that
+  barely changed, so the panning backdrop broke into blocks (PK's screenshot of Nexus, 13 Dec.); a key frame every 6
+  frames still showed steps on the cliff.
 - This banner sits in the page body, where Nexus writes nothing over it. The Nexus **header** (the 1300 × 372 strip that
   Nexus covers and crops on phones) is a different image; it stays as it is, without text.
 - Render: `python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json` (`--still`, `--icons`).
@@ -48,7 +50,7 @@ already in git; "new crop" means cut from a test-copy capture of 12–13 Dec.
 | Monitoring Stand | two stills: the panel, the Pal list with group letters (11 Dec) | `assets/showcase/refresh/growing-grounds-stand-panel.png`, `…-stand-pals.png` | reused, on the 0.2.5 page |
 | Base colours | still: the colour card beside the base menu (swatches, locks, glyph grid, look sliders) | `assets/showcase/glance/base-look-card.jpg` (from `probe/shots/r2-card-after.png`) | **new crop** |
 | A sphere in the dock | clip: walk, throw, dock, then green → yellow → red close-up (12 Dec, PK: "Keep it") | `assets/showcase/refresh/growing-grounds-dock-spheres.webp` (+ `.gif`) | reused |
-| Base glyphs | clip: the giant glyph (30 m, Faces you Off) turning over the base, front on at its height, one full turn at 1.5x; clip: a flight from 250 m to the glyph, which fades up close. Both with the HUD removed (13 Dec, release code bdabb6c) | `assets/showcase/glance/glyph-spin.webp`, `assets/showcase/glance/glyph-fly.webp` (each + `.gif`, `.json`) | **new** |
+| Base glyphs | clip: a flight from 250 m to the glyph, stopping with the whole glyph in frame, held 1.5 s; HUD removed (13 Dec, release code bdabb6c). The turning giant glyph was on the page for a morning; PK preferred the flight ("i think id prefer that"), it is at 70e3411 | `assets/showcase/glance/glyph-fly.webp` (+ `.gif`, `.json`) | **new** |
 | An upgrade you can see | — | — | **missing** |
 | Your world, your rules | still: World Settings list with GG's rows | `assets/showcase/refresh/growing-grounds-settings-list.png` | reused |
 
@@ -64,6 +66,8 @@ to its cgroup-proven window (`sandbox-window.sh`).
    Retaken without the HUD (PK: "use how beryl capture pictures, without the UI arround"), and `glyph-spin` added (PK: "A gif,
    of the giant glyph spinning over my base would be cool", "Front plan like you did"); it replaces the castle still.
    Recipe: `.local/colorful-base-20261212/probe/take.sh` then `gif/make-clips.sh`. Captures for the page: HUD off.
+   Then PK, 13 Dec.: "i think id prefer that, you just need to stop earlier so it stop with the full glyph full plan":
+   the flight alone, cut at 9.5 s (`make-clips.sh fly2`); the spin left the page.
 2. **Upgrade wave**: a clean clip of a level-up, fixed camera, no frame counter: the wave over the ground, the border
    stepping out, the glow rising (also PK's wish of 10 Nov). Needs a base one level short of its next upgrade.
 3. **Walls that hold**: the HP bar of a damaged wall. The 5 Dec capture (`.local/structure-hp-proof-20261205/`) shows

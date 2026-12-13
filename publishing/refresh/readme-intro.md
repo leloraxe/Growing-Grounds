@@ -1,6 +1,6 @@
 # Growing Grounds
 
-![Growing Grounds, the ultimate base upgrade mod: eleven tiles light up in turn, one per feature, from base range to the upgrade wave.](assets/showcase/banner/growing-grounds-banner-glance.webp)
+![Growing Grounds, the ultimate base upgrade mod: eight tiles light up in turn, one per feature, from base range to the base glyph.](assets/showcase/banner/growing-grounds-banner-glance.webp)
 
 **Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.**
 
@@ -78,9 +78,7 @@ Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in th
 
 A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp is free, the guild knot comes with a second member, each tower boss you beat gives its crest, and each solo arena rank its own. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
-![In game: a giant yellow glyph, 30 m wide, turns slowly over a base, seen front on at its own height (shown at 1.5 times speed).](assets/showcase/glance/glyph-spin.webp)
-
-![In game: from far away, a yellow glyph marks the base over the trees; the view flies in, and up close the glyph fades so the base shows through it.](assets/showcase/glance/glyph-fly.webp)
+![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](assets/showcase/glance/glyph-fly.webp)
 
 ## An upgrade you can see
 
