@@ -1,70 +1,173 @@
 {
   "state": "",
-  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every base upgrade. Break hours at the Monitoring Stand, 17 base colours to research, spheres to dock. Install on server and all clients.",
-  "intro": "Your base grows with you. Every base upgrade makes it bigger, roomier and tougher, and the game's own upgrade screen shows what you get next.",
+  "accent": "#1ee8c2",
+  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every upgrade. Monitoring Stand rules, 17 base colours, glyphs earned by deeds, docked spheres. Install on server and all clients.",
+  "intro_center": true,
+  "intro": "Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.",
+  "glance": {
+    "title": "At a glance",
+    "items": [
+      {
+        "name": "Bigger bases",
+        "text": "your base's range grows with every upgrade, up to twice as wide."
+      },
+      {
+        "name": "Roomier chests",
+        "text": "up to 25 extra slots in chests and food boxes."
+      },
+      {
+        "name": "More Palbox boxes",
+        "text": "from 32 boxes up to 64."
+      },
+      {
+        "name": "Torches that last",
+        "text": "torches in your base burn up to 4.5 times longer."
+      },
+      {
+        "name": "Walls that hold",
+        "text": "what you build in your base gets up to 4.5 times its HP."
+      },
+      {
+        "name": "Pals that learn on the job",
+        "text": "base Pals earn up to +150% EXP."
+      },
+      {
+        "name": "A Monitoring Stand with rules",
+        "text": "break hours, break groups, rest on low SAN, and which wild Pals to fight."
+      },
+      {
+        "name": "Base colours",
+        "text": "research 17 colours in the lab, then paint your Palbox and border."
+      },
+      {
+        "name": "A sphere in the dock",
+        "text": "throw a Pal Sphere at your Palbox and it stays in the dock."
+      },
+      {
+        "name": "Base glyphs",
+        "text": "a sign over your Palbox, earned by deeds, seen from far away."
+      },
+      {
+        "name": "An upgrade you can see",
+        "text": "a wave crosses your base and its border steps out."
+      }
+    ],
+    "closing": "Every feature can be turned off: **World Settings** or **config.lua** for your world, and Settings, **Mod Settings**, **Growing Grounds** for what you see."
+  },
   "sections": [
     {
-      "lead": "More room to build.",
-      "text": "Your base's range grows with every upgrade, up to twice as wide.",
-      "big": true
+      "title": "Bigger bases",
+      "text": "Each base upgrade widens your base's range by 4%, up to twice as wide. The game's own upgrade screen shows what the next level brings.",
+      "media": [
+        {
+          "image": "refresh/growing-grounds-base-upgrade.webp",
+          "gif": "refresh/growing-grounds-base-upgrade.gif",
+          "alt": "In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base."
+        }
+      ]
     },
     {
-      "image": "refresh/growing-grounds-base-upgrade.webp",
-      "gif": "refresh/growing-grounds-base-upgrade.gif",
-      "alt": "In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base."
+      "title": "Roomier chests",
+      "text": "From base level 11, every chest, Feed Box and Cold Food Box in your base gets one more slot per level, up to 25 extra. A slot in use is never taken away.",
+      "media": [
+        {
+          "image": "growing-grounds-chest-empty.png",
+          "alt": "In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with \"+10 slots\" in its title bar."
+        }
+      ]
     },
     {
-      "lead": "More room for your stuff.",
-      "text": "Chests get up to 25 extra slots. Feed Boxes and Cold Food Boxes too."
+      "title": "More Palbox boxes",
+      "text": "Your Palbox starts at 32 boxes and gains boxes with your base's level, up to 64. Boxes with Pals in them are kept.",
+      "media": [
+        {
+          "image": "growing-grounds-beta-palbox.png",
+          "alt": "In game: the Palbox open on Box 50, past the game's 32 boxes, with the base's Pals below."
+        }
+      ]
     },
     {
-      "lead": "More Palbox boxes.",
-      "text": "Go from 32 boxes up to 64."
+      "title": "Torches that last",
+      "text": "From base level 6, torches in your base burn a little longer at every upgrade, up to 4.5 times as long.",
+      "media": [
+        {
+          "image": "growing-grounds-torch-rewards.png",
+          "alt": "In game: the Base Level Reward list, with Torch Burn Time going up at the next level."
+        }
+      ]
     },
     {
-      "lead": "Torches that last.",
-      "text": "Torches in your base burn up to 4.5 times longer."
+      "title": "Walls that hold",
+      "text": "From base level 6, everything you build in your base gets more HP at every upgrade, up to 4.5 times. A damaged piece keeps its share of HP."
     },
     {
-      "lead": "Walls that hold.",
-      "text": "What you build in your base gets up to 4.5 times its HP."
+      "title": "Pals that learn on the job",
+      "text": "From base level 11, the Pals working at your base earn more EXP, up to +150%. Only base Pals: never you, never your party.",
+      "media": [
+        {
+          "image": "growing-grounds-grid-24.png",
+          "alt": "In game: the Base Level Reward list at level 24: Base Pal EXP, range, chest slots, Palbox boxes, torch time and structure health, each with its next value."
+        }
+      ]
     },
     {
-      "lead": "Pals that learn on the job.",
-      "text": "Pals working at your base earn up to +150% EXP."
+      "title": "A Monitoring Stand with rules",
+      "text": "At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights; raids are always fought.",
+      "media": [
+        {
+          "image": "refresh/growing-grounds-stand-panel.png",
+          "alt": "In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break."
+        },
+        {
+          "image": "refresh/growing-grounds-stand-pals.png",
+          "alt": "In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row."
+        }
+      ]
     },
     {
-      "lead": "A base that takes breaks.",
-      "text": "At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights."
+      "title": "Base colours",
+      "text": "Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal is always free.",
+      "media": [
+        {
+          "image": "glance/base-look-card.jpg",
+          "alt": "In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you."
+        }
+      ]
     },
     {
-      "image": "refresh/growing-grounds-stand-panel.png",
-      "alt": "In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break."
+      "title": "A sphere in the dock",
+      "text": "Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in the dock, for every player to see. The sphere is used up. Pick the docking effect you like in Mod Settings.",
+      "media": [
+        {
+          "image": "refresh/growing-grounds-dock-spheres.webp",
+          "gif": "refresh/growing-grounds-dock-spheres.gif",
+          "alt": "In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in."
+        }
+      ]
     },
     {
-      "image": "refresh/growing-grounds-stand-pals.png",
-      "alt": "In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row."
+      "title": "Base glyphs",
+      "text": "A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp is free, the guild knot comes with a second member, each tower boss you beat gives its crest, and each solo arena rank its own. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, and whether it faces you; every player sees it. Up close it fades, so it never blocks your view.",
+      "media": [
+        {
+          "image": "glance/glyph-over-base.jpg",
+          "alt": "In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks."
+        }
+      ]
     },
     {
-      "lead": "Your base, your colours.",
-      "text": "Research one of 17 colours in the lab, then paint your Palbox and your base's boundary from a card beside the base menu."
+      "title": "An upgrade you can see",
+      "text": "When your base levels up, a wave of light runs over the ground from the Palbox to the edge, the border steps out to its new size, and a glow rises. Placing a Palbox sends one pulse to its edge too. Each player can turn these effects off in Mod Settings."
     },
     {
-      "lead": "Dock a sphere.",
-      "text": "Throw a Pal sphere at your Palbox and it takes its place in the dock, for everyone to see."
-    },
-    {
-      "image": "refresh/growing-grounds-dock-spheres.webp",
-      "gif": "refresh/growing-grounds-dock-spheres.gif",
-      "alt": "In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in."
-    },
-    {
-      "lead": "Your world, your rules.",
-      "text": "Those are the defaults. Change any of them in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Each player can also turn the level-up effects on or off in their own Settings, under Mod Settings."
-    },
-    {
-      "image": "refresh/growing-grounds-settings-list.png",
-      "alt": "The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out."
+      "title": "Your world, your rules",
+      "text": "Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Colours and glyphs have their own World Settings rows. What only you see, like the stand panel and the effects, is in Settings, Mod Settings, Growing Grounds.",
+      "media": [
+        {
+          "image": "refresh/growing-grounds-settings-list.png",
+          "alt": "The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out."
+        }
+      ]
     }
   ],
   "install": "Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5, tested through Proton on Linux; native Windows is not tested yet.",
@@ -84,8 +187,7 @@
   "credits": "Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.",
   "github_issues": "https://github.com/leloraxe/Growing-Grounds/issues",
   "banner": {
-    "webp": "banner/growing-grounds-banner.webp",
-    "gif": "banner/growing-grounds-banner.gif",
-    "alt": "Growing Grounds, the ultimate base upgrade mod: the six bonuses light up one by one over a Palworld clearing."
+    "webp": "banner/growing-grounds-banner-glance.webp",
+    "alt": "Growing Grounds, the ultimate base upgrade mod: eleven tiles light up in turn, one per feature, from base range to the upgrade wave."
   }
 }

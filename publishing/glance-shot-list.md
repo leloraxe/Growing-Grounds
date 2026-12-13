@@ -1,0 +1,89 @@
+# Growing Grounds page, Palished's layout — shot list (draft, 13 Dec 2026)
+
+PK, 13 Dec 2026: "i like how palished has all the feature lay out like that, id like something similar with GG's, and
+the gif after wards explaining the feature or pictures".
+
+The page now follows Palished's Nexus page: banner, one centred line, **At a glance** (one bold name and one line per
+feature), where to turn features off, then one section per feature with its picture or clip, then Getting started,
+Share your experience and the credit line. Nothing here is published, pushed or uploaded.
+
+- Source: `publishing/refresh/content.json` (keys `accent`, `intro_center`, `glance`, and `title` / `text` / `media` per
+  section), rendered by `python3 tools/showcase_listings.py --sync-readme`.
+- Outputs: `publishing/refresh/description.bbcode` (Nexus), `.md` (CurseForge), `.html`, `.txt`, `preview.html` (open it
+  in a browser to read the whole page), and the top of `README.md` down to "Install or update".
+- `publishing/description.*` (the copy of what is online) is untouched: it is replaced only at publish time.
+
+## Banner
+
+| What | File | State |
+|---|---|---|
+| Still, 1920 × 1080, 11 tiles | `assets/showcase/banner/growing-grounds-banner-glance.png` | drawn (0.8 MB) |
+| Animated, each tile in turn, name under it, 13.75 s loop | `assets/showcase/banner/growing-grounds-banner-glance.webp` | rendered (2.0 MB, live one 1.7 MB); used by the draft page |
+| GIF for CurseForge | `.local/banner-glance/growing-grounds-banner-glance.gif` | 10.7 MB (live one 8.0 MB); kept out of git until PK approves |
+| Spec | `tools/banner/banner-glance.json` | the live banner's values (f63de84) + 5 tiles |
+
+- Same title, tagline ("The ultimate base upgrade mod") and backdrop as the live banner; six bonus tiles, then five new
+  ones: Monitoring Stand (the stand's break cup), Base colours (a palette whose dabs take Red, Yellow, Sky, Violet),
+  Dock spheres (a Pal Sphere that drops in), Base glyphs (diamond with the camp castle, one slow turn), Upgrade wave
+  (rings leaving the Palbox).
+- Tiles are 136 px (the live banner has 6 at 152 px, enlarged on PK's ask for the Nexus card). Eleven at 152 do not fit
+  one row. Check it at card size: `.local/banner-glance/preview.html` shows the Nexus card size.
+- This banner sits in the page body, where Nexus writes nothing over it. The Nexus **header** (the 1300 × 372 strip that
+  Nexus covers and crops on phones) is a different image; it stays as it is, without text.
+- Render: `python3 tools/banner/render_banner.py --spec tools/banner/banner-glance.json` (`--still`, `--icons`).
+
+## One picture or clip per feature
+
+All pictures are from the real game, cropped only (same amount off each side), never retouched. "Reused" means
+already in git; "new crop" means cut from a test-copy capture of 12–13 Dec.
+
+| Feature | Picture or clip | File | State |
+|---|---|---|---|
+| Bigger bases | clip: Base Level 24 screen, upgrade, Level 25 over the base (PK's screencast, 11 Dec) | `assets/showcase/refresh/growing-grounds-base-upgrade.webp` (+ `.gif`) | reused, on the 0.2.5 page |
+| Roomier chests | still: empty Metal Chest at level 19, 24 + 10 slots, "+10 slots" in its bar (27 Nov) | `assets/showcase/growing-grounds-chest-empty.png` | reused |
+| More Palbox boxes | still: Palbox open on Box 50 (15 Nov) | `assets/showcase/growing-grounds-beta-palbox.png` | reused |
+| Torches that last | still: reward list, Torch Burn Time going up (28 Nov) | `assets/showcase/growing-grounds-torch-rewards.png` | reused; numbers are from the 0.2.4 rule |
+| Walls that hold | — | — | **missing** (see below) |
+| Pals that learn on the job | still: reward list at level 24, Base Pal EXP 48 % → 50 % (5 Dec) | `assets/showcase/growing-grounds-grid-24.png` | reused |
+| Monitoring Stand | two stills: the panel, the Pal list with group letters (11 Dec) | `assets/showcase/refresh/growing-grounds-stand-panel.png`, `…-stand-pals.png` | reused, on the 0.2.5 page |
+| Base colours | still: the colour card beside the base menu (swatches, locks, glyph grid, look sliders) | `assets/showcase/glance/base-look-card.jpg` (from `probe/shots/r2-card-after.png`) | **new crop** |
+| A sphere in the dock | clip: walk, throw, dock, then green → yellow → red close-up (12 Dec, PK: "Keep it") | `assets/showcase/refresh/growing-grounds-dock-spheres.webp` (+ `.gif`) | reused |
+| Base glyphs | still: yellow castle glyph over the base, yellow border on the rocks | `assets/showcase/glance/glyph-over-base.jpg` (from `probe/shots/r2-glyph-30.png`) | **new crop**; the far-away shot is missing |
+| An upgrade you can see | — | — | **missing** |
+| Your world, your rules | still: World Settings list with GG's rows | `assets/showcase/refresh/growing-grounds-settings-list.png` | reused |
+
+(`probe/` = `.local/colorful-base-20261212/probe/`.)
+
+## Still to capture (none taken this session)
+
+The game slot was not free: PK's own game was running (Steam, from 02:16), then the GG feature session took the test
+copy for the glyph fade. Captures go through the test copy only (`probe/launch.sh`, `send.sh`, `shot.sh`), inputs only
+to its cgroup-proven window (`sandbox-window.sh`).
+
+1. **Base glyphs, the hook** (PK: "so cool, I know exactly where my base is"): a 5–7 s clip walking or gliding toward
+   the base from 150–300 m, the glyph standing over the trees, then fading as you get close. Default look (16 m wide,
+   35 m up, 100 %, faces you), current build with the fade (6190388). Replaces or joins `glyph-over-base.jpg`.
+2. **Upgrade wave**: a clean clip of a level-up, fixed camera, no frame counter: the wave over the ground, the border
+   stepping out, the glow rising (also PK's wish of 10 Nov). Needs a base one level short of its next upgrade.
+3. **Walls that hold**: the HP bar of a damaged wall. The 5 Dec capture (`.local/structure-hp-proof-20261205/`) shows
+   the builder's in-game name and player ID right under the bar, so it is not used; any close-up of a structure shows
+   that plate. PK to choose: show his in-game name, or use the reward row (Structure Health) instead.
+4. **Base colours, in action** (nice to have): a click on a swatch and the Palbox and border turning that colour. Frame
+   it so the Palbox's name plate and the interact prompt stay out (`probe/shots/red-palbox.png` has both).
+
+## Not verified
+
+- The fade up close: committed (6190388) and installed on PK's client and server by the GG feature session; this
+  session has not seen it in game.
+- Every sentence was checked against `config.lua` and `src/` (bonus starts and caps, Palbox 32 → 64, occupied slots
+  kept, stand rules, 17 colours and work level 8, dock rules, 16 glyphs and their deeds, Size 10–30 m, Height 10–80 m,
+  35 m default, brightness 20–120 %, wave and pulse). Not re-tried in game for this page.
+- "Every feature can be turned off": bonuses at 0 (Palbox: start = maximum), colours and glyphs by their World Settings
+  rows, dock spheres in `config.lua` only, the stand's rules start at the game's values and its panel hides in Mod
+  Settings, the effects in Mod Settings.
+- Getting started still carries the 0.2.5 install text (it does not name `base-look.txt`, `dock-sphere.txt` or
+  `base-glyph.txt`), and the README's "What changes in 0.2.6-beta" has no glyph entry: both belong to the 0.2.6
+  release text.
+- CurseForge's form of the new layout (its editor wants HTML in WYSIWYG mode) and the Nexus page at phone width are
+  not checked. Image addresses are local; at publish they get pinned with `--asset-base`. `gallery.json` still names
+  the live banner still.
