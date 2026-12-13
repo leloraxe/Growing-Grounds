@@ -22,12 +22,14 @@ return function(E)
     local sliderPath, cellPath = K.SLIDER, K.CELL
     P.menuPath = screenPath
     -- Sizes, in the screen's own units (window coordinates: x right, y down from the window's top left).
-    local WIN_W, WIN_H = 1040, 888     -- the window grows by 228 px from 660 in the game; nothing shrinks
-    local CONTENT_H = 816                            -- its content frame, 588 in the game
+    -- The game's window is 1040 x 660 and its content frame 1004 x 588; both grow by GROW in height, nothing shrinks. Typed, not
+    -- read back from the slots: after a Lua reload the screen may already hold the grown sizes, and growing twice is wrong.
+    local WIN_W, CONTENT_W, GROW = 1040, 1004, 228
+    local WIN_H, CONTENT_H = 660 + GROW, 588 + GROW
     local ROW_X, ROW_Y, GAP, BUTTON_H = 24, 106, 24, 240   -- the first row in the content frame; the gap clears "(Current setting)"
     local LEFT_CENTER = 278                          -- the middle of the 472 px grid, window x
-    local INFO_Y, TABLE_GAP = 678, 12                -- the "Demand" line, then the table, window y
-    local RIGHT_X, RIGHT_W, TITLE_Y, LIST_Y = 540, 464, 128, 162
+    local INFO_Y, INFO_H, TABLE_GAP = 678, 25, 12    -- the "Demand" line and its height, then the table, window y
+    local RIGHT_X, RIGHT_W, TITLE_Y, LIST_Y, LIST_MARGIN = 540, 464, 128, 162, 28   -- the list ends LIST_MARGIN above the window's bottom
     local CELL, CELL_GAP = 32, 4
     local PENDING = 5                                -- seconds a clicked value shows before the server's own word
     local Visible, Collapsed, Hidden, SelfHitTestInvisible = K.Visible, K.Collapsed, K.Hidden, K.SelfHitTestInvisible
@@ -155,7 +157,7 @@ return function(E)
         S.row2 = row2
         row2:SetVisibility(SelfHitTestInvisible)   -- P.restore collapsed it on a vanilla base
         slots[1]:SetSize({X = WIN_W, Y = WIN_H})
-        slots[2]:SetSize({X = 1004, Y = CONTENT_H})
+        slots[2]:SetSize({X = CONTENT_W, Y = CONTENT_H})
         -- The close button is centred: it follows the window's top edge.
         slots[6]:SetPosition({X = slots[6]:GetPosition().X, Y = -WIN_H / 2})
         pin(slots[3], ROW_X, ROW_Y)
@@ -167,7 +169,7 @@ return function(E)
             end
         end
         pin(slots[4], LEFT_CENTER, INFO_Y, 0.5)
-        pin(slots[5], LEFT_CENTER, INFO_Y + 25 + TABLE_GAP, 0.5)
+        pin(slots[5], LEFT_CENTER, INFO_Y + INFO_H + TABLE_GAP, 0.5)
         reselect(S)
         S.laidOut, S.probe = true, true   -- the next tick logs what the game made of the moved buttons
         return true
@@ -288,7 +290,7 @@ return function(E)
         S.list = native(S, 'ScrollBox')
         local ls = window:AddChildToCanvas(S.list)
         ls:SetAnchors({Minimum = {X = 0, Y = 0}, Maximum = {X = 0, Y = 0}}); ls:SetAlignment({X = 0, Y = 0})
-        ls:SetPosition({X = RIGHT_X, Y = LIST_Y}); ls:SetSize({X = RIGHT_W, Y = WIN_H - LIST_Y - 28})
+        ls:SetPosition({X = RIGHT_X, Y = LIST_Y}); ls:SetSize({X = RIGHT_W, Y = WIN_H - LIST_Y - LIST_MARGIN})
         S.items = {hours = {}, groups = {}}
         local levelBox
         S.items.level, levelBox = slider(S, 'minFightLevel', 1, 99)
