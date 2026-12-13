@@ -96,7 +96,6 @@ return function(E)
             if target and base then ignited[name]=true;seen[name]=true end
         end)
     end
-    function T.ignition(context) onIgnition(context) end
     -- One sweep per change of the things a burn time depends on, not one per refresh.
     local function key(models)
         local parts={tostring(E.config.resetToVanilla),tostring(#models)}
