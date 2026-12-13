@@ -150,4 +150,24 @@ nextWorld.GetRange=function() error('destroyed during check') end
 timer()
 nextWorld.GetRange=saved;nextWorld.radius=3675
 timer();assert(refreshes==2,'observer recovers after invalidation')
+-- A dedicated server looks once a second (every fourth 250 ms tick); every other machine, and a machine not known yet, keeps 250 ms.
+do
+    local checks,delays,loops=0,{},{}
+    LoopInGameThreadWithDelay=function(interval,fn) delays[#delays+1]=interval;loops[#loops+1]=fn end
+    local looks={}
+    local D=make({valid=E.valid,guard=E.guard,chestUI={check=function() checks=checks+1 end},
+        objects={tracked=function() looks.n=(looks.n or 0)+1 return nil end},
+        runtime={dedicatedServer=function() return looks.answer end}})
+    local changes=0
+    D.install(function() changes=changes+1 end)
+    assert(#delays==1 and delays[1]==250,'one loop, still 250 ms')
+    local function ticks(n) looks.n=0 for _=1,n do loops[1]() end return looks.n end
+    -- tracked() answers nil here (no base set): C.check then stops at its first line, so the number of
+    -- calls to tracked() is the number of tracker runs.
+    looks.answer=false;assert(ticks(8)==8,'a client or a host: every tick')
+    looks.answer=nil;assert(ticks(8)==8,'not known yet: every tick')
+    looks.answer=true;assert(ticks(8)==2,'a dedicated server: one tick in four, once a second')
+    assert(ticks(4)==1)
+    assert(checks==8+8+8+4,'the chest observer keeps its own pace')
+end
 print('PASS: prompt split replication, Palbox taken in hand, stable no-op checks, no global scans, fallback isolation, travel/deletion and native game-thread observation')

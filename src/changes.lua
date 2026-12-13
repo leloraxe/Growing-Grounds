@@ -42,8 +42,16 @@ return function(E)
         return changed
     end
     function C.install(refresh)
+        local quiet=0
         LoopInGameThreadWithDelay(250,function()
             if E.chestUI then E.guard('chest UI observer',E.chestUI.check) end
+            -- A dedicated server writes the radius itself and hears level changes from their hook, so its
+            -- tracker has little to find: one look a second. Not known yet reads as a machine with a player.
+            local runtime=E.runtime
+            if runtime and runtime.dedicatedServer and runtime.dedicatedServer()==true then
+                quiet=(quiet+1)%4
+                if quiet~=0 then return end
+            end
             local ok,changed=E.guard('base change observer',C.check)
             if ok and changed then refresh() end
         end)
