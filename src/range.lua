@@ -6,7 +6,7 @@ local Range = {}
 -- The one source of the setting maxima: clamps, sliders and the preview decoder derive from it.
 Range.limits = {growthPercentPerLevel=20,maxRangeBonusPercent=300, maxChestBonusSlots=50, maxPalboxBoxes=96,
     maxTorchBonusPercent=1000, maxPalExpBonusPercent=350, maxStructureHealthBonusPercent=1000,
-    startLevel=34}
+    startLevel=34, flag=1}
 -- Any whole number of chest slots since 2026-12-10 (PK: 25 slots, one per level from level 10).
 Range.chestSlotStep = 1
 
@@ -39,6 +39,12 @@ local definitions = {
         format='%d', display='+%g%%', title='structureCapTitle', tip='structureCapTip'},
     {key='structureStartLevel', default=5, min=1, limit='startLevel', step=1,
         format='%d', display='Lv %d', title='structureStartTitle', tip='structureStartTip'},
+    -- The two cosmetic switches of a world (PK, 2026-12-12): 0 or 1, shown as Off / On. config.lua's true / false is the value
+    -- of a world that has no line of its own (a boolean there reads as 1 / 0).
+    {key='baseColors', default=1, min=0, limit='flag', step=1, flag=true,
+        format='%d', title='baseColorsTitle', tip='baseColorsTip'},
+    {key='baseGlyphs', default=1, min=0, limit='flag', step=1, flag=true,
+        format='%d', title='baseGlyphsTitle', tip='baseGlyphsTip'},
 }
 local byKey = {}
 for _, spec in ipairs(definitions) do byKey[spec.key] = spec end
@@ -110,6 +116,9 @@ function Range.settings(settings)
     -- A whole number from its definition's minimum to its limit; anything unreadable takes the default.
     local function whole(key)
         local spec, value = byKey[key], settings[key]
+        if spec.flag then
+            if value == true then value = 1 elseif value == false then value = 0 end
+        end
         if not finite(value) then value = spec.default end
         return math.floor(math.max(spec.min, math.min(limits[spec.limit], value)) + 0.5)
     end
@@ -118,7 +127,8 @@ function Range.settings(settings)
         palboxStartLevel=whole('palboxStartLevel'),
         maxTorchBonusPercent=torch, torchStartLevel=whole('torchStartLevel'),
         maxPalExpBonusPercent=exp, palExpStartLevel=whole('palExpStartLevel'),
-        maxStructureHealthBonusPercent=structure, structureStartLevel=whole('structureStartLevel')}
+        maxStructureHealthBonusPercent=structure, structureStartLevel=whole('structureStartLevel'),
+        baseColors=whole('baseColors'), baseGlyphs=whole('baseGlyphs')}
 end
 
 -- The game's level table: maxLevel is its size; 35 in Palworld 1.0.

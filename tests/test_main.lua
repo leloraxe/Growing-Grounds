@@ -3,7 +3,7 @@ local realDofile=dofile
 local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0}
     local order,mapHooks,watchError={},{},false
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
@@ -14,7 +14,13 @@ local function run()
     local noop=function() end
     local function count(key) return function() counters[key]=counters[key]+1 end end
     local created
-    local objects={install=function(callback) created=callback end,all=function() return {} end}
+    -- The selected world and what World Settings saved for it (the "Base colours" / "Base glyphs" rows).
+    local world,worldPolicy,fakeTime=nil,{},1000
+    local guest,mainEnv=false,nil
+    local instance={IsValid=function() return true end,GetSelectedWorldSaveDirectoryName=function() return world end}
+    local objects={install=function(callback) created=callback end,all=function() return {} end,first=function() return instance end}
+    local realTime=os.time
+    os.time=function() return fakeTime end
     dofile=function(path)
         local name=assert(path:match('([^/]+)%.lua$'))
         requested[name]=true
@@ -24,9 +30,9 @@ local function run()
         return function(env)
             if name=='objects' then return objects end
             if name=='language' then return noop end
-            if name=='settings' then return {key=noop,get=noop} end
+            if name=='settings' then return {key=function(v) return v end,get=function(id) return worldPolicy[id] or {} end} end
             if name=='boundary' then return {} end
-            if name=='runtime' then return {refresh=count('runtime')} end
+            if name=='runtime' then mainEnv=env;return {refresh=count('runtime'),isGuest=function() return guest end} end
             if name=='ui' or name=='world_settings' then
                 assert(env.texts==noop,'the rows are built after the language reader exists')
             end
@@ -41,11 +47,12 @@ local function run()
             if name=='structure_health' then return {refresh=count('structure'),changed=count('structureChanged')} end
             if name=='changes' then return {install=noop} end
             if name=='stand' then
-                assert(env.colors and env.colors.onRequest,'the stand hook routes colour requests: colours exist first')
+                assert(env.colors and env.colors.onRequest and env.glyph and env.glyph.onRequest,'the stand hook routes colour and glyph requests: both exist first')
                 return {refresh=count('stand'),installHook=count('standHook')}
             end
             if name=='colors' then
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
+                assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
                 return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,serve=count('colorServe'),
                     writeTexts=count('colorTexts'),paintPass=function() counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint' end,onRequest=noop}
             end
@@ -54,6 +61,11 @@ local function run()
                 return {serve=count('dockServe'),tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
                     dressPass=function() counters.dockDress=counters.dockDress+1;order[#order+1]='dress' end,forget=count('dockForget'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
+            end
+            if name=='glyph' then
+                assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
+                return {serve=function() counters.glyphServe=counters.glyphServe+1 end,
+                    drawPass=function() counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph' end,forget=count('glyphForget'),onRequest=noop}
             end
             if name=='lab_band' then
                 assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
@@ -105,7 +117,8 @@ local function run()
     loops[1000]();assert(counters.stand==1 and counters.standUI==1 and counters.standPanel==1,'its loop refreshes the stand, its menu and its screen')
     assert(counters.colorPaint==1 and counters.colorPicker==1,'the same loop paints the Palboxes and keeps the colour picker')
     assert(counters.dockTick==1 and counters.dockDress==1,'the same loop looks for thrown spheres and dresses the docks')
-    assert(table.concat(order,',')=='tick,dress,paint','the dock is dressed before the colours paint, so the paint reads the sphere as dressed')
+    assert(table.concat(order,',')=='tick,dress,glyph,paint','the dock is dressed, then the glyphs drawn, before the colours paint')
+    assert(counters.glyphDraw==1,'the same loop draws the base glyphs')
     -- The docking's watcher: its own 100 ms loop, under the guard (an error in it must not reach the loader).
     assert(loops[100],'the dock sphere watcher runs every 100 ms')
     loops[100]();loops[100]();assert(counters.dockWatch==2 and counters.dockDress==1,'it only watches: the 1 s loop still dresses')
@@ -120,7 +133,33 @@ local function run()
     assert(#mapHooks>=1 and counters.dockForget==0,'a map hook is set for the dock sphere')
     assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
     for _,callback in ipairs(mapHooks) do callback() end
-    assert(counters.dockForget==1,'a world change makes the dock sphere forget every address')
+    assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
+    -- The lab's colour rows follow config.lua alone (they go in once and are never taken out, so a world's switch cannot gate
+    -- them): a world with "Base colours" Off in its world-settings.ini still lists the research, and the lab's label (which follows
+    -- the rows, tests/test_lab_band.lua) stays with it. config.lua off adds none.
+    do
+        local rows=counters.colorRows
+        world='W1';worldPolicy.W1={baseColors=0};fakeTime=fakeTime+1
+        for _,callback in ipairs(mapHooks) do callback() end
+        assert(counters.colorRows==rows+1,'config.lua on, the world Off: the rows are still tried, the world never takes them out')
+        config.baseColors=false;worldPolicy.W1={baseColors=1};fakeTime=fakeTime+1
+        for _,callback in ipairs(mapHooks) do callback() end
+        assert(counters.colorRows==rows+1,'config.lua off: no colour rows, whatever the world says')
+        config.baseColors=nil;worldPolicy.W1={};world=nil;fakeTime=fakeTime+1
+        for _,callback in ipairs(mapHooks) do callback() end
+        assert(counters.colorRows==rows+2,'config.lua on again: the rows are tried')
+    end
+    -- The world's switch (World Settings) answers on the machine that owns the bases only: a guest's own world-settings.ini names
+    -- some other world of its own, so on a guest config.lua answers and the server's switch is the records it serves.
+    do
+        world='W1';worldPolicy.W1={baseColors=0,baseGlyphs=0};config.baseColors=nil;config.baseGlyphs=nil;fakeTime=fakeTime+1
+        assert(mainEnv.worldOn('baseColors')==false and mainEnv.worldOn('baseGlyphs')==false,'the host reads the world\'s Off')
+        guest=true;fakeTime=fakeTime+1
+        assert(mainEnv.worldOn('baseColors')==true and mainEnv.worldOn('baseGlyphs')==true,'a guest ignores its local ini: config.lua (on)')
+        config.baseGlyphs=false
+        assert(mainEnv.worldOn('baseGlyphs')==false and mainEnv.worldOn('baseColors')==true,'a guest follows its own config.lua')
+        config.baseGlyphs=nil;guest=false;world=nil;worldPolicy.W1={};fakeTime=fakeTime+1
+    end
     assert(#timers[1000]==1,'initial world discovery is still scheduled')
     loops[5000]()
     for _=1,20 do hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']() end
@@ -131,6 +170,7 @@ local function run()
     assert(counters.runtime==2 and counters.ui==2 and counters.storage==2 and counters.palbox==2 and counters.torch==2 and counters.pal_exp==2 and counters.structure==2,'an upgrade event refreshes runtime, ui, storage, torch, Pal EXP and structures once each')
     assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
     assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
+    assert(counters.glyphServe==2,'the refresh also serves the base glyph records, after the dock sphere')
     created('WBP_IngameMenu_Mission_C');assert(counters.colorHooks==1,'the base screen class arrived: the picker hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)
@@ -141,6 +181,7 @@ local function run()
     created('PalMapObjectTorchModel');assert(counters.changed==3 and #timers[500]>=1)
     created('PalMapObjectModel');assert(counters.structureChanged==1 and counters.changed==3,'a new structure marks structure health changed, nothing else')
     dofile=realDofile
+    os.time=realTime
     os.execute=realExecute
     RegisterLoadMapPreHook=nil
 end

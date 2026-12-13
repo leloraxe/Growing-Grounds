@@ -990,10 +990,14 @@ return function(E)
         end
         return true
     end
-    -- The hook's one entry: a base colour (src/colors.lua, op 0x20), a setting, else a group.
+    -- The hook's one entry: a base colour (src/colors.lua, op 0x20), a base glyph (src/glyph.lua, op 0x22 its shape, 0x23 its look), a setting, else a group.
     function X.onRequest(component, g, now)
         if E.colors then
             local taken = E.colors.onRequest(component, g, now)
+            if taken ~= nil then return taken end
+        end
+        if E.glyph then
+            local taken = E.glyph.onRequest(component, g, now)
             if taken ~= nil then return taken end
         end
         local d, why = X.decodeSetting(g)

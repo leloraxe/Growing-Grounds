@@ -11,6 +11,10 @@
 --    component of the base's Palbox: RelativeLocation {X = colour, Y = the guild's researched colours, Z = RECORD}.
 --  * Every machine but a dedicated server: paints each Palbox that carries a record (glow textures, screen tint, dock
 --    sphere glow, the build-mode boundary curtain) and tints GG's own level-up effects (E.colors.tint, src/ribbon.lua).
+--    Two switches (PK, 2026-12-12): the world's (World Settings "Base colours", config.lua baseColors when the world has no
+--    line) decides whether colours exist at all (served, shown, asked for; the lab rows follow config.lua alone and stay listed,
+--    C.rowsIn tells the lab's label); the player's showBaseColors (Mod Settings) only shows every Palbox in the
+--    game's teal on THIS machine: records are still served, and the card still sets the base's colour.
 -- Textures: one grey palette PNG per map (assets/colors, tools/base_colors.py); a colour rewrites the 768-byte palette,
 -- is written once to cache/ and imported. Prism (hue along the map) ships its own three PNGs.
 return function(E)
@@ -356,6 +360,8 @@ return function(E)
         return true
     end
     -- The rows' names and descriptions in the game's language; again when it changes.
+    -- True once every colour row is in the lab: the lab's Lv.8 label follows this (src/lab_band.lua), never the world's switch.
+    function C.rowsIn() return rowsDone end
     function C.writeTexts()
         local words = E.objects.find(LAB_TEXT)
         if not E.valid(words) then return end
@@ -423,7 +429,12 @@ return function(E)
     C.chosen = chosen
 
     -- Server: guilds, labs, records ---------------------------------------------------------------------
-    local function enabled() return E.config.baseColors ~= false and not E.config.resetToVanilla end
+    -- The world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
+    local function worldOn()
+        if E.worldOn then return E.worldOn('baseColors') end
+        return E.config.baseColors ~= false
+    end
+    local function enabled() return worldOn() and not E.config.resetToVanilla end
     local function entries(guild)
         local list = {}
         local lab = read(function() return guild.Lab end)
@@ -675,6 +686,8 @@ return function(E)
         if dedicated then return end
         local live = {}
         local now = os.time()
+        -- the world's switch and this player's own: either one off, every Palbox is the game's teal on this machine
+        local shown = worldOn() and E.config.showBaseColors ~= false
         local boxes, names = E.objects.all('BP_BuildObject_PalBoxV2_C')
         for i, palbox in ipairs(boxes) do
             local name = names and names[i] or read(function() return palbox:GetFullName() end)
@@ -685,7 +698,7 @@ return function(E)
                 local component = recordOf(palbox, p, now)
                 local index, mask = nil, nil
                 if component then index, mask = C.readRecord(read(function() return component.RelativeLocation end)) end
-                if index and E.config.baseColors == false then index = 0 end
+                if index and not shown then index = 0 end
                 -- A Palbox once painted whose record is gone goes back to the game's teal; one never painted is left
                 -- alone (a server without colours, or a record not arrived yet).
                 if not index and p.index and p.index ~= 0 then index = 0 end

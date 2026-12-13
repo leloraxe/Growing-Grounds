@@ -1,0 +1,860 @@
+-- Base glyph (PK, 2026-12-12, "Yes, build it"): a flat picture turning slowly 25 m over a base's Palbox, tinted with the base's
+-- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank); each base picks one in the colour
+-- card, or none. Seen in the test copy (12 Dec, "Way better"): a two-sided quad drawn with the engine's widget material.
+--  * Server: what each base shows, and what each guild has earned, in base-glyph.txt (never in the save). A player asks through
+--    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on one hidden
+--    replicated component of the base's Palbox: RelativeLocation {X = shape, Y = the guild's earned glyphs, Z = RECORD}.
+--  * Every machine but a dedicated server: draws one actor per Palbox that carries a record with a shape above 0.
+-- Its own record and its own file, so the colours' (13 000 001) and the dock sphere's (13 000 002) are not touched, and an
+-- older build never reads this one (tests/test_glyph.lua).
+--  * The look of each glyph is the BASE's (PK, 2026-12-12: "those settings needs to be part of the palbox ... i want players to
+--    modify it and other players see their menacing base"): size, height, brightness and face-you, set in the colour card
+--    (src/color_ui.lua) by the base's guild and carried by the same record (X = shape + 32 * look, see G.lookCode), so every
+--    machine draws the base as its guild chose. A request of op 0x23 sets the look and keeps the shape; 0x22 sets the shape
+--    and keeps the look. A record without a look reads as the default look (12 m, 25 m, 100 %, facing the player).
+--    Face-you is the engine's own MaterialBillboardComponent (no Lua per frame, JEU.md); where it cannot be made the glyph keeps
+--    its slow turn and says so once. A size or face change rebuilds the actor; height and brightness move it in place.
+--  * Each player's two switches (config.lua showBaseGlyphs, Settings > Mod Settings) only decide whether THIS machine draws
+--    glyphs: they never stop it serving records. The world's switches (World Settings, src/settings.lua; config.lua is the
+--    value of a world with none saved) are baseGlyphs and baseColors: glyphs need both.
+return function(E)
+    local G = {}
+    local MARK, OP, LOOK_OP = 0x47475300, 0x22, 0x23   -- 0x22 asks for a shape, 0x23 for the look
+    local RECORD = 13000003        -- no decoder of an older build reads this Z (src/preview.lua, stand, colors, dock sphere)
+    local STATE = (E.root or '') .. 'base-glyph.txt'
+    local fs = E.fs or {open = io.open, rename = os.rename, remove = os.remove}
+    local clock = E.clock or os.time
+
+    -- The glyphs. The order is sent over the network as X and written in no file (the file keeps the id): append only once released.
+    local LIST = {
+        {id = 'camp', deed = 'free'},
+        {id = 'guild', deed = 'guild'},
+        {id = 'tower_grass', deed = 'tower', key = 'GrassBoss'},
+        {id = 'tower_forest', deed = 'tower', key = 'ForestBoss'},
+        {id = 'tower_desert', deed = 'tower', key = 'DesertBoss'},
+        {id = 'tower_electric', deed = 'tower', key = 'ElectricBoss'},
+        {id = 'tower_snow', deed = 'tower', key = 'SnowBoss'},
+        {id = 'tower_sakurajima', deed = 'tower', key = 'SakurajimaBoss'},
+        {id = 'tower_viking', deed = 'tower', key = 'VikingBoss'},
+        {id = 'arena_bronze', deed = 'arena', rank = 0, name = 'bronze'},
+        {id = 'arena_silver', deed = 'arena', rank = 1, name = 'silver'},
+        {id = 'arena_gold', deed = 'arena', rank = 2, name = 'gold'},
+        {id = 'arena_platinum', deed = 'arena', rank = 3, name = 'platinum'},
+        {id = 'arena_diamond', deed = 'arena', rank = 4, name = 'diamond'},
+        {id = 'arena_master', deed = 'arena', rank = 5, name = 'master'},
+        {id = 'arena_legend', deed = 'arena', rank = 6, name = 'legend'},
+    }
+    local COUNT = #LIST
+    local SHAPE, TOWER = {}, {}
+    for i, s in ipairs(LIST) do
+        SHAPE[s.id] = i
+        if s.key then TOWER['boss_battle_name_' .. s.key:lower()] = i end
+    end
+    G.LIST, G.RECORD, G.MARK, G.OP, G.LOOK_OP = LIST, RECORD, MARK, OP, LOOK_OP
+
+    -- The drawing, as proven in the test copy (12 Dec).
+    local SPIN, BRIGHT = 20, 1.6
+    local WIDGET = '/Engine/EngineMaterials/Widget3DPassThrough_Translucent.Widget3DPassThrough_Translucent'
+    local ACTOR = '/Script/Engine.StaticMeshActor'
+    local MESH = '/Script/ProceduralMeshComponent.ProceduralMeshComponent'
+    local SPINNER = '/Script/Engine.RotatingMovementComponent'
+    local BILLBOARD = '/Script/Engine.MaterialBillboardComponent'   -- faces the camera by itself, on the render side
+    local RENDER = '/Script/Engine.Default__KismetRenderingLibrary'
+    local PALBOX = 'BP_BuildObject_PalBoxV2_C'
+    local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
+
+    local function read(fn)
+        local ok, value = pcall(fn)
+        if ok then return value end
+    end
+    local function int(v) return type(v) == 'number' and math.tointeger(v) or nil end
+    local function u32(v) v = int(v); return v and (v & 0xFFFFFFFF) end
+    local function signed(v) v = v & 0xFFFFFFFF; return v >= 0x80000000 and v - 0x100000000 or v end
+    local function guid(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end
+    local said = {}
+    local function once(key, message)
+        if not said[key] then said[key] = true; E.log(message) end
+    end
+    -- A world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
+    local function worldOn(key)
+        if E.worldOn then return E.worldOn(key) end
+        return E.config[key] ~= false
+    end
+    local function enabled()
+        return worldOn('baseGlyphs') and worldOn('baseColors') and not E.config.resetToVanilla
+    end
+    G.enabled = enabled
+    function G.path(id) return E.root .. 'assets/glyphs/' .. id .. '.png' end
+
+    -- The look of a base's glyph: metres across, metres from the Palbox to its centre, percent of the approved brightness, and
+    -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12).
+    G.STEPS = {
+        size = {6, 8, 10, 12, 14, 16, 18, 20},
+        height = {10, 15, 20, 25, 30, 35, 40, 45},
+        brightness = {20, 40, 60, 80, 100, 120},    -- no Off: the glyph grid's Off already hides a base's glyph
+    }
+    G.DEFAULT = {size = 12, height = 25, brightness = 100, face = true}
+    local FIELDS = {'size', 'height', 'brightness'}
+    -- One number for the whole look, in the record's X above the shape and in op 0x23's C. Mixed radix: a slider's digit is 0
+    -- for "the default" and 1..n for its step, the face's is 0 default, 1 on, 2 off. So an old record (no look: 0) reads as
+    -- the default look, and a default that changes one day moves the bases that never chose.
+    local RADIX = {size = #G.STEPS.size + 1, height = #G.STEPS.height + 1, brightness = #G.STEPS.brightness + 1}
+    local LOOKS = RADIX.size * RADIX.height * RADIX.brightness * 3   -- 1701 looks
+    local SHAPE_BITS = 32                                            -- X = shape + 32 * look: the shape (0..16) fits under 32
+    G.LOOKS = LOOKS
+    -- The 0-based place of a value in its steps: the nearest step (a tie goes to the lower), the default's place for anything
+    -- that is not a number.
+    function G.stepIndex(key, v)
+        local steps = G.STEPS[key]
+        if type(v) == 'number' and v == v then
+            v = math.max(steps[1], math.min(steps[#steps], v))
+            local at, best
+            for i, s in ipairs(steps) do
+                local d = math.abs(s - v)
+                if not best or d < best then at, best = i, d end
+            end
+            return at - 1
+        end
+        for i, s in ipairs(steps) do if s == G.DEFAULT[key] then return i - 1 end end
+    end
+    function G.step(key, v) return G.STEPS[key][G.stepIndex(key, v) + 1] end
+    function G.defaultLook() return {size = G.DEFAULT.size, height = G.DEFAULT.height, brightness = G.DEFAULT.brightness, face = G.DEFAULT.face} end
+    -- The number of a look {size, height, brightness, face}: each value on its nearest step; a field that is not there (nil) is
+    -- the default (digit 0). Never fails: a look is always on the steps.
+    function G.lookCode(look)
+        look = type(look) == 'table' and look or {}
+        local code, scale = 0, 1
+        for _, key in ipairs(FIELDS) do
+            local digit = look[key] ~= nil and G.stepIndex(key, look[key]) + 1 or 0
+            code = code + digit * scale
+            scale = scale * RADIX[key]
+        end
+        local face = look.face == nil and 0 or (look.face == true and 1 or 2)
+        return code + face * scale
+    end
+    -- The look a number says, every field filled; nil for a number that is no look.
+    function G.readLook(code)
+        code = int(code)
+        if not code or code < 0 or code >= LOOKS then return end
+        local look = G.defaultLook()
+        for _, key in ipairs(FIELDS) do
+            local digit = code % RADIX[key]
+            code = code // RADIX[key]
+            if digit > 0 then look[key] = G.STEPS[key][digit] end
+        end
+        if code == 1 then look.face = true elseif code == 2 then look.face = false end
+        return look
+    end
+    function G.sameLook(a, b)
+        return a.size == b.size and a.height == b.height and a.brightness == b.brightness and a.face == b.face
+    end
+    -- The look in the game's centimetres, as drawn. The glyph's bottom edge never comes under 6 m above the Palbox.
+    function G.metrics(look)
+        return {size = look.size * 100, height = math.max(look.height, look.size / 2 + 6) * 100,
+            brightness = look.brightness, face = look.face == true}
+    end
+
+    -- The record and the requests ---------------------------------------------------------------------
+    -- look: the number of G.lookCode (0 or none: the default look).
+    function G.record(shape, mask, look) return {X = shape + SHAPE_BITS * (look or 0), Y = mask, Z = RECORD} end
+    -- shape, mask, look (a table, every field filled) from a location; nil for any other location (any other Z, a fraction, a
+    -- shape, mask or look out of range). X = shape alone, as the first glyph build wrote it, is the default look.
+    function G.readRecord(at)
+        if type(at) ~= 'table' and type(at) ~= 'userdata' then return end
+        local x, y, z = int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
+        if z ~= RECORD or not x or not y or x < 0 or y < 0 or y >= (1 << COUNT) then return end
+        local shape, look = x % SHAPE_BITS, G.readLook(x // SHAPE_BITS)
+        if shape > COUNT or not look then return end
+        return shape, y, look
+    end
+    -- Shape 0 (no glyph) is always free; shape n needs bit n - 1 of the mask.
+    function G.unlocked(mask, shape)
+        if shape == 0 then return true end
+        return type(mask) == 'number' and shape >= 1 and shape <= COUNT and (mask >> (shape - 1)) & 1 == 1
+    end
+    function G.encode(fingerprint, shape)
+        assert(int(shape) and shape >= 0 and shape <= COUNT, 'glyph 0..' .. COUNT)
+        return {A = MARK + OP, B = signed(fingerprint), C = shape, D = 0}
+    end
+    -- Op 0x23: the look of a base, as G.lookCode numbers it (the whole look in one message).
+    function G.encodeLook(fingerprint, look)
+        assert(int(look) and look >= 0 and look < LOOKS, 'look 0..' .. (LOOKS - 1))
+        return {A = MARK + LOOK_OP, B = signed(fingerprint), C = look, D = 0}
+    end
+    -- {op, fingerprint, shape} for 0x22, {op, fingerprint, look} for 0x23; nil for anything not a glyph request; nil plus a word
+    -- for a bad one.
+    function G.decode(g)
+        local a = u32(read(function() return g.A end))
+        local op = a == MARK + OP and OP or a == MARK + LOOK_OP and LOOK_OP
+        if not op then return end
+        local b, c, d = u32(read(function() return g.B end)), u32(read(function() return g.C end)), u32(read(function() return g.D end))
+        if not (b and c and d) then return nil, 'unreadable' end
+        if d ~= 0 then return nil, 'out of range' end
+        if op == LOOK_OP then
+            if c >= LOOKS then return nil, 'out of range' end
+            return {op = op, fingerprint = b, look = c}
+        end
+        if c > COUNT then return nil, 'out of range' end
+        return {op = op, fingerprint = b, shape = c}
+    end
+
+    -- Server state ----------------------------------------------------------------------------------------
+    -- base key -> shape; base key -> look number (G.lookCode, never 0); guild key -> {shape = true}. A base with no glyph and the
+    -- default look is in none of them. The file writes a look as its values (12.25.100.1: metres across, metres up, percent,
+    -- faces the player) so it does not depend on the order of the steps; a line without one is the default look.
+    local chosen, looks, unlocks, dirty = {}, {}, {}, false
+    G.chosen, G.looks, G.unlocks = chosen, looks, unlocks
+    local function lookText(code)
+        local look = G.readLook(code)
+        return string.format('%d.%d.%d.%d', look.size, look.height, look.brightness, look.face and 1 or 0)
+    end
+    local function lookFromText(text)
+        local size, height, brightness, face = text:match('^(%d+)%.(%d+)%.(%d+)%.([01])$')
+        if not size then return end
+        local code = G.lookCode({size = tonumber(size), height = tonumber(height), brightness = tonumber(brightness), face = face == '1'})
+        return code ~= 0 and code or nil
+    end
+    function G.load()
+        local file = fs.open(STATE, 'r') or fs.open(STATE .. '.bak', 'r')
+        if not file then return end
+        for line in file:lines() do
+            -- "glyph <base> <id>" (no look: the default one) or "glyph <base> <id> <look>"; anything else is skipped
+            local key, id, look = line:match('^glyph ([%-%d:]+) ([%w_]+) (%d+%.%d+%.%d+%.[01])$')
+            if not key then key, id = line:match('^glyph ([%-%d:]+) ([%w_]+)$') end
+            if key and (SHAPE[id] or id == 'off') then
+                if SHAPE[id] then chosen[key] = SHAPE[id] end
+                looks[key] = look and lookFromText(look) or nil
+            end
+            key, id = line:match('^unlock ([%-%d:]+) ([%w_]+)$')
+            if key and SHAPE[id] then
+                unlocks[key] = unlocks[key] or {}
+                unlocks[key][SHAPE[id]] = true
+            end
+        end
+        file:close()
+    end
+    -- The ids are written, not their places in the list, so the file does not depend on the table's order.
+    function G.save()
+        if not dirty then return true end
+        local lines = {'; Growing Grounds: base glyphs (the pick and the look of each base, the glyphs each guild has earned). Keep while the mod runs.'}
+        local keys, seen = {}, {}
+        for _, list in ipairs({chosen, looks}) do
+            for key in pairs(list) do
+                if not seen[key] then seen[key] = true; keys[#keys + 1] = key end
+            end
+        end
+        table.sort(keys)
+        for _, key in ipairs(keys) do
+            -- a base set to Off that kept a look is "off": the look waits for its next glyph
+            local line = 'glyph ' .. key .. ' ' .. (chosen[key] and LIST[chosen[key]].id or 'off')
+            if looks[key] then line = line .. ' ' .. lookText(looks[key]) end
+            lines[#lines + 1] = line
+        end
+        keys = {}
+        for key in pairs(unlocks) do keys[#keys + 1] = key end
+        table.sort(keys)
+        for _, key in ipairs(keys) do
+            for shape = 2, COUNT do
+                if unlocks[key][shape] then lines[#lines + 1] = 'unlock ' .. key .. ' ' .. LIST[shape].id end
+            end
+        end
+        local temp, backup = STATE .. '.tmp', STATE .. '.bak'
+        local file = fs.open(temp, 'w')
+        if not file then return false end
+        local ok = file:write(table.concat(lines, '\n') .. '\n')
+        local closed = file:close()
+        if not (ok and closed) then return false end
+        local old = fs.open(STATE, 'r')
+        if old then old:close(); fs.remove(backup); if not fs.rename(STATE, backup) then return false end end
+        if not fs.rename(temp, STATE) then
+            if old then fs.rename(backup, STATE) end
+            return false
+        end
+        fs.remove(backup)
+        dirty = false
+        return true
+    end
+    function G.shapeOf(key) return chosen[key] or 0 end
+    -- The look number of a base (0: the default look).
+    function G.lookOf(key) return looks[key] or 0 end
+    -- true, changed; false when it could not be kept (nothing changed then).
+    function G.set(key, shape)
+        local prior = chosen[key]
+        local value = shape ~= 0 and shape or nil
+        if prior == value then return true, false end
+        chosen[key] = value
+        dirty = true
+        if G.save() then return true, true end
+        chosen[key] = prior
+        return false
+    end
+    -- The same for the look (a number of G.lookCode); the shape is not touched.
+    function G.setLook(key, look)
+        local prior = looks[key]
+        local value = look ~= 0 and look or nil
+        if prior == value then return true, false end
+        looks[key] = value
+        dirty = true
+        if G.save() then return true, true end
+        looks[key] = prior
+        return false
+    end
+    -- The glyphs a guild has: the camp always, plus every one it earned (the latch: nothing here ever shrinks).
+    function G.maskOf(guildKey)
+        local mask = 1
+        for shape in pairs(unlocks[guildKey] or {}) do mask = mask | (1 << (shape - 1)) end
+        return mask
+    end
+    -- Open a shape for a guild, once. The file is written at the end of the pass (G.save is retried while it fails).
+    function G.unlock(guildKey, shape)
+        if shape <= 1 then return false end
+        unlocks[guildKey] = unlocks[guildKey] or {}
+        if unlocks[guildKey][shape] then return false end
+        unlocks[guildKey][shape] = true
+        dirty = true
+        E.log('base glyph: guild ' .. guildKey .. ' earned ' .. LIST[shape].id)
+        return true
+    end
+
+    -- The deeds ---------------------------------------------------------------------------------------------
+    -- The text of a map key: a name (FName), a plain string, or an enum's number.
+    local function keyText(k)
+        if type(k) == 'string' then return k end
+        if type(k) == 'number' then local n = int(k); return n and tostring(n) or tostring(k) end
+        local text = read(function() return k:ToString() end)
+        if type(text) == 'string' then return text end
+    end
+    -- The arena rank (0..6) a record key tells, or nil. Its text is not known (read on a server first): lowercased, with any
+    -- prefix up to the last '::' or '.' removed, it is a rank's English name or number, or ends with '_' and one of them.
+    function G.arenaRank(text)
+        local t = tostring(text):lower():gsub('^.*::', ''):gsub('^.*%.', '')
+        for _, s in ipairs(LIST) do
+            if s.deed == 'arena' then
+                local n = tostring(s.rank)
+                if t == s.name or t == n or t:sub(-(#n + 1)) == '_' .. n or t:sub(-(#s.name + 1)) == '_' .. s.name then return s.rank end
+            end
+        end
+    end
+    -- The items of a game map ({Items = {{Key, Value}, ...}}) as a list of {key = text, value}. Every read is guarded.
+    local function itemsOf(map)
+        local arr = read(function() return map.Items end)
+        local n = arr ~= nil and int(read(function() return #arr end))
+        local out = {}
+        for i = 1, math.min(n or 0, 256) do
+            local item = read(function() return arr[i] end)
+            if item ~= nil then
+                local key = keyText(read(function() return item.Key end))
+                local value = read(function() return item.Value end)
+                if key then out[#out + 1] = {key = key, value = value} end
+            end
+        end
+        return out
+    end
+    local function guildKey(guild)
+        if not E.valid(guild) then return end
+        return read(function() return guid(guild:GetId()) end)
+    end
+    -- Is this member entry a guest? Role 4 is the game's Guest; an enum read as text ends with 'Guest'.
+    local function isGuest(role)
+        if type(role) == 'number' then return int(role) == 4 end
+        if type(role) == 'string' then return role:lower():find('guest', 1, true) ~= nil end
+        return nil   -- unreadable: not counted as a member
+    end
+    local function readPlayer(state)
+        local key = guildKey(read(function() return state.GuildBelongTo end))
+        if not key then return end
+        local record = read(function() return state.RecordData end)
+        if record == nil then return end
+        local towers = read(function() return record.TowerBossDefeatFlag end)
+        if towers ~= nil then
+            for _, item in ipairs(itemsOf(towers)) do
+                local shape = item.value == true and TOWER[item.key:lower()]
+                if shape then G.unlock(key, shape) end
+            end
+        end
+        local arena = read(function() return record.ArenaSoloClearCount end)
+        if arena ~= nil then
+            for _, item in ipairs(itemsOf(arena)) do
+                local count = int(item.value)
+                once('arena key ' .. item.key, string.format(ARENA_LOG, item.key, tostring(count or item.value)))
+                local rank = G.arenaRank(item.key)
+                if rank == nil then
+                    once('arena unknown ' .. item.key, 'base glyph: arena record key \'' .. item.key .. '\' matches no rank; ignored')
+                elseif count and count >= 1 then
+                    for shape, s in ipairs(LIST) do
+                        if s.rank == rank then G.unlock(key, shape) end
+                    end
+                end
+            end
+        end
+    end
+    local function readGuild(guild)
+        local key = guildKey(guild)
+        if not key then return end
+        local map = read(function() return guild.PlayerInfoRepInfoArray end)
+        if map == nil then return end
+        local arr = read(function() return map.Items end)
+        local n = arr ~= nil and int(read(function() return #arr end)) or 0
+        local members = 0
+        for i = 1, math.min(n, 256) do
+            local role = read(function() return arr[i].PlayerInfo.Role end)
+            if isGuest(role) == false then members = members + 1 end
+        end
+        if members >= 2 then G.unlock(key, SHAPE.guild) end
+    end
+    -- Every 5 s on the machine that owns bases: what the players of each guild have done. Never removes an unlock.
+    function G.readDeeds()
+        for _, state in ipairs(E.objects.all('PalPlayerState')) do
+            if E.valid(state) then E.guard('base glyph player deeds', function() readPlayer(state) end) end
+        end
+        for _, guild in ipairs(E.objects.all('PalGroupGuild')) do
+            if E.valid(guild) then E.guard('base glyph guild deeds', function() readGuild(guild) end) end
+        end
+        if dirty and not G.save() then once('save', 'base glyph: base-glyph.txt could not be written; tried again at the next pass') end
+    end
+
+    -- Server: the bases this machine owns, their records ----------------------------------------------------
+    local function ownBases()
+        local out = {}
+        for _, base in ipairs(E.objects.all('PalBaseCampModel')) do
+            if E.valid(base) and read(function() return base:IsAvailable() and not base.bTemporary end) and E.runtime.isAuthority(base) then
+                local id = read(function() local g = base:GetId(); return {A = g.A, B = g.B, C = g.C, D = g.D} end)
+                if id then
+                    out[guid(id)] = {base = base, fingerprint = u32(id.A) ~ u32(id.B) ~ u32(id.C) ~ u32(id.D),
+                        guild = read(function() return guid(base:GetGroupIdBelongTo()) end)}
+                end
+            end
+        end
+        return out
+    end
+    local boards = {}   -- base key -> {component, path, palbox}
+    local SCENE = 'Class /Script/Engine.SceneComponent'
+    local function findRecord(palbox)
+        local class = E.objects.find('/Script/Engine.SceneComponent')
+        if not E.valid(class) then return end
+        local found, extra = nil, {}
+        for _, item in ipairs(read(function() return palbox:K2_GetComponentsByClass(class) end) or {}) do
+            local c = read(function() return item:get() end)
+            if E.valid(c) and read(function() return c:GetClass():GetFullName() end) == SCENE
+                and read(function() return c.RelativeLocation.Z end) == RECORD then
+                if found then extra[#extra + 1] = c else found = c end
+            end
+        end
+        return found, extra
+    end
+    local function current(board, palbox)
+        return board and E.valid(board.component) and read(function() return board.component:GetFullName() end) == board.path
+            and E.valid(board.palbox) and read(function() return board.palbox:GetFullName() end) == read(function() return palbox:GetFullName() end)
+    end
+    -- Make one base's record say {shape, mask, look}; created once, then moved in place (the same calls as src/colors.lua).
+    -- noCreate: from the request hook, where nothing is constructed (JEU.md); a missing record is left to the next serve.
+    local function show(key, palbox, shape, mask, noCreate)
+        local want = G.record(shape, mask, G.lookOf(key))
+        local board = boards[key]
+        local component = current(board, palbox) and board.component or nil
+        if not component then
+            local extra
+            component, extra = findRecord(palbox)
+            for _, c in ipairs(extra or {}) do pcall(function() palbox:FlushNetDormancy(); c:K2_DestroyComponent(palbox); palbox:ForceNetUpdate() end) end
+        end
+        if not component and noCreate then return end
+        if not component then
+            component = E.preview.attach(palbox, want, function(c)
+                local at = c.RelativeLocation
+                return at and at.X == want.X and at.Y == want.Y and at.Z == want.Z
+            end)
+        else
+            local at = component.RelativeLocation
+            if at.X ~= want.X or at.Y ~= want.Y or at.Z ~= want.Z then
+                palbox:FlushNetDormancy()
+                component:K2_SetRelativeLocation(want, false, {}, true)
+                palbox:ForceNetUpdate()
+            end
+        end
+        boards[key] = {component = component, path = component:GetFullName(), palbox = palbox}
+    end
+    local function hide(key)
+        local board = boards[key]
+        boards[key] = nil
+        if board and current(board, board.palbox) then
+            pcall(function() board.palbox:FlushNetDormancy(); board.component:K2_DestroyComponent(board.palbox); board.palbox:ForceNetUpdate() end)
+        end
+    end
+    G.boards = boards
+    -- Every 5 s on the machine that owns bases (dedicated server, host, solo): the deeds are read and latched, then every base's
+    -- record is what it shows (X = 0 until a pick, so a client has the component from load) and what its guild has earned; a
+    -- base that is gone loses its record; switched off, no record stays.
+    function G.serve()
+        if not enabled() then
+            for key in pairs(boards) do hide(key) end
+            return
+        end
+        local own = ownBases()
+        if next(own) == nil and next(boards) == nil then return end   -- a client owns no base
+        E.guard('base glyph deeds', G.readDeeds)
+        local palboxes = E.preview.palboxes()
+        local seen = {}
+        for key, entry in pairs(own) do
+            local palbox = palboxes[key]
+            if E.valid(palbox) and read(function() return palbox.bReplicates end) then
+                seen[key] = true
+                E.guard('base glyph record', function() show(key, palbox, G.shapeOf(key), G.maskOf(entry.guild or '')) end)
+            end
+        end
+        for key in pairs(boards) do if not seen[key] then hide(key) end end
+    end
+    -- A glyph request (op 0x22: the shape; op 0x23: the look). nil when the message is not one; true when a base took it; false
+    -- when it was refused. Both are checked alike: the sender's guild must own the base. 0x22 keeps the base's look, 0x23 its shape.
+    function G.onRequest(component, g, now)
+        local d, why = G.decode(g)
+        if not d and not why then return nil end
+        local stand = E.stand
+        local guildId = stand and stand.senderGuild and stand.senderGuild(component)
+        if not guildId then once('request guild', 'base glyph: a request without a readable guild was refused'); return false end
+        if not d then
+            once('request ' .. why, 'base glyph: a request from guild ' .. guildId .. ' was refused: ' .. why)
+            return false
+        end
+        if not enabled() then
+            once('request off', 'base glyph: a request was refused: glyphs are off on this server')
+            return false
+        end
+        local key, matches = nil, 0
+        for k, entry in pairs(ownBases()) do
+            if entry.fingerprint == d.fingerprint and entry.guild == guildId then key, matches = k, matches + 1 end
+        end
+        if matches ~= 1 then
+            local reason = matches == 0 and 'not a base of this guild' or 'several bases match'
+            once('request ' .. reason, 'base glyph: a request from guild ' .. guildId .. ' was refused: ' .. reason)
+            return false
+        end
+        local mask = G.maskOf(guildId)
+        local ok, changed, text
+        if d.op == LOOK_OP then
+            ok, changed = G.setLook(key, d.look)
+            text = 'base glyph: base ' .. key .. ' now has the look ' .. lookText(d.look)
+        else
+            if not G.unlocked(mask, d.shape) then
+                once('request locked ' .. d.shape, 'base glyph: guild ' .. guildId .. ' asked for ' .. LIST[d.shape].id .. ', not earned; refused')
+                return false
+            end
+            ok, changed = G.set(key, d.shape)
+            text = 'base glyph: base ' .. key .. ' now shows ' .. (d.shape == 0 and 'no glyph' or LIST[d.shape].id)
+        end
+        if not ok then
+            once('request save', 'base glyph: base ' .. key .. ' not saved; the pick is left as it was')
+            return false
+        end
+        if changed then
+            local palbox = E.preview.palboxes()[key]
+            if E.valid(palbox) then E.guard('base glyph record', function() show(key, palbox, G.shapeOf(key), mask, true) end) end
+            E.log(text)
+        end
+        return true
+    end
+
+    -- Every machine but a dedicated server: draw ------------------------------------------------------------
+    local handles = {}   -- path or id -> {object, name}
+    local function have(name)
+        local h = handles[name]
+        if h and E.valid(h.object) and read(function() return h.object:GetFullName() end) == h.name then return h.object end
+    end
+    local function keep(name, object)
+        if E.valid(object) then handles[name] = {object = object, name = read(function() return object:GetFullName() end)} end
+        return handles[name] and object
+    end
+    -- A class, the library or the material. From a timer only, never a hook: LoadAsset gives the one in memory or loads it.
+    local function asset(path, load)
+        local object = have(path)
+        if object then return object end
+        if load and type(LoadAsset) == 'function' then object = read(function() return LoadAsset(path) end) end
+        if not E.valid(object) then object = E.objects.find(path) end
+        return keep(path, object)
+    end
+    local failedAt = {}
+    -- The picture of one glyph, imported once from its file and kept with its full name (a texture nothing holds any more
+    -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s.
+    local function textureOf(id, context)
+        local name = 'texture ' .. id
+        local texture = have(name)
+        if texture then return texture end
+        if failedAt[id] and clock() - failedAt[id] < 30 then return end
+        local lib = asset(RENDER)
+        if not (lib and E.valid(context)) then return end
+        texture = read(function() return lib:ImportFileAsTexture2D(context, G.path(id)) end)
+        if not E.valid(texture) then
+            failedAt[id] = clock()
+            once('import ' .. id, 'base glyph: ' .. id .. '.png did not import (missing from assets/glyphs?)')
+            return
+        end
+        return keep(name, texture)
+    end
+    -- The picture for the card (src/color_ui.lua asks from its 1 s timer): nil until imported, and for Off.
+    function G.icon(shape, context)
+        if not (int(shape) and LIST[shape]) then return end
+        return textureOf(LIST[shape].id, context)
+    end
+
+    local draws = {}   -- Palbox full name -> {record, recordPath, searched, actor, actorName, mid, midName, shape, tint, at, look}
+    -- The record a Palbox carries, kept by path; a Palbox without one is looked at again every 5 s, not every second.
+    -- The second value says a search was skipped for that reason.
+    local function recordOf(palbox, p, now)
+        if p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then return p.record end
+        p.record, p.recordPath = nil, nil
+        if p.searched and now - p.searched < 5 then return nil, true end
+        p.searched = now
+        local found = findRecord(palbox)
+        if found then p.record, p.recordPath = found, read(function() return found:GetFullName() end) end
+        return found
+    end
+    -- shape, mask, look of one Palbox as its record says now; nil without a record (or with glyphs off). The base screen reads this.
+    function G.of(palbox)
+        if not enabled() then return end
+        local name = E.valid(palbox) and read(function() return palbox:GetFullName() end)
+        local p = name and draws[name]
+        if p and p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then
+            return G.readRecord(read(function() return p.record.RelativeLocation end))
+        end
+    end
+
+    local function actorLive(p)
+        return p.actor and E.valid(p.actor) and read(function() return p.actor:GetFullName() end) == p.actorName
+    end
+    local function destroy(p)
+        if actorLive(p) then pcall(function() p.actor:K2_DestroyActor() end) end
+        p.actor, p.actorName, p.mid, p.midName, p.shape, p.tint, p.at, p.look = nil, nil, nil, nil, nil, nil, nil, nil
+    end
+    local function luminance(r, g, b) return 0.2126 * r + 0.7152 * g + 0.0722 * b end   -- Rec. 709, on linear colour
+    -- The base's colour as the material's tint: linear, its brightest channel at 1, times BRIGHT (the approved look), times the
+    -- base's brightness. PK, 2026-12-12: "careful in case it's too bright": the luminance never goes over the teal's at that
+    -- brightness (the teal is the default colour and shows as it always did), so white, yellow and light green come down to
+    -- the teal's and red, blue and purple stay. Index 0 (or none) is the teal.
+    local function tintOf(palbox, percent)
+        -- this player's "Show base colours" Off: every Palbox is the game's teal on this machine, the glyph's tint with it
+        local index = (E.config.showBaseColors ~= false) and E.colors and E.colors.of and read(function() return (E.colors.of(palbox)) end) or 0
+        local l = read(function() return E.colors.linear(index) end) or read(function() return E.colors.linear(0) end) or {1, 1, 1}
+        local teal = read(function() return E.colors.linear(0) end) or {1, 1, 1}
+        local k = BRIGHT * (percent or 100) / 100
+        local r, g, b = l[1] * k, l[2] * k, l[3] * k
+        local cap, now = luminance(teal[1], teal[2], teal[3]) * k, luminance(r, g, b)
+        if now > cap * (1 + 1e-9) then local down = cap / now; r, g, b = r * down, g * down, b * down end
+        return {R = r, G = g, B = b, A = 1}
+    end
+    local function tintKey(t) return string.format('%.4f,%.4f,%.4f', t.R, t.G, t.B) end
+    local IDENTITY = {Rotation = {X = 0, Y = 0, Z = 0, W = 1}, Translation = {X = 0, Y = 0, Z = 0}, Scale3D = {X = 1, Y = 1, Z = 1}}
+    local function above(palbox, look)
+        local at = palbox:K2_GetActorLocation()
+        return {X = at.X, Y = at.Y, Z = at.Z + look.height}
+    end
+    -- The material's four parameters: the picture, the tint, a transparent back, the picture's own opacity.
+    local function dress(mid, texture, tint)
+        if not E.valid(mid) then error('the material was not made') end
+        mid:SetTextureParameterValue(FName('SlateUI'), texture)
+        mid:SetVectorParameterValue(FName('TintColorAndOpacity'), tint)
+        mid:SetVectorParameterValue(FName('BackColor'), {R = 0, G = 0, B = 0, A = 0})   -- never the tint: it washed every see-through part
+        mid:SetScalarParameterValue(FName('OpacityFromTexture'), 1)
+    end
+    -- Turning: a flat quad, both faces, drawn with the widget material; the actor turns by itself (no Lua per frame).
+    local function quadOn(actor, texture, tint, material, classes, look)
+        actor.StaticMeshComponent:SetMobility(2)
+        local q = actor:AddComponentByClass(classes.mesh, false, IDENTITY, false)
+        local h = look.size / 2
+        local v = {{X = 0, Y = -h, Z = -h}, {X = 0, Y = h, Z = -h}, {X = 0, Y = h, Z = h}, {X = 0, Y = -h, Z = h}}
+        local n = {{X = 1, Y = 0, Z = 0}, {X = 1, Y = 0, Z = 0}, {X = 1, Y = 0, Z = 0}, {X = 1, Y = 0, Z = 0}}
+        local uv = {{X = 1, Y = 1}, {X = 0, Y = 1}, {X = 0, Y = 0}, {X = 1, Y = 0}}
+        q:CreateMeshSection(0, v, {0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3}, n, uv, {}, {}, false)   -- both faces
+        q:SetCastShadow(false); q:SetCollisionEnabled(0)
+        local mid = q:CreateDynamicMaterialInstance(0, material, FName('None'))
+        dress(mid, texture, tint)
+        local rot = actor:AddComponentByClass(classes.spinner, false, IDENTITY, false)
+        rot.RotationRate = {Pitch = 0, Yaw = SPIN, Roll = 0}
+        return mid
+    end
+    -- Facing the player: the engine's material billboard (read in UE 5.1.1: the quad is rebuilt every frame on the render side
+    -- facing the camera, pitch too; the size is its half width, and scale does not change it, so the actor stays at scale 1).
+    local function billboardOn(actor, texture, tint, material, classes, look)
+        actor.StaticMeshComponent:SetMobility(2)
+        local bb = actor:AddComponentByClass(classes.billboard, false, IDENTITY, false)
+        if not E.valid(bb) then error('the billboard component was not made') end
+        local half = look.size / 2
+        local added, err = pcall(bb.AddElement, bb, material, nil, false, half, half, nil)
+        if not added then   -- nil refused for the two curves: the null object instead
+            if type(CreateInvalidObject) ~= 'function' then error(err, 0) end
+            local none = CreateInvalidObject()
+            bb:AddElement(material, none, false, half, half, none)
+        end
+        if #bb.Elements ~= 1 then error('the billboard has ' .. tostring(#bb.Elements) .. ' elements, not 1') end
+        local mid = bb:CreateDynamicMaterialInstance(0, material, FName('None'))   -- replaces element 0's material
+        dress(mid, texture, tint)
+        bb:SetCastShadow(false); bb:SetCollisionEnabled(0)
+        return mid
+    end
+    -- One actor over the Palbox, at the look's size and height: a billboard when it should face the player, else (or where the
+    -- billboard cannot be made, said once) the turning quad. Returns the actor, its material, where it stands, and whether it
+    -- faces the player.
+    local function build(palbox, texture, tint, material, classes, look)
+        local at = above(palbox, look)
+        local function spawn()
+            local actor = palbox:GetWorld():SpawnActor(classes.actor, at, {Pitch = 0, Yaw = 0, Roll = 0})
+            if not E.valid(actor) then error('the actor was not made') end
+            return actor
+        end
+        local function dressed(how)
+            local actor = spawn()
+            local ok, mid = pcall(how, actor, texture, tint, material, classes, look)
+            if ok then return actor, mid end
+            pcall(function() actor:K2_DestroyActor() end)
+            return nil, mid
+        end
+        if look.face then
+            if classes.billboard then
+                local actor, mid = dressed(billboardOn)
+                if actor then return actor, mid, at, true end
+                once('billboard', 'base glyph: face-you could not be made (' .. tostring(mid) .. '); the glyph turns slowly instead')
+            else
+                once('billboard', 'base glyph: face-you could not be made (no MaterialBillboardComponent class); the glyph turns slowly instead')
+            end
+        end
+        local actor, mid = dressed(quadOn)
+        if not actor then error(mid, 0) end
+        return actor, mid, at, false
+    end
+    local function classesAndMaterial()
+        local classes = {actor = asset(ACTOR), mesh = asset(MESH), spinner = asset(SPINNER), billboard = asset(BILLBOARD)}
+        local material = asset(WIDGET, true)
+        if classes.actor and classes.mesh and classes.spinner and material then return classes, material end
+    end
+    local function drawOne(palbox, p, shape, look, context)
+        if shape == 0 then
+            if p.actor then destroy(p) end
+            return
+        end
+        look = G.metrics(look)
+        local tint = tintOf(palbox, look.brightness)
+        local key = tintKey(tint)
+        if p.actor and not (actorLive(p) and p.mid and E.valid(p.mid) and read(function() return p.mid:GetFullName() end) == p.midName) then
+            destroy(p)   -- gone or renamed: made again below
+        end
+        -- the size and the way it faces are made into the actor: a new one (only when the base's look changed)
+        if p.actor and (p.look.size ~= look.size or p.look.face ~= look.face) then destroy(p) end
+        local texture = textureOf(LIST[shape].id, context)
+        if not texture then return end   -- not imported yet: a glyph already drawn keeps its picture, none is made without one
+        if not p.actor then
+            local classes, material = classesAndMaterial()
+            if not classes then
+                once('assets', 'base glyph: the actor classes or the widget material are not loaded yet; tried again next second')
+                return
+            end
+            local ok, actor, mid, at, faces = pcall(build, palbox, texture, tint, material, classes, look)
+            if not ok then
+                once('build ' .. tostring(actor), 'base glyph: drawing a glyph failed: ' .. tostring(actor) .. '; tried again next second')
+                return
+            end
+            local actorName, midName = read(function() return actor:GetFullName() end), read(function() return mid:GetFullName() end)
+            if not (actorName and midName) then
+                -- an actor this pass cannot name again could never be found to be destroyed: gone at once, made next second
+                pcall(function() actor:K2_DestroyActor() end)
+                once('unnamed', 'base glyph: a new glyph could not be named; made again next second')
+                return
+            end
+            p.actor, p.actorName, p.mid, p.midName = actor, actorName, mid, midName
+            p.shape, p.tint, p.at, p.look = shape, key, at, {size = look.size, face = look.face}   -- face as asked: a fallback is not retried each second
+            once('drawn ' .. shape, 'base glyph: a Palbox now shows ' .. LIST[shape].id)
+            if faces then once('faces', 'base glyph: a glyph made as a billboard (it faces the player)') end
+            return
+        end
+        if p.shape ~= shape then
+            p.mid:SetTextureParameterValue(FName('SlateUI'), texture)
+            p.shape = shape
+        end
+        if p.tint ~= key then
+            p.mid:SetVectorParameterValue(FName('TintColorAndOpacity'), tint)
+            p.tint = key
+        end
+        local want = above(palbox, look)
+        if math.abs(want.X - p.at.X) > 1 or math.abs(want.Y - p.at.Y) > 1 or math.abs(want.Z - p.at.Z) > 1 then
+            p.actor:K2_SetActorLocation(want, false, {}, true)
+            p.at = want
+        end
+    end
+    -- Glyphs an earlier Lua state drew (a mod reload keeps the world): nothing here knows them, so the first pass of this
+    -- state takes away every quad of that make (a procedural mesh in the widget material on an actor that also turns, or a
+    -- material billboard in it).
+    -- On a map change they went with the old world. Once per Lua state; GG has no other procedural mesh.
+    local swept = false
+    local function sweep()
+        swept = true
+        local found = 0
+        for _, q in ipairs(read(function() return FindAllOf('ProceduralMeshComponent') end) or {}) do
+            local actor = E.valid(q) and read(function() return q:GetOwner() end)
+            local base = actor and read(function() return q:GetMaterial(0):GetBaseMaterial():GetFullName() end)
+            local turns = actor and E.valid(actor) and read(function()
+                local list = actor:K2_GetComponentsByClass(asset(SPINNER))
+                return list and #list > 0
+            end)
+            if base and base:find('Widget3DPassThrough_Translucent', 1, true) and turns then
+                if pcall(function() actor:K2_DestroyActor() end) then found = found + 1 end
+            end
+        end
+        -- and the ones that face the player: a material billboard in the widget material (GG has no other)
+        for _, bb in ipairs(read(function() return FindAllOf('MaterialBillboardComponent') end) or {}) do
+            local actor = E.valid(bb) and read(function() return bb:GetOwner() end)
+            local base = actor and read(function() return bb:GetMaterial(0):GetBaseMaterial():GetFullName() end)
+            if base and base:find('Widget3DPassThrough_Translucent', 1, true) and E.valid(actor) then
+                if pcall(function() actor:K2_DestroyActor() end) then found = found + 1 end
+            end
+        end
+        if found > 0 then E.log('base glyph: ' .. found .. ' glyph(s) left by an earlier load taken away') end
+    end
+    G.sweep = sweep
+    local dedicated
+    -- Every second, every machine but a dedicated server (which has nothing to draw on): one actor over each Palbox whose
+    -- record says a shape. Runs from a timer: the actor, the texture and the material are made here, never in a hook.
+    function G.drawPass()
+        local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
+        local context = list and list[1]
+        if dedicated == nil then
+            if not E.valid(context) then return end
+            dedicated = read(function() return E.runtime.isDedicated(context) end) == true
+        end
+        if dedicated then return end
+        if not E.valid(context) then return end
+        if not swept and asset(SPINNER) then E.guard('base glyph sweep', sweep) end
+        local live, now = {}, clock()
+        local off = E.config.showBaseGlyphs == false   -- this player's switch: none drawn on this machine, those made are taken away
+        local on = enabled()                            -- once a pass: the world's switches are read from a file
+        local boxes, names = E.objects.all(PALBOX)
+        for i, palbox in ipairs(boxes) do
+            local name = names and names[i] or read(function() return palbox:GetFullName() end)
+            if name then
+                live[name] = true
+                draws[name] = draws[name] or {}
+                local p = draws[name]
+                E.guard('base glyph draw', function()
+                    local component, skipped = recordOf(palbox, p, now)
+                    local shape, _, look = nil, nil, nil
+                    if component then shape, _, look = G.readRecord(read(function() return component.RelativeLocation end)) end
+                    shape = shape or 0
+                    if not on or off then shape = 0
+                    -- the search was skipped, not empty: a Palbox that had its record keeps its glyph until the next search
+                    elseif skipped and p.actor then return end
+                    drawOne(palbox, p, shape, look or G.defaultLook(), context)
+                end)
+            end
+        end
+        for name, p in pairs(draws) do
+            if not live[name] then destroy(p); draws[name] = nil end
+        end
+    end
+    -- A new world: the old one's objects may read valid again at other places (JEU.md), so nothing of them is kept. Its actors
+    -- went with it; none is destroyed from here.
+    function G.forget()
+        for key in pairs(boards) do boards[key] = nil end
+        for name in pairs(draws) do draws[name] = nil end
+        for path in pairs(handles) do handles[path] = nil end
+        -- the machine stays a dedicated server or not for its whole life
+    end
+
+    E.guard('base glyph state', G.load)
+    return G
+end

@@ -74,7 +74,8 @@ return {
     -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal
     -- in a group in the stand's menu (last column); a new Pal is in group A. Example: A = {3}, B = {4}.
     standGroupBreakHours = {A = {}, B = {}, C = {}, D = {}, E = {}, F = {}},
-    -- Base colours (server and every player). Each colour is a research at the end of a lab tree; once a guild has
+    -- Base colours (server and every player; in World Settings this is the "Base colours" row, and this line is the value of a
+    -- world that has none saved). Each colour is a research at the end of a lab tree; once a guild has
     -- it, any of its bases can wear it (a card beside the base menu): Palbox glow, boundary and level-up glow.
     -- false adds no research to the lab and shows every base in the game's own teal. The lab keeps a finished
     -- colour only while the mod runs: saved once without it, the research is gone.
@@ -82,6 +83,12 @@ return {
     -- Dock spheres (server and every player). A guild member throws a Pal sphere at their own Palbox: it is used up and
     -- every player sees that sphere in the dock. false shows the game's own dock sphere everywhere.
     dockSpheres = true,
+    -- Base glyphs (server and every player; the "Base glyphs" row of World Settings, this line being the value of a world that
+    -- has none saved). A picture hangs over each base's Palbox, tinted with the base's colour, its size, height, brightness and
+    -- facing set in the colour card (the base's own, seen by everyone); a guild earns glyphs by deeds (a second player, a tower
+    -- boss, a solo arena rank) and each base picks one there.
+    -- false: no glyphs, no records, none drawn. Needs baseColors.
+    baseGlyphs = true,
     -- To uninstall cleanly: set true on the SERVER, restart, load the world,
     -- wait for the chest reset in UE4SS.log; every player must also empty their
     -- bonus Palbox boxes and recover the native box count. See INSTALL.txt.
@@ -111,4 +118,11 @@ return {
     -- Mod Settings > Growing Grounds). Four values: 'catch' = the effect of a finished catch (default), 'close' = the catch
     -- sparkles, 'sparkles' = golden sparkles, 'off' = none. Any other word, or no line, means 'catch'.
     dockEffect = 'catch',
+    -- Base looks, what YOU see (each player's own choice, on your own machine; also in Settings > Mod Settings > Growing Grounds >
+    -- Base looks; a line you do not have means true). Display only: they never stop this machine from serving what the server
+    -- or a guest asks of it. The size, height, brightness and facing of a glyph are the BASE's: set at its Palbox, seen by all.
+    -- false: every Palbox in the game's own teal on your machine (the colour card still sets the base's colour).
+    showBaseColors = true,
+    -- false: no base glyph drawn on your machine.
+    showBaseGlyphs = true,
 }

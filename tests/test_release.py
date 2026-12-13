@@ -31,6 +31,13 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Loaded at runtime'):
                     release.validate_sources(release.ROOT)
 
+    def test_base_glyph_module_and_all_pictures_ship(self):
+        pictures = sorted(p.relative_to(release.ROOT).as_posix() for p in (release.ROOT/'assets/glyphs').glob('*.png'))
+        self.assertEqual(len(pictures), 16)
+        for name in ['src/glyph.lua'] + pictures:
+            with self.subTest(name=name):
+                self.assertIn(name, release.RUNTIME)
+
     def test_allowlist_and_both_archive_formats_are_reproducible(self):
         with tempfile.TemporaryDirectory() as folder:
             build = Path(folder)

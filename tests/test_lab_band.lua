@@ -205,7 +205,21 @@ do
     assert(band.visibility==4 and #tree.box.children==8,'colours on again: shown again')
     local off=newTree(10);config.baseColors=false;construct(off)
     assert(#off.box.children==7 and #libCalls==1,'colours off from the start: no label is made')
-    say('PASS: colours off collapse the label (never a second one); with them off from the start none is made')
+    -- the label follows the ROWS (E.colors.rowsIn), never the world's switch (World Settings "Base colours"): main.lua adds the rows
+    -- by config.lua alone and never removes them, so a world switched Off still lists the research and keeps its label beside it
+    config.baseColors=nil
+    local rows,world=true,true
+    E.colors={rowsIn=function() return rows end}
+    E.worldOn=function(key) assert(key=='baseColors');return world end
+    construct(tree);assert(band.visibility==4,'rows in: shown')
+    world=false;construct(tree);assert(band.visibility==4 and #tree.box.children==8,'the world says Off but the rows are in the lab: the label stays with them')
+    rows=false;construct(tree);assert(band.visibility==1 and #tree.box.children==8,'no rows: collapsed, whatever the world or config.lua says')
+    world=true;config.baseColors=true;construct(tree);assert(band.visibility==1,'the world says on but no rows are in: collapsed')
+    rows=true;world=false;config.baseColors=false;construct(tree);assert(band.visibility==4,'rows in: shown, config.lua or the world notwithstanding')
+    local fresh8=newTree(10);rows=false;world=true;construct(fresh8)
+    assert(#fresh8.box.children==7,'no rows and no label made, the world saying on')
+    E.colors=nil;E.worldOn=nil;config.baseColors=nil
+    say('PASS: colours off collapse the label (never a second one); with them off from the start none is made; the label follows the rows, not the world\'s switch')
 end
 
 -- 5. A dedicated server registers nothing; the class default object is ignored --------------------------------------------------

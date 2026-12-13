@@ -16,9 +16,12 @@ do
     local defaults=Range.settings()
     local Texts=dofile(root..'src/texts.lua')
     local fields=Range.settingFields()
-    assert(#fields==13,'thirteen canonical world settings')
+    assert(#fields==15,'thirteen numeric world settings and the two cosmetic switches')
     for _,spec in ipairs(fields) do
-        assert(shipped[spec.key]==spec.default and defaults[spec.key]==spec.default,
+        -- a switch is true / false in config.lua and 1 / 0 here
+        local configured=shipped[spec.key]
+        if spec.flag then configured=configured==true and 1 or configured==false and 0 end
+        assert(configured==spec.default and defaults[spec.key]==spec.default,
             'editable config and runtime defaults disagree for '..spec.key)
         assert(spec.default>=spec.min and spec.default<=spec.max)
         for _,culture in ipairs(Texts.cultures) do
@@ -156,6 +159,21 @@ near(rings.AreaRange1.RelativeScale3D.X,94.51)
 near(rings.AreaRange.RelativeScale3D.Z,100)
 reloaded.updateRing(actor,{['1:0:0:0']=base}); near(rings.AreaRange.RelativeScale3D.X,94.5)
 print('PASS: growth, reload idempotence, authority, guild ownership, client display, reset, boundary scaling')
+
+-- A guest is a machine the engine says is NOT the server for the game's time manager; no manager yet, or a failing call, is not one.
+do
+    local RT=dofile(root..'src/runtime.lua')(E)
+    local manager=obj({authority=true})
+    assert(RT.isGuest()==false,'no tracking in this fake: not a guest')
+    E.objects.tracked=function(name) assert(name=='PalTimeManager');return {manager} end
+    assert(RT.isGuest()==false,'the host or a solo player: the server')
+    manager.authority=false
+    assert(RT.isGuest()==true,'a client of someone else\'s world: a guest')
+    E.objects.tracked=function() return {} end
+    assert(RT.isGuest()==false,'no time manager yet: unknown is not a guest')
+    E.objects.tracked=nil
+end
+print('PASS: a guest is a machine that is not the server; unknown is not a guest')
 
 -- The Palbox a player is placing (build state Simulation) has no base yet, and the game draws
 -- its boundary at the native radius. A new base takes its guild's level at once, so the
@@ -957,7 +975,7 @@ do
     for i,spec in ipairs(Range.settingFields()) do keys[i]=spec.key end
     assert(table.concat(keys,',')=='growthPercentPerLevel,maxRangeBonusPercent,maxChestBonusSlots,chestStartLevel,'..
         'startingPalboxBoxes,maxPalboxBoxes,palboxStartLevel,maxTorchBonusPercent,torchStartLevel,'..
-        'maxPalExpBonusPercent,palExpStartLevel,maxStructureHealthBonusPercent,structureStartLevel','menu order')
+        'maxPalExpBonusPercent,palExpStartLevel,maxStructureHealthBonusPercent,structureStartLevel,baseColors,baseGlyphs','menu order')
 end
 assert(Range.settings().maxPalExpBonusPercent==150)
 assert(Range.settings({maxPalExpBonusPercent=0}).maxPalExpBonusPercent==0,'0 switches the Pal EXP bonus off')
@@ -1081,4 +1099,24 @@ do
         and order.structureStartLevel==order.maxStructureHealthBonusPercent+1 and order.chestStartLevel==order.maxChestBonusSlots+1
         and order.palExpStartLevel==order.maxPalExpBonusPercent+1)
 end
+-- The cosmetic switches of a world (PK, 2026-12-12): 0 / 1 fields after the numeric rows, on by default, a config.lua boolean read as 1 / 0.
+do
+    local order={}
+    for i,spec in ipairs(Range.settingFields()) do order[spec.key]=i end
+    assert(order.baseColors==14 and order.baseGlyphs==15,'the two switches close the list')
+    local one=Range.settingFields()[14]
+    assert(one.flag and one.min==0 and one.max==1 and one.step==1 and one.default==1 and one.format=='%d','a 0..1 slider with step 1, on by default')
+    local d=Range.settings()
+    assert(d.baseColors==1 and d.baseGlyphs==1,'on without any line')
+    local off=Range.settings({baseColors=false,baseGlyphs=false})
+    assert(off.baseColors==0 and off.baseGlyphs==0,'config.lua false reads as 0')
+    local on=Range.settings({baseColors=true,baseGlyphs=true})
+    assert(on.baseColors==1 and on.baseGlyphs==1,'true reads as 1')
+    for what,v in pairs({['a word']='yes',['a table']={},['nan']=0/0,['infinity']=math.huge}) do
+        assert(Range.settings({baseColors=v}).baseColors==1,what..' reads as the default, on')
+    end
+    assert(Range.settings({baseGlyphs=-3}).baseGlyphs==0 and Range.settings({baseGlyphs=7}).baseGlyphs==1 and Range.settings({baseGlyphs=0.4}).baseGlyphs==0,'a number is held to 0..1')
+    assert(Range.settings(Range.settings({baseColors=false})).baseColors==0,'its own result reads back the same')
+end
+print('PASS: base colours and base glyphs: 0/1 fields, on by default, a config.lua boolean is 1 or 0')
 print('PASS: Palbox, torch and structure health start levels: start 1 is the old schedule, 5/5/1 give nothing then an even climb, bad input')

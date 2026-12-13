@@ -14,9 +14,16 @@
 --                                        catching a pal"): a left/right choice, the one row that is not a switch. 'catch' (the
 --                                        effect of a catch's end, the default), 'close' (the catch sparkles), 'sparkles' (the
 --                                        golden ones), 'off'. A word not in that list, or none, reads as 'catch'
+--   Base looks:       showBaseColors     off: every Palbox in the game's own teal on THIS machine (PK, 2026-12-12: "settings to
+--                                        disable any cosmetic settings"); the colour card still sets the base's colour
+--                     showBaseGlyphs     off: no base glyph drawn on this machine
+--                                        Display only, like every row here: they never stop this machine from serving what the
+--                                        server or a guest asks of it (a host who hides them still gives them to guests). The
+--                                        whole world's switches are World Settings' "Base colours" and "Base glyphs"; the glyph's
+--                                        own size, height, brightness and facing are the BASE's, set in the colour card.
 -- Values live in the player's own config.lua (kept across updates). The two stand keys are new in 0.2.5-beta and absent
--- from older files: absent means on; dockEffect is newer still: absent means 'catch'. Applying (the game's own "apply?"
--- question, then ApplySettings of its Game Settings page) rewrites only these seven keys' lines in place, adds a missing one
+-- from older files: absent means on; dockEffect is newer still: absent means 'catch'; the two base looks switches are newer again: absent means on. Applying (the game's own "apply?"
+-- question, then ApplySettings of its Game Settings page) rewrites only these keys' lines in place, adds a missing one
 -- inside the returned table, writes a new file and
 -- replaces config.lua with it, and refuses, changing nothing, if the file is not in the shape it expects. The live config
 -- table is updated at once: the panel and the column follow at the screen's or menu's next opening, effects at their next run.
@@ -44,7 +51,8 @@ return function(E)
     local STEP, IDLE = 100, 500 -- ms between steps while our tab is on screen (a clip shows 10 frames a second); while it is not
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
-    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect'}
+    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect',
+        'showBaseColors', 'showBaseGlyphs'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
@@ -78,9 +86,12 @@ return function(E)
             {file = 'assets/settings-upgrade-sheet.png', clip = {count = 35, columns = 6, still = 12}},
             {file = 'assets/settings-upgrade-game-sheet.png', clip = {count = 40, columns = 8, still = 22}},
         }},
+        -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
+        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs'}},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
-        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse', dockEffect = 'modsDock'}
+        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse', dockEffect = 'modsDock',
+        showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
@@ -118,6 +129,7 @@ return function(E)
                     if M.dockEffect(v) ~= v then return nil, name .. ' is not one of ' .. table.concat(CHOICES[name], ', ') end
                     literal[name] = "'" .. v .. "'"
                 else
+                    if v ~= true and v ~= false then return nil, name .. ' is not true or false' end
                     literal[name] = tostring(v)
                 end
             end

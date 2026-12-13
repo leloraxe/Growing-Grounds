@@ -8,8 +8,9 @@
 --  * After each TreeConstruct the tree has exactly one eighth label, the 8th child of its VerticalBox_Lv: made the first time,
 --    found there on every later run (the box is the memory: nothing is kept between runs, so nothing can go stale across a
 --    world change), and set again with SetLevelHeight(7, 1, ResearchType) each time, so a switch of category follows. It is
---    shown while the colour rows are in the lab (main.lua puts them there whenever baseColors is not false, resetToVanilla or
---    not: the label follows the rows, so it never stands empty beside them) and collapsed otherwise.
+--    shown while the colour rows are in the lab (E.colors.rowsIn; main.lua puts them there whenever config.lua's baseColors is on,
+--    resetToVanilla or not, and never takes them out: the label follows the rows, not a world's switch, so it never stands empty
+--    beside them) and collapsed otherwise.
 --  * One row is right: the colour band holds only the colour leaves (src/colors.lua, layout comment), so it is one band tall.
 --  * Every machine but a dedicated server (which has no screens). JEU.md: no RegisterHook or LoadAsset inside a Blueprint hook,
 --    so the hook goes in from a timer, a few tries only (a RegisterHook that fails under pcall leaves the loader a reference),
@@ -26,7 +27,11 @@ return function(E)
     local TRIES, TRY_MS, WAIT_MS, WORK_MS = 6, 500, 100, 50
     local hooked, tries, given, trying = false, 0, false, false
 
-    local function enabled() return E.config.baseColors ~= false end
+    -- The label follows the rows: shown while the colour rows are in the lab (src/colors.lua rowsIn), whatever a world's switch says.
+    local function enabled()
+        if E.colors and E.colors.rowsIn then return E.colors.rowsIn() == true end
+        return E.config.baseColors ~= false
+    end
     local function later(ms, fn) ExecuteInGameThreadWithDelay(ms, function() E.guard('lab band timer', fn) end) end
     local function read(fn)
         local ok, value = pcall(fn)

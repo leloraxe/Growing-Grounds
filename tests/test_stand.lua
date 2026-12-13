@@ -637,3 +637,23 @@ do
     assert(#errors==0,table.concat(errors,' | '))
 end
 print('PASS: settings per base: wire, guild and fingerprint checks, tiers, store with "-", precedence, per-base passes, records on the Palbox')
+
+-- The hook's one entry: a glyph request (op 0x22) goes to the glyphs after the colours, and its answer, false too, is final.
+do
+    local X2=new()
+    local seen={}
+    E.colors={onRequest=function(_,g) seen[#seen+1]='colors';if g.A==0x47475320 then return true end end}
+    E.glyph={onRequest=function(_,g) seen[#seen+1]='glyph';if g.A==0x47475322 then return false end end}
+    assert(X2.onRequest({},{A=0x47475320,B=1,C=1,D=0})==true and table.concat(seen,',')=='colors','a colour request stops at the colours')
+    seen={}
+    assert(X2.onRequest({},{A=0x47475322,B=1,C=1,D=0})==false and table.concat(seen,',')=='colors,glyph','a glyph request goes to the glyphs, a refusal is final')
+    seen={}
+    local before=#errors
+    X2.onRequest({},{A=0x47475301,B=1,C=2,D=3})
+    assert(table.concat(seen,',')=='colors,glyph' and #errors==before,'a group request passes both and goes on to the stand')
+    E.colors,E.glyph=nil,nil
+    -- with no glyph module (an older main.lua) a glyph message is just not a stand message
+    local ok=pcall(X2.onRequest,{},{A=0x47475322,B=1,C=1,D=0})
+    assert(ok,'no glyph module: no error')
+end
+print('PASS: the stand hook routes glyph requests after the colours')

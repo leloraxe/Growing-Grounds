@@ -7,7 +7,7 @@ import shutil
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.5-beta'
+VERSION = '0.2.6-beta'
 RUNTIME = [
     'enabled.txt', 'config.lua', 'Scripts/main.lua', 'Scripts/mods_tab.lua',
     'src/range.lua', 'src/runtime.lua', 'src/ui.lua',
@@ -16,9 +16,12 @@ RUNTIME = [
     'src/preview.lua', 'src/objects.lua', 'src/changes.lua',
     'src/motion.lua', 'src/boundary.lua', 'src/ring.lua', 'src/ribbon.lua', 'src/wave.lua',
     'src/texts.lua', 'src/language.lua',
-    'src/colors.lua', 'src/color_texts.lua', 'src/color_ui.lua', 'src/dock_sphere.lua', 'src/lab_band.lua',
+    'src/colors.lua', 'src/color_texts.lua', 'src/color_ui.lua', 'src/dock_sphere.lua', 'src/glyph.lua', 'src/lab_band.lua',
     'assets/colors/palbox-base.png', 'assets/colors/palbox-screen.png', 'assets/colors/palbox-sphere.png',
     'assets/colors/prism-base.png', 'assets/colors/prism-screen.png', 'assets/colors/prism-sphere.png',
+    'assets/glyphs/camp.png', 'assets/glyphs/guild.png', 'assets/glyphs/tower_grass.png', 'assets/glyphs/tower_forest.png', 'assets/glyphs/tower_desert.png',
+    'assets/glyphs/tower_electric.png', 'assets/glyphs/tower_snow.png', 'assets/glyphs/tower_sakurajima.png', 'assets/glyphs/tower_viking.png', 'assets/glyphs/arena_bronze.png', 'assets/glyphs/arena_silver.png',
+    'assets/glyphs/arena_gold.png', 'assets/glyphs/arena_platinum.png', 'assets/glyphs/arena_diamond.png', 'assets/glyphs/arena_master.png', 'assets/glyphs/arena_legend.png',
     'assets/base-range.svg', 'assets/base-range.png',
     'assets/gg-mark.svg', 'assets/gg-mark.png',
     'assets/settings-stand-panel.png',

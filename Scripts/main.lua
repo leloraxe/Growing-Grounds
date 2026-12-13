@@ -1,4 +1,4 @@
--- BaseRangeGrowth 0.2.5-beta: prompt change detection and a Palbox-to-boundary wave.
+-- BaseRangeGrowth 0.2.6-beta: prompt change detection and a Palbox-to-boundary wave.
 local script = debug.getinfo(1, 'S').source:gsub('^@', '')
 local root = assert(script:match('^(.*[/\\])Scripts[/\\]main%.lua$'), 'Cannot resolve mod folder')
 assert(type(ExecuteInGameThreadWithDelay)=='function' and type(LoopInGameThreadWithDelay)=='function',
@@ -23,7 +23,7 @@ local function guard(label, fn)
     return ok, result
 end
 local function valid(object) return object and object:IsValid() end
-local VERSION = '0.2.5-beta'
+local VERSION = '0.2.6-beta'
 local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
 env.objects=dofile(root..'src/objects.lua')(env)
 local TextData=dofile(root..'src/texts.lua')
@@ -42,6 +42,26 @@ env.worldId = function()
     return env.settings.key(type(value)=='string' and value or value:ToString())
 end
 env.policy = function() return env.settings.get(env.worldId()) end
+-- A world's on/off switch (World Settings "Base colours" / "Base glyphs"): the saved line of the selected world, else config.lua's
+-- (src/settings.lua merges them). Read from a file, so the answer is kept for a second.
+-- Only the machine that owns the bases reads it (dedicated server, host, solo). A guest's local world-settings.ini belongs to
+-- some other world of its own: on a guest the server's switch is the records themselves (an Off server serves none), and here
+-- config.lua answers, as it did before the world switches existed.
+do
+    local at, cached
+    env.worldOn = function(key)
+        if env.runtime and env.runtime.isGuest and env.runtime.isGuest() then return Config[key] ~= false end
+        local now = os.time()
+        if at ~= now then
+            at = now
+            local ok, policy = pcall(env.policy)
+            cached = ok and policy or {}
+        end
+        local v = cached[key]
+        if v == nil then return Config[key] ~= false end
+        return v ~= 0
+    end
+end
 env.boundary = dofile(root .. 'src/boundary.lua')(env,dofile(root .. 'src/motion.lua'))
 local Runtime = dofile(root .. 'src/runtime.lua')(env)
 env.runtime=Runtime
@@ -58,6 +78,8 @@ local Structure = dofile(root .. 'src/structure_health.lua')(env)
 env.colors = dofile(root .. 'src/colors.lua')(env)
 -- Dock sphere (PK, 2026-12-12): a sphere thrown at your own Palbox replaces the sphere in its dock.
 env.dockSphere = dofile(root .. 'src/dock_sphere.lua')(env)
+-- Base glyph (PK, 2026-12-12): a picture turning over a base's Palbox, earned by deeds, tinted with the base colour.
+env.glyph = dofile(root .. 'src/glyph.lua')(env)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
@@ -82,6 +104,7 @@ local function refresh()
         guard('World Settings refresh', WorldSettings.refresh)
         guard('base colour records', env.colors.serve)
         guard('dock sphere records', env.dockSphere.serve)
+        guard('base glyph records', env.glyph.serve)
         guard('base colour texts', env.colors.writeTexts)
         pending = false
     end)
@@ -142,22 +165,30 @@ guard('Mod Settings menu', ModsSettings.install)
 guard('lab band', LabBand.install)
 -- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
 -- (probe, 12 Dec). Now, before every map load, and each second until all read back.
-if Config.baseColors ~= false then
-    guard('base colour rows', env.colors.addRows)
-    if type(RegisterLoadMapPreHook) == 'function' then
-        guard('base colour map hook', function()
-            RegisterLoadMapPreHook(function() guard('base colour rows', env.colors.addRows) end)
-        end)
-    end
-    LoopInGameThreadWithDelay(1000, function()
-        local ok, done = guard('base colour rows', env.colors.addRows)
-        return (ok and done) or nil
+-- Only where config.lua says so, never by World Settings: the rows go in once and stay, so a world's switch could not take them
+-- back out when another world is loaded. A world with "Base colours" Off hides and refuses the colours (src/colors.lua), and the
+-- research stays listed; the lab's Lv.8 label follows the rows (E.colors.rowsIn), not the switch.
+local function colourRows()
+    if Config.baseColors ~= false then return env.colors.addRows() end
+    return false
+end
+guard('base colour rows', colourRows)
+if type(RegisterLoadMapPreHook) == 'function' then
+    guard('base colour map hook', function()
+        RegisterLoadMapPreHook(function() guard('base colour rows', colourRows) end)
     end)
 end
+LoopInGameThreadWithDelay(1000, function()
+    local ok, done = guard('base colour rows', colourRows)
+    return (ok and done) or nil
+end)
 -- Stale handles read valid again in the next world: the dock sphere forgets every address before it loads.
 if type(RegisterLoadMapPreHook) == 'function' then
     guard('dock sphere map hook', function()
         RegisterLoadMapPreHook(function() guard('dock sphere forget', env.dockSphere.forget) end)
+    end)
+    guard('base glyph map hook', function()
+        RegisterLoadMapPreHook(function() guard('base glyph forget', env.glyph.forget) end)
     end)
 end
 -- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its
@@ -171,6 +202,7 @@ LoopInGameThreadWithDelay(1000,function()
     guard('dock sphere tick', env.dockSphere.tick)
     -- Before the paint: it reads the dock's materials, which the sphere has just replaced.
     guard('dock sphere dress', env.dockSphere.dressPass)
+    guard('base glyph draw', env.glyph.drawPass)
     guard('base colour paint', env.colors.paintPass)
     guard('base colour picker', ColorUI.refresh)
 end)

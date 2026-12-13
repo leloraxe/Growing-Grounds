@@ -1,0 +1,1192 @@
+-- Base glyph (src/glyph.lua) on fakes: no game, files only in a scratch table.
+local root = assert(arg[1], 'pass the mod root with trailing slash')
+FName = function(s) return {ToString = function() return s end, name = s} end
+
+local files, failWrite = {}, false
+local fs = {
+    open = function(path, mode)
+        if mode == 'r' then
+            if not files[path] then return end
+            local text = files[path]
+            return {lines = function() return text:gmatch('[^\n]+') end, close = function() return true end}
+        end
+        if failWrite then return end
+        local parts = {}
+        return {write = function(_, s) parts[#parts + 1] = s; return true end,
+            close = function() files[path] = table.concat(parts); return true end}
+    end,
+    rename = function(a, b) if not files[a] then return false end files[b], files[a] = files[a], nil; return true end,
+    remove = function(a) files[a] = nil; return true end,
+}
+local function valid(o) return o and o:IsValid() end
+local serial = 1000
+local function obj(name, t)
+    t = t or {}
+    t.alive = true
+    serial = serial + 1
+    local address, full = serial, name .. '_' .. serial
+    function t:IsValid() return self.alive end
+    function t:GetFullName() return t.fullName or full end
+    function t:GetAddress() return address end
+    return t
+end
+local SCENE = obj('Class /Script/Engine.SceneComponent', {fullName = 'Class /Script/Engine.SceneComponent'})
+local PATHS = {
+    actor = '/Script/Engine.StaticMeshActor', mesh = '/Script/ProceduralMeshComponent.ProceduralMeshComponent',
+    spinner = '/Script/Engine.RotatingMovementComponent', billboard = '/Script/Engine.MaterialBillboardComponent', lib = '/Script/Engine.Default__KismetRenderingLibrary',
+    material = '/Engine/EngineMaterials/Widget3DPassThrough_Translucent.Widget3DPassThrough_Translucent',
+}
+local BASE_COLOR_LINEAR = {[0] = {0.1, 0.8, 0.7}, [5] = {0.5, 0.25, 1}, [7] = {1, 0.5, 0.125}}
+
+-- One machine: its objects, its log. Everything the module reads from the game is here.
+local function machine(opts)
+    opts = opts or {}
+    local W = {logs = {}, config = {}, destroyed = 0, attached = 0, now = 100, palboxes = {}, states = {}, guilds = {},
+        colorOf = {}, spawned = 0, actors = {}, imports = {}, standGuild = true}
+    local bases, boxes, boxNames = {}, {}, {}
+    local time = obj('PalTimeManager_0')
+    local server = opts.server ~= false
+    local world = obj('World')
+    W.assets = {}
+    for k, path in pairs(PATHS) do W.assets[path] = obj('Asset ' .. k) end
+    W.assets[PATHS.lib].ImportFileAsTexture2D = function(_, context, path)
+        assert(context == time, 'the import runs on the game time manager')
+        W.imports[#W.imports + 1] = path
+        if W.importFails then return nil end
+        return obj('Texture ' .. path:match('([^/]+)%.png$'), {path = path})
+    end
+    W.E = {root = root, fs = fs, config = W.config, valid = valid, clock = function() return W.now end,
+        log = function(m) W.logs[#W.logs + 1] = m end,
+        guard = function(_, fn) local ok, err = pcall(fn); if not ok then error(err, 0) end; return ok end,
+        runtime = {isAuthority = function() return server end, isDedicated = function() return opts.dedicated == true end},
+        objects = {
+            all = function(name)
+                if name == 'PalBaseCampModel' then return bases end
+                if name == 'BP_BuildObject_PalBoxV2_C' then return boxes, boxNames end
+                if name == 'PalPlayerState' then return W.states end
+                if name == 'PalGroupGuild' then return W.guilds end
+                return {}
+            end,
+            tracked = function(name) if name == 'PalTimeManager' then return {time} end end,
+            find = function(path)
+                if path == '/Script/Engine.SceneComponent' then return SCENE end
+                return W.assets[path]
+            end,
+        },
+        colors = {of = function(palbox) return W.colorOf[palbox] end,
+            linear = function(i) return assert(BASE_COLOR_LINEAR[i], 'a colour the test knows') end},
+        stand = {senderGuild = function(component)
+            if component.guildId then return component.guildId, component.guild end
+        end},
+    }
+    W.E.preview = {
+        palboxes = function() return W.palboxes end,
+        attach = function(palbox, want, check)
+            local c = obj(palbox:GetFullName() .. '.Record', {RelativeLocation = {X = want.X + 0.0, Y = want.Y + 0.0, Z = want.Z + 0.0}})
+            W.attached = W.attached + 1
+            assert(check(c), 'the record reads back')
+            function c:GetClass() return SCENE end
+            function c:K2_DestroyComponent(owner) assert(owner == palbox); self.alive = false; W.destroyed = W.destroyed + 1 end
+            function c:K2_SetRelativeLocation(v) self.RelativeLocation = {X = v.X + 0.0, Y = v.Y + 0.0, Z = v.Z + 0.0} end
+            palbox.components[#palbox.components + 1] = c
+            return c
+        end,
+    }
+    local function palboxOf(name, bReplicates)
+        local palbox = obj(name, {bReplicates = bReplicates ~= false, components = {}, loc = {X = 100, Y = 200, Z = 300}})
+        function palbox:FlushNetDormancy() end
+        function palbox:ForceNetUpdate() end
+        function palbox:K2_GetActorLocation() return self.loc end
+        function palbox:GetWorld() return world end
+        function palbox:K2_GetComponentsByClass()
+            local out = {}
+            for i, c in ipairs(self.components) do out[i] = {get = function() return c end} end
+            return out
+        end
+        return palbox
+    end
+    -- A base and its Palbox (the server's side), owned by a guild (default {1, 1, 1, 1}).
+    function W.addBase(id, guild, replicates)
+        id = type(id) == 'table' and id or {A = id, B = 2, C = 3, D = 4}
+        guild = guild or {A = 1, B = 1, C = 1, D = 1}
+        local key = table.concat({id.A, id.B, id.C, id.D}, ':')
+        local base = obj('base' .. key, {bTemporary = false, IsAvailable = function() return true end,
+            GetId = function() return id end, GetGroupIdBelongTo = function() return guild end})
+        local palbox = palboxOf('palbox' .. key, replicates)
+        bases[#bases + 1] = base
+        boxes[#boxes + 1] = palbox
+        boxNames[#boxNames + 1] = palbox:GetFullName()
+        W.palboxes[key] = palbox
+        return key, palbox, base
+    end
+    function W.removeBase(base, palbox, key)
+        for i, b in ipairs(bases) do if b == base then table.remove(bases, i) end end
+        for i, b in ipairs(boxes) do if b == palbox then table.remove(boxes, i); table.remove(boxNames, i) end end
+        W.palboxes[key] = nil
+    end
+    -- A Palbox of the client's side, with or without the record a server writes on it.
+    function W.addBox(name, record)
+        local palbox = palboxOf(name)
+        boxes[#boxes + 1] = palbox
+        boxNames[#boxNames + 1] = palbox:GetFullName()
+        if record then W.setRecord(palbox, record[1], record[2], record[3]) end
+        return palbox
+    end
+    function W.dropBox(palbox)
+        for i, b in ipairs(boxes) do if b == palbox then table.remove(boxes, i); table.remove(boxNames, i) end end
+    end
+    function W.setRecord(palbox, x, y, z)
+        local c = palbox.components[1]
+        if not c then
+            c = obj('record', {})
+            function c:GetClass() return SCENE end
+            palbox.components[1] = c
+        end
+        c.RelativeLocation = {X = x + 0.0, Y = y + 0.0, Z = (z or 13000003) + 0.0}
+        return c
+    end
+    -- The drawing: a world that makes actors, with every call they get kept.
+    function world:SpawnActor(class, at, rot)
+        if W.failSpawn then error('spawn failed') end
+        assert(class == W.assets[PATHS.actor], 'the actor class')
+        W.spawned = W.spawned + 1
+        local actor = obj('Actor', {at = at, rot = rot, moves = 0, destroys = 0, components = {}})
+        actor.StaticMeshComponent = {SetMobility = function(_, m) actor.mobility = m end}
+        function actor:K2_DestroyActor() self.alive = false; self.destroys = self.destroys + 1 end
+        function actor:K2_SetActorLocation(v) self.at = v; self.moves = self.moves + 1 end
+        local function material(component)
+            function component:CreateDynamicMaterialInstance(i, material, name)
+                if W.failMid then error('no material instance') end
+                assert(i == 0 and material == W.assets[PATHS.material], 'the widget material, element 0')
+                local mid = obj('Mid', {params = {}})
+                function mid:SetTextureParameterValue(n, t) self.params[n:ToString()] = t end
+                function mid:SetVectorParameterValue(n, v) self.params[n:ToString()] = v end
+                function mid:SetScalarParameterValue(n, v) self.params[n:ToString()] = v end
+                actor.mid = mid
+                return mid
+            end
+        end
+        function actor:AddComponentByClass(class2, _, _, _)
+            if class2 == W.assets[PATHS.mesh] then
+                local q = {sections = 0}
+                function q:CreateMeshSection(i, v, tris, n, uv, a, b, c) self.sections = self.sections + 1; self.verts, self.tris = v, tris end
+                function q:SetCastShadow(on) self.shadow = on end
+                function q:SetCollisionEnabled(m) self.collision = m end
+                material(q)
+                actor.quad = q
+                return q
+            end
+            if class2 == W.assets[PATHS.billboard] then
+                local bb = obj('Billboard', {Elements = {}, adds = 0})
+                function bb:AddElement(m, curveA, screen, x, y, curveB)
+                    self.adds = self.adds + 1
+                    if W.failBillboard then error('AddElement failed') end
+                    if W.nilRefused and (curveA == nil or curveB == nil) then error('nil is not a curve') end
+                    if W.noElement then return 0 end
+                    assert(m == W.assets[PATHS.material], 'the widget material')
+                    self.Elements[#self.Elements + 1] = {Material = m, BaseSizeX = x, BaseSizeY = y, screen = screen, curves = {curveA, curveB}}
+                    return #self.Elements - 1
+                end
+                function bb:SetCastShadow(on) self.shadow = on end
+                function bb:SetCollisionEnabled(m) self.collision = m end
+                material(bb)
+                actor.billboard = bb
+                return bb
+            end
+            assert(class2 == W.assets[PATHS.spinner], 'the spinner class')
+            actor.spinner = {}
+            return actor.spinner
+        end
+        W.actors[#W.actors + 1] = actor
+        return actor
+    end
+    LoadAsset = nil
+    W.G = dofile(root .. 'src/glyph.lua')(W.E)
+    W.E.glyph = W.G
+    return W
+end
+local function has(W, text)
+    for _, m in ipairs(W.logs) do if m:find(text, 1, true) then return true end end
+end
+local function count(W, text)
+    local n = 0
+    for _, m in ipairs(W.logs) do if m:find(text, 1, true) then n = n + 1 end end
+    return n
+end
+local GUILD = '1:1:1:1'
+-- A record's X with the look in it: the shape and, above it, the base's look (src/glyph.lua G.lookCode). SLOW is the look whose
+-- only choice is the slow turn (the quad and its spinner), what the first glyph build drew.
+local G0 = machine().G
+local function xOf(shape, look) return shape + 32 * G0.lookCode(look) end
+local SLOW = 32 * G0.lookCode({face = false})
+
+-- 1. The list, the record, the wire ---------------------------------------------------------------------------------
+do
+    local W = machine()
+    local G = W.G
+    assert(#G.LIST == 16 and G.RECORD == 13000003 and G.MARK == 0x47475300 and G.OP == 0x22)
+    local ids = {'camp', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric', 'tower_snow', 'tower_sakurajima',
+        'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond', 'arena_master', 'arena_legend'}
+    for i, id in ipairs(ids) do assert(G.LIST[i].id == id, 'the released order: ' .. id) end
+    assert(G.LIST[1].deed == 'free' and G.LIST[2].deed == 'guild' and G.LIST[3].deed == 'tower' and G.LIST[3].key == 'GrassBoss')
+    assert(G.LIST[10].deed == 'arena' and G.LIST[10].rank == 0 and G.LIST[10].name == 'bronze' and G.LIST[16].rank == 6)
+    for s = 0, 16 do
+        local mask = (1 << 16) - 1
+        local x, y = G.readRecord(G.record(s, mask))
+        assert(x == s and y == mask, 'shape ' .. s)
+        x, y = G.readRecord({X = s + 0.0, Y = 5.0, Z = 13000003.0})
+        assert(x == s and y == 5, 'the engine\'s doubles: ' .. s)
+    end
+    local none = {{X = 17, Y = 0, Z = 13000003}, {X = -1, Y = 0, Z = 13000003}, {X = 1, Y = 65536, Z = 13000003}, {X = 1, Y = -1, Z = 13000003},
+        {X = 1.5, Y = 0, Z = 13000003}, {X = 1, Y = 0.5, Z = 13000003}, {X = 1, Y = 0, Z = 13000003.5}, {X = 1, Y = 0, Z = 13000002},
+        {X = 1, Y = 0, Z = 13000001}, {X = 1, Y = 0, Z = 0}, {X = 0 / 0, Y = 0, Z = 13000003}, {X = '1', Y = 0, Z = 13000003},
+        {X = 1, Y = nil, Z = 13000003}, {}, 5, nil}
+    for i = 1, 16 do assert(G.readRecord(none[i]) == nil, 'not a record: ' .. i) end
+    assert(G.readRecord(setmetatable({}, {__index = function() error('unreadable') end})) == nil, 'an unreadable struct is not a record')
+    assert(G.record(3, 5).X == 3 and G.record(3, 5).Y == 5 and G.record(3, 5).Z == 13000003)
+    -- unlocked
+    assert(G.unlocked(0, 0) and G.unlocked(1, 1) and not G.unlocked(1, 2) and G.unlocked(3, 2) and G.unlocked(1 << 15, 16))
+    assert(not G.unlocked(0, 1) and not G.unlocked(nil, 3) and not G.unlocked(1, 17) and G.unlocked(0, 0), 'Off needs nothing')
+    -- encode / decode
+    local g = G.encode(0xFFFFFFFE, 7)
+    assert(g.A == 0x47475322 and g.B == -2 and g.C == 7 and g.D == 0, 'the fingerprint travels signed')
+    local d = G.decode(g)
+    assert(d and d.fingerprint == 0xFFFFFFFE and d.shape == 7)
+    assert(G.decode({A = 0x47475320, B = 1, C = 1, D = 0}) == nil, 'a colour request is not ours (nil, no word)')
+    assert(G.decode({A = 0x47475301, B = 1, C = 1, D = 0}) == nil and G.decode({A = 5, B = 1, C = 1, D = 0}) == nil)
+    local bad, why = G.decode({A = 0x47475322, B = 1, C = 17, D = 0})
+    assert(bad == nil and why == 'out of range', 'ours but bad')
+    bad, why = G.decode({A = 0x47475322, B = 1, C = 1, D = 1})
+    assert(bad == nil and why == 'out of range')
+    bad, why = G.decode({A = 0x47475322, B = 'x', C = 1, D = 0})
+    assert(bad == nil and why == 'unreadable')
+    assert(not pcall(G.encode, 1, 17) and not pcall(G.encode, 1, -1), 'the encoder refuses a shape out of range')
+    assert(G.decode(G.encode(5, 0)).shape == 0, 'Off travels')
+    assert(G.path('camp') == root .. 'assets/glyphs/camp.png')
+    -- enabled
+    assert(G.enabled())
+    W.config.baseGlyphs = false; assert(not G.enabled()); W.config.baseGlyphs = nil
+    W.config.baseColors = false; assert(not G.enabled(), 'glyphs need the colours'); W.config.baseColors = nil
+    W.config.resetToVanilla = true; assert(not G.enabled()); W.config.resetToVanilla = nil
+    assert(G.enabled())
+    print('PASS: the list, the record (Z 13 000 003, shape 0..16, mask under 2^16), the request wire, the switch')
+end
+
+-- 2. Every older decoder refuses Z 13000003 ---------------------------------------------------------------------------
+do
+    local W = machine()
+    local G, E = W.G, W.E
+    local C = dofile(root .. 'src/colors.lua')(E)
+    local S = dofile(root .. 'src/dock_sphere.lua')(E)
+    local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects})
+    -- preview.lua keeps its decoders local: the same source with them handed out.
+    local source = assert(io.open(root .. 'src/preview.lua')):read('a')
+    local patched, n = source:gsub('    return P\nend%s*$', '    P.decode, P.extraDecode = decode, extraDecode\n    return P\nend')
+    assert(n == 1, 'preview.lua ends as expected')
+    local Preview = assert(load(patched, '@src/preview.lua'))()({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
+        runtime = {}, objects = E.objects})
+    assert(Preview.decode({X = 14000, Y = 14500, Z = 441050}), 'a real preview record decodes, so the checks below prove something')
+    assert(C.readRecord(C.record(3, 5)) == 3 and S.readSphere(S.record(3)) == 3, 'and so do the colours and the dock sphere')
+    for _, mask in ipairs({0, 1, 5, 65535}) do
+        for shape = 0, 16 do
+            local at = G.record(shape, mask)
+            assert(C.readRecord(at) == nil, 'colours: ' .. shape .. ' ' .. mask)
+            assert(S.readSphere(at) == nil, 'dock sphere: ' .. shape .. ' ' .. mask)
+            assert(Stand.recordIndex(at) == nil, 'stand: ' .. shape .. ' ' .. mask)
+            assert(Preview.decode(at) == nil, 'preview: ' .. shape .. ' ' .. mask)
+            assert(Preview.extraDecode(at) == nil, 'preview extra: ' .. shape .. ' ' .. mask)
+        end
+    end
+    -- and theirs are not glyphs
+    assert(G.readRecord(C.record(3, 5)) == nil and G.readRecord(S.record(3)) == nil and G.readRecord(S.record(0)) == nil)
+    -- the requests do not cross either: a glyph request is no colour, no group, no setting
+    local req = G.encode(77, 5)
+    assert(C.decode(req) == nil and Stand.decode(req) == nil and Stand.decodeSetting(req) == nil, 'older routers read a glyph request as nothing')
+    assert(G.decode(C.encode(77, 5)) == nil, 'and a colour request is not a glyph request')
+    print('PASS: the preview, stand, colour and dock sphere decoders refuse Z 13 000 003, and the glyph one refuses theirs')
+end
+
+-- 3. State file ---------------------------------------------------------------------------------------------------
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    assert(G.shapeOf('1:2:3:4') == 0)
+    local ok, changed = G.set('1:2:3:4', 4)
+    assert(ok and changed and G.shapeOf('1:2:3:4') == 4)
+    assert(select(2, G.set('1:2:3:4', 4)) == false, 'the same shape changes nothing')
+    G.set('-5:7:8:9', 1)
+    G.set('2:2:3:4', 16)
+    G.unlock(GUILD, 3); G.unlock(GUILD, 2); G.unlock('-9:0:0:1', 12)
+    assert(not G.unlock(GUILD, 1) and not G.unlock(GUILD, 3), 'the camp is not an unlock; a second time is nothing')
+    assert(G.save() and not files[root .. 'base-glyph.txt.tmp'] and not files[root .. 'base-glyph.txt.bak'])
+    local text = files[root .. 'base-glyph.txt']
+    assert(text:sub(1, 2) == '; ' and text:find('glyph 1:2:3:4 tower_forest\n', 1, true), text)
+    assert(text:find('glyph 2:2:3:4 arena_legend\n', 1, true) and text:find('glyph -5:7:8:9 camp\n', 1, true), 'a pick of the camp is written')
+    assert(text:find('unlock 1:1:1:1 guild\n', 1, true) and text:find('unlock 1:1:1:1 tower_grass\n', 1, true)
+        and text:find('unlock -9:0:0:1 arena_gold\n', 1, true), 'unlocks are written by id')
+    assert(not text:find('unlock [^\n]* camp'), 'the camp is never written as an unlock')
+    local again = machine().G
+    assert(again.shapeOf('1:2:3:4') == 4 and again.shapeOf('-5:7:8:9') == 1 and again.shapeOf('2:2:3:4') == 16, 'round trip: picks')
+    assert(again.maskOf(GUILD) == 1 | 2 | 4 and again.maskOf('-9:0:0:1') == 1 | (1 << 11) and again.maskOf('7:7:7:7') == 1, 'round trip: unlocks')
+    again.set('1:2:3:4', 0)
+    assert(not files[root .. 'base-glyph.txt']:find('1:2:3:4', 1, true), 'Off: no line')
+    assert(files[root .. 'base-glyph.txt']:find('unlock 1:1:1:1 guild', 1, true), 'the unlocks stay')
+    -- the old file kept when a write fails, and the pick given back
+    failWrite = true
+    local kept, ch = again.set('3:3:3:3', 5)
+    failWrite = false
+    assert(kept == false and again.shapeOf('3:3:3:3') == 0 and ch == nil, 'not saved: not changed')
+    assert(files[root .. 'base-glyph.txt']:find('glyph 2:2:3:4', 1, true), 'the file is as it was')
+    -- the .bak is read when the file is gone (a crash between the two renames)
+    files[root .. 'base-glyph.txt.bak'] = files[root .. 'base-glyph.txt']; files[root .. 'base-glyph.txt'] = nil
+    assert(machine().G.shapeOf('2:2:3:4') == 16, 'read from the backup')
+    -- other lines are skipped: unknown ids, other files' lines, garbage
+    files[root .. 'base-glyph.txt.bak'] = nil
+    files[root .. 'base-glyph.txt'] = table.concat({'; header', 'glyph 1:1:1:1 tower_unknown', 'glyph 2:2:2:2 camp', 'sphere 3:3:3:3 PalSphere_Mega',
+        'glyph 4:4:4:4 5', 'glyph nonsense arena_gold', 'garbage', 'glyph 6:6:6:6 arena_gold extra', 'glyph 7:7:7:7 arena_gold',
+        'unlock 8:8:8:8 tower_nothing', 'unlock 9:9:9:9 guild', 'unlock bad tower_snow', 'unlock 5:5:5:5 camp'}, '\n')
+    local loaded = machine().G
+    assert(loaded.shapeOf('1:1:1:1') == 0 and loaded.shapeOf('2:2:2:2') == 1 and loaded.shapeOf('3:3:3:3') == 0 and loaded.shapeOf('4:4:4:4') == 0
+        and loaded.shapeOf('6:6:6:6') == 0 and loaded.shapeOf('7:7:7:7') == 12, 'unknown ids and garbage are skipped')
+    assert(loaded.maskOf('8:8:8:8') == 1 and loaded.maskOf('9:9:9:9') == 3 and loaded.maskOf('5:5:5:5') == 1, 'and so are unknown unlocks')
+    files = {}
+    print('PASS: base-glyph.txt: ids not numbers, round trip, .bak, a failed write keeps the old file, unknown lines skipped')
+end
+
+-- 4. The deeds ----------------------------------------------------------------------------------------------------
+local function guildOf(W, roles, id)
+    local items = {}
+    for i, r in ipairs(roles) do items[i] = {PlayerInfo = {Role = r}} end
+    local g = obj('Guild', {GetId = function() return id or {A = 1, B = 1, C = 1, D = 1} end, PlayerInfoRepInfoArray = {Items = items}})
+    W.guilds[#W.guilds + 1] = g
+    return g
+end
+local function playerOf(W, guild, towers, arena)
+    local function map(list)
+        local items = {}
+        for i, e in ipairs(list or {}) do items[i] = {Key = type(e[1]) == 'string' and FName(e[1]) or e[1], Value = e[2]} end
+        return {Items = items}
+    end
+    local s = obj('PlayerState', {GuildBelongTo = guild, RecordData = {TowerBossDefeatFlag = map(towers), ArenaSoloClearCount = map(arena)}})
+    W.states[#W.states + 1] = s
+    return s
+end
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    W.addBase(1)    -- the server owns a base: the deeds are read
+    local guild = guildOf(W, {0, 4, 4})
+    playerOf(W, guild, {{'BOSS_BATTLE_NAME_GrassBoss', true}, {'BOSS_BATTLE_NAME_ForestBoss', false}, {'BOSS_BATTLE_NAME_Unknown', true}})
+    playerOf(W, guild, {{'BOSS_BATTLE_NAME_DesertBoss', true}})
+    playerOf(W, nil, {{'BOSS_BATTLE_NAME_SnowBoss', true}})                      -- no guild: nobody's deed
+    G.serve()
+    assert(G.maskOf(GUILD) == 1 | (1 << 2) | (1 << 4), 'grass and desert; not forest (false), not the guest-only guild, not snow (no guild)')
+    assert(count(W, 'base glyph: guild ' .. GUILD .. ' earned tower_grass') == 1 and count(W, 'earned tower_desert') == 1)
+    G.serve(); G.serve()
+    assert(count(W, 'earned') == 2, 'each earning is logged once')
+    assert(files[root .. 'base-glyph.txt']:find('unlock 1:1:1:1 tower_grass', 1, true), 'saved at once')
+    -- every tower, by key
+    local all = {}
+    for i, k in ipairs({'Grass', 'Forest', 'Desert', 'Electric', 'Snow', 'Sakurajima', 'Viking'}) do all[i] = {'BOSS_BATTLE_NAME_' .. k .. 'Boss', true} end
+    playerOf(W, guild, all)
+    G.serve()
+    for shape = 3, 9 do assert(G.unlocked(G.maskOf(GUILD), shape), 'tower shape ' .. shape) end
+    assert(not G.unlocked(G.maskOf(GUILD), 2), 'the guild is still alone')
+    -- the guild deed: two members that are not guests
+    W.guilds[1].PlayerInfoRepInfoArray.Items[2].PlayerInfo.Role = 1
+    G.serve()
+    assert(G.unlocked(G.maskOf(GUILD), 2) and count(W, 'earned guild') == 1, 'a second member that is not a guest')
+    -- the latch: nothing shrinks
+    local before = G.maskOf(GUILD)
+    W.guilds[1].PlayerInfoRepInfoArray.Items[2].PlayerInfo.Role = 4
+    W.states[1].RecordData.TowerBossDefeatFlag.Items[1].Value = false
+    table.remove(W.states, 2); table.remove(W.states, 2)
+    G.serve()
+    assert(G.maskOf(GUILD) == before, 'a flag that reads false later, a member who leaves: nothing is removed')
+    -- a guild of three guests and one member is not two
+    local lone = guildOf(W, {0, 4, 4, 4}, {A = 2, B = 2, C = 2, D = 2})
+    G.serve()
+    assert(G.maskOf('2:2:2:2') == 1, 'one member and three guests')
+    -- unreadable roles are not members; a missing array is not an error
+    guildOf(W, {}, {A = 3, B = 3, C = 3, D = 3})
+    W.guilds[#W.guilds].PlayerInfoRepInfoArray = nil
+    guildOf(W, {0}, {A = 4, B = 4, C = 4, D = 4}).PlayerInfoRepInfoArray.Items[2] = {PlayerInfo = setmetatable({}, {__index = function() error('no') end})}
+    G.serve()
+    assert(G.maskOf('3:3:3:3') == 1 and G.maskOf('4:4:4:4') == 1)
+    -- the mask is on the record and the file
+    files = {}
+    print('PASS: deeds: tower keys, the guild with a guest not counted, the latch, one log line each, the file saved')
+end
+
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    W.addBase(1)
+    local guild = guildOf(W, {0})
+    playerOf(W, guild, nil, {{'Bronze', 1}, {'EPalArenaRank::Gold', 2}, {FName('3'), 1}, {'Rank_4', 5}, {'Mystery', 9}, {'Silver', 0}, {6, 3}})
+    G.serve()
+    local mask = G.maskOf(GUILD)
+    local want = {[10] = true, [12] = true, [13] = true, [14] = true, [16] = true}
+    for shape = 10, 16 do assert(G.unlocked(mask, shape) == (want[shape] or false), 'arena shape ' .. shape .. ' ' .. tostring(G.unlocked(mask, shape))) end
+    assert(not G.unlocked(mask, 11), 'Silver = 0 clears: not earned')
+    assert(count(W, 'earned arena_') == 5)
+    for _, line in ipairs({"arena record key 'Bronze' = 1", "arena record key 'EPalArenaRank::Gold' = 2", "arena record key '3' = 1",
+        "arena record key 'Rank_4' = 5", "arena record key 'Mystery' = 9", "arena record key 'Silver' = 0", "arena record key '6' = 3"}) do
+        assert(count(W, 'base glyph: ' .. line) == 1, 'logged once: ' .. line)
+    end
+    assert(count(W, "'Mystery' matches no rank") == 1 and not has(W, "'Bronze' matches no rank"), 'unknown text is logged and ignored')
+    G.serve(); G.serve()
+    assert(count(W, 'arena record key') == 8, 'each key text is logged once (and the unknown one named once more), however often it is read')
+    -- the name match itself
+    assert(G.arenaRank('Bronze') == 0 and G.arenaRank('bronze') == 0 and G.arenaRank('EPalArenaRank::Gold') == 2 and G.arenaRank('3') == 3)
+    assert(G.arenaRank('Rank_4') == 4 and G.arenaRank('EPalArenaRank::Rank_5') == 5 and G.arenaRank('Arena_Legend') == 6 and G.arenaRank('Legend') == 6)
+    assert(G.arenaRank('NewEnumerator1') == nil and G.arenaRank('EPalArenaRank::Master') == 5 and G.arenaRank('Pal.Arena.Diamond') == 4)
+    assert(G.arenaRank('Rank_10') == nil and G.arenaRank('7') == nil and G.arenaRank('') == nil and G.arenaRank('Platinum') == 3)
+    files = {}
+    print('PASS: arena deeds: Bronze, EPalArenaRank::Gold, 3, Rank_4 matched; unknown text logged once and ignored; 0 clears earn nothing')
+end
+
+-- 5. onRequest ------------------------------------------------------------------------------------------------------
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    local k1 = W.addBase(1)
+    local fp = 1 ~ 2 ~ 3 ~ 4
+    local mine = {guildId = GUILD}
+    assert(G.onRequest(mine, {A = 0x47475320, B = 1, C = 1, D = 0}) == nil, 'a colour request is not ours')
+    assert(G.onRequest(mine, {A = 0x47475301, B = 1, C = 1, D = 0}) == nil and G.onRequest(mine, {A = 7, B = 1, C = 1, D = 0}) == nil)
+    -- no guild
+    assert(G.onRequest({}, G.encode(fp, 1)) == false and has(W, 'without a readable guild'))
+    -- bad fields
+    assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 17, D = 0}) == false and has(W, 'was refused: out of range'))
+    assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 1, D = 4}) == false)
+    assert(G.onRequest(mine, {A = 0x47475322, B = 'x', C = 1, D = 0}) == false and has(W, 'was refused: unreadable'))
+    assert(G.shapeOf(k1) == 0)
+    -- no matching base, another guild's base with the right fingerprint
+    assert(G.onRequest(mine, G.encode(fp ~ 1, 1)) == false and has(W, 'not a base of this guild'))
+    assert(G.onRequest({guildId = '9:9:9:9'}, G.encode(fp, 1)) == false, 'a base of another guild')
+    assert(count(W, 'not a base of this guild') == 1, 'logged once per reason')
+    -- locked
+    assert(G.onRequest(mine, G.encode(fp, 3)) == false and has(W, 'tower_grass, not earned'))
+    assert(G.onRequest(mine, G.encode(fp, 16)) == false and count(W, 'asked for tower_grass') == 1)
+    assert(G.shapeOf(k1) == 0 and not files[root .. 'base-glyph.txt'], 'a refusal changes and writes nothing')
+    -- the camp is free; the record follows at once
+    assert(G.onRequest(mine, G.encode(fp, 1)) == true and G.shapeOf(k1) == 1)
+    assert(W.attached == 0 and not W.palboxes[k1].components[1], 'nothing is constructed inside the request hook')
+    G.serve()
+    local record = W.palboxes[k1].components[1]
+    assert(record and W.attached == 1, 'the next pass writes the missing record')
+    assert(record and record.RelativeLocation.X == 1 and record.RelativeLocation.Y == 1 and record.RelativeLocation.Z == 13000003)
+    assert(has(W, 'base glyph: base ' .. k1 .. ' now shows camp'))
+    assert(files[root .. 'base-glyph.txt']:find('glyph ' .. k1 .. ' camp', 1, true), 'saved')
+    -- an earned one is taken, and the record is written at once
+    G.unlock(GUILD, 3)
+    assert(G.onRequest(mine, G.encode(fp, 3)) == true and G.shapeOf(k1) == 3)
+    assert(record.RelativeLocation.X == 3 and record.RelativeLocation.Y == (1 | 4), 'the record is updated in the request')
+    local logged = #W.logs
+    assert(G.onRequest(mine, G.encode(fp, 3)) == true and #W.logs == logged, 'the same pick again: taken, nothing to say')
+    -- Off
+    assert(G.onRequest(mine, G.encode(fp, 0)) == true and G.shapeOf(k1) == 0 and record.RelativeLocation.X == 0)
+    assert(not files[root .. 'base-glyph.txt']:find('glyph ' .. k1, 1, true), 'Off is not written')
+    -- several bases match
+    local a, b = W.addBase({A = 5, B = 6, C = 7, D = 8}), W.addBase({A = 6, B = 5, C = 7, D = 8})
+    local fp2 = 5 ~ 6 ~ 7 ~ 8
+    assert(G.onRequest(mine, G.encode(fp2, 1)) == false and has(W, 'several bases match'))
+    assert(G.shapeOf(a) == 0 and G.shapeOf(b) == 0)
+    -- a pick that cannot be saved is refused, not half taken
+    failWrite = true
+    assert(G.onRequest(mine, G.encode(fp, 1)) == false and G.shapeOf(k1) == 0 and has(W, 'not saved'))
+    failWrite = false
+    -- switched off: refused
+    W.config.baseGlyphs = false
+    assert(G.onRequest(mine, G.encode(fp, 1)) == false and has(W, 'glyphs are off'))
+    W.config.baseGlyphs = nil
+    W.config.baseColors = false
+    assert(G.onRequest(mine, G.encode(fp, 1)) == false, 'no colours, no glyphs')
+    W.config.baseColors = nil
+    W.config.resetToVanilla = true
+    assert(G.onRequest(mine, G.encode(fp, 1)) == false)
+    W.config.resetToVanilla = nil
+    assert(G.onRequest(mine, G.encode(fp, 1)) == true and G.shapeOf(k1) == 1)
+    files = {}
+    print('PASS: onRequest: not ours, no guild, bad fields, no or several bases, locked, off, unsaved; taken ones update the record at once')
+end
+
+-- 6. serve --------------------------------------------------------------------------------------------------------
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    local k1, p1, b1 = W.addBase(1)
+    local k2, p2 = W.addBase(2, {A = 8, B = 8, C = 8, D = 8})
+    local k3, p3 = W.addBase(3, nil, false)
+    G.serve()
+    local r1, r2 = p1.components[1], p2.components[1]
+    assert(r1 and r1.RelativeLocation.X == 0 and r1.RelativeLocation.Y == 1 and r1.RelativeLocation.Z == 13000003,
+        'every base carries its record from the start: X = 0 (no pick), Y with bit 0 (the camp) set')
+    assert(r2 and r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1)
+    assert(#p3.components == 0, 'a Palbox that does not replicate is left alone')
+    assert(W.attached == 2)
+    G.serve()
+    assert(W.attached == 2 and #p1.components == 1, 'the record is made once')
+    -- a pick and a guild's mask
+    G.set(k1, 2); G.unlock(GUILD, 2); G.unlock(GUILD, 12)
+    G.serve()
+    assert(r1.RelativeLocation.X == 2 and r1.RelativeLocation.Y == (1 | 2 | (1 << 11)) and W.attached == 2, 'moved in place')
+    assert(r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1, 'another guild: its own mask')
+    -- a gone base loses its record
+    W.removeBase(b1, p1, k1)
+    G.serve()
+    assert(not r1.alive and W.destroyed == 1 and r2.alive, 'a gone base loses its record')
+    -- switched off: every record goes
+    W.config.baseGlyphs = false
+    G.serve()
+    assert(not r2.alive and W.destroyed == 2, 'switched off: no record stays')
+    W.config.baseGlyphs = nil
+    G.serve()
+    assert(W.attached == 3, 'and back on: a record again')
+    -- a client owns no base: nothing happens
+    files = {}
+    local C = machine({server = false})
+    C.addBase(1)
+    C.G.serve()
+    assert(C.attached == 0 and C.G.chosen[k1] == nil, 'a machine that owns no base writes nothing')
+    -- forget drops the boards
+    G.forget()
+    assert(next(G.boards) == nil)
+    files = {}
+    print('PASS: serve: every base carries X = 0 and the camp bit from the start, picks and masks move the record in place, gone and off remove it')
+end
+
+-- 7. drawPass -----------------------------------------------------------------------------------------------------
+do
+    files = {}
+    -- a dedicated server draws nothing, with or without a record
+    local D = machine({dedicated = true})
+    D.addBox('boxD', {3 + SLOW, 5})
+    D.G.drawPass(); D.G.drawPass()
+    assert(D.spawned == 0 and #D.imports == 0, 'no actor and no import on a dedicated server')
+
+    local W = machine({server = false})
+    local G = W.G
+    local box = W.addBox('box1', {3 + SLOW, 7})
+    W.colorOf[box] = 5
+    G.drawPass()
+    assert(W.spawned == 1, 'an actor for shape > 0')
+    local a = W.actors[1]
+    assert(a.at.X == 100 and a.at.Y == 200 and a.at.Z == 2800, 'over the Palbox: +25 m')
+    assert(a.mobility == 2 and a.quad.sections == 1 and #a.quad.verts == 4 and #a.quad.tris == 12, 'one quad, both faces')
+    assert(a.quad.verts[3].Y == 600 and a.quad.verts[3].Z == 600, '12 m wide')
+    assert(a.quad.shadow == false and a.quad.collision == 0 and a.spinner.RotationRate.Yaw == 20 and a.spinner.RotationRate.Pitch == 0)
+    local back, tint = a.mid.params.BackColor, a.mid.params.TintColorAndOpacity
+    assert(back.R == 0 and back.G == 0 and back.B == 0 and back.A == 0, 'BackColor is transparent black, never the tint')
+    assert(math.abs(tint.R - 0.8) < 1e-9 and math.abs(tint.G - 0.4) < 1e-9 and math.abs(tint.B - 1.6) < 1e-9 and tint.A == 1, 'the base colour times 1.6')
+    assert(a.mid.params.OpacityFromTexture == 1)
+    assert(a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', 'its picture')
+    assert(W.imports[1] == root .. 'assets/glyphs/tower_grass.png' and #W.imports == 1)
+    assert(select(1, G.of(box)) == 3 and select(2, G.of(box)) == 7, 'of: the record as read')
+    G.drawPass(); G.drawPass()
+    assert(W.spawned == 1 and #W.imports == 1 and a.moves == 0 and a.destroys == 0, 'nothing changes: nothing is done')
+    -- the game's teal: no colour known
+    W.colorOf[box] = nil
+    G.drawPass()
+    assert(math.abs(a.mid.params.TintColorAndOpacity.G - 1.28) < 1e-9, 'no colour: the teal, tint follows')
+    -- this player's "Show base colours" Off: the Palbox is teal on this machine, and so is its glyph (a colour is on record)
+    W.colorOf[box] = 5
+    W.config.showBaseColors = false
+    G.drawPass()
+    assert(math.abs(a.mid.params.TintColorAndOpacity.R - 0.16) < 1e-9 and math.abs(a.mid.params.TintColorAndOpacity.G - 1.28) < 1e-9 and W.spawned == 1,
+        'showBaseColors = false with a colour on record: the teal tint, on the same actor')
+    W.config.showBaseColors = nil
+    G.drawPass()
+    assert(math.abs(a.mid.params.TintColorAndOpacity.R - 0.8) < 1e-9, 'switched back on: the colour again')
+    -- a colour change
+    W.colorOf[box] = 7
+    G.drawPass()
+    assert(math.abs(a.mid.params.TintColorAndOpacity.R - 1.6) < 1e-9 and W.spawned == 1, 'a new tint on the same actor')
+    -- a shape change: the texture is swapped, not the actor
+    W.setRecord(box, 4 + SLOW, 7)
+    G.drawPass()
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png' and a.destroys == 0, 'texture swapped on a shape change')
+    assert(select(1, G.of(box)) == 4)
+    -- the Palbox moved
+    box.loc = {X = 150, Y = 250, Z = 310}
+    G.drawPass()
+    assert(a.moves == 1 and a.at.X == 150 and a.at.Z == 2810 and W.spawned == 1, 'the actor follows the Palbox')
+    -- shape 0: destroyed
+    W.setRecord(box, 0 + SLOW, 7)
+    G.drawPass()
+    assert(not a.alive and a.destroys == 1 and W.spawned == 1, 'shape 0: the actor is destroyed')
+    G.drawPass()
+    assert(a.destroys == 1, 'and not again')
+    -- back to a shape: a new actor
+    W.setRecord(box, 5 + SLOW, 7)
+    G.drawPass()
+    assert(W.spawned == 2 and W.actors[2].alive)
+    local b = W.actors[2]
+    -- the actor gone (the world's own cleanup): made again
+    b.alive = false
+    G.drawPass()
+    assert(W.spawned == 3 and b.destroys == 0, 'a dead actor is made again, not destroyed again')
+    local c = W.actors[3]
+    -- a handle that reads valid at another name is not trusted
+    c.fullName = 'Actor_somewhere_else'
+    G.drawPass()
+    assert(W.spawned == 4 and c.destroys == 0, 'a renamed actor is not touched, and made again')
+    local d = W.actors[4]
+    -- switched off: destroyed
+    W.config.baseGlyphs = false
+    G.drawPass()
+    assert(not d.alive and d.destroys == 1 and G.of(box) == nil, 'switched off: destroyed, and the card has nothing to show')
+    W.config.baseGlyphs = nil
+    G.drawPass()
+    assert(W.spawned == 5, 'and back on')
+    local e = W.actors[5]
+    -- the Palbox gone: destroyed
+    W.dropBox(box)
+    G.drawPass()
+    assert(not e.alive and e.destroys == 1, 'a Palbox that is gone loses its glyph')
+    -- a Palbox with no record: no actor, nothing from of
+    local plain = W.addBox('box2')
+    G.drawPass()
+    assert(W.spawned == 5 and G.of(plain) == nil, 'no record, no glyph')
+    -- the record arrives later (found at the next search, 5 s on)
+    W.setRecord(plain, 2 + SLOW, 1)
+    G.drawPass()
+    assert(W.spawned == 5, 'the search was just made: it waits')
+    W.now = W.now + 5
+    G.drawPass()
+    assert(W.spawned == 6 and select(1, G.of(plain)) == 2, 'found at the next search')
+    -- a record that is not ours (another Z) shows nothing
+    local other = W.addBox('box3', {2, 1, 13000002})
+    G.drawPass()
+    assert(W.spawned == 6, 'the dock sphere\'s record is not a glyph')
+    -- forget: nothing kept, nothing destroyed (the world took them), and the next pass makes them again
+    local f = W.actors[6]
+    G.forget()
+    assert(G.of(plain) == nil)
+    W.now = W.now + 5
+    G.drawPass()
+    assert(f.destroys == 0 and W.spawned == 7, 'after a map load the glyphs are made again')
+    print('PASS: drawPass: none on a dedicated server; an actor for shape > 0 with BackColor transparent black and the base tint; texture and tint swapped, moved with the Palbox, destroyed on shape 0, off or gone; remade when dead or renamed')
+end
+
+-- 8. drawPass: failures ---------------------------------------------------------------------------------------------
+do
+    local W = machine({server = false})
+    local G = W.G
+    local box = W.addBox('box1', {2 + SLOW, 3})
+    -- the picture does not import: no actor, one log line, a retry after 30 s
+    W.importFails = true
+    G.drawPass(); G.drawPass()
+    assert(W.spawned == 0 and #W.imports == 1 and count(W, 'guild.png did not import') == 1, 'one try, one line')
+    W.now = W.now + 31
+    W.importFails = false
+    G.drawPass()
+    assert(W.spawned == 1 and #W.imports == 2, 'tried again later')
+    G.forget()
+    -- the world cannot spawn: one line, the next pass tries again
+    W.failSpawn = true
+    W.now = W.now + 5
+    G.drawPass(); G.drawPass()
+    assert(W.spawned == 1 and count(W, 'drawing a glyph failed') == 1, 'a failing step logs once')
+    W.failSpawn = false
+    G.drawPass()
+    assert(W.spawned == 2, 'and leaves the Palbox for the next pass')
+    -- classes not loaded: the pass waits
+    local N = machine({server = false})
+    N.addBox('box1', {2 + SLOW, 3})
+    N.assets[PATHS.material] = nil
+    N.G.drawPass()
+    assert(N.spawned == 0 and has(N, 'not loaded yet'), 'a missing material waits')
+    N.assets[PATHS.material] = obj('Asset material')
+    N.G.drawPass()
+    assert(N.spawned == 1, 'and draws once it is there')
+    -- a step failing half way leaves no actor behind
+    local H = machine({server = false})
+    H.addBox('box1', {2 + SLOW, 3})
+    H.failMid = true    -- the build fails after the actor exists
+    H.G.drawPass()
+    assert(H.spawned == 1 and not H.actors[1].alive and H.actors[1].destroys == 1, 'a half-built actor is destroyed')
+    assert(has(H, 'drawing a glyph failed'))
+    print('PASS: drawPass failures: no import, no spawn, no material, a half-built actor: logged once, retried, nothing left behind')
+end
+
+-- 9. A client with no record sees no glyph and the card has nothing --------------------------------------------------
+do
+    local W = machine({server = false})
+    local box = W.addBox('box1')
+    W.G.drawPass()
+    assert(W.G.of(box) == nil and W.spawned == 0)
+    -- icon: imported once from a timer, kept; nil for Off and for numbers out of the list
+    local time = W.E.objects.tracked('PalTimeManager')[1]
+    assert(W.G.icon(0, time) == nil and W.G.icon(17, time) == nil and W.G.icon(nil, time) == nil)
+    local t = W.G.icon(5, time)
+    assert(t and t.path == root .. 'assets/glyphs/tower_desert.png' and W.G.icon(5, time) == t and #W.imports == 1, 'imported once, kept')
+    t.alive = false
+    assert(W.G.icon(5, time) ~= t and #W.imports == 2, 'a collected texture is imported again')
+    W.importFails = true
+    assert(W.G.icon(6, time) == nil, 'nil until imported')
+    print('PASS: icon: nil for Off and outside the list, imported once, kept by name, imported again when collected')
+end
+
+-- 10. The base's look: steps, the packing in the record, old records, the tint cap, the height floor ------------------------------
+do
+    local W = machine({server = false})
+    local G = W.G
+    assert(table.concat(G.STEPS.size, ',') == '6,8,10,12,14,16,18,20' and table.concat(G.STEPS.height, ',') == '10,15,20,25,30,35,40,45')
+    assert(table.concat(G.STEPS.brightness, ',') == '20,40,60,80,100,120', 'six brightness steps: no Off per base, the glyph grid\'s Off hides a base\'s glyph')
+    local d = G.DEFAULT
+    assert(d.size == 12 and d.height == 25 and d.brightness == 100 and d.face == true, 'defaults: 12 m, 25 m, 100 %, faces the player')
+    -- a value off the steps snaps to the nearest (a tie to the lower); a non-number or none is the default
+    assert(G.step('size', 13) == 12 and G.step('size', 13.1) == 14 and G.step('size', 7) == 6 and G.step('size', 1) == 6 and G.step('size', 99) == 20)
+    assert(G.step('size', math.huge) == 20 and G.step('size', -math.huge) == 6, 'infinity is the top, minus infinity the bottom')
+    assert(G.step('size', 0 / 0) == 12 and G.step('size', nil) == 12 and G.step('size', '8') == 12 and G.step('size', true) == 12, 'not a number: the default')
+    assert(G.step('height', 33) == 35 and G.step('height', 32.5) == 30 and G.step('brightness', 110) == 100 and G.step('brightness', 111) == 120 and G.step('brightness', 0) == 20)
+    assert(G.stepIndex('brightness', 100) == 4 and G.stepIndex('brightness', 20) == 0 and G.stepIndex('size', nil) == 3 and G.stepIndex('height', 25) == 3)
+
+    -- the packing: one number, a digit a field, 0 = "the default"; X = shape + 32 * look
+    assert(G.LOOKS == 9 * 9 * 7 * 3 and G.LOOKS == 1701, 'size 8 steps + default, height 8 + default, brightness 6 + default, face 3')
+    assert(G.lookCode({}) == 0 and G.lookCode(nil) == 0 and G.lookCode({size = nil, face = nil}) == 0, 'no field, no look: 0')
+    local look0 = G.readLook(0)
+    assert(look0.size == 12 and look0.height == 25 and look0.brightness == 100 and look0.face == true, '0 reads as the default look')
+    assert(G.sameLook(look0, G.defaultLook()) and G.defaultLook() ~= G.defaultLook(), 'a fresh table each time')
+    local seen, n = {}, 0
+    for _, size in ipairs(G.STEPS.size) do for _, height in ipairs(G.STEPS.height) do for _, brightness in ipairs(G.STEPS.brightness) do
+        for _, face in ipairs({true, false}) do
+            local look = {size = size, height = height, brightness = brightness, face = face}
+            local code = G.lookCode(look)
+            assert(math.type(code) == 'integer' and code > 0 and code < G.LOOKS and not seen[code], 'one number each, under 1701')
+            seen[code] = true; n = n + 1
+            assert(G.sameLook(G.readLook(code), look), 'and back: ' .. size .. ' ' .. height .. ' ' .. brightness .. ' ' .. tostring(face))
+        end
+    end end end
+    assert(n == 8 * 8 * 6 * 2, 'every look has its own number')
+    assert(G.lookCode({size = 14}) ~= 0 and G.sameLook(G.readLook(G.lookCode({size = 14})), {size = 14, height = 25, brightness = 100, face = true}), 'a look with one field: the rest default')
+    assert(G.lookCode({size = 13.1}) == G.lookCode({size = 14}) and G.lookCode({size = 12}) ~= 0, 'a value is put on its step; an explicit 12 is not the same number as the default')
+    assert(G.readLook(G.lookCode({face = false})).face == false and G.readLook(G.lookCode({face = true})).face == true)
+    for _, bad in ipairs({-1, 1701, 1.5, '5', 0 / 0, math.huge, true, {}}) do assert(G.readLook(bad) == nil, 'not a look: ' .. tostring(bad)) end
+    -- in the record: X = shape + 32 * look; a record of the first build (X = shape) is the default look
+    local top = G.record(16, 0xFFFF, G.LOOKS - 1)
+    assert(top.X == 16 + 32 * 1700 and top.X < 2 ^ 24 and G.record(3, 5).X == 3 and G.record(3, 5, 0).X == 3, 'under 2^24, and none is the shape alone')
+    for s = 0, 16 do
+        local shape, mask, look = G.readRecord({X = s + 0.0, Y = 5.0, Z = 13000003.0})
+        assert(shape == s and mask == 5 and G.sameLook(look, G.defaultLook()), 'old X = shape ' .. s .. ' reads as the default look')
+    end
+    local code = G.lookCode({size = 20, height = 10, brightness = 20, face = false})
+    local shape, mask, look = G.readRecord(G.record(7, 99, code))
+    assert(shape == 7 and mask == 99 and look.size == 20 and look.height == 10 and look.brightness == 20 and look.face == false, 'shape, mask and look')
+    shape, _, look = G.readRecord({X = 32 * code + 0.0, Y = 1.0, Z = 13000003.0})
+    assert(shape == 0 and look.size == 20, 'no glyph can still carry a look')
+    for i, at in ipairs({{X = 17, Y = 0, Z = 13000003}, {X = 31, Y = 0, Z = 13000003}, {X = 32 * 1701, Y = 0, Z = 13000003}, {X = 32 * 1701 + 1, Y = 0, Z = 13000003},
+        {X = 2 ^ 24, Y = 0, Z = 13000003}, {X = 32 * code + 0.5, Y = 0, Z = 13000003}, {X = -32, Y = 0, Z = 13000003}, {X = 32 * code + 1, Y = 65536, Z = 13000003}}) do
+        assert(G.readRecord(at) == nil, 'strict: not a record ' .. i)
+    end
+    -- the world's centimetres: the floor lifts a big glyph, the face is kept as asked
+    local function metrics(spec) local l = G.defaultLook(); for k, v in pairs(spec) do l[k] = v end return G.metrics(l) end
+    local m = metrics({})
+    assert(m.size == 1200 and m.height == 2500 and m.brightness == 100 and m.face == true, 'the default look in centimetres')
+    m = metrics({size = 20, height = 10}); assert(m.size == 2000 and m.height == 1600, 'the bottom edge stays 6 m up: 20 m wide needs 16 m')
+    m = metrics({size = 6, height = 10}); assert(m.size == 600 and m.height == 1000, 'a small glyph at 10 m: the floor (9 m) is under it')
+    m = metrics({size = 14, height = 15}); assert(m.height == 1500 and m.size == 1400, '14 m wide: the floor is 13 m, the 15 m pick stays')
+    m = metrics({size = 14, height = 10}); assert(m.height == 1300, '14 m wide at 10 m: lifted to the 13 m floor')
+    assert(metrics({face = false}).face == false)
+
+    -- the tint: today's at 100 %, the cap on the luminance by the teal's, the percent on top (the percent is the base's)
+    BASE_COLOR_LINEAR[8] = {1, 1, 1}; BASE_COLOR_LINEAR[9] = {1, 0, 0}; BASE_COLOR_LINEAR[10] = {1, 1, 0}; BASE_COLOR_LINEAR[11] = {0, 0, 1}
+    local function lum(t) return 0.2126 * t.R + 0.7152 * t.G + 0.0722 * t.B end
+    local box = W.addBox('box1', {1 + SLOW, 1})
+    local function tintAt(color, percent)
+        W.setRecord(box, xOf(1, {brightness = percent, face = false}), 1)
+        W.colorOf[box] = color
+        G.drawPass()
+        return W.actors[#W.actors].mid.params.TintColorAndOpacity
+    end
+    local TEAL = {R = 0.16, G = 1.28, B = 1.12}
+    local t = tintAt(nil, 100)
+    assert(math.abs(t.R - TEAL.R) < 1e-9 and math.abs(t.G - TEAL.G) < 1e-9 and math.abs(t.B - TEAL.B) < 1e-9 and t.A == 1, 'the teal at 100 % is exactly today\'s')
+    local L100 = lum(TEAL)
+    local white = tintAt(8, 100)
+    assert(math.abs(lum(white) - L100) < 1e-9 and math.abs(white.R - white.G) < 1e-9 and math.abs(white.G - white.B) < 1e-9 and white.R < 1.6, 'white comes down to the teal\'s luminance, still white')
+    local yellow = tintAt(10, 100)
+    assert(math.abs(lum(yellow) - L100) < 1e-9 and math.abs(yellow.R - yellow.G) < 1e-9 and yellow.B == 0, 'yellow too, its hue kept')
+    local red = tintAt(9, 100)
+    assert(red.R == 1.6 and red.G == 0 and red.B == 0, 'red unchanged')
+    local blue = tintAt(11, 100)
+    assert(blue.R == 0 and blue.G == 0 and blue.B == 1.6, 'blue unchanged')
+    local purple = tintAt(5, 100)
+    assert(math.abs(purple.R - 0.8) < 1e-9 and math.abs(purple.G - 0.4) < 1e-9 and math.abs(purple.B - 1.6) < 1e-9, 'purple unchanged')
+    t = tintAt(nil, 60); assert(math.abs(t.G - 1.28 * 0.6) < 1e-9 and math.abs(t.R - 0.16 * 0.6) < 1e-9, 'the teal at 60 %')
+    white = tintAt(8, 60); assert(math.abs(lum(white) - L100 * 0.6) < 1e-9, 'white at 60 % is capped at the teal\'s 60 %')
+    red = tintAt(9, 60); assert(math.abs(red.R - 1.6 * 0.6) < 1e-9, 'red at 60 %')
+    t = tintAt(nil, 120); assert(math.abs(t.G - 1.28 * 1.2) < 1e-9, 'the teal at 120 %')
+    white = tintAt(8, 120); assert(math.abs(lum(white) - L100 * 1.2) < 1e-9, 'white at 120 %: the teal\'s luminance at 120 %')
+    red = tintAt(9, 120); assert(math.abs(red.R - 1.6 * 1.2) < 1e-9, 'red at 120 %')
+    assert(W.spawned == 1, 'all of it on one actor')
+    print('PASS: the base look: steps, snapping, the packing (1701 looks, old X = shape reads as the default look, strict), the height floor, the tint cap and the percent')
+end
+
+-- 11. Live: each base's own look; height and brightness in place, size and face-you by a new actor, the player's switch -----------------
+do
+    local W = machine({server = false})
+    local G = W.G
+    -- a record with no look: the default look, a billboard 12 m across, 25 m up
+    local box = W.addBox('box1', {3, 7})
+    W.colorOf[box] = 5
+    G.drawPass()
+    local a = W.actors[1]
+    assert(W.spawned == 1 and a.at.Z == 2800 and a.billboard and a.billboard.Elements[1].BaseSizeX == 600 and not a.spinner, 'the default look: faces the player, 12 m, 25 m up')
+    -- height: in place
+    W.setRecord(box, xOf(3, {height = 40}), 7)
+    G.drawPass()
+    assert(W.spawned == 1 and a.moves == 1 and a.at.Z == 4300 and a.destroys == 0, 'height moves the same actor')
+    G.drawPass()
+    assert(a.moves == 1, 'and only once')
+    -- brightness: the tint, in place
+    W.setRecord(box, xOf(3, {height = 40, brightness = 60}), 7)
+    G.drawPass()
+    local t = a.mid.params.TintColorAndOpacity
+    assert(W.spawned == 1 and math.abs(t.R - 0.48) < 1e-9 and math.abs(t.B - 0.96) < 1e-9 and a.destroys == 0, 'brightness changes the tint of the same actor')
+    -- size: a new actor at the new size, the old one destroyed, none per second after
+    W.setRecord(box, xOf(3, {height = 40, brightness = 60, size = 16}), 7)
+    G.drawPass()
+    local b = W.actors[2]
+    assert(W.spawned == 2 and a.destroys == 1 and not a.alive and b.billboard.Elements[1].BaseSizeX == 800, 'size: rebuilt at 16 m across')
+    assert(b.at.Z == 300 + 4000 and math.abs(b.mid.params.TintColorAndOpacity.R - 0.48) < 1e-9, 'at the height and brightness asked')
+    G.drawPass(); G.drawPass()
+    assert(W.spawned == 2 and b.moves == 0 and b.destroys == 0, 'nothing is done when nothing changed')
+    -- the floor in the same path: 20 m wide at 10 m up is lifted to 16 m
+    W.setRecord(box, xOf(3, {size = 20, height = 10, face = false}), 7)
+    G.drawPass()
+    local c = W.actors[3]
+    assert(W.spawned == 3 and b.destroys == 1 and c.at.Z == 300 + 1600 and c.quad.verts[3].Y == 1000, 'the bottom edge stays 6 m over the Palbox; face off: the quad and its spinner')
+    assert(c.spinner and not c.billboard, 'the slow turn')
+    -- the record's look is the BASE's: two Palboxes, two looks
+    local other = W.addBox('box2', {xOf(4, {size = 8, face = true}), 7})
+    G.drawPass()
+    local d = W.actors[4]
+    assert(W.spawned == 4 and d.billboard.Elements[1].BaseSizeX == 400 and c.alive and c.quad.verts[3].Y == 1000, 'each Palbox is drawn with its own record\'s look')
+    -- a look carried by Off (no glyph): nothing drawn
+    W.setRecord(other, xOf(0, {size = 8}), 7)
+    G.drawPass()
+    assert(not d.alive and select(1, G.of(other)) == 0 and select(3, G.of(other)).size == 8, 'shape 0 with a look draws nothing; the card reads the look')
+    -- the card reads shape, mask and look
+    local shape, mask, look = G.of(box)
+    assert(shape == 3 and mask == 7 and look.size == 20 and look.height == 10 and look.face == false)
+
+    -- the player's switch: no glyph drawn on this machine, the actors taken away, drawn again when it is back; the record untouched
+    local spawned = W.spawned
+    W.config.showBaseGlyphs = false
+    G.drawPass()
+    assert(not c.alive and c.destroys == 1, 'showBaseGlyphs = false: the actor is taken away')
+    G.drawPass(); G.drawPass()
+    assert(W.spawned == spawned and select(1, G.of(box)) == 3 and G.enabled(), 'none is made while it is off; the card and the module still read the record')
+    W.config.showBaseGlyphs = true
+    G.drawPass()
+    assert(W.spawned == spawned + 1, 'on again: drawn again')
+    W.config.showBaseGlyphs = nil
+    print('PASS: live: each Palbox has its record\'s look; height and brightness change the actor in place, size and face-you make a new one, the floor, a look with no glyph draws nothing, the player\'s switch only hides')
+end
+
+-- 12. Face-you: a material billboard in place of the quad and the spinner; the fallbacks keep the slow turn ----------------------
+do
+    local function faced(opts)
+        local W = machine({server = false})
+        for k, v in pairs(opts or {}) do W[k] = v end
+        local box = W.addBox('box1', {3, 7})      -- no look in the record: faces the player
+        W.colorOf[box] = 7
+        return W, box
+    end
+    -- made as a billboard
+    local W, box = faced()
+    local G = W.G
+    G.drawPass()
+    local a = W.actors[1]
+    assert(W.spawned == 1 and a.billboard and not a.quad and not a.spinner, 'a billboard, no quad, no spinner')
+    local bb = a.billboard
+    assert(#bb.Elements == 1 and bb.adds == 1 and bb.Elements[1].BaseSizeX == 600 and bb.Elements[1].BaseSizeY == 600 and bb.Elements[1].screen == false, 'one element, 600 half-width for 12 m, world size')
+    assert(bb.Elements[1].curves[1] == nil and bb.Elements[1].curves[2] == nil, 'no curves')
+    assert(bb.shadow == false and bb.collision == 0 and a.mobility == 2 and a.at.Z == 2800, 'no shadow, no collision, over the Palbox')
+    local p, tint = a.mid.params, a.mid.params.TintColorAndOpacity
+    assert(p.BackColor.A == 0 and p.OpacityFromTexture == 1 and p.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', 'the same picture, back and opacity')
+    assert(math.abs(tint.R - 1.6) < 1e-9 and math.abs(tint.G - 0.8) < 1e-9, 'and tint')
+    assert(has(W, 'a glyph made as a billboard'), 'said')
+    G.drawPass(); G.drawPass()
+    assert(W.spawned == 1 and a.destroys == 0 and a.moves == 0, 'nothing is done each second')
+    -- the other settings follow in place (brightness, height) or by a new actor (size)
+    W.setRecord(box, xOf(3, {brightness = 40, height = 20}), 7)
+    G.drawPass()
+    assert(W.spawned == 1 and a.moves == 1 and a.at.Z == 2300 and math.abs(a.mid.params.TintColorAndOpacity.R - 0.64) < 1e-9, 'height and brightness in place')
+    W.setRecord(box, xOf(3, {brightness = 40, height = 20, size = 20}), 7)
+    G.drawPass()
+    local b = W.actors[2]
+    assert(W.spawned == 2 and not a.alive and b.billboard.Elements[1].BaseSizeX == 1000 and b.at.Z == 300 + 2000, 'size: a new billboard, 1000 half-width, the floor lifts it to 16 m')
+    -- face-you off: the quad and the spinner again
+    W.setRecord(box, xOf(3, {brightness = 40, height = 20, face = false}), 7)
+    G.drawPass()
+    local c = W.actors[3]
+    assert(W.spawned == 3 and not b.alive and c.quad and c.spinner and not c.billboard and c.quad.verts[3].Y == 600, 'off: the slow turn again')
+    W.setRecord(box, xOf(3, {brightness = 40, height = 20, face = true}), 7)
+    G.drawPass()
+    assert(W.spawned == 4 and not c.alive and W.actors[4].billboard, 'on again: a billboard')
+    -- the player's switch takes a billboard away too
+    W.config.showBaseGlyphs = false
+    G.drawPass()
+    assert(not W.actors[4].alive)
+
+    -- nil refused for the two curves: the null object instead
+    local calls = 0
+    CreateInvalidObject = function() calls = calls + 1; return {null = true} end
+    W, box = faced({nilRefused = true})
+    W.G.drawPass()
+    a = W.actors[1]
+    assert(W.spawned == 1 and a.billboard and a.billboard.adds == 2 and #a.billboard.Elements == 1 and calls == 1 and a.billboard.Elements[1].curves[1].null and a.billboard.Elements[1].curves[2].null, 'tried again with the null object')
+    CreateInvalidObject = nil
+    -- nil refused and no null object: the quad, said once, the half-made actor destroyed, not tried again each second
+    W, box = faced({nilRefused = true})
+    W.G.drawPass()
+    assert(W.spawned == 2 and not W.actors[1].alive and W.actors[1].destroys == 1 and W.actors[2].quad and W.actors[2].spinner, 'the slow turn instead, nothing left behind')
+    assert(count(W, 'face-you could not be made') == 1, 'said once')
+    W.G.drawPass(); W.G.drawPass()
+    assert(W.spawned == 2 and count(W, 'face-you could not be made') == 1, 'not retried each second')
+    -- the call fails
+    W, box = faced({failBillboard = true})
+    W.G.drawPass()
+    assert(W.spawned == 2 and W.actors[1].destroys == 1 and W.actors[2].quad and count(W, 'face-you could not be made') == 1, 'a failing AddElement: the quad')
+    -- the material cannot be made on it
+    W, box = faced({failMid = true})
+    W.G.drawPass()
+    assert(W.spawned == 2 and W.actors[1].destroys == 1 and W.actors[2].destroys == 1 and count(W, 'drawing a glyph failed') == 1, 'no material for either: both destroyed, retried next second')
+    -- the class is not there
+    W, box = faced()
+    W.assets[PATHS.billboard] = nil
+    W.G.drawPass()
+    assert(W.spawned == 1 and W.actors[1].quad and W.actors[1].spinner and count(W, 'no MaterialBillboardComponent class') == 1, 'no class: the quad, said once')
+    -- an element count that is not one is refused
+    W, box = faced({noElement = true})
+    W.G.drawPass()
+    assert(W.spawned == 2 and W.actors[1].destroys == 1 and W.actors[2].quad and count(W, 'has 0 elements, not 1') == 1, 'no element made: the quad')
+    print('PASS: face-you: a billboard of half the width, no quad or spinner, the same four parameters, height and brightness in place, size and the switch by a new actor, null object when nil is refused, the slow turn (said once) when it cannot be made')
+end
+
+-- 13. The sweep takes away what an earlier load drew: turning quads and billboards in the widget material --------------------
+do
+    local W = machine({server = false})
+    local function ghost(material, spinner)
+        local actor = obj('Ghost', {destroys = 0})
+        function actor:K2_DestroyActor() self.destroys = self.destroys + 1 end
+        function actor:K2_GetComponentsByClass() return spinner and {1} or {} end
+        local component = obj('GhostComponent')
+        function component:GetOwner() return actor end
+        function component:GetMaterial() return {GetBaseMaterial = function() return {GetFullName = function() return material end} end} end
+        return actor, component
+    end
+    local WIDGET = 'Material /Engine/EngineMaterials/Widget3DPassThrough_Translucent.Widget3DPassThrough_Translucent'
+    local turning, quad = ghost(WIDGET, true)
+    local still, quad2 = ghost(WIDGET, false)
+    local other, quad3 = ghost('Material /Game/Other.Other', true)
+    local faces, bb = ghost(WIDGET, false)
+    local foreign, bb2 = ghost('Material /Game/Other.Other', false)
+    FindAllOf = function(name)
+        if name == 'ProceduralMeshComponent' then return {quad, quad2, quad3} end
+        if name == 'MaterialBillboardComponent' then return {bb, bb2} end
+        return {}
+    end
+    W.G.sweep()
+    FindAllOf = nil
+    assert(turning.destroys == 1 and still.destroys == 0 and other.destroys == 0, 'a turning widget quad goes; a quad that does not turn, or in another material, stays')
+    assert(faces.destroys == 1 and foreign.destroys == 0, 'a widget billboard goes; another material\'s stays')
+    assert(has(W, '2 glyph(s) left by an earlier load taken away'))
+    print('PASS: sweep: turning widget quads and widget billboards of an earlier load taken away, nothing else')
+end
+
+-- 14. The wire: op 0x23 carries the look, op 0x22 the shape ---------------------------------------------------------------------
+do
+    local W = machine()
+    local G = W.G
+    assert(G.OP == 0x22 and G.LOOK_OP == 0x23)
+    local code = G.lookCode({size = 8, height = 45, brightness = 120, face = false})
+    local g = G.encodeLook(0xFFFFFFFE, code)
+    assert(g.A == 0x47475323 and g.B == -2 and g.C == code and g.D == 0, 'op 0x23: the fingerprint signed, the look in C')
+    local d = G.decode(g)
+    assert(d and d.op == 0x23 and d.fingerprint == 0xFFFFFFFE and d.look == code and d.shape == nil, 'decoded as a look request')
+    d = G.decode(G.encode(5, 3))
+    assert(d.op == 0x22 and d.shape == 3 and d.look == nil, 'a shape request is still one')
+    assert(G.decode(G.encodeLook(5, 0)).look == 0, 'the default look can be asked for')
+    local bad, why = G.decode({A = 0x47475323, B = 1, C = 1701, D = 0})
+    assert(bad == nil and why == 'out of range', 'ours but no look')
+    bad, why = G.decode({A = 0x47475323, B = 1, C = 5, D = 1})
+    assert(bad == nil and why == 'out of range', 'D is 0')
+    bad, why = G.decode({A = 0x47475323, B = 'x', C = 5, D = 0})
+    assert(bad == nil and why == 'unreadable')
+    assert(G.decode({A = 0x47475324, B = 1, C = 1, D = 0}) == nil and G.decode({A = 0x47475320, B = 1, C = 1, D = 0}) == nil, 'other ops are not ours')
+    assert(not pcall(G.encodeLook, 1, 1701) and not pcall(G.encodeLook, 1, -1) and not pcall(G.encodeLook, 1, 1.5), 'the encoder refuses a number that is no look')
+    -- no older router reads it as a colour, a group or a setting
+    local E = W.E
+    local C = dofile(root .. 'src/colors.lua')(E)
+    local Stand = dofile(root .. 'src/stand.lua')({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects})
+    assert(C.decode(g) == nil and Stand.decode(g) == nil and Stand.decodeSetting(g) == nil and G.decode(C.encode(77, 5)) == nil, 'op 0x23 crosses no other router')
+    print('PASS: the wire: op 0x23 carries the look, 0x22 the shape, each strict, neither read by the other routers')
+end
+
+-- 15. The look on the server: the file, the request, the record -----------------------------------------------------------------
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    local STATE = root .. 'base-glyph.txt'
+    -- the file: a look is its values in the line, a line without one is the default look
+    local look = {size = 16, height = 35, brightness = 60, face = false}
+    local code = G.lookCode(look)
+    assert(G.lookOf('1:2:3:4') == 0 and G.shapeOf('1:2:3:4') == 0)
+    local ok, changed = G.set('1:2:3:4', 4)
+    assert(ok and changed and G.lookOf('1:2:3:4') == 0, 'a pick alone leaves the default look')
+    ok, changed = G.setLook('1:2:3:4', code)
+    assert(ok and changed and G.lookOf('1:2:3:4') == code and G.shapeOf('1:2:3:4') == 4, 'the look is set, the shape kept')
+    assert(select(2, G.setLook('1:2:3:4', code)) == false, 'the same look changes nothing')
+    G.set('2:2:3:4', 1)                                         -- no look: a two-field line
+    G.setLook('3:3:3:3', G.lookCode({size = 20}))               -- no glyph, a look: kept under "off"
+    assert(G.save())
+    local text = files[STATE]
+    assert(text:find('glyph 1:2:3:4 tower_forest 16.35.60.0\n', 1, true), 'a look is written as its values: ' .. text)
+    assert(text:find('glyph 2:2:3:4 camp\n', 1, true), 'without a look: the two-field line')
+    assert(text:find('glyph 3:3:3:3 off 20.25.100.1\n', 1, true), 'a base with no glyph keeps its look under off: unset fields are written as the defaults')
+    local again = machine().G
+    assert(again.shapeOf('1:2:3:4') == 4 and again.lookOf('1:2:3:4') == code, 'round trip: shape and look')
+    assert(again.lookOf('2:2:3:4') == 0 and again.shapeOf('2:2:3:4') == 1, 'a two-field line reads as the default look')
+    assert(again.shapeOf('3:3:3:3') == 0 and again.readLook(again.lookOf('3:3:3:3')).size == 20, 'off with a look')
+    -- a pick afterwards keeps the look; Off keeps it too; a look back to the default code removes it from the file
+    again.set('1:2:3:4', 10)
+    assert(again.lookOf('1:2:3:4') == code and files[STATE]:find('glyph 1:2:3:4 arena_bronze 16.35.60.0', 1, true), 'a new pick keeps the look')
+    again.set('1:2:3:4', 0)
+    assert(again.lookOf('1:2:3:4') == code and files[STATE]:find('glyph 1:2:3:4 off 16.35.60.0', 1, true), 'Off keeps the look')
+    again.setLook('1:2:3:4', 0)
+    assert(not files[STATE]:find('1:2:3:4', 1, true), 'no glyph and the default look: no line')
+    -- a failed write gives the look back
+    failWrite = true
+    local kept, ch = again.setLook('5:5:5:5', code)
+    failWrite = false
+    assert(kept == false and ch == nil and again.lookOf('5:5:5:5') == 0, 'not saved: not changed')
+    -- other lines: a garbled look skips the line, an old file loads, values off the steps are put on them
+    files[STATE .. '.bak'] = nil
+    files[STATE] = table.concat({'; header', 'glyph 1:1:1:1 guild 12.25.100.1', 'glyph 2:2:2:2 guild 12.25.100', 'glyph 3:3:3:3 guild 13.26.101.0',
+        'glyph 4:4:4:4 guild 12.25.100.2', 'glyph 5:5:5:5 guild x', 'glyph 6:6:6:6 camp'}, '\n')
+    local l = machine().G
+    assert(l.shapeOf('1:1:1:1') == 2 and l.readLook(l.lookOf('1:1:1:1')).size == 12, 'a look of defaults loads')
+    assert(l.shapeOf('2:2:2:2') == 0 and l.shapeOf('4:4:4:4') == 0 and l.shapeOf('5:5:5:5') == 0, 'a garbled look token skips the line')
+    local third = l.readLook(l.lookOf('3:3:3:3'))
+    assert(l.shapeOf('3:3:3:3') == 2 and third.size == 12 and third.height == 25 and third.brightness == 100 and third.face == false, 'off-step values snap to their steps')
+    assert(l.shapeOf('6:6:6:6') == 1 and l.lookOf('6:6:6:6') == 0, 'the first build\'s line: the default look')
+    files = {}
+    print('PASS: base-glyph.txt: glyph <base> <id> [<look>], two fields read as the default look, off keeps a look, a pick keeps it, a failed write undoes it, garbage skipped')
+end
+
+-- 16. Op 0x23 on the server: validated like 0x22, keeps the shape; 0x22 keeps the look -------------------------------------------
+do
+    files = {}
+    local W = machine()
+    local G = W.G
+    local k1, p1 = W.addBase(1)
+    local fp = 1 ~ 2 ~ 3 ~ 4
+    local mine = {guildId = GUILD}
+    local code = G.lookCode({size = 18, height = 20, brightness = 40, face = false})
+    local look = G.encodeLook(fp, code)
+    assert(G.onRequest(mine, {A = 0x47475324, B = 1, C = 1, D = 0}) == nil, 'another op is not ours')
+    -- refused like a shape: no guild, bad fields, another guild's base, no match, several, off, unsaved
+    assert(G.onRequest({}, look) == false and has(W, 'without a readable guild'))
+    assert(G.onRequest(mine, {A = 0x47475323, B = fp, C = 1701, D = 0}) == false and has(W, 'was refused: out of range'))
+    assert(G.onRequest(mine, {A = 0x47475323, B = fp, C = 5, D = 3}) == false)
+    assert(G.onRequest(mine, {A = 0x47475323, B = 'x', C = 5, D = 0}) == false and has(W, 'was refused: unreadable'))
+    assert(G.onRequest({guildId = '9:9:9:9'}, look) == false, 'a base of another guild')
+    assert(G.onRequest(mine, G.encodeLook(fp ~ 1, code)) == false and has(W, 'not a base of this guild'))
+    assert(G.lookOf(k1) == 0 and not files[root .. 'base-glyph.txt'], 'a refusal changes and writes nothing')
+    W.config.baseGlyphs = false
+    assert(G.onRequest(mine, look) == false and has(W, 'glyphs are off'))
+    W.config.baseGlyphs = nil
+    failWrite = true
+    assert(G.onRequest(mine, look) == false and G.lookOf(k1) == 0 and has(W, 'not saved'))
+    failWrite = false
+    -- taken: a base with no glyph yet keeps the look; the record is made by the next pass, in the request nothing is constructed
+    assert(G.onRequest(mine, look) == true and G.lookOf(k1) == code and G.shapeOf(k1) == 0)
+    assert(W.attached == 0, 'nothing is constructed inside the request hook')
+    assert(has(W, 'now has the look 18.20.40.0'))
+    G.serve()
+    local record = p1.components[1]
+    assert(record.RelativeLocation.X == 32 * code and record.RelativeLocation.Y == 1, 'the record carries shape 0 and the look')
+    -- a shape afterwards keeps the look; the look afterwards keeps the shape
+    assert(G.onRequest(mine, G.encode(fp, 1)) == true and G.shapeOf(k1) == 1 and G.lookOf(k1) == code)
+    assert(record.RelativeLocation.X == 1 + 32 * code, '0x22 keeps the look: X = 1 + 32 * look')
+    local code2 = G.lookCode({size = 6, height = 45, brightness = 120, face = true})
+    local logged = #W.logs
+    assert(G.onRequest(mine, G.encodeLook(fp, code2)) == true and G.shapeOf(k1) == 1 and G.lookOf(k1) == code2)
+    assert(record.RelativeLocation.X == 1 + 32 * code2 and #W.logs == logged + 1, '0x23 keeps the shape, updates the record in place at once')
+    logged = #W.logs
+    assert(G.onRequest(mine, G.encodeLook(fp, code2)) == true and #W.logs == logged, 'the same look again: taken, nothing to say')
+    -- Off keeps the look in the record
+    assert(G.onRequest(mine, G.encode(fp, 0)) == true and record.RelativeLocation.X == 32 * code2)
+    -- the default look: 0 clears it
+    assert(G.onRequest(mine, G.encodeLook(fp, 0)) == true and G.lookOf(k1) == 0 and record.RelativeLocation.X == 0)
+    -- the record reads back through the module: a glyph, a look
+    G.onRequest(mine, G.encode(fp, 1)); G.onRequest(mine, G.encodeLook(fp, code))
+    local shape, mask, got = G.readRecord(record.RelativeLocation)
+    assert(shape == 1 and mask == 1 and got.size == 18 and got.height == 20 and got.brightness == 40 and got.face == false)
+    -- it lasts: a restart serves the same record
+    local again = machine()
+    local k2 = again.addBase(1)
+    again.G.serve()
+    assert(again.palboxes[k2].components[1].RelativeLocation.X == 1 + 32 * code, 'the file brings the look back after a restart')
+    -- display only: the player's switches never touch serving
+    W.config.showBaseGlyphs = false; W.config.showBaseColors = false
+    assert(G.onRequest(mine, G.encodeLook(fp, code2)) == true and G.lookOf(k1) == code2, 'a host who hides glyphs still takes a guest\'s request')
+    G.serve()
+    assert(record.RelativeLocation.X == 1 + 32 * code2 and record.alive, 'and still serves the record')
+    W.config.showBaseGlyphs, W.config.showBaseColors = nil, nil
+    files = {}
+    print('PASS: op 0x23: validated like 0x22, keeps the shape, the record carries it, 0x22 keeps the look, it lasts; the player\'s switches never stop serving')
+end
+
+-- 17. The world's switches: World Settings first, config.lua for a world with no line -------------------------------------------
+do
+    local W = machine()
+    local G = W.G
+    -- main.lua gives E.worldOn; without it config.lua is the switch (the tests above)
+    local world = {}
+    W.E.worldOn = function(key) if world[key] ~= nil then return world[key] end return W.config[key] ~= false end
+    assert(G.enabled(), 'on')
+    world.baseGlyphs = false
+    assert(not G.enabled(), 'the world\'s Base glyphs off: glyphs off')
+    world.baseGlyphs = nil; world.baseColors = false
+    assert(not G.enabled(), 'the world\'s Base colours off: no glyphs either')
+    world.baseColors = nil
+    W.config.baseGlyphs = false
+    assert(not G.enabled(), 'a world with no line follows config.lua')
+    world.baseGlyphs = true
+    assert(G.enabled(), 'a world that says on wins over config.lua')
+    world.baseGlyphs = nil; W.config.baseGlyphs = nil
+    W.config.resetToVanilla = true; assert(not G.enabled()); W.config.resetToVanilla = nil
+    -- serving follows the world's switch
+    local k1, p1 = W.addBase(1)
+    G.serve()
+    assert(p1.components[1] and p1.components[1].alive, 'on: the record')
+    world.baseGlyphs = false
+    G.serve()
+    assert(not p1.components[1].alive, 'off: no record stays')
+    assert(G.onRequest({guildId = GUILD}, G.encode(1 ~ 2 ~ 3 ~ 4, 1)) == false and G.onRequest({guildId = GUILD}, G.encodeLook(1 ~ 2 ~ 3 ~ 4, 5)) == false, 'and every request is refused')
+    -- drawing follows it too
+    local C = machine({server = false})
+    local cworld = {}
+    C.E.worldOn = function(key) if cworld[key] ~= nil then return cworld[key] end return true end
+    local box = C.addBox('box1', {3, 7})
+    C.G.drawPass()
+    assert(C.spawned == 1)
+    cworld.baseColors = false
+    C.G.drawPass()
+    assert(not C.actors[1].alive and C.G.of(box) == nil, 'the world\'s colours off: the glyph goes')
+    print('PASS: the world\'s Base colours / Base glyphs: glyphs need both, config.lua is the value of a world with no line, serving, requests and drawing follow')
+end

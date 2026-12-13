@@ -302,6 +302,15 @@ return function(E)
         if dedicated == nil then dedicated = utility():IsDedicatedServer(context) and true or false end
         return dedicated
     end
+    -- True only when the engine says this machine is a client of someone else's world (a guest). A host, a solo player and a
+    -- dedicated server own their bases; an unknown answer (no time manager yet, a failed call) is not a guest.
+    function R.isGuest()
+        local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
+        local context = list and list[1]
+        if not E.valid(context) then return false end
+        local ok, server = pcall(R.isAuthority, context)
+        return ok and server == false
+    end
     -- The radius a new base of the local player's guild gets: it takes the guild's level at once.
     local function placementRadius(boxes, byId, context)
         local best

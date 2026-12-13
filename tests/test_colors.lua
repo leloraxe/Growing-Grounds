@@ -176,7 +176,8 @@ do
     end, all = E.objects.all}
     E2.culture = function() return 'fr' end
     local C2 = dofile(root .. 'src/colors.lua')(E2)
-    assert(C2.addRows() == false and labRows.GG_Color_Red.AssignDefineId.name == 'Lab_EmitFlame_7' and labRows.GG_Color_Green.AssignDefineId.name == 'Lab_Seeding_7',
+    assert(C2.rowsIn() == false, 'rowsIn: not before the rows are in')
+    assert(C2.addRows() == false and C2.rowsIn() == false and labRows.GG_Color_Red.AssignDefineId.name == 'Lab_EmitFlame_7' and labRows.GG_Color_Green.AssignDefineId.name == 'Lab_Seeding_7',
         'no assign table yet: every research row still goes in, on its tree\'s own rank-7 band')
     -- One tree\'s band missing in one table: that tree keeps rank 7, the others get rank 8, and the whole is tried again.
     missing = false
@@ -187,7 +188,9 @@ do
         'the other trees get rank 8, the failing tree keeps rank 7')
     assert(assign[1].rows.GG_Lab_Seeding_8 == nil and assign[2].rows.GG_Lab_Seeding_8 == nil, 'no half-made band')
     assign[2].rows.Lab_Seeding_7 = lost
+    assert(C2.rowsIn() == false, 'rowsIn: not while a band is missing')
     assert(C2.addRows() == true and C2.addRows() == true, logs[#logs])
+    assert(C2.rowsIn() == true, 'rowsIn: true once every row read back (the lab\'s label follows it)')
     assert(labRows.GG_Color_Green.AssignDefineId.name == 'GG_Lab_Seeding_8', 'the next call switches the row to rank 8')
     for _, t in ipairs(assign) do
         assert(#t.adds == 8, 'one rank-8 band per tree (the tree with tribes keeps rank 7), in each table: ' .. #t.adds)
@@ -232,6 +235,43 @@ for _, culture in ipairs(ColorTexts.cultures) do
 end
 assert(ColorTexts.get('xx') == ColorTexts.get('en'))
 print('PASS: the teal and 17 colours named in all 17 cultures')
+
+-- The base glyphs' words (the card's second section): every culture has the 16 names, the 16 deed lines (the camp's
+-- empty, the others not), Off, and the two format lines that take one %s.
+assert(#ColorTexts.cultures == 17)
+for _, culture in ipairs(ColorTexts.cultures) do
+    local w = ColorTexts.get(culture)
+    assert(type(w.glyphs) == 'table' and #w.glyphs == 16, culture .. ' glyph names')
+    assert(type(w.glyphDeeds) == 'table' and #w.glyphDeeds == 16, culture .. ' glyph deeds')
+    assert(type(w.glyphOff) == 'string' and w.glyphOff ~= '', culture .. ' glyphOff')
+    assert(w.glyphDeeds[1] == '', culture .. ': the camp is never locked, so its deed line is empty')
+    for i = 1, 16 do
+        assert(type(w.glyphs[i]) == 'string' and w.glyphs[i] ~= '', culture .. ' glyph name ' .. i)
+        if i > 1 then assert(type(w.glyphDeeds[i]) == 'string' and w.glyphDeeds[i] ~= '', culture .. ' deed ' .. i) end
+    end
+    for _, key in ipairs({'glyphNamed', 'glyphLocked'}) do
+        local _, count = w[key]:gsub('%%s', '')
+        assert(count == 1 and not w[key]:gsub('%%s', ''):find('%', 1, true), culture .. ' ' .. key)
+        assert(pcall(string.format, w[key], w.glyphDeeds[2]), culture .. ' ' .. key .. ' fills with a deed line')
+    end
+end
+do
+    local en = ColorTexts.get('en')
+    assert(en.glyphNamed == 'Glyph: %s' and en.glyphLocked == '%s to unlock it' and en.glyphOff == 'Off')
+    assert(en.glyphs[1] == 'Base Camp' and en.glyphs[2] == 'Guild' and en.glyphs[9] == 'Bjorn' and en.glyphs[16] == 'Arena: Legend')
+    assert(en.glyphDeeds[2] == 'Have a second player in your guild' and en.glyphDeeds[9] == "Beat Bjorn's tower")
+    assert(en.glyphDeeds[3] == 'Beat the Rayne Syndicate Tower' and en.glyphDeeds[7] == 'Beat the PAL Genetic Research Unit Tower')
+    assert(en.glyphDeeds[10] == 'Clear the Bronze solo arena' and en.glyphDeeds[16] == 'Clear the Legend solo arena')
+    assert(string.format(en.glyphLocked, en.glyphDeeds[2]) == 'Have a second player in your guild to unlock it')
+    -- Not left in English by accident: the other cultures' glyph name for the camp or guild differs from English somewhere.
+    for _, culture in ipairs(ColorTexts.cultures) do
+        if culture ~= 'en' then
+            local w = ColorTexts.get(culture)
+            assert(w.glyphNamed ~= en.glyphNamed and w.glyphLocked ~= en.glyphLocked, culture .. ' is translated')
+        end
+    end
+end
+print('PASS: the base glyphs named and their deeds told in all 17 cultures')
 
 -- State: kept per base, the teal not written, a bad line skipped.
 assert(C.set('1:2:3:4', 3) and C.colorOf('1:2:3:4') == 3)
@@ -328,5 +368,354 @@ do
     C.paintPass()
     assert(screen.vec.BaseColor.G == 0.36, 'colours off on this machine: the game\'s look')
     config.baseColors = nil
+    -- The player's switch (Mod Settings > Base looks): every Palbox in the game's teal on THIS machine, display only. The record
+    -- stays what the server wrote, the card still reads it, and it is back when the switch is.
+    C.paintPass()
+    assert(C.tint(palbox) == 5, 'colour 5 again (its record)')
+    local colourR = screen.vec.BaseColor.R
+    config.showBaseColors = false
+    C.paintPass()
+    local tealR = screen.vec.BaseColor.R
+    assert(tealR ~= colourR and screen.vec.BaseColor.G == 0.36 and C.tint(palbox) == nil, 'showBaseColors = false: the teal here, no tint for the effects')
+    assert(select(1, C.of(palbox)) == 5 and select(2, C.of(palbox)) == 31 and record.RelativeLocation.X == 5, 'the record is untouched and the card still reads the colour')
+    config.showBaseColors = nil
+    C.paintPass()
+    assert(screen.vec.BaseColor.R ~= tealR and C.tint(palbox) == 5, 'switched back on: the colour is painted again')
+    -- The world's switch (World Settings, else config.lua; main.lua's E.worldOn): colours do not exist in that world
+    local world = {baseColors = false}
+    E.worldOn = function(key) return world[key] ~= false end
+    C.paintPass()
+    assert(screen.vec.BaseColor.R == tealR and C.tint(palbox) == nil, 'the world\'s Base colours off: the teal')
+    world.baseColors = true
+    C.paintPass()
+    assert(screen.vec.BaseColor.R == colourR and C.tint(palbox) == 5, 'on in the world: painted')
+    E.worldOn = nil
 end
-print('PASS: a Palbox with a record wears its colour, back to the game\'s maps for the teal')
+print('PASS: a Palbox with a record wears its colour, back to the game\'s maps for the teal; the player\'s and the world\'s switches')
+
+-- The card (src/color_ui.lua) on fake widgets: the glyph section follows the Palbox's glyph record, its cells dim and
+-- frame as the colours do, a locked click names the deed, a free one asks the server, pictures only from the 1 s refresh.
+do
+    local made, counter = {}, 0
+    local function widget(kind)
+        counter = counter + 1
+        local w = {kind = kind, id = counter, state = {}}
+        local id = counter; w.GetFullName = function() return kind .. '_' .. id end
+        w.GetClass = function() return {isText = kind == 'Text' or kind == 'Example'} end
+        w.IsA = function() return true end
+        setmetatable(w, {__index = function(t, k)
+            if type(k) ~= 'string' or not k:match('^%u') then return nil end
+            return function(self, v)
+                if k:match('^Set') then self.state[k:sub(4)] = v end
+                if k:match('^Add') then return widget('Slot') end
+            end
+        end})
+        made[#made + 1] = w
+        return w
+    end
+    local textClass = {isText = true}
+    local example = widget('Example')
+    example.GetClass = function() return textClass end
+    local campInfo = widget('CampInfo')
+    campInfo.GetFName = function() return {ToString = function() return 'CampInfo' end} end
+    campInfo.GetChildrenCount = function() return 0 end
+    local cardSlot
+    campInfo.AddChildToCanvas = function() cardSlot = widget('Slot'); return cardSlot end
+    local net = {sent = {}}
+    net.RequestRepair_ToServer = function(self, g) self.sent[#self.sent + 1] = g end
+    local screen = widget('Screen')
+    screen.WidgetTree = {}
+    screen.WBP_IngameMenu_MissionLevelEffect_1 = {Text_Efefct = example, GetParent = function() return campInfo end}
+    screen.GetBaseCampModel = function() return {alive = true, GetId = function() return {A = 1, B = 2, C = 3, D = 4} end} end
+    screen.GetOwningPlayer = function() return {Transmitter = {GetMapObject = function() return net end}} end
+    screen.IsActivated = function() return true end
+    local released = {}
+    local hooks = {}
+    StaticConstructObject = function(cls, _, name)
+        local kind = cls.isText and 'Text' or cls.path:match('[^.]+$')
+        return widget(kind)
+    end
+    local missing = {}    -- paths LoadAsset cannot give (a game build without the class)
+    LoadAsset = function(path)
+        if missing[path] then return nil end
+        local kind = path:find('ListContentSlider', 1, true) and 'Slider' or path:find('CheckBox_0', 1, true) and 'Cell' or 'Swatch'
+        return {kind = kind, GetFullName = function() return kind .. 'Class' end}
+    end
+    RegisterHook = function(path, fn) hooks[path] = fn end
+    local palbox = {alive = true}
+    local paletteIndex, glyphRecord = 2, nil
+    local iconCalls, icons = 0, {}
+    local ui = {root = root, config = {}, valid = valid, log = function(m) logs[#logs + 1] = m end,
+        guard = function(_, fn) fn() end, colorTexts = dofile(root .. 'src/color_texts.lua').get,
+        objects = {all = function(name) return name == 'WBP_IngameMenu_Mission_C' and {screen} or {} end,
+            tracked = function(name) return name == 'PalTimeManager' and {{alive = true}} or nil end,
+            find = function(path)
+                if path:find('WidgetBlueprintLibrary') then
+                    return {Create = function(_, _, cls)
+                        local w = widget(cls and cls.kind or 'Swatch')
+                        if w.kind == 'Slider' then
+                            -- the game's stepped slider: its value, its text, its bar parts (the fake gives a function for any capitalised name)
+                            w.CurrentValue = 0
+                            w.BP_PalTextBlock_Value = widget('Text')
+                            w.Slider, w.ProgressBar = {GetParent = function() return {} end}, {}
+                        elseif w.kind == 'Cell' then
+                            w.PalCheckBox = widget('Tick')
+                        end
+                        return w
+                    end}
+                end
+                return {path = path}
+            end},
+        runtime = {isDedicated = function() return false end},
+        stand = {key = function() return '1:2:3:4' end, fingerprint = function() return 7 end},
+        preview = {palboxes = function() return {['1:2:3:4'] = palbox} end}}
+    ui.colors = setmetatable({of = function() return paletteIndex, 0x3FFFF end}, {__index = C})
+    local ids = {'camp', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric', 'tower_snow',
+        'tower_sakurajima', 'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond',
+        'arena_master', 'arena_legend'}
+    local LIST = {}
+    for i, id in ipairs(ids) do LIST[i] = {id = id} end
+    -- the look's own functions are the real module's (its steps, its numbers); the rest is the stub of the card's other tests
+    local Real = dofile(root .. 'src/glyph.lua')(E)
+    ui.glyph = {LIST = LIST, enabled = function() return true end,
+        STEPS = Real.STEPS, stepIndex = Real.stepIndex, defaultLook = Real.defaultLook, lookCode = Real.lookCode, sameLook = Real.sameLook,
+        encodeLook = Real.encodeLook, LOOKS = Real.LOOKS,
+        of = function() if glyphRecord then return glyphRecord.shape, glyphRecord.mask, glyphRecord.look end end,
+        unlocked = function(mask, shape) return shape == 0 or (mask >> (shape - 1)) & 1 == 1 end,
+        encode = function(fp, shape) return {A = 0x47475322, B = fp, C = shape, D = 0} end,
+        icon = function(i) iconCalls = iconCalls + 1; return icons[i] end}
+    local U = dofile(root .. 'src/color_ui.lua')(ui)
+    local t = ui.colorTexts('en')
+
+    local function texts() local r = {}; for _, w in ipairs(made) do if w.kind == 'Text' then r[#r + 1] = w end end; return r end
+    local function slotOf() return cardSlot end
+
+    -- No glyph record: the card is today's, the glyph section collapsed.
+    U.refresh(100)
+    local sw = {}
+    for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
+    assert(#sw == 18 + 17, 'the 18 colour cells and the 17 glyph cells')
+    local boxes = {}
+    for _, w in ipairs(made) do if w.kind == 'VerticalBox' then boxes[#boxes + 1] = w end end
+    local section = boxes[2]
+    assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
+    local base = slotOf()
+    local plain = base.state.Size.Y
+    assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
+
+    -- A record: shown, the card taller, the second title names the glyph.
+    glyphRecord = {shape = 0, mask = 1}
+    U.refresh(101)
+    assert(texts()[2].state.Text.text == 'Glyph: Off')
+    assert(texts()[2].state.Text.text == 'Glyph: Off')
+    local function cellOf(i) return sw[18 + i + 1] end
+    local function frameOf(i) return made[cellOf(i).at + 1] end
+    local function iconOf(i)    -- the Image made after the cell's frame Image
+        for j = cellOf(i).at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
+    end
+    local function lockOf(i)    -- the glyph cell's lock: the Image made after its picture
+        local seen = 0
+        for j = cellOf(i).at + 2, #made do if made[j].kind == 'Image' then seen = seen + 1; if seen == 2 then return made[j] end end end
+    end
+    assert(frameOf(0).state.Visibility == 4 and frameOf(1).state.Visibility == 1, 'the orange frame is on Off')
+    assert(cellOf(0).w.state.RenderOpacity == 1 and cellOf(1).w.state.RenderOpacity == 1, 'Off and the camp are free')
+    assert(cellOf(2).w.state.RenderOpacity == 0.3 and cellOf(16).w.state.RenderOpacity == 0.3, 'unearned shapes are dimmed')
+    assert(iconOf(1).state.Visibility == 1, 'no picture yet: the image stays collapsed')
+    assert(cellOf(0).w.state.Color.R == 0.02 and cellOf(5).w.state.Color.B == 0.03, 'dark glass')
+
+    -- The pictures come from the 1 s refresh, with the base colour's tint.
+    icons[1] = {GetFullName = function() return 'Texture camp' end}
+    iconCalls = 0
+    U.refresh(102)
+    assert(iconCalls == 16, 'the refresh asks for each of the 16 pictures')
+    assert(iconOf(1).state.BrushFromTexture == icons[1] and iconOf(1).state.Visibility == 4, 'the camp picture is set and shown')
+    assert(iconOf(2).state.Visibility == 1, 'a picture not imported yet stays collapsed')
+    local l = C.linear(2)
+    assert(math.abs(iconOf(1).state.ColorAndOpacity.R - l[1]) < 1e-9 and iconOf(1).state.ColorAndOpacity.A == 1, 'in the base colour')
+    iconCalls = 0
+    local sent = #net.sent
+    assert(U.click(cellOf(1).w, 103) == true and #net.sent == sent + 1, 'a free shape: asked at once')
+    assert(iconCalls == 0, 'a click never asks for a picture')
+    local g = net.sent[#net.sent]
+    assert(g.A == 0x47475322 and g.B == 7 and g.C == 1, 'the request carries the fingerprint and the shape')
+    assert(texts()[2].state.Text.text == 'Glyph: Base Camp' and frameOf(1).state.Visibility == 4 and frameOf(0).state.Visibility == 1,
+        'the wish shows at once')
+    assert(U.click(cellOf(1).w, 103) == false and #net.sent == sent + 1, 'the same shape again asks nothing')
+    U.refresh(104)
+    assert(texts()[2].state.Text.text == 'Glyph: Base Camp', 'the wish holds under 5 s')
+    U.refresh(109)
+    assert(texts()[2].state.Text.text == 'Glyph: Off', 'the record never agreed: back to it after 5 s')
+
+    -- A locked shape: the deed line for 6 s, nothing sent.
+    sent = #net.sent
+    assert(U.click(cellOf(3).w, 200) == false and #net.sent == sent)
+    assert(texts()[2].state.Text.text == 'Beat the Rayne Syndicate Tower to unlock it')
+    U.refresh(205)
+    assert(texts()[2].state.Text.text:find('unlock it', 1, true), 'the note holds under 6 s')
+    U.refresh(207)
+    assert(texts()[2].state.Text.text == 'Glyph: Off', 'then the glyph again')
+
+    -- The server's record agrees with an earned shape: named, framed, free ones lit.
+    glyphRecord = {shape = 2, mask = 0x3}
+    U.refresh(300)
+    assert(texts()[2].state.Text.text == 'Glyph: Guild' and frameOf(2).state.Visibility == 4 and frameOf(0).state.Visibility == 1)
+    assert(cellOf(2).w.state.RenderOpacity == 1 and cellOf(3).w.state.RenderOpacity == 0.3)
+    assert(iconOf(2).state.RenderOpacity == 1 and iconOf(3).state.RenderOpacity == 0.5, 'a locked glyph\'s picture is dimmed with its cell')
+    assert(iconOf(3).state.ColorAndOpacity.R == 0.6 and iconOf(3).state.ColorAndOpacity.G == 0.6, 'and grey')
+    assert(iconOf(2).state.ColorAndOpacity.R ~= 0.6, 'an earned one wears the base colour')
+    assert(lockOf(3).state.Visibility == 4 and lockOf(3).state.BrushFromTexture, 'a locked glyph wears the game\'s lock')
+    assert(lockOf(2).state.Visibility == 1 and lockOf(16).state.Visibility == 4, 'an earned glyph has none')
+    -- A colour click still goes as before, and Off is a request too.
+    assert(U.click(sw[4].w, 301) == true and net.sent[#net.sent].C == 3, 'a colour cell still asks for its colour')
+    assert(U.click(cellOf(0).w, 302) == true and net.sent[#net.sent].C == 0 and net.sent[#net.sent].A == 0x47475322, 'Off is asked for')
+
+    -- A colour the guild has not researched: greyed toward its own grey, dimmed, the lock in its corner.
+    local function colourLock(i)
+        for j = sw[i + 1].at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
+    end
+    ui.colors.of = function() return paletteIndex, 0x3FFFF & ~(1 << 4) end   -- colour 5 not researched
+    U.refresh(350)
+    local five, l5 = sw[6].w.state, C.linear(5)
+    assert(five.RenderOpacity == 0.5 and colourLock(5).state.Visibility == 4, 'colour 5: dimmed and locked')
+    assert(math.abs(five.Color.G - (l5[2] + ((0.2126 * l5[1] + 0.7152 * l5[2] + 0.0722 * l5[3]) - l5[2]) * 0.6)) < 1e-9, 'greyed')
+    assert(sw[5].w.state.RenderOpacity == 1 and colourLock(4).state.Visibility == 1, 'colour 4: free, no lock')
+    ui.colors.of = function() return paletteIndex, 0x3FFFF end
+    U.refresh(351)
+    assert(five.RenderOpacity == 1 and five.Color.G == l5[2] and colourLock(5).state.Visibility == 1, 'researched: its colour back, no lock')
+    -- The titles stand in a box of the grid's width that shrinks a long line: never wider than the card.
+    local scaled = 0
+    for _, w in ipairs(made) do if w.kind == 'ScaleBox' and w.state.Stretch == 3 and w.state.StretchDirection == 1 then scaled = scaled + 1 end end
+    assert(scaled == 2 + 4, 'both titles and the four look labels shrink to fit')
+
+    -- The look lines (PK, 12 Dec: the glyph's size, height, brightness and facing are the base's): under the glyph grid, only with a
+    -- shape above 0; four lines, label left, control right. The card is wider and taller then, and its right edge stays put.
+    ui.texts = function() return dofile(root .. 'src/texts.lua').get('en') end
+    local OUTSIDE = 40 + 16 + 40
+    local function slotState() return slotOf().state end
+    local function widgets(kind) local r = {}; for _, w in ipairs(made) do if w.kind == kind then r[#r + 1] = w end end; return r end
+    local lookBox = boxes[3]
+    local sliders, cells = widgets('Slider'), widgets('Cell')
+    assert(lookBox and #sliders == 3 and #cells == 2, 'three sliders and the two cells of Faces you were made')
+    -- the orange frames: the last two of the card belong to the cells (On first, then Off)
+    local orange = {}
+    for _, w in ipairs(made) do if w.kind == 'Image' and w.state.ColorAndOpacity and w.state.ColorAndOpacity.G == 0.486 then orange[#orange + 1] = w end end
+    local faceOn, faceOff = orange[#orange - 1], orange[#orange]
+    local function valueText(w) return w.BP_PalTextBlock_Value.state.Text.text end
+    local function lastRequest() return net.sent[#net.sent] end
+
+    glyphRecord = {shape = 0, mask = 1}
+    U.refresh(500)
+    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain + 168 and slotState().Size.X == 296, 'shape 0 (Off): the glyph grid, no look lines, the card as before')
+    glyphRecord = nil
+    U.refresh(501)
+    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain and slotState().Size.X == 296 and slotState().Position.X == -OUTSIDE - 296, 'no record: the colour card, its height and width')
+    glyphRecord = {shape = 2, mask = 0x3}                          -- no look in the record: the default look
+    U.refresh(502)
+    local size = slotState().Size
+    assert(lookBox.state.Visibility == 0, 'a glyph: the look lines are shown')
+    assert(size.X == 388 and size.Y == plain + 168 + 198, 'wider (388) and taller (+198: four lines of 44, three gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
+    assert(slotState().Position.X == -OUTSIDE - 388, 'the right edge stays where it was')
+    local seen = {}
+    for _, w in ipairs(texts()) do seen[w.state.Text.text] = true end
+    for _, word in ipairs({'Size', 'Height', 'Brightness', 'Faces you', 'On', 'Off'}) do assert(seen[word], 'the label ' .. word) end
+    -- each slider sits on its step with our text: 12 m is the 4th size step, 25 m the 4th height, 100 % the 5th brightness
+    assert(sliders[1].state.ValueInt == 3 and valueText(sliders[1]) == '12 m', 'size: 12 m, step 3')
+    assert(sliders[2].state.ValueInt == 3 and valueText(sliders[2]) == '25 m', 'height: 25 m, step 3')
+    assert(sliders[3].state.ValueInt == 4 and valueText(sliders[3]) == '100 %', 'brightness: 100 %, step 4')
+    assert(faceOn.state.Visibility == 4 and faceOff.state.Visibility == 1, 'faces you: On framed (the default look)')
+    -- the record's own look shows
+    glyphRecord = {shape = 2, mask = 0x3, look = {size = 20, height = 45, brightness = 20, face = false}}
+    U.refresh(503)
+    assert(sliders[1].state.ValueInt == 7 and valueText(sliders[1]) == '20 m' and sliders[2].state.ValueInt == 7 and valueText(sliders[2]) == '45 m'
+        and sliders[3].state.ValueInt == 0 and valueText(sliders[3]) == '20 %' and faceOn.state.Visibility == 1 and faceOff.state.Visibility == 4, 'the record\'s look')
+    glyphRecord.look = ui.glyph.defaultLook()
+    U.refresh(504)
+
+    -- A slider moved by the mouse: its steps wait; it sends ONE request when let go, the whole look
+    local function drag(w, at) w.CurrentValue = at end
+    local sent = #net.sent
+    U.grab(sliders[1])
+    drag(sliders[1], 5.3); U.moved(sliders[1])
+    assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '16 m', 'dragging: the handle on its step, our text over the number')
+    drag(sliders[1], 6.4); U.moved(sliders[1])
+    assert(valueText(sliders[1]) == '18 m' and #net.sent == sent, 'dragging sends nothing')
+    glyphRecord.look = {size = 12, height = 30, brightness = 100, face = true}       -- the server changes under the hand: left alone
+    U.refresh(510)
+    assert(valueText(sliders[1]) == '18 m' and sliders[1].state.ValueInt == 6, 'a slider held by the mouse is not moved by the card')
+    glyphRecord.look = ui.glyph.defaultLook()
+    drag(sliders[1], 5.4)
+    assert(U.release(sliders[1], 520) == true and #net.sent == sent + 1, 'let go: one request')
+    local r = lastRequest()
+    assert(r.A == 0x47475323 and r.B == 7 and r.D == 0, 'op 0x23 with the base\'s fingerprint')
+    local asked = ui.glyph.lookCode({size = 16, height = 25, brightness = 100, face = true})
+    assert(r.C == asked, 'the whole look in C: 16 m, the rest as shown')
+    assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '16 m', 'put on its step')
+    -- the wish shows until the record agrees, then goes
+    U.refresh(521)
+    assert(valueText(sliders[1]) == '16 m' and sliders[1].state.ValueInt == 5, 'the asked value shows while the record has not changed')
+    U.refresh(524)
+    assert(valueText(sliders[1]) == '16 m', 'still, under 5 s')
+    glyphRecord.look = {size = 16, height = 25, brightness = 100, face = true}
+    U.refresh(525)
+    assert(valueText(sliders[1]) == '16 m', 'the record agrees')
+    glyphRecord.look = ui.glyph.defaultLook()
+    U.refresh(526)
+    assert(valueText(sliders[1]) == '12 m' and sliders[1].state.ValueInt == 3, 'the wish is gone once the record agreed: the record\'s value shows')
+    -- the record never agrees: back to it after 5 s
+    drag(sliders[2], 5.0); U.grab(sliders[2]); U.release(sliders[2], 600)
+    assert(valueText(sliders[2]) == '35 m' and #net.sent == sent + 2)
+    U.refresh(604); assert(valueText(sliders[2]) == '35 m', 'held under 5 s')
+    U.refresh(606); assert(valueText(sliders[2]) == '25 m' and sliders[2].state.ValueInt == 3, 'the record never agreed: back to it')
+    -- let go on the value it already shows: nothing is asked
+    sent = #net.sent
+    drag(sliders[3], 4); U.grab(sliders[3])
+    assert(U.release(sliders[3], 700) == false and #net.sent == sent, 'the same value: no request')
+    -- a request for the brightness keeps the other fields of what the card shows (two asks in a row compose)
+    drag(sliders[3], 1); U.grab(sliders[3]); assert(U.release(sliders[3], 710) == true)
+    drag(sliders[2], 0); U.grab(sliders[2]); assert(U.release(sliders[2], 711) == true)
+    local both = ui.glyph.lookCode({size = 12, height = 10, brightness = 40, face = true})
+    assert(lastRequest().C == both, 'the second ask carries the first one\'s value too')
+    U.refresh(790)
+
+    -- Faces you: a click on the other cell asks at once, a click on the shown one asks nothing
+    sent = #net.sent
+    assert(U.clickFace(cells[2], 800) == true and #net.sent == sent + 1, 'Off clicked')
+    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 12, height = 25, brightness = 100, face = false}), 'the look with face off')
+    assert(faceOff.state.Visibility == 4 and faceOn.state.Visibility == 1, 'the card shows it at once')
+    assert(U.clickFace(cells[2], 801) == false and #net.sent == sent + 1, 'the shown one again: nothing')
+    assert(U.clickFace(cells[1], 802) == true and #net.sent == sent + 2 and faceOn.state.Visibility == 4, 'On again')
+    U.refresh(810)
+    -- a control that is not ours (the game's own, the stand panel's): nothing
+    local stranger = widget('Slider'); stranger.CurrentValue = 5
+    sent = #net.sent
+    assert(U.release(stranger, 900) == false and U.clickFace(widget('Cell'), 900) == false and #net.sent == sent, 'only the card\'s own controls answer')
+    -- the hooks: the slider's three events and the cell's click, each answering only its own widgets
+    local sp = 'WBP_OptionSettings_ListContentSlider_C'
+    local hookNames = {}
+    for path in pairs(hooks) do if path:find(sp, 1, true) or path:find('CheckBox_0', 1, true) then hookNames[#hookNames + 1] = path end end
+    assert(#hookNames == 4, 'three slider hooks and one cell hook: ' .. #hookNames)
+    local function fire(suffix, widgetObj)
+        for path, fn in pairs(hooks) do if path:find(suffix, 1, true) then fn({get = function() return widgetObj end}) end end
+    end
+    drag(sliders[1], 7); fire('OnMouseCaptureBeginEvent', sliders[1]); fire('OnFloatValueChangedEvent', sliders[1])
+    assert(valueText(sliders[1]) == '20 m', 'the hook moves our text')
+    sent = #net.sent
+    fire('OnMouseCaptureEndEvent', stranger); assert(#net.sent == sent, 'a stranger\'s let-go is ignored')
+    fire('OnMouseCaptureEndEvent', sliders[1]); assert(#net.sent == sent + 1 and lastRequest().A == 0x47475323, 'our let-go asks once')
+    fire('CommonButtonBaseClicked', cells[2]); assert(#net.sent == sent + 2, 'the cell hook asks')
+    U.refresh(1000)
+
+    -- The record goes (glyphs off on the server): collapsed, the card back to today's height.
+    glyphRecord = nil
+    U.refresh(400)
+    assert(section.state.Visibility == 1 and base.state.Size.Y == plain, 'no record: collapsed and the old height')
+    -- A mod without glyphs at all: no section is built.
+    ui.glyph = nil
+    made = {}
+    local U2 = dofile(root .. 'src/color_ui.lua')(ui)
+    U2.refresh(500)
+    local n = 0
+    for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
+    assert(n == 18, 'without E.glyph only the 18 colour cells')
+end
+print('PASS: the card\'s glyph section follows the Palbox record: 17 cells, dimmed and framed, locked note, request, pictures from the refresh')
