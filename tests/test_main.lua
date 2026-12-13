@@ -54,7 +54,9 @@ local function run()
                 assert(env.colors and env.colors.onRequest and env.glyph and env.glyph.onRequest,'the stand hook routes colour and glyph requests: both exist first')
                 return {refresh=count('stand'),installHook=count('standHook')}
             end
+            if name=='color_costs' then return {pass=noop} end
             if name=='colors' then
+                assert(env.colorCosts and env.colorCosts.pass,'the cost migration is there before the colours serve')
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
                 return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,removeRows=function() counters.colorRemoved=counters.colorRemoved+1;return true end,serve=count('colorServe'),

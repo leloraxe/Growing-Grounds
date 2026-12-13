@@ -366,8 +366,12 @@ do
     assert(C.onRequest({}, C.encode(fp ~ 1, 1)) == false, 'another base: refused')
     assert(C.onRequest({}, C.encode(fp, 1)) == true and C.colorOf('1:2:3:4') == 1, 'Red is finished: kept')
     assert(#records == 0, 'nothing is constructed inside the request hook: the record is left to the next serve')
+    local passed
+    E.colorCosts = {pass = function(g) passed = g end}
     C.serve()
     assert(#records == 1 and records[1].RelativeLocation.X == 1 and records[1].RelativeLocation.Y == 1, 'the next serve makes the record: Red and the guild\'s mask')
+    assert(passed and passed['9:9:9:9'] == guild and next(passed, '9:9:9:9') == nil, 'the serve hands the cost check the guilds of the bases it owns')
+    E.colorCosts = nil
     config.resetToVanilla = true
     assert(C.onRequest({}, C.encode(fp, 0)) == false and C.colorOf('1:2:3:4') == 1, 'reset to vanilla: refused')
     config.resetToVanilla = false

@@ -79,6 +79,8 @@ local Torch = dofile(root .. 'src/torch.lua')(env)
 local PalExp = dofile(root .. 'src/pal_exp.lua')(env)
 local Structure = dofile(root .. 'src/structure_health.lua')(env)
 -- Base colours (PK, 2026-12-12): research rows in the game's lab, a colour per base, painted on its Palbox.
+-- Colour costs doubled (PK, 2026-12-13): a colour a guild finished under the 0.2.6 costs stays finished (src/color_costs.lua).
+env.colorCosts = dofile(root .. 'src/color_costs.lua')(env)
 env.colors = dofile(root .. 'src/colors.lua')(env)
 -- Dock sphere (PK, 2026-12-12): a sphere thrown at your own Palbox replaces the sphere in its dock.
 env.dockSphere = dofile(root .. 'src/dock_sphere.lua')(env)
