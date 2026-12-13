@@ -80,7 +80,7 @@ A glowing sign hangs over your Palbox in your base's colour, so you know where y
 
 ![In game: a yellow castle glyph hangs over a base, above the base's yellow border on the rocks.](assets/showcase/glance/glyph-over-base.jpg)
 
-![In game: the same glyph from 90 m, 45 m and 22 m: solid from afar, fainter and fainter as you get close.](assets/showcase/glance/glyph-fade.webp)
+![In game: from far away, a yellow glyph marks the base over the trees; the view flies in, and up close the glyph fades so the base shows through it.](assets/showcase/glance/glyph-fly.webp)
 
 ## An upgrade you can see
 
@@ -125,9 +125,9 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   Red, Orange, Amber, Yellow, Lime, Green, Mint, Sky, Ice, Blue, Indigo, Violet,
   Purple, Magenta, Pink, White and Prism (a rainbow). Once your guild has finished
   one, any of its bases can wear it: the Palbox glow and screen and the line of the
-  base's boundary. A card of swatches sits just left of the base menu; click one to
-  paint the base. A colour your guild has not researched is dimmed, and clicking it
-  tells you which research it is. The server keeps each base's colour
+  base's boundary. A card sits just left of the base menu: click a colour swatch to
+  paint the base. A colour your guild has not researched is greyed with a lock, and
+  clicking it tells you which research it is. The server keeps each base's colour
   (`base-look.txt`) and every player sees it; the game's teal is the default and
   always free. `baseColors=false` adds no research and leaves the lab and the teal
   alone.
@@ -137,6 +137,17 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   may change. The lab draws only Lv.1 to Lv.7, so Growing Grounds adds an Lv.8 label
   under Lv.7 where the colours sit: primary colour under Lv.7, second colour in the
   next column, the right side free on purpose.
+- **Base glyphs.** A sign glows over your Palbox in your base's colour, so you can
+  find your base from far away. 16 glyphs, earned by your guild's deeds: the camp is
+  free, the guild knot comes when a second player joins your guild, each tower boss
+  you beat gives its crest, and each solo arena rank gives its own. Pick one in the
+  same card, with its look: size (10 to 30 m, 16 by default), height (10 to 80 m, 35
+  by default), brightness (20 to 120 %) and Faces you (Off: it turns slowly). The
+  look belongs to the base, so every player sees it. Up close the glyph fades to a
+  quarter, so it never fills your screen. The server keeps each base's glyph and look
+  in `base-glyph.txt` (never in your save). World Settings has a "Base glyphs" row
+  (glyphs need the colours); your own "Show base glyphs" in Mod Settings hides them
+  on your screen only.
 - **Dock spheres.** Throw a Pal sphere at your own Palbox and it takes the place of
   the sphere in the dock, for every player to see. The sphere is used up. The same
   kind again flies on as in the game. Any member of the base's guild can do it. The
@@ -151,13 +162,18 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   while the Settings window opens, the pictures come in one at a time once the tab is
   on screen, and each clip is one sheet moved frame by frame. This was made to remove
   the lag spike on opening.
+- **Lighter.** The download is about 3 MB instead of 9 MB, and the mod does less
+  work while you play: the colours, glyphs and dock spheres share one look at the
+  Palboxes a second, there are fewer timers, and a dedicated server skips everything
+  that only draws. No FPS benchmark is claimed.
 - **Texts.** The new rows have texts in all 17 languages of the game; they are
   machine translations and have not been checked.
 
 **Update the server and every client together.** Keep `config.lua`,
-`world-settings.ini` / `.bak`, `stand-state.txt` and the new `base-look.txt` and
-`dock-sphere.txt`. A config.lua from 0.2.5 has no `baseColors`, `dockSpheres` or
-`dockEffect` line: colours and dock spheres are on and the effect is `'catch'`. A
+`world-settings.ini` / `.bak`, `stand-state.txt` and the new `base-look.txt`,
+`base-glyph.txt` and `dock-sphere.txt`. A config.lua from 0.2.5 has no `baseColors`,
+`baseGlyphs`, `dockSpheres`, `dockEffect`, `showBaseColors` or `showBaseGlyphs` line:
+colours, glyphs and dock spheres are on and shown, and the effect is `'catch'`. A
 0.2.5-beta client on a 0.2.6-beta server, and a client without the mod, have not been
 tried.
 
@@ -181,12 +197,21 @@ the world loads, two finished colours kept through a save and a restart, a dock
 sphere written into dock-sphere.txt shown on the Palbox after a restart (no throw,
 since no player joined), and every colour on a work-level-8 band.
 
+On 13 December 2026, on the author's own dedicated server with the author's client:
+glyphs picked on two bases, and their size, height, brightness and Faces you changed,
+each change one request that the server applied at once, each base keeping its own
+look; the glyphs seen from far away over the base; no error in either log. In the solo
+test copy: the same glyph solid from 90 m, fading at 45 m and faint at 22 m, and a
+flight from 250 m to the glyph.
+
 Removing the mod (tried in a test copy): a colour still in progress is dropped (the
 world loads, the lab shows no research in progress); a finished one is lost at the
 next save without the mod (see INSTALL.txt).
 
 Not seen yet: a Pal actually doing a colour research (the finishes were forced for the
-test); a player joining a dedicated server with these features; the Ultimate, Exotic
+test); a colour click, a throw and the Lv.8 label over the network (glyphs and their
+looks were); a second player and the guild knot; the new height steps above 45 m in
+the author's own game; the Ultimate, Exotic
 and Ancient spheres in the dock; the base colour on the level-up glow; a client without
 the mod, or a 0.2.5-beta client, on a 0.2.6-beta server; a controller; the texts in the
 16 other languages. The docking effect also plays when a dock goes back to the game's

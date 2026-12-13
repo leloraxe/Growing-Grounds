@@ -11,8 +11,9 @@ Install or update
    Use your existing loader location; do not install a second loader.
 4. Preserve your config.lua preferences, world-settings.ini / .bak files and the
    server's stand-state.txt (each base's stand settings and groups, and the work
-   lists of Pals on a break), base-look.txt (each base's colour) and dock-sphere.txt
-   (each base's dock sphere).
+   lists of Pals on a break), base-look.txt (each base's colour), base-glyph.txt
+   (each base's glyph and its look, and the glyphs each guild has earned) and
+   dock-sphere.txt (each base's dock sphere).
    Add new defaults as needed. Never replace your sidecar with another player's.
 5. Restart host/server and clients. Allow up to five seconds for the initial UI.
 
@@ -21,15 +22,18 @@ limits. Buildings outside the resulting boundary may lose coverage. Keep a backu
 0.1.3 does not change those gameplay rules. It removes development keyboard
 shortcuts entirely; an old debug=true option is ignored. No test hotkey is needed.
 
-Updating to 0.2.6-beta: base colours and dock spheres. 17 new researches in the lab,
+Updating to 0.2.6-beta: base colours, base glyphs and dock spheres. 17 new researches in the lab,
 one per colour, each at the end of a work tree; once a guild has finished one, any of
 its bases can wear it (Palbox glow and screen, boundary line), picked on a card beside
 the base menu. A colour needs a Pal with work level 8 in its tree's work; the lab gets
 an Lv.8 label for it. Throwing a Pal sphere at your own Palbox docks it there (the sphere
 is used up); "Sphere docking effect" in Settings > Mod Settings picks what plays.
+A glyph glows over each Palbox, earned by the guild's deeds and picked with its look
+(size, height, brightness, Faces you) on the same card; it fades up close.
 Keep config.lua, world-settings.ini / .bak, stand-state.txt and the server's new
-base-look.txt and dock-sphere.txt. A config.lua from 0.2.5 has no baseColors, dockSpheres
-or dockEffect line: colours and dock spheres are on and the effect is 'catch'.
+base-look.txt, base-glyph.txt and dock-sphere.txt. A config.lua from 0.2.5 has no
+baseColors, baseGlyphs, dockSpheres, dockEffect, showBaseColors or showBaseGlyphs line:
+colours, glyphs and dock spheres are on and shown, and the effect is 'catch'.
 UPDATE THE SERVER AND EVERY CLIENT TOGETHER. A 0.2.5-beta client on a 0.2.6-beta server,
 and a client without the mod, have not been tried.
 
