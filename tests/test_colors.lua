@@ -674,10 +674,10 @@ do
     end
     assert(boxed == 60, 'each of the 60 cells in a 46 x 46 box, not ' .. boxed)
     assert(filled == 60 + 39, 'the 60 swatches and the 39 pictures fill their cell inside the frame, not ' .. filled)
-    -- Display order (PK, 13 Dec): colours in rows of 7, Plum and Rose at the top of the right-hand column and its bottom
-    -- cell empty ("we will let one color off"); the glyphs Off, the free ones, the guild, the towers, the arenas, then the
+    -- Display order (PK, 14 Dec): colours in rows of 7, the teal, Plum and Rose down the left-hand column, the researched ones
+    -- after them in their own order, the bottom-right cell empty (13 Dec: "we will let one color off"); the glyphs Off, the free ones, the guild, the towers, the arenas, then the
     -- newer deeds in LIST order. The wire numbers stay the list indices.
-    local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 18, 6, 7, 8, 9, 10, 11, 19, 12, 13, 14, 15, 16, 17}
+    local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 6, 18, 7, 8, 9, 10, 11, 12, 19, 13, 14, 15, 16, 17}
     local colorAt = {}
     assert(#U.colorOrder() == 20 and U.colorOrder()[21] == nil, 'the teal and 19 colours: 20 places, the 21st (bottom right) none')
     for at, i in ipairs(U.colorOrder()) do
@@ -710,6 +710,11 @@ do
         perRow[r] = perRow[r] + 1
     end
     assert(perRow[1] == 7 and perRow[2] == 7 and perRow[3] == 6, 'rows of 7, 7 and 6 colour cells: ' .. table.concat(perRow, ', '))
+    -- the left-hand column: the first cell of each row is the teal, Plum, Rose (the free ones), then the researched in order
+    assert(U.colorOrder()[1] == 0 and U.colorOrder()[8] == 18 and U.colorOrder()[15] == 19, 'the teal, Plum and Rose down the left-hand column')
+    for at, i in ipairs(U.colorOrder()) do
+        if at ~= 1 and at ~= 8 and at ~= 15 then assert(not C.COLORS[i].free, 'place ' .. at .. ': a researched colour') end
+    end
     assert(sw[20].w.state.Color.R == C.linear(17)[1], 'the last colour cell is the Prism, under the sixth column')
     rows = 0
     for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < sw[60].at then rows = rows + 1 end end
