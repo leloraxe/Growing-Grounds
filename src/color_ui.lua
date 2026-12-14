@@ -2,8 +2,8 @@
 -- at the top-left corner of the base screen's frame (WBP_IngameMenu_Mission, opened at the Palbox), just outside it.
 -- A title line, then the game's teal and the 19 colours as the game's own paint swatches
 -- (WBP_IngameConstruction_Paint_ColorPreset, its paint menu's colour button) in a 7 x 3 grid (PK, 13 Dec: 7 columns, bigger
--- squares, the card filling its width): the teal and the 17 researched colours in rows of six, the free Plum and Rose at
--- the top of the right-hand column, its bottom cell left empty (PK, 13 Dec: "we will let one color off") (COLOR_ORDER). The base's colour has an orange frame; a colour its guild has not researched is
+-- squares, the card filling its width): the teal, then the free Plum and Rose beside it in the top row (PK, 14 Dec), then
+-- the 17 researched colours, the bottom-right cell left empty (PK, 13 Dec: "we will let one color off") (COLOR_ORDER). The base's colour has an orange frame; a colour its guild has not researched is
 -- dimmed, and clicking it names the research on the title line.
 -- Values come from the base's Palbox record (src/colors.lua); a click asks the server (op 0x20) and shows the new
 -- colour at once, until the record agrees (5 s at most). Without a record (a server without colours, a Palbox out of
@@ -80,11 +80,11 @@ return function(E)
     end
     U.cardH, U.CAMP_INFO_H = cardH, 772   -- CampInfo, the base screen's centre canvas: 744 x 772
     U.CARD_W, U.WIDE_W = CARD_W, WIDE_W
-    -- The colours in display order (PK, 14 Dec): rows of 7, the free ones in the left-hand column under the teal, the researched
-    -- ones after them in their own order ("i would have put the freebies on the left, under the Teal"). The list ends after the
-    -- third row's six, so the bottom-right cell is never made (no widget, no click; the row keeps its left-aligned gaps, as
+    -- The colours in display order (PK, 14 Dec): rows of 7, the free ones side by side in the top row beside the teal ("your
+    -- freebies, put it at the top beside the base glyph"; before that the left-hand column under it), the researched ones
+    -- after them in their own order. The list ends after the third row's six, so the bottom-right cell is never made (no widget, no click; the row keeps its left-aligned gaps, as
     -- the glyph grid's last row). A list that does not hold every colour once (C.COLORS changed) falls back to C.COLORS order.
-    local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 6, 18, 7, 8, 9, 10, 11, 12, 19, 13, 14, 15, 16, 17}
+    local COLOR_ORDER = {0, 18, 19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}
     local function inOrder(order, count)
         if #order ~= count + 1 then return false end
         local seen = {}

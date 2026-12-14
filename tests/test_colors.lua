@@ -674,10 +674,10 @@ do
     end
     assert(boxed == 59, 'each of the 59 cells in a 46 x 46 box, not ' .. boxed)
     assert(filled == 59 + 38, 'the 59 swatches and the 38 pictures fill their cell inside the frame, not ' .. filled)
-    -- Display order (PK, 14 Dec): colours in rows of 7, the teal, Plum and Rose down the left-hand column, the researched ones
+    -- Display order (PK, 14 Dec): colours in rows of 7, the teal, Plum and Rose side by side in the top row, the researched ones
     -- after them in their own order, the bottom-right cell empty (13 Dec: "we will let one color off"); the glyphs Off, the free ones, the guild, the towers, the arenas, then the
     -- newer deeds in LIST order. The wire numbers stay the list indices.
-    local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 6, 18, 7, 8, 9, 10, 11, 12, 19, 13, 14, 15, 16, 17}
+    local COLOR_ORDER = {0, 18, 19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}
     local colorAt = {}
     assert(#U.colorOrder() == 20 and U.colorOrder()[21] == nil, 'the teal and 19 colours: 20 places, the 21st (bottom right) none')
     for at, i in ipairs(U.colorOrder()) do
@@ -710,10 +710,16 @@ do
         perRow[r] = perRow[r] + 1
     end
     assert(perRow[1] == 7 and perRow[2] == 7 and perRow[3] == 6, 'rows of 7, 7 and 6 colour cells: ' .. table.concat(perRow, ', '))
-    -- the left-hand column: the first cell of each row is the teal, Plum, Rose (the free ones), then the researched in order
-    assert(U.colorOrder()[1] == 0 and U.colorOrder()[8] == 18 and U.colorOrder()[15] == 19, 'the teal, Plum and Rose down the left-hand column')
+    -- the top row starts with the teal, Plum, Rose (the free ones, PK 14 Dec: "put it at the top beside the base glyph"), then
+    -- the researched in order
+    assert(U.colorOrder()[1] == 0 and U.colorOrder()[2] == 18 and U.colorOrder()[3] == 19, 'the teal, Plum and Rose side by side in the top row')
+    assert(C.COLORS[18].free and C.COLORS[19].free, 'Plum and Rose are the free ones')
     for at, i in ipairs(U.colorOrder()) do
-        if at ~= 1 and at ~= 8 and at ~= 15 then assert(not C.COLORS[i].free, 'place ' .. at .. ': a researched colour') end
+        if at > 3 then assert(not C.COLORS[i].free, 'place ' .. at .. ': a researched colour') end
+    end
+    for k = 1, 3 do
+        local r = sw[k].at > colourRows[3] and 3 or sw[k].at > colourRows[2] and 2 or 1
+        assert(r == 1, 'place ' .. k .. ' is in the top row')
     end
     assert(sw[20].w.state.Color.R == C.linear(17)[1], 'the last colour cell is the Prism, under the sixth column')
     rows = 0
@@ -1087,4 +1093,4 @@ do
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
     assert(n == 20, 'without E.glyph only the 20 colour cells')
 end
-print('PASS: the card in 7 columns (colours with Plum and Rose on the right, the bottom-right cell empty, 39 glyph cells in display order, 772 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')
+print('PASS: the card in 7 columns (colours with the teal, Plum and Rose first in the top row, the bottom-right cell empty, 39 glyph cells in display order, 772 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')
