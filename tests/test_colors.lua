@@ -558,15 +558,18 @@ print('PASS: a Palbox with a record wears its colour, back to the game\'s maps f
 -- frame as the colours do, a locked click names the deed, a free one asks the server, pictures only from the 1 s refresh.
 do
     local made, counter = {}, 0
+    local writes = 0   -- every Set call on a fake widget
     local function widget(kind)
         counter = counter + 1
-        local w = {kind = kind, id = counter, state = {}}
+        local w = {kind = kind, id = counter, state = {}, calls = {}}
         local id = counter; w.GetFullName = function() return kind .. '_' .. id end
         w.GetClass = function() return {isText = kind == 'Text' or kind == 'Example'} end
         w.IsA = function() return true end
         setmetatable(w, {__index = function(t, k)
             if type(k) ~= 'string' or not k:match('^%u') then return nil end
             return function(self, v)
+                self.calls[k] = (self.calls[k] or 0) + 1
+                writes = writes + (k:match('^Set') and 1 or 0)
                 if k:match('^Set') then self.state[k:sub(4)] = v end
                 if k:match('^Add') then return widget('Slot') end
             end
@@ -683,6 +686,35 @@ do
     -- loads and hooks and the look lines' slider and cell (was 80, one more per cell).
     for path, n in pairs(finds) do assert(n == 1, path .. ' looked up ' .. n .. ' times in one build') end
     assert(classChecks <= 22, 'the kept classes checked ' .. classChecks .. ' times in one refresh that builds the card')
+    -- (perf audit, 14 Dec) paint is the only writer of what it paints: the build leaves each cell's frame, picture and lock
+    -- and a colour swatch's colour to the first paint, in the same call, so each is written once (was twice: built collapsed,
+    -- then collapsed again by the first paint, whose S.shown starts empty).
+    local function cellParts(swatch)
+        local parts, from = {}, nil
+        for j, w in ipairs(made) do if w == swatch then from = j; break end end
+        for k = from + 1, #made do
+            local x = made[k]
+            if x.kind == 'SizeBox' and x.state.WidthOverride == 46 then break end
+            if x.kind == 'Image' then parts[#parts + 1] = x end
+        end
+        return parts
+    end
+    local function writtenOnce(first, last)
+        local n = 0
+        for _, w in ipairs(made) do
+            if w.kind == 'Swatch' then
+                n = n + 1
+                if n >= first and n <= last then
+                    assert((w.calls.SetRenderOpacity or 0) == 1, 'swatch ' .. n .. ': opacity written ' .. tostring(w.calls.SetRenderOpacity))
+                    if n <= 20 then assert(w.calls.SetColor == 1, 'colour ' .. n .. ': colour written ' .. tostring(w.calls.SetColor)) end
+                    for p, x in ipairs(cellParts(w)) do
+                        assert(x.calls.SetVisibility == 1, 'cell ' .. n .. ' part ' .. p .. ': visibility written ' .. tostring(x.calls.SetVisibility))
+                    end
+                end
+            end
+        end
+    end
+    writtenOnce(1, 20)
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
     assert(#sw == 20 + 39, 'the 20 colour cells and the 39 glyph cells')
@@ -770,6 +802,11 @@ do
     -- A record: shown, the card taller, the second title names the glyph.
     glyphRecord = {shape = 0, mask = 1}
     U.refresh(101)
+    writtenOnce(21, 59)
+    -- a paint with nothing changed writes nothing
+    writes = 0
+    U.refresh(101.5)
+    assert(writes == 0, 'a paint with nothing new wrote ' .. writes .. ' values')
     assert(texts()[2].state.Text.text == 'Glyph: Off')
     assert(texts()[2].state.Text.text == 'Glyph: Off')
     local function cellOf(i) return sw[20 + glyphAt[i]] end

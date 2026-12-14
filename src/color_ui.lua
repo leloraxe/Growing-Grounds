@@ -241,23 +241,23 @@ return function(E)
         -- One cell of a grid: the game's swatch in an overlay with the orange frame under it (and, for a glyph, the
         -- shape's picture on top), in a box of CELL x CELL: every cell is that size whatever the swatch's own (36) and
         -- whether its picture is in yet, and the swatch fills it inside the frame's 2. Returns the item and the box; the
-        -- caller registers the swatch.
-        local function cell(color, withImage, lockable)
+        -- caller registers the swatch. The frame, the picture and the lock are shown or collapsed by the paint that follows in
+        -- the same call (U.paint, before any frame is drawn), and so is a colour swatch's colour: paint alone writes them, once.
+        -- `glass` is a glyph cell's dark swatch, which paint never changes.
+        local function cell(glass, withImage, lockable)
             local swatch = m.create(S, swatchClass)
             assert(E.valid(swatch), 'Cannot create a swatch')
-            swatch:SetColor(color)
+            if glass then swatch:SetColor(glass) end
             local frame = native(S, 'Image')
             frame:SetColorAndOpacity(ORANGE)
-            frame:SetVisibility(Collapsed)
             local overlay = native(S, 'Overlay')
             local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
             local s = overlay:AddChildToOverlay(swatch); s:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
             s:SetHorizontalAlignment(Fill); s:SetVerticalAlignment(Fill)
             local image
             if withImage then
-                -- Collapsed until the 1 s timer has set a picture: an Image without one draws a plain white box.
+                -- Collapsed by paint until the 1 s timer has set a picture: an Image without one draws a plain white box.
                 image = native(S, 'Image')
-                image:SetVisibility(Collapsed)
                 read(function() image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)
                 local i = overlay:AddChildToOverlay(image)
                 i:SetHorizontalAlignment(Fill); i:SetVerticalAlignment(Fill)
@@ -265,9 +265,8 @@ return function(E)
             end
             local lock
             if lockable then
-                -- collapsed until the timer has set the game's lock on it, and while the cell is free
+                -- collapsed by paint until the timer has set the game's lock on it, and while the cell is free
                 lock = native(S, 'Image')
-                lock:SetVisibility(Collapsed)
                 lock:SetColorAndOpacity(LOCK_TINT)
                 local l = overlay:AddChildToOverlay(lock)
                 l:SetHorizontalAlignment(Right); l:SetVerticalAlignment(Bottom)
@@ -291,8 +290,7 @@ return function(E)
         end
         S.items, S.glyphItems = {}, nil
         grid(panel, U.colorOrder(), function(index)
-            local l = C.linear(index)
-            local item, box = cell({R = l[1], G = l[2], B = l[3], A = 1}, false, not C.isFree(index))   -- the teal and the free colours never lock
+            local item, box = cell(nil, false, not C.isFree(index))   -- the teal and the free colours never lock; paint sets the colour
             S.items[index] = item
             swatches[fullName(item.swatch)] = {screen = S.name, index = index}
             return item, box
