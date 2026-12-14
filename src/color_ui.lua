@@ -2,7 +2,7 @@
 -- at the top-left corner of the base screen's frame (WBP_IngameMenu_Mission, opened at the Palbox), just outside it.
 -- A title line, then the game's teal and the 20 colours as the game's own paint swatches
 -- (WBP_IngameConstruction_Paint_ColorPreset, its paint menu's colour button) in a 7 x 3 grid (PK, 13 Dec: 7 columns, bigger
--- squares, the card filling its width): the teal and the 17 researched colours in rows of six, the free Rust, Olive and Plum
+-- squares, the card filling its width): the teal and the 17 researched colours in rows of six, the free Olive, Plum and Rose
 -- down the right-hand column (COLOR_ORDER). The base's colour has an orange frame; a colour its guild has not researched is
 -- dimmed, and clicking it names the research on the title line.
 -- Values come from the base's Palbox record (src/colors.lua); a click asks the server (op 0x20) and shows the new

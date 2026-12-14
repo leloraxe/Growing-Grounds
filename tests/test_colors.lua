@@ -37,7 +37,7 @@ local paintPass = C.paintPass
 function C.paintPass(walk) return paintPass(walk or E.preview.walk(os.time())) end
 
 -- The list: 17 researched colours, names unique, a hex each, a tree each, at most four materials once padded; then the
--- three free ones (PK, 13 Dec: Rust, Olive, Plum), with no tree, no work and no materials.
+-- three free ones (PK, 13 Dec: Olive, Plum, Rose), with no tree, no work and no materials.
 assert(#C.COLORS == 20 and C.RESEARCHED == 17, 'way more colours: 17 researched, 3 free, and the teal')
 local seen = {}
 -- Each tree's first-column and second-column last research (depth-first in table order, DT_LabResearchDataTable dump of
@@ -63,7 +63,7 @@ local n = 0
 for _ in pairs(trees) do n = n + 1 end
 assert(n == 9, 'every one of the nine lab trees gives a colour')
 for rank in pairs(first) do assert(used[rank], rank .. ': every tree has its primary colour on the far left') end
-local FREE = {[18] = {'Rust', 'C8643C'}, [19] = {'Olive', 'A8A040'}, [20] = {'Plum', '9A5AA8'}}
+local FREE = {[18] = {'Olive', 'A8A040'}, [19] = {'Plum', '9A5AA8'}, [20] = {'Rose', 'C85A7A'}}
 for i, want in pairs(FREE) do
     local c = C.COLORS[i]
     assert(c.name == want[1] and c.hex == want[2] and c.free == true and not seen[c.name], want[1] .. ' is free, at ' .. i)
@@ -71,7 +71,18 @@ for i, want in pairs(FREE) do
     assert(C.isFree(i) and C.index(c.name) == i)
 end
 assert(C.isFree(0) and not C.isFree(1) and not C.isFree(17) and not C.isFree(21), 'the teal and the three only')
-print('PASS: 17 colours, a primary under each tree\'s first column and a second under its second; no split; Rust, Olive and Plum free after them')
+-- The free colours glow at their own shade (PK, 13 Dec): raised to full brightness Olive glowed as the Yellow and Plum as the Pink.
+for i, want in pairs(FREE) do
+    local s3, hex = C.srgb(i), want[2]
+    for k = 1, 3 do
+        assert(math.abs(s3[k] - tonumber(hex:sub(2 * k - 1, 2 * k), 16) / 255) < 1e-9, want[1] .. ': its own shade, not raised')
+    end
+    assert(math.max(s3[1], s3[2], s3[3]) < 1, want[1] .. ': dimmer than a researched colour')
+    local top = C.palette(i):sub(-3)
+    assert(top:byte(1) == tonumber(hex:sub(1, 2), 16) and top:byte(2) == tonumber(hex:sub(3, 4), 16) and top:byte(3) == tonumber(hex:sub(5, 6), 16), want[1] .. ': the map tops out at its shade')
+end
+for i = 1, 17 do local s3 = C.srgb(i); assert(math.abs(math.max(s3[1], s3[2], s3[3]) - 1) < 1e-9, C.COLORS[i].name .. ': a researched colour keeps its full glow') end
+print('PASS: 17 colours, a primary under each tree\'s first column and a second under its second; no split; Olive, Plum and Rose free after them')
 
 -- Colour values.
 local s = C.srgb(1)
@@ -134,7 +145,7 @@ assert(C.unlocked(0, 18) and C.unlocked(0, 19) and C.unlocked(0, 20) and C.unloc
 assert(not C.unlocked((1 << 20) - 1, 21), 'no colour past Plum')
 assert(C.mask({{id = 'GG_Color_Red', work = 10, required = 10}, {id = 'GG_Color_Blue', work = 9, required = 10},
     {id = 'Handcraft1_2', work = 5, required = 5}, {id = 'GG_Color_Prism', work = 5000000, required = 5000000},
-    {id = 'GG_Color_Rust', work = 5, required = 5}, {id = 'GG_Color_Plum', work = 5, required = 5}}) == (1 | (1 << 16)),
+    {id = 'GG_Color_Rose', work = 5, required = 5}, {id = 'GG_Color_Plum', work = 5, required = 5}}) == (1 | (1 << 16)),
     'finished colours only, game rows ignored, a free colour never in the mask')
 assert(C.ALL == (1 << 17) - 1, 'ALL: every researched colour, no free one (a 0.2.6 client reads it as all researched)')
 -- No older decoder takes the colour record (src/stand.lua's records sit at 12 000 000 .. 12 000 511).
@@ -313,8 +324,9 @@ for _, culture in ipairs(ColorTexts.cultures) do
     end
 end
 assert(ColorTexts.get('xx') == ColorTexts.get('en'))
-assert(ColorTexts.get('en').names[19] == 'Rust' and ColorTexts.get('en').names[20] == 'Olive' and ColorTexts.get('en').names[21] == 'Plum')
-print('PASS: the teal, 17 colours and Rust, Olive and Plum named in all 17 cultures')
+assert(ColorTexts.get('en').names[19] == 'Olive' and ColorTexts.get('en').names[20] == 'Plum' and ColorTexts.get('en').names[21] == 'Rose')
+assert(ColorTexts.get('fr').names[21] == 'Vieux rose' and ColorTexts.get('fr').names[16] == 'Rose', 'French: Pink is Rose, so Rose is Vieux rose')
+print('PASS: the teal, 17 colours and Olive, Plum and Rose named in all 17 cultures')
 
 -- The base glyphs' words (the card's second section): every culture has the 39 names, the 39 deed lines (the free ones'
 -- empty - camp, star, leaf, heart, bolt - the others not), Off, and the two format lines that take one %s.
@@ -441,10 +453,10 @@ do
     -- The free colours (PK, 13 Dec): taken with the lock On and no research; the mask still carries researched colours only.
     -- 0.2.6's reader (git show v0.2.6-beta:src/colors.lua): Z 13000001, X 0..17, Y under 2^17.
     local function old(at) if at.Z == 13000001 and at.X >= 0 and at.X <= 17 and at.Y >= 0 and at.Y < (1 << 17) then return at.X, at.Y end end
-    assert(C.onRequest({}, C.encode(fp, 18)) == true and C.colorOf('1:2:3:4') == 18, 'Rust needs no research: kept')
+    assert(C.onRequest({}, C.encode(fp, 18)) == true and C.colorOf('1:2:3:4') == 18, 'Olive needs no research: kept')
     C.serve()
-    assert(records[1].RelativeLocation.X == 18 and records[1].RelativeLocation.Y == 1, 'Rust worn, the guild\'s mask unchanged (no bit for a free colour)')
-    assert(old(records[1].RelativeLocation) == nil and C.readRecord(records[1].RelativeLocation) == 18, 'a 0.2.6 client refuses it (teal there); a new one reads Rust')
+    assert(records[1].RelativeLocation.X == 18 and records[1].RelativeLocation.Y == 1, 'Olive worn, the guild\'s mask unchanged (no bit for a free colour)')
+    assert(old(records[1].RelativeLocation) == nil and C.readRecord(records[1].RelativeLocation) == 18, 'a 0.2.6 client refuses it (teal there); a new one reads Olive')
     assert(C.onRequest({}, C.encode(fp, 20)) == true and C.colorOf('1:2:3:4') == 20, 'Plum too')
     world.colorResearch = false
     C.serve()
@@ -786,7 +798,7 @@ do
     ui.colors.of = function() return paletteIndex, 0x3FFFF end
     U.refresh(351)
     assert(five.RenderOpacity == 1 and five.Color.G == l5[2] and colourLock(5).state.Visibility == 1, 'researched: its colour back, no lock')
-    -- Nothing researched: the free colours (Rust, Olive, Plum) stay lit, with no lock made for them; a click asks for one.
+    -- Nothing researched: the free colours (Olive, Plum, Rose) stay lit, with no lock made for them; a click asks for one.
     ui.colors.of = function() return paletteIndex, 0 end
     U.refresh(352)
     -- the lock Images a colour cell made: those in the lock's tint between its swatch and the next one
@@ -821,10 +833,10 @@ do
     assert(glyphLocks(34) == 0 and glyphLocks(1) == 0 and glyphLocks(2) == 1 and glyphLocks(17) == 1, 'no lock is made for the free glyphs')
     glyphServer, glyphRecord = 'legacy', {shape = 0, mask = 1, band = false}
     U.refresh(370)
-    assert(colourCell(18).w.state.RenderOpacity == 0.5 and colourCell(0).w.state.RenderOpacity == 1, 'Rust greyed on a 0.2.6 server, the teal not')
+    assert(colourCell(18).w.state.RenderOpacity == 0.5 and colourCell(0).w.state.RenderOpacity == 1, 'Olive greyed on a 0.2.6 server, the teal not')
     sent = #net.sent
-    assert(U.click(colourCell(18).w, 371) == false and #net.sent == sent, 'Rust: nothing sent')
-    assert(texts()[1].state.Text.text == 'Rust: the server needs a newer Growing Grounds', texts()[1].state.Text.text)
+    assert(U.click(colourCell(18).w, 371) == false and #net.sent == sent, 'Olive: nothing sent')
+    assert(texts()[1].state.Text.text == 'Olive: the server needs a newer Growing Grounds', texts()[1].state.Text.text)
     assert(cellOf(34).w.state.RenderOpacity == 0.3 and cellOf(17).w.state.RenderOpacity == 0.3, 'star and swords greyed')
     assert(lockOf(17).state.Visibility == 1 and lockOf(3).state.Visibility == 4, 'swords without its lock, a tower with it')
     assert(U.click(cellOf(34).w, 372) == false and texts()[2].state.Text.text == 'Star: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
@@ -834,8 +846,8 @@ do
     -- a band record (0.2.7 and later): the free ones lit and asked for
     glyphServer, glyphRecord = 'band', {shape = 0, mask = ui.glyph.FREE, band = true}
     U.refresh(390)
-    assert(colourCell(18).w.state.RenderOpacity == 1 and cellOf(34).w.state.RenderOpacity == 1, 'Rust and the star lit')
-    assert(U.click(colourCell(18).w, 391) == true and net.sent[#net.sent].C == 18, 'Rust asked for')
+    assert(colourCell(18).w.state.RenderOpacity == 1 and cellOf(34).w.state.RenderOpacity == 1, 'Olive and the star lit')
+    assert(U.click(colourCell(18).w, 391) == true and net.sent[#net.sent].C == 18, 'Olive asked for')
     paletteIndex = 18
     U.refresh(392)
     paletteIndex = 2
@@ -844,11 +856,11 @@ do
     -- no glyph record (glyphs off on that server): a free colour is asked for; never answered, the same line shows
     glyphServer, glyphRecord = nil, nil
     sent = #net.sent
-    assert(U.click(colourCell(20).w, 410) == true and #net.sent == sent + 1, 'Plum asked for')
+    assert(U.click(colourCell(20).w, 410) == true and #net.sent == sent + 1, 'Rose asked for')
     U.refresh(414)
-    assert(texts()[1].state.Text.text == 'Base Color: Plum', 'the wish shows')
+    assert(texts()[1].state.Text.text == 'Base Color: Rose', 'the wish shows')
     U.refresh(416)
-    assert(texts()[1].state.Text.text == 'Plum: the server needs a newer Growing Grounds', 'never answered: the server is older')
+    assert(texts()[1].state.Text.text == 'Rose: the server needs a newer Growing Grounds', 'never answered: the server is older')
     U.refresh(423)
     assert(U.click(colourCell(19).w, 430) == true)
     paletteIndex = 19
