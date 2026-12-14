@@ -614,14 +614,19 @@ return function(E)
         if have(cellPath) then K.hook(cellPath .. K.CLICKED, onFace) end
     end
     -- The glyph pictures, from the 1 s timer only (an import is never done inside a hook): each cell's brush is set once
-    -- its texture exists, and again if the texture's full name changes (it was imported anew).
+    -- its texture exists, and again if the texture's full name changes (it was imported anew). At most ICON_IMPORTS
+    -- pictures are imported a pass (40 at once was never tried in game): the others come in the next seconds.
+    local ICON_IMPORTS = 8
     local function setIcons(S, context)
         if not (S.glyphItems and E.glyph and E.glyph.icon and E.valid(S.screen)) then return end
         -- only once the section shows: a client with glyphs off, or on a server without them, never imports the pictures
         if not (S.shown and S.shown.section == Visible) then return end
+        local budget = ICON_IMPORTS
         for i = 1, #S.glyphItems do
             local item = S.glyphItems[i]
-            local texture = read(function() return E.glyph.icon(i, context) end)
+            local texture, tried
+            read(function() texture, tried = E.glyph.icon(i, context, budget <= 0) end)
+            if tried then budget = budget - 1 end
             local name = fullName(texture)
             if name and item.iconName ~= name and E.valid(item.image) then
                 -- the name is kept only once the brush is set: a failed call is tried again next second, and the

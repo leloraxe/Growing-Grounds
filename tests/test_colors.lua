@@ -289,18 +289,22 @@ end
 assert(ColorTexts.get('xx') == ColorTexts.get('en'))
 print('PASS: the teal and 17 colours named in all 17 cultures')
 
--- The base glyphs' words (the card's second section): every culture has the 16 names, the 16 deed lines (the camp's
--- empty, the others not), Off, and the two format lines that take one %s.
+-- The base glyphs' words (the card's second section): every culture has the 39 names, the 39 deed lines (the free ones'
+-- empty - camp, star, leaf, heart, bolt - the others not), Off, and the two format lines that take one %s.
 assert(#ColorTexts.cultures == 17)
+local FREE_GLYPHS = {[1] = true, [34] = true, [37] = true, [38] = true, [39] = true}
 for _, culture in ipairs(ColorTexts.cultures) do
     local w = ColorTexts.get(culture)
-    assert(type(w.glyphs) == 'table' and #w.glyphs == 16, culture .. ' glyph names')
-    assert(type(w.glyphDeeds) == 'table' and #w.glyphDeeds == 16, culture .. ' glyph deeds')
+    assert(type(w.glyphs) == 'table' and #w.glyphs == 39, culture .. ' glyph names')
+    assert(type(w.glyphDeeds) == 'table' and #w.glyphDeeds == 39, culture .. ' glyph deeds')
     assert(type(w.glyphOff) == 'string' and w.glyphOff ~= '', culture .. ' glyphOff')
     assert(w.glyphDeeds[1] == '', culture .. ': the camp is never locked, so its deed line is empty')
-    for i = 1, 16 do
+    local seen = {}
+    for i = 1, 39 do
         assert(type(w.glyphs[i]) == 'string' and w.glyphs[i] ~= '', culture .. ' glyph name ' .. i)
-        if i > 1 then assert(type(w.glyphDeeds[i]) == 'string' and w.glyphDeeds[i] ~= '', culture .. ' deed ' .. i) end
+        assert(not seen[w.glyphs[i]] or i <= 9, culture .. ' glyph name ' .. i .. ' is not another\'s')   -- the towers' names may repeat in Latin letters
+        seen[w.glyphs[i]] = true
+        assert(type(w.glyphDeeds[i]) == 'string' and (w.glyphDeeds[i] == '') == (FREE_GLYPHS[i] or false), culture .. ' deed ' .. i)
     end
     for _, key in ipairs({'glyphNamed', 'glyphLocked'}) do
         local _, count = w[key]:gsub('%%s', '')
@@ -315,6 +319,7 @@ do
     assert(en.glyphDeeds[2] == 'Have a second player in your guild' and en.glyphDeeds[9] == "Beat Bjorn's tower")
     assert(en.glyphDeeds[3] == 'Beat the Rayne Syndicate Tower' and en.glyphDeeds[7] == 'Beat the PAL Genetic Research Unit Tower')
     assert(en.glyphDeeds[10] == 'Clear the Bronze solo arena' and en.glyphDeeds[16] == 'Clear the Legend solo arena')
+    assert(en.glyphs[17] == 'Swords' and en.glyphs[39] == 'Bolt' and en.glyphDeeds[19] == 'Beat a raid boss' and en.glyphDeeds[36] == 'Find a Glider Speed effigy')
     assert(string.format(en.glyphLocked, en.glyphDeeds[2]) == 'Have a second player in your guild to unlock it')
     -- Not left in English by accident: the other cultures' glyph name for the camp or guild differs from English somewhere.
     for _, culture in ipairs(ColorTexts.cultures) do
@@ -526,7 +531,7 @@ do
     RegisterHook = function(path, fn) hooks[path] = fn end
     local palbox = {alive = true}
     local paletteIndex, glyphRecord = 2, nil
-    local iconCalls, icons = 0, {}
+    local iconCalls, icons, importing = 0, {}, nil
     local ui = {root = root, config = {}, valid = valid, log = function(m) logs[#logs + 1] = m end,
         guard = function(_, fn) fn() end, colorTexts = dofile(root .. 'src/color_texts.lua').get,
         objects = {all = function(name) return name == 'WBP_IngameMenu_Mission_C' and {screen} or {} end,
@@ -565,7 +570,15 @@ do
         of = function() if glyphRecord then return glyphRecord.shape, glyphRecord.mask, glyphRecord.look end end,
         unlocked = function(mask, shape) return shape == 0 or (mask >> (shape - 1)) & 1 == 1 end,
         encode = function(fp, shape) return {A = 0x47475322, B = fp, C = shape, D = 0} end,
-        icon = function(i) iconCalls = iconCalls + 1; return icons[i] end}
+        icon = function(i, _, noImport)
+            iconCalls = iconCalls + 1
+            if importing and not icons[i] then
+                if noImport then return nil, false end
+                importing = importing + 1   -- an import tried this pass
+                return nil, true
+            end
+            return icons[i]
+        end}
     local U = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
     local t = ui.colorTexts('en')
 
@@ -611,6 +624,11 @@ do
     iconCalls = 0
     U.refresh(102)
     assert(iconCalls == 16, 'the refresh asks for each of the 16 pictures')
+    -- at most 8 imports a pass: the others wait for the next second
+    importing = 0
+    U.refresh(102.5)
+    assert(importing == 8, 'eight pictures imported in one pass, not ' .. importing)
+    importing = nil
     assert(iconOf(1).state.BrushFromTexture == icons[1] and iconOf(1).state.Visibility == 4, 'the camp picture is set and shown')
     assert(iconOf(2).state.Visibility == 1, 'a picture not imported yet stays collapsed')
     local l = C.linear(2)

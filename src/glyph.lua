@@ -1,10 +1,10 @@
 -- Base glyph (PK, 2026-12-12, "Yes, build it"): a flat picture turning slowly 25 m over a base's Palbox, tinted with the base's
--- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank); each base picks one in the colour
--- card, or none. Seen in the test copy (12 Dec, "Way better"): a two-sided quad drawn with the engine's widget material.
+-- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank, and since 13 Dec 2026 nineteen more,
+-- G.readDeeds); five are free (camp, star, leaf, heart, bolt). Each base picks one in the colour card, or none. Seen in the test copy (12 Dec, "Way better"): a two-sided quad drawn with the engine's widget material.
 --  * Server: what each base shows, and what each guild has earned, in base-glyph.txt (never in the save). A player asks through
 --    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on two hidden
 --    replicated components of the base's Palbox (G.bandRecord, G.record): RelativeLocation {X = shape + 64 * look, Y = the
---    earned mask's 24 low bits, Z = BAND + the mask's bits from 24 up}, room for 63 shapes; and beside it the 0.2.6 record
+--    earned mask's 24 low bits, Z = BAND + the mask's bits from 24 up}, room for 40 shapes; and beside it the 0.2.6 record
 --    {X = shape + 32 * look, Y = the mask's 16 low bits, Z = RECORD}, where a shape past 16 is sent as 0, so a 0.2.6
 --    client still draws glyphs 1..16.
 --  * Every machine but a dedicated server: draws one actor per Palbox that carries a record with a shape above 0, from the
@@ -13,7 +13,7 @@
 -- an older build never reads the band (tests/test_glyph.lua).
 --  * The look of each glyph is the BASE's (PK, 2026-12-12: "those settings needs to be part of the palbox ... i want players to
 --    modify it and other players see their menacing base"): size, height, brightness and face-you, set in the colour card
---    (src/color_ui.lua) by the base's guild and carried by the same record (X = shape + 32 * look, see G.lookCode), so every
+--    (src/color_ui.lua) by the base's guild and carried by the same records (X = shape + 64 or 32 * look, see G.lookCode), so every
 --    machine draws the base as its guild chose. A request of op 0x23 sets the look and keeps the shape; 0x22 sets the shape
 --    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player).
 --    Face-you is the engine's own MaterialBillboardComponent (no Lua per frame, JEU.md); where it cannot be made the glyph keeps
@@ -49,13 +49,60 @@ return function(E)
         {id = 'arena_diamond', deed = 'arena', rank = 4, name = 'diamond'},
         {id = 'arena_master', deed = 'arena', rank = 5, name = 'master'},
         {id = 'arena_legend', deed = 'arena', rank = 6, name = 'legend'},
+        -- 0.2.7 (PK, 13 Dec 2026): 18 more earned by a deed each, read where the bases are; star, leaf, heart, bolt free like the
+        -- camp. A record deed: a map of the player's RecordData whose item opens it (value true, or a count of 1 and more for
+        -- count), by its key's lowercase text: exact (key), containing (contains), one of (keys), or any key.
+        {id = 'swords', deed = 'record', map = 'FindAreaFlag', contains = 'arena'},
+        {id = 'wreath', deed = 'tower', key = 'WorldTreeBoss'},
+        {id = 'skull', deed = 'record', map = 'RaidBossDefeatCount', count = true},
+        {id = 'shield', deed = 'raided'},
+        {id = 'claws', deed = 'carry', item = 'PredatorCrystal'},
+        {id = 'strike', deed = 'record', map = 'NormalBossDefeatFlag'},
+        {id = 'swirl', deed = 'record', map = 'FindAreaFlag', contains = 'undergroundcave'},
+        {id = 'chest', deed = 'record', map = 'ItemPickupObtainForInstanceFlag'},
+        {id = 'keyhole', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'chained'},
+        {id = 'nest', deed = 'building', build = 'BreedFarm'},
+        {id = 'wheat', deed = 'building', build = 'FarmBlockV2_wheet'},
+        {id = 'revive', deed = 'carry', item = 'PalRevive'},
+        {id = 'handshake', deed = 'record', map = 'NpcItemTradeFlag'},
+        {id = 'moon_eye', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'night'},
+        {id = 'beam_star', deed = 'record', map = 'RelicObtainForInstanceFlag_SphereHoming'},
+        {id = 'binoculars', deed = 'expedition'},
+        {id = 'snowflake', deed = 'record', map = 'FindAreaFlag', contains = 'frost'},
+        {id = 'star', deed = 'free'},
+        {id = 'bulb', deed = 'research'},
+        {id = 'feather', deed = 'record', map = 'RelicObtainForInstanceFlag_GliderSpeed'},
+        {id = 'leaf', deed = 'free'},
+        {id = 'heart', deed = 'free'},
+        {id = 'bolt', deed = 'free'},
     }
+    -- The alphas a keyed deed names: NormalBossDefeatFlag keys, lowercased. Chained: the 18 ImprisonmentBoss spawners of
+    -- DT_PalWildSpawner (Reprisal/.local/alpha-study-20261205/tables); night: the two alphas that come out only at night.
+    local KEYS = {chained = {}, night = {}}
+    for _, k in ipairs({'5_2_island_iceblock_FBOSS_1', '81_1_forest_FBOSS_1', '81_1_forest_FBOSS_2', '81_1_forest_FBOSS_3',
+        '81_1_forest_FBOSS_4', '81_1_forest_FBOSS_5', '81_1_grass_FBOSS_6', '81_1_grass_FBOSS_9', '81_1_grass_FBOSS_10',
+        '81_1_grass_FBOSS_15', '81_1_grass_FBOSS_20', '81_1_grass_FBOSS_28', '81_1_grass_FBOSS_FlameBuffalo', '81_5_Yamijima_FBOSS_8',
+        '81_5_Yamijima_FBOSS_9', '81_5_Yamijima_FBOSS_11', '81_5_Yamijima_FBOSS_16', 'skyisland_8_09_D_forest_FBOSS_2'}) do
+        KEYS.chained[k:lower()] = true
+    end
+    for _, k in ipairs({'sakura_purple_D_LilyQueen_Dark', 'yamijima_plateau_pink_G_BOSS_2'}) do KEYS.night[k:lower()] = true end
     local COUNT = #LIST
-    local SHAPE, TOWER = {}, {}
+    local SHAPE, FREE = {}, 0
+    -- The record maps, each read once a pass for the shapes it opens: {name, shapes, named (a key's text decides)}.
+    local MAPS, MAP = {}, {}
     for i, s in ipairs(LIST) do
         SHAPE[s.id] = i
-        if s.key then TOWER['boss_battle_name_' .. s.key:lower()] = i end
+        if s.deed == 'free' then FREE = FREE | (1 << (i - 1)) end
+        if s.deed == 'tower' then s.map, s.exact = 'TowerBossDefeatFlag', 'boss_battle_name_' .. s.key:lower() end
+        if type(s.keys) == 'string' then s.keys = KEYS[s.keys] end
+        if s.map then
+            if not MAP[s.map] then MAP[s.map] = {name = s.map, shapes = {}}; MAPS[#MAPS + 1] = MAP[s.map] end
+            local m = MAP[s.map]
+            m.shapes[#m.shapes + 1] = i
+            if s.exact or s.contains or s.keys then m.named = true end
+        end
     end
+    G.FREE = FREE
     G.LIST, G.RECORD, G.BAND, G.MARK, G.OP, G.LOOK_OP = LIST, RECORD, BAND, MARK, OP, LOOK_OP
 
     -- The drawing, as proven in the test copy (12 Dec).
@@ -74,6 +121,8 @@ return function(E)
     -- closer, a straight line between, in steps of 1/FADE_STEPS (the material is written only when the step changes).
     local FADE_NEAR, FADE_FAR, FADE_FLOOR, FADE_STEPS = 1, 2.5, 0.25, 20
     local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
+    local KEY_LOG = 'base glyph: %s record key \'%s\' is true and names no glyph'
+    local COLOR_PREFIX = 'GG_Color_'   -- GG's colour research (src/colors.lua C.id): not a deed of the lab
 
     local util = E.util
     local read, int, u32, signed, guid = util.read, util.int, util.u32, util.signed, util.guid
@@ -110,7 +159,8 @@ return function(E)
     local LEGACY_SHAPES, LEGACY_X, LEGACY_MASK = 16, 32, 0xFFFF   -- 0.2.6: X = shape + 32 * look, Y = the mask's 16 low bits
     local BAND_X, LOW_BITS = 64, 24                               -- X = shape + 64 * look (shapes 0..63), Y = 24 low bits, Z = BAND + the rest
     local LOW_MASK = (1 << LOW_BITS) - 1
-    assert(BAND_X * LOOKS < 2 ^ 24 and BAND + ((1 << 39) >> LOW_BITS) <= BAND_TOP and BAND_TOP < 2 ^ 24, 'the glyph band record fits a float')
+    assert(COUNT < BAND_X and BAND_X * LOOKS < 2 ^ 24 and BAND + (((1 << COUNT) - 1) >> LOW_BITS) <= BAND_TOP and BAND_TOP < 2 ^ 24,
+        'the glyph list fits the band record, every number under 2^24')
     G.LOOKS = LOOKS
     -- The 0-based place of a value in its steps: the nearest step (a tie goes to the lower), the default's place for anything
     -- that is not a number.
@@ -294,7 +344,7 @@ return function(E)
         table.sort(keys)
         for _, key in ipairs(keys) do
             for shape = 2, COUNT do
-                if unlocks[key][shape] then lines[#lines + 1] = 'unlock ' .. key .. ' ' .. LIST[shape].id end
+                if unlocks[key][shape] and LIST[shape].deed ~= 'free' then lines[#lines + 1] = 'unlock ' .. key .. ' ' .. LIST[shape].id end
             end
         end
         if not util.writeState(E.fs, STATE, lines) then return false end
@@ -326,15 +376,15 @@ return function(E)
         looks[key] = prior
         return false
     end
-    -- The glyphs a guild has: the camp always, plus every one it earned (the latch: nothing here ever shrinks).
+    -- The glyphs a guild has: the free ones always, plus every one it earned (the latch: nothing here ever shrinks).
     function G.maskOf(guildKey)
-        local mask = 1
+        local mask = FREE   -- the camp, star, leaf, heart and bolt
         for shape in pairs(unlocks[guildKey] or {}) do mask = mask | (1 << (shape - 1)) end
         return mask
     end
     -- Open a shape for a guild, once. The file is written at the end of the pass (G.save is retried while it fails).
     function G.unlock(guildKey, shape)
-        if shape <= 1 then return false end
+        if not LIST[shape] or LIST[shape].deed == 'free' then return false end
         unlocks[guildKey] = unlocks[guildKey] or {}
         if unlocks[guildKey][shape] then return false end
         unlocks[guildKey][shape] = true
@@ -362,81 +412,216 @@ return function(E)
             end
         end
     end
-    -- The items of a game map ({Items = {{Key, Value}, ...}}) as a list of {key = text, value}. Every read is guarded.
-    local function itemsOf(map)
+    -- Each item of a game map ({Items = {{Key, Value}, ...}}), at most 256, to fn(key text, value) until fn says true. Every
+    -- read is guarded, and an item is read only when the one before did not stop the walk.
+    local function eachItem(map, fn)
         local arr = read(function() return map.Items end)
         local n = arr ~= nil and int(read(function() return #arr end))
-        local out = {}
         for i = 1, math.min(n or 0, 256) do
             local item = read(function() return arr[i] end)
             if item ~= nil then
                 local key = keyText(read(function() return item.Key end))
-                local value = read(function() return item.Value end)
-                if key then out[#out + 1] = {key = key, value = value} end
+                if key and fn(key, read(function() return item.Value end)) then return end
             end
         end
-        return out
     end
     local function guildKey(guild)
         if not E.valid(guild) then return end
         return read(function() return guid(guild:GetId()) end)
     end
+    local function has(key, shape) return unlocks[key] ~= nil and unlocks[key][shape] == true end
     -- Is this member entry a guest? Role 4 is the game's Guest; an enum read as text ends with 'Guest'.
     local function isGuest(role)
         if type(role) == 'number' then return int(role) == 4 end
         if type(role) == 'string' then return role:lower():find('guest', 1, true) ~= nil end
         return nil   -- unreadable: not counted as a member
     end
+    -- Does one item of a record map open this shape?
+    local function opens(s, key, value)
+        if s.count then local n = int(value); return n ~= nil and n >= 1 end
+        if value ~= true then return false end
+        local k = key:lower()
+        if s.exact then return k == s.exact end
+        if s.contains then return k:find(s.contains, 1, true) ~= nil end
+        if s.keys then return s.keys[k] == true end
+        return true
+    end
+    -- One record map for one guild: only the shapes it still lacks, and the walk stops once none is left. A key that is true
+    -- but names none of the map's keyed shapes is logged once (their texts were never read live).
+    local function readMap(key, record, m)
+        local want = {}
+        for _, shape in ipairs(m.shapes) do if not has(key, shape) then want[#want + 1] = shape end end
+        if #want == 0 then return end
+        local map = read(function() return record[m.name] end)
+        if map == nil then return end
+        eachItem(map, function(k, v)
+            for i = #want, 1, -1 do
+                if opens(LIST[want[i]], k, v) then G.unlock(key, want[i]); table.remove(want, i) end
+            end
+            if m.named and v == true then
+                local known = false
+                for _, shape in ipairs(m.shapes) do
+                    local s = LIST[shape]
+                    if (s.exact or s.contains or s.keys) and opens(s, k, v) then known = true; break end
+                end
+                if not known then once(m.name .. ' key ' .. k, string.format(KEY_LOG, m.name, k)) end
+            end
+            return #want == 0
+        end)
+    end
+    local function readArena(key, record)
+        local want = 0
+        for shape, s in ipairs(LIST) do if s.deed == 'arena' and not has(key, shape) then want = want + 1 end end
+        if want == 0 then return end
+        local arena = read(function() return record.ArenaSoloClearCount end)
+        if arena == nil then return end
+        eachItem(arena, function(k, v)
+            local count = int(v)
+            once('arena key ' .. k, string.format(ARENA_LOG, k, tostring(count or v)))
+            local rank = G.arenaRank(k)
+            if rank == nil then
+                once('arena unknown ' .. k, 'base glyph: arena record key \'' .. k .. '\' matches no rank; ignored')
+            elseif count and count >= 1 then
+                for shape, s in ipairs(LIST) do
+                    if s.rank == rank and G.unlock(key, shape) then want = want - 1 end
+                end
+            end
+            return want == 0
+        end)
+    end
     local function readPlayer(state)
         local key = guildKey(read(function() return state.GuildBelongTo end))
         if not key then return end
         local record = read(function() return state.RecordData end)
-        if record == nil then return end
-        local towers = read(function() return record.TowerBossDefeatFlag end)
-        if towers ~= nil then
-            for _, item in ipairs(itemsOf(towers)) do
-                local shape = item.value == true and TOWER[item.key:lower()]
-                if shape then G.unlock(key, shape) end
+        if record ~= nil then
+            for _, m in ipairs(MAPS) do readMap(key, record, m) end
+            readArena(key, record)
+        end
+        -- carried items: one count each, only while the guild lacks its glyph
+        local inventory
+        for shape, s in ipairs(LIST) do
+            if s.deed == 'carry' and not has(key, shape) then
+                inventory = inventory or read(function() return state.InventoryData end) or false
+                if not inventory then break end
+                local n = int(read(function() return inventory:CountItemNum(FName(s.item)) end))
+                if n and n >= 1 then G.unlock(key, shape) end
             end
         end
-        local arena = read(function() return record.ArenaSoloClearCount end)
-        if arena ~= nil then
-            for _, item in ipairs(itemsOf(arena)) do
-                local count = int(item.value)
-                once('arena key ' .. item.key, string.format(ARENA_LOG, item.key, tostring(count or item.value)))
-                local rank = G.arenaRank(item.key)
-                if rank == nil then
-                    once('arena unknown ' .. item.key, 'base glyph: arena record key \'' .. item.key .. '\' matches no rank; ignored')
-                elseif count and count >= 1 then
-                    for shape, s in ipairs(LIST) do
-                        if s.rank == rank then G.unlock(key, shape) end
+    end
+    -- The lab's first research that is not one of GG's colours and is finished: one walk of the guild's list, stopped there.
+    local function researched(guild)
+        local arr = read(function() return guild.Lab.ResearchRepInfoArray.Items end)
+        local n = arr ~= nil and int(read(function() return #arr end))
+        for i = 1, math.min(n or 0, 256) do
+            local e = read(function() return arr[i] end)
+            local id = e ~= nil and keyText(read(function() return e.ResearchId end))
+            if id and id:sub(1, #COLOR_PREFIX) ~= COLOR_PREFIX then
+                local work, cost = read(function() return e.WorkAmount end), read(function() return e.RequiredWorkAmount end)
+                if type(work) == 'number' and type(cost) == 'number' and cost > 0 and work >= cost then return true end
+            end
+        end
+        return false
+    end
+    -- labs: the guilds whose lab this pass has read (once each, however often a guild is listed).
+    local function readGuild(guild, labs)
+        local key = guildKey(guild)
+        if not key then return end
+        if not has(key, SHAPE.guild) then
+            local map = read(function() return guild.PlayerInfoRepInfoArray end)
+            local arr = map ~= nil and read(function() return map.Items end)
+            local n = arr and int(read(function() return #arr end)) or 0
+            local members = 0
+            for i = 1, math.min(n, 256) do
+                local role = read(function() return arr[i].PlayerInfo.Role end)
+                if isGuest(role) == false then members = members + 1 end
+                if members >= 2 then break end
+            end
+            if members >= 2 then G.unlock(key, SHAPE.guild) end
+        end
+        if not has(key, SHAPE.binoculars) then
+            local n = int(read(function() return guild.CharacterTeamMission.GuildExpedtionCount end))   -- the game's spelling
+            if n and n >= 1 then G.unlock(key, SHAPE.binoculars) end
+        end
+        if not has(key, SHAPE.bulb) and not labs[key] then
+            labs[key] = true
+            if researched(guild) then G.unlock(key, SHAPE.bulb) end
+        end
+    end
+    -- The guilds of own bases that still lack a shape (guild key -> true).
+    local function lacking(own, shape)
+        local out = {}
+        for _, entry in pairs(own) do
+            if entry.guild and not has(entry.guild, shape) then out[entry.guild] = true end
+        end
+        return out
+    end
+    -- A raid reaches a base: each raid's base, when it is one of this machine's and its guild lacks the shield.
+    local function readRaids(own)
+        if next(lacking(own, SHAPE.shield)) == nil then return end
+        for _, info in ipairs(E.objects.all('PalInvaderInfo')) do
+            if E.valid(info) then
+                local base = read(function() return guid(info.BaseCampId) end)
+                local entry = base and own[base]
+                if entry and entry.guild then G.unlock(entry.guild, SHAPE.shield) end
+            end
+        end
+    end
+    local function grown(state)
+        if type(state) == 'number' then local n = int(state); return n == 3 or n == 4 end   -- Growup, Harvestable
+        local text = keyText(state)
+        text = text and text:lower()
+        return text ~= nil and (text:sub(-6) == 'growup' or text:sub(-11) == 'harvestable')
+    end
+    -- An egg on a Breeding Farm, wheat grown in a field: one walk of the map objects, only while a guild of an own base still
+    -- lacks one of them, stopped once none does. An object is looked at further only for a guild that still needs it.
+    local function readBuildings(own)
+        local need, left = {}, 0
+        for shape, s in ipairs(LIST) do
+            if s.deed == 'building' then
+                local guilds = lacking(own, shape)
+                if next(guilds) ~= nil then need[s.build] = {shape = shape, guilds = guilds}; left = left + 1 end
+            end
+        end
+        if left == 0 then return end
+        for _, object in ipairs(E.objects.all('PalMapObjectModel')) do
+            local want = E.valid(object) and need[keyText(read(function() return object.BuildObjectId end)) or '']
+            local key = want and read(function() return guid(object.GroupIdBelongTo) end)
+            if key and want.guilds[key] then
+                local concrete = read(function() return object:GetConcreteModel(false) end)
+                local done = false
+                if E.valid(concrete) then
+                    if want.shape == SHAPE.nest then
+                        local n = int(read(function() return #concrete.SpawnedEggInstanceIds end))
+                        done = n ~= nil and n >= 1
+                    else
+                        done = grown(read(function() return concrete.CurrentState end))
+                    end
+                end
+                if done then
+                    G.unlock(key, want.shape)
+                    want.guilds[key] = nil
+                    if next(want.guilds) == nil then
+                        need[LIST[want.shape].build] = nil
+                        left = left - 1
+                        if left == 0 then return end
                     end
                 end
             end
         end
     end
-    local function readGuild(guild)
-        local key = guildKey(guild)
-        if not key then return end
-        local map = read(function() return guild.PlayerInfoRepInfoArray end)
-        if map == nil then return end
-        local arr = read(function() return map.Items end)
-        local n = arr ~= nil and int(read(function() return #arr end)) or 0
-        local members = 0
-        for i = 1, math.min(n, 256) do
-            local role = read(function() return arr[i].PlayerInfo.Role end)
-            if isGuest(role) == false then members = members + 1 end
-        end
-        if members >= 2 then G.unlock(key, SHAPE.guild) end
-    end
-    -- Every 5 s on the machine that owns bases: what the players of each guild have done. Never removes an unlock.
-    function G.readDeeds()
+    -- Every 5 s on the machine that owns bases: what the players of each guild have done. Never removes an unlock, and a
+    -- deed a guild already has is not read again. own: E.preview.ownBases() of this pass.
+    function G.readDeeds(own)
+        own = own or E.preview.ownBases()
         for _, state in ipairs(E.objects.all('PalPlayerState')) do
             if E.valid(state) then E.guard('base glyph player deeds', function() readPlayer(state) end) end
         end
+        local labs = {}
         for _, guild in ipairs(E.objects.all('PalGroupGuild')) do
-            if E.valid(guild) then E.guard('base glyph guild deeds', function() readGuild(guild) end) end
+            if E.valid(guild) then E.guard('base glyph guild deeds', function() readGuild(guild, labs) end) end
         end
+        E.guard('base glyph raid deeds', function() readRaids(own) end)
+        E.guard('base glyph building deeds', function() readBuildings(own) end)
         if dirty and not G.save() then once('save', 'base glyph: base-glyph.txt could not be written; tried again at the next pass') end
     end
 
@@ -465,7 +650,7 @@ return function(E)
         end
         local own = E.preview.ownBases()
         if next(own) == nil and next(boards) == nil and next(band.boards) == nil then return end   -- a client owns no base
-        E.guard('base glyph deeds', G.readDeeds)
+        E.guard('base glyph deeds', function() G.readDeeds(own) end)
         local palboxes = E.preview.palboxes()
         local seen = {}
         for key, entry in pairs(own) do
@@ -545,26 +730,28 @@ return function(E)
     end
     local failedAt = {}
     -- The picture of one glyph, imported once from its file and kept with its full name (a texture nothing holds any more
-    -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s.
-    local function textureOf(id, context)
+    -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s. noImport:
+    -- only one already in. Returns the texture and whether an import was tried now.
+    local function textureOf(id, context, noImport)
         local name = 'texture ' .. id
         local texture = have(name)
-        if texture then return texture end
-        if failedAt[id] and clock() - failedAt[id] < 30 then return end
+        if texture then return texture, false end
+        if noImport or (failedAt[id] and clock() - failedAt[id] < 30) then return nil, false end
         local lib = asset(RENDER)
-        if not (lib and E.valid(context)) then return end
+        if not (lib and E.valid(context)) then return nil, false end
         texture = read(function() return lib:ImportFileAsTexture2D(context, G.path(id)) end)
         if not E.valid(texture) then
             failedAt[id] = clock()
             once('import ' .. id, 'base glyph: ' .. id .. '.png did not import (missing from assets/glyphs?)')
-            return
+            return nil, true
         end
-        return keep(name, texture)
+        return keep(name, texture), true
     end
-    -- The picture for the card (src/color_ui.lua asks from its 1 s timer): nil until imported, and for Off.
-    function G.icon(shape, context)
+    -- The picture for the card (src/color_ui.lua asks from its 1 s timer): nil until imported, and for Off; and whether an
+    -- import was tried now (the card spreads them over its passes). noImport: only a picture already in.
+    function G.icon(shape, context, noImport)
         if not (int(shape) and LIST[shape]) then return end
-        return textureOf(LIST[shape].id, context)
+        return textureOf(LIST[shape].id, context, noImport)
     end
 
     local draws = {}   -- Palbox full name -> {record, recordPath, band, actor, actorName, mid, midName, shape, tint, at, look, color, alpha}
@@ -729,7 +916,7 @@ return function(E)
         end
         -- the size and the way it faces are made into the actor: a new one (only when the base's look changed)
         if p.actor and (p.look.size ~= look.size or p.look.face ~= look.face) then destroy(p) end
-        local texture = textureOf(LIST[shape].id, context)
+        local texture = (textureOf(LIST[shape].id, context))
         if not texture then return end   -- not imported yet: a glyph already drawn keeps its picture, none is made without one
         if not p.actor then
             local classes, material = classesAndMaterial()

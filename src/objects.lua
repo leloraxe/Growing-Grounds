@@ -20,6 +20,8 @@ return function(E)
         PalMapObjectBaseCampPassiveWorkHardModel='/Script/Pal.PalMapObjectBaseCampPassiveWorkHardModel',
         PalCharacter='/Script/Pal.PalCharacter',
         PalInvaderIncidentBase='/Script/Pal.PalInvaderIncidentBase',
+        -- Base glyphs: a raid's info names the base it reaches (the shield's deed, src/glyph.lua).
+        PalInvaderInfo='/Script/Pal.PalInvaderInfo',
         PalTimeManager='/Script/Pal.PalTimeManager',
     }
     local sets,paths={},{}

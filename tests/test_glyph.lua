@@ -43,7 +43,7 @@ local BASE_COLOR_LINEAR = {[0] = {0.1, 0.8, 0.7}, [5] = {0.5, 0.25, 1}, [7] = {1
 local function machine(opts)
     opts = opts or {}
     local W = {logs = {}, config = {}, destroyed = 0, attached = 0, now = 100, palboxes = {}, states = {}, guilds = {},
-        colorOf = {}, spawned = 0, actors = {}, imports = {}, standGuild = true}
+        colorOf = {}, spawned = 0, actors = {}, imports = {}, standGuild = true, lists = {}, listed = {}}
     local bases, boxes, boxNames = {}, {}, {}
     local time = obj('PalTimeManager_0')
     local server = opts.server ~= false
@@ -66,6 +66,7 @@ local function machine(opts)
                 if name == 'BP_BuildObject_PalBoxV2_C' then return boxes, boxNames end
                 if name == 'PalPlayerState' then return W.states end
                 if name == 'PalGroupGuild' then return W.guilds end
+                if W.lists[name] then W.listed[name] = (W.listed[name] or 0) + 1; return W.lists[name] end
                 return {}
             end,
             tracked = function(name) if name == 'PalTimeManager' then return {time} end end,
@@ -239,15 +240,28 @@ local GUILD = '1:1:1:1'
 local G0 = machine().G
 local function xOf(shape, look) return shape + 32 * G0.lookCode(look) end
 local SLOW = 32 * G0.lookCode({face = false})
+local FREE = G0.FREE                       -- the free glyphs' bits: the camp, star, leaf, heart, bolt
+local FREE_Z = 13100000 + (FREE >> 24)     -- the band record's Z for a mask of the free glyphs only
 
 -- 1. The list, the record, the wire ---------------------------------------------------------------------------------
 do
     local W = machine()
     local G = W.G
-    assert(#G.LIST == 16 and G.RECORD == 13000003 and G.BAND == 13100000 and G.MARK == 0x47475300 and G.OP == 0x22)
+    assert(#G.LIST == 39 and G.RECORD == 13000003 and G.BAND == 13100000 and G.MARK == 0x47475300 and G.OP == 0x22)
     local ids = {'camp', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric', 'tower_snow', 'tower_sakurajima',
-        'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond', 'arena_master', 'arena_legend'}
-    for i, id in ipairs(ids) do assert(G.LIST[i].id == id, 'the released order: ' .. id) end
+        'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond', 'arena_master', 'arena_legend',
+        -- 13 Dec 2026, appended in PK's order
+        'swords', 'wreath', 'skull', 'shield', 'claws', 'strike', 'swirl', 'chest', 'keyhole', 'nest', 'wheat', 'revive', 'handshake',
+        'moon_eye', 'beam_star', 'binoculars', 'snowflake', 'star', 'bulb', 'feather', 'leaf', 'heart', 'bolt'}
+    assert(#ids == 39)
+    for i, id in ipairs(ids) do
+        assert(G.LIST[i].id == id, 'the released order: ' .. id)
+        local f = assert(io.open(root .. 'assets/glyphs/' .. id .. '.png', 'rb'), 'its picture: ' .. id); f:close()
+    end
+    -- free: the camp, star, leaf, heart, bolt; every other one has a deed
+    local free = {camp = true, star = true, leaf = true, heart = true, bolt = true}
+    for i, s in ipairs(G.LIST) do assert((s.deed == 'free') == (free[s.id] or false), 'free or earned: ' .. s.id) end
+    assert(G.FREE == 1 | (1 << 33) | (1 << 36) | (1 << 37) | (1 << 38))
     assert(G.LIST[1].deed == 'free' and G.LIST[2].deed == 'guild' and G.LIST[3].deed == 'tower' and G.LIST[3].key == 'GrassBoss')
     assert(G.LIST[10].deed == 'arena' and G.LIST[10].rank == 0 and G.LIST[10].name == 'bronze' and G.LIST[16].rank == 6)
     for s = 0, 16 do
@@ -267,6 +281,7 @@ do
     -- unlocked
     assert(G.unlocked(0, 0) and G.unlocked(1, 1) and not G.unlocked(1, 2) and G.unlocked(3, 2) and G.unlocked(1 << 15, 16))
     assert(not G.unlocked(0, 1) and not G.unlocked(nil, 3) and not G.unlocked(1, 17) and G.unlocked(0, 0), 'Off needs nothing')
+    assert(G.unlocked(1 << 38, 39) and not G.unlocked(-1 >> 1, 40), 'up to 39')
     -- encode / decode
     local g = G.encode(0xFFFFFFFE, 7)
     assert(g.A == 0x47475322 and g.B == -2 and g.C == 7 and g.D == 0, 'the fingerprint travels signed')
@@ -274,13 +289,14 @@ do
     assert(d and d.fingerprint == 0xFFFFFFFE and d.shape == 7)
     assert(G.decode({A = 0x47475320, B = 1, C = 1, D = 0}) == nil, 'a colour request is not ours (nil, no word)')
     assert(G.decode({A = 0x47475301, B = 1, C = 1, D = 0}) == nil and G.decode({A = 5, B = 1, C = 1, D = 0}) == nil)
-    local bad, why = G.decode({A = 0x47475322, B = 1, C = 17, D = 0})
+    assert(G.decode({A = 0x47475322, B = 1, C = 39, D = 0}).shape == 39, 'a new glyph travels')
+    local bad, why = G.decode({A = 0x47475322, B = 1, C = 40, D = 0})
     assert(bad == nil and why == 'out of range', 'ours but bad')
     bad, why = G.decode({A = 0x47475322, B = 1, C = 1, D = 1})
     assert(bad == nil and why == 'out of range')
     bad, why = G.decode({A = 0x47475322, B = 'x', C = 1, D = 0})
     assert(bad == nil and why == 'unreadable')
-    assert(not pcall(G.encode, 1, 17) and not pcall(G.encode, 1, -1), 'the encoder refuses a shape out of range')
+    assert(not pcall(G.encode, 1, 40) and not pcall(G.encode, 1, -1), 'the encoder refuses a shape out of range')
     assert(G.decode(G.encode(5, 0)).shape == 0, 'Off travels')
     assert(G.path('camp') == root .. 'assets/glyphs/camp.png')
     -- enabled
@@ -289,7 +305,7 @@ do
     W.config.baseColors = false; assert(not G.enabled(), 'glyphs need the colours'); W.config.baseColors = nil
     W.config.resetToVanilla = true; assert(not G.enabled()); W.config.resetToVanilla = nil
     assert(G.enabled())
-    print('PASS: the list, the record (Z 13 000 003, shape 0..16, mask under 2^16), the request wire, the switch')
+    print('PASS: the list (39, five free, each with its picture), the 0.2.6 record (Z 13 000 003, shape 0..16, mask under 2^16), the request wire, the switch')
 end
 
 -- 2. Every older decoder refuses Z 13000003 ---------------------------------------------------------------------------
@@ -349,7 +365,7 @@ do
     assert(not text:find('unlock [^\n]* camp'), 'the camp is never written as an unlock')
     local again = machine().G
     assert(again.shapeOf('1:2:3:4') == 4 and again.shapeOf('-5:7:8:9') == 1 and again.shapeOf('2:2:3:4') == 16, 'round trip: picks')
-    assert(again.maskOf(GUILD) == 1 | 2 | 4 and again.maskOf('-9:0:0:1') == 1 | (1 << 11) and again.maskOf('7:7:7:7') == 1, 'round trip: unlocks')
+    assert(again.maskOf(GUILD) == FREE | 2 | 4 and again.maskOf('-9:0:0:1') == FREE | (1 << 11) and again.maskOf('7:7:7:7') == FREE, 'round trip: unlocks')
     again.set('1:2:3:4', 0)
     assert(not files[root .. 'base-glyph.txt']:find('1:2:3:4', 1, true), 'Off: no line')
     assert(files[root .. 'base-glyph.txt']:find('unlock 1:1:1:1 guild', 1, true), 'the unlocks stay')
@@ -370,7 +386,7 @@ do
     local loaded = machine().G
     assert(loaded.shapeOf('1:1:1:1') == 0 and loaded.shapeOf('2:2:2:2') == 1 and loaded.shapeOf('3:3:3:3') == 0 and loaded.shapeOf('4:4:4:4') == 0
         and loaded.shapeOf('6:6:6:6') == 0 and loaded.shapeOf('7:7:7:7') == 12, 'unknown ids and garbage are skipped')
-    assert(loaded.maskOf('8:8:8:8') == 1 and loaded.maskOf('9:9:9:9') == 3 and loaded.maskOf('5:5:5:5') == 1, 'and so are unknown unlocks')
+    assert(loaded.maskOf('8:8:8:8') == FREE and loaded.maskOf('9:9:9:9') == FREE | 2 and loaded.maskOf('5:5:5:5') == FREE, 'and so are unknown unlocks')
     files = {}
     print('PASS: base-glyph.txt: ids not numbers, round trip, .bak, a failed write keeps the old file, unknown lines skipped')
 end
@@ -403,7 +419,7 @@ do
     playerOf(W, guild, {{'BOSS_BATTLE_NAME_DesertBoss', true}})
     playerOf(W, nil, {{'BOSS_BATTLE_NAME_SnowBoss', true}})                      -- no guild: nobody's deed
     G.serve()
-    assert(G.maskOf(GUILD) == 1 | (1 << 2) | (1 << 4), 'grass and desert; not forest (false), not the guest-only guild, not snow (no guild)')
+    assert(G.maskOf(GUILD) == FREE | (1 << 2) | (1 << 4), 'grass and desert; not forest (false), not the guest-only guild, not snow (no guild)')
     assert(count(W, 'base glyph: guild ' .. GUILD .. ' earned tower_grass') == 1 and count(W, 'earned tower_desert') == 1)
     G.serve(); G.serve()
     assert(count(W, 'earned') == 2, 'each earning is logged once')
@@ -429,13 +445,13 @@ do
     -- a guild of three guests and one member is not two
     local lone = guildOf(W, {0, 4, 4, 4}, {A = 2, B = 2, C = 2, D = 2})
     G.serve()
-    assert(G.maskOf('2:2:2:2') == 1, 'one member and three guests')
+    assert(G.maskOf('2:2:2:2') == FREE, 'one member and three guests')
     -- unreadable roles are not members; a missing array is not an error
     guildOf(W, {}, {A = 3, B = 3, C = 3, D = 3})
     W.guilds[#W.guilds].PlayerInfoRepInfoArray = nil
     guildOf(W, {0}, {A = 4, B = 4, C = 4, D = 4}).PlayerInfoRepInfoArray.Items[2] = {PlayerInfo = setmetatable({}, {__index = function() error('no') end})}
     G.serve()
-    assert(G.maskOf('3:3:3:3') == 1 and G.maskOf('4:4:4:4') == 1)
+    assert(G.maskOf('3:3:3:3') == FREE and G.maskOf('4:4:4:4') == FREE)
     -- the mask is on the record and the file
     files = {}
     print('PASS: deeds: tower keys, the guild with a guest not counted, the latch, one log line each, the file saved')
@@ -483,7 +499,7 @@ do
     -- no guild
     assert(G.onRequest({}, G.encode(fp, 1)) == false and has(W, 'without a readable guild'))
     -- bad fields
-    assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 17, D = 0}) == false and has(W, 'was refused: out of range'))
+    assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 40, D = 0}) == false and has(W, 'was refused: out of range'))
     assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 1, D = 4}) == false)
     assert(G.onRequest(mine, {A = 0x47475322, B = 'x', C = 1, D = 0}) == false and has(W, 'was refused: unreadable'))
     assert(G.shapeOf(k1) == 0)
@@ -502,7 +518,7 @@ do
     local record, bandRecord = W.palboxes[k1].components[1], W.palboxes[k1].components[2]
     assert(record and bandRecord and W.attached == 2, 'the next pass writes the two missing records')
     assert(record and record.RelativeLocation.X == 1 and record.RelativeLocation.Y == 1 and record.RelativeLocation.Z == 13000003)
-    assert(bandRecord.RelativeLocation.X == 1 and bandRecord.RelativeLocation.Y == 1 and bandRecord.RelativeLocation.Z == 13100000)
+    assert(bandRecord.RelativeLocation.X == 1 and bandRecord.RelativeLocation.Y == 1 and bandRecord.RelativeLocation.Z == FREE_Z)
     assert(has(W, 'base glyph: base ' .. k1 .. ' now shows camp'))
     assert(files[root .. 'base-glyph.txt']:find('glyph ' .. k1 .. ' camp', 1, true), 'saved')
     -- an earned one is taken, and the record is written at once
@@ -551,7 +567,7 @@ do
     local r1, r2, b1r, b2r = p1.components[1], p2.components[1], p1.components[2], p2.components[2]
     assert(r1 and r1.RelativeLocation.X == 0 and r1.RelativeLocation.Y == 1 and r1.RelativeLocation.Z == 13000003,
         'every base carries its record from the start: X = 0 (no pick), Y with bit 0 (the camp) set')
-    assert(b1r and b1r.RelativeLocation.X == 0 and b1r.RelativeLocation.Y == 1 and b1r.RelativeLocation.Z == 13100000, 'and its band record')
+    assert(b1r and b1r.RelativeLocation.X == 0 and b1r.RelativeLocation.Y == 1 and b1r.RelativeLocation.Z == FREE_Z, 'and its band record: the free glyphs\' bits from 24 up in Z')
     assert(r2 and r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1 and b2r.RelativeLocation.Y == 1)
     assert(#p3.components == 0, 'a Palbox that does not replicate is left alone')
     assert(W.attached == 4)
@@ -561,7 +577,7 @@ do
     G.set(k1, 2); G.unlock(GUILD, 2); G.unlock(GUILD, 12)
     G.serve()
     assert(r1.RelativeLocation.X == 2 and r1.RelativeLocation.Y == (1 | 2 | (1 << 11)) and W.attached == 4, 'moved in place')
-    assert(b1r.RelativeLocation.X == 2 and b1r.RelativeLocation.Y == (1 | 2 | (1 << 11)) and b1r.RelativeLocation.Z == 13100000)
+    assert(b1r.RelativeLocation.X == 2 and b1r.RelativeLocation.Y == (1 | 2 | (1 << 11)) and b1r.RelativeLocation.Z == FREE_Z)
     assert(r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1, 'another guild: its own mask')
     -- a gone base loses its records
     W.removeBase(b1, p1, k1)
@@ -754,11 +770,15 @@ do
     assert(W.G.of(box) == nil and W.spawned == 0)
     -- icon: imported once from a timer, kept; nil for Off and for numbers out of the list
     local time = W.E.objects.tracked('PalTimeManager')[1]
-    assert(W.G.icon(0, time) == nil and W.G.icon(17, time) == nil and W.G.icon(nil, time) == nil)
-    local t = W.G.icon(5, time)
-    assert(t and t.path == root .. 'assets/glyphs/tower_desert.png' and W.G.icon(5, time) == t and #W.imports == 1, 'imported once, kept')
+    assert(W.G.icon(0, time) == nil and W.G.icon(40, time) == nil and W.G.icon(nil, time) == nil)
+    assert(W.G.icon(5, time, true) == nil and #W.imports == 0, 'noImport: none imported')
+    local t, tried = W.G.icon(5, time)
+    assert(t and tried == true and t.path == root .. 'assets/glyphs/tower_desert.png' and #W.imports == 1, 'imported, and said so')
+    local t2, tried2 = W.G.icon(5, time)
+    assert(t2 == t and tried2 == false and W.G.icon(5, time, true) == t and #W.imports == 1, 'imported once, kept')
+    assert(select(1, W.G.icon(39, time)).path == root .. 'assets/glyphs/bolt.png', 'a new glyph\'s picture')
     t.alive = false
-    assert(W.G.icon(5, time) ~= t and #W.imports == 2, 'a collected texture is imported again')
+    assert(W.G.icon(5, time) ~= t and #W.imports == 3, 'a collected texture is imported again')
     W.importFails = true
     assert(W.G.icon(6, time) == nil, 'nil until imported')
     print('PASS: icon: nil for Off and outside the list, imported once, kept by name, imported again when collected')
@@ -1433,6 +1453,12 @@ do
     W.setRecord(box, 2, 1)
     G.drawPass()
     assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_electric.png' and G.of(box) == 6)
+    -- a glyph past 16: drawn from the band record, while the 0.2.6 record says none
+    local later = G.record(30, 7)
+    W.setRecord(box, later.X, later.Y)
+    W.setBand(box, G.bandRecord(30, 7 | (1 << 29)))
+    G.drawPass()
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/moon_eye.png' and G.of(box) == 30, 'a new glyph drawn')
     -- a 0.2.6 server writes only the 0.2.6 record: read that one
     files = {}
     local O = machine({server = false})
@@ -1471,4 +1497,196 @@ do
     assert(not P.actors[1].alive and P.G.of(pbox) == 0, '0.2.6 client: a later glyph shows as none')
     files = {}
     print('PASS: clients read the band record first and the 0.2.6 record without it; a 0.2.6 client draws glyphs 1..16 from its own record and none for a later one')
+end
+
+-- 20. The 19 deeds of 13 Dec 2026: each opens its glyph only; a guild that has a glyph reads nothing for it; a map walk stops
+-- once nothing is left to find; the lab is walked once a pass; keyed maps log a true key they do not know, once -------------
+do
+    local reads = {}   -- what the game was asked, by name
+    local function counted(name, t)
+        return setmetatable({}, {__index = function(_, k)
+            local key = name .. '.' .. tostring(k)
+            reads[key] = (reads[key] or 0) + 1
+            return t[k]
+        end})
+    end
+    local function mapOf(name, list)
+        local items = {}
+        for i, e in ipairs(list) do items[i] = counted(name .. '[' .. i .. ']', {Key = FName(e[1]), Value = e[2]}) end
+        return {Items = items}
+    end
+    -- One world: a base of GUILD (1:2:3:4), one member, a player with the given maps and items, the guild's own parts.
+    local function world(d)
+        files, reads = {}, {}
+        local W = machine()
+        W.addBase(1)
+        local guild = guildOf(W, {0})
+        guild.CharacterTeamMission = counted('mission', {GuildExpedtionCount = d.expeditions or 0})
+        guild.Lab = counted('lab', {ResearchRepInfoArray = {Items = d.lab or {}}})
+        local maps = {}
+        for name, list in pairs(d.maps or {}) do maps[name] = mapOf(name, list) end
+        local inventory = {CountItemNum = function(_, item)
+            local k = 'count ' .. item:ToString()
+            reads[k] = (reads[k] or 0) + 1
+            return (d.items or {})[item:ToString()] or 0
+        end}
+        W.states[#W.states + 1] = obj('PlayerState', {GuildBelongTo = guild, RecordData = counted('record', maps), InventoryData = inventory})
+        W.lists.PalInvaderInfo = d.raids or {}
+        W.lists.PalMapObjectModel = d.buildings or {}
+        return W, guild
+    end
+    local function building(id, guild, concrete)
+        return obj('MapObject', {BuildObjectId = FName(id), GroupIdBelongTo = guild or {A = 1, B = 1, C = 1, D = 1},
+            GetConcreteModel = function() return obj('Concrete', concrete) end})
+    end
+    local function bit(id) local G = G0; for i, s in ipairs(G.LIST) do if s.id == id then return 1 << (i - 1) end end end
+    local cases = {
+        {'swords', {maps = {FindAreaFlag = {{'Area_Desert_01', true}, {'PvP_Arena_Entrance', true}}}}},
+        {'wreath', {maps = {TowerBossDefeatFlag = {{'BOSS_BATTLE_NAME_WorldTreeBoss', true}}}}},
+        {'skull', {maps = {RaidBossDefeatCount = {{'RaidBoss_A', 0}, {'RaidBoss_B', 2}}}}},
+        {'shield', {raids = {obj('Invader', {BaseCampId = {A = 9, B = 9, C = 9, D = 9}}), obj('Invader', {BaseCampId = {A = 1, B = 2, C = 3, D = 4}})}}},
+        {'claws', {items = {PredatorCrystal = 1}}},
+        {'strike', {maps = {NormalBossDefeatFlag = {{'Grass_FBOSS_3', false}, {'Grass_FBOSS_4', true}}}}},
+        {'swirl', {maps = {FindAreaFlag = {{'Area_UndergroundCave_03', true}}}}},
+        {'chest', {maps = {ItemPickupObtainForInstanceFlag = {{'A1B2C3', true}}}}},
+        {'keyhole', {maps = {NormalBossDefeatFlag = {{'81_1_Grass_FBOSS_15', true}}}}, 'strike'},
+        {'nest', {buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {}}), building('BreedFarm', {A = 5, B = 5, C = 5, D = 5}, {SpawnedEggInstanceIds = {1}}),
+            building('BreedFarm', nil, {SpawnedEggInstanceIds = {7}})}}},
+        {'wheat', {buildings = {building('FarmBlockV2_wheet', nil, {CurrentState = 2}), building('FarmBlockV2_wheet', nil, {CurrentState = 4})}}},
+        {'revive', {items = {PalRevive = 3}}},
+        {'handshake', {maps = {NpcItemTradeFlag = {{'Trade_1', true}}}}},
+        {'moon_eye', {maps = {NormalBossDefeatFlag = {{'Sakura_Purple_D_LilyQueen_Dark', true}}}}, 'strike'},
+        {'beam_star', {maps = {RelicObtainForInstanceFlag_SphereHoming = {{'R1', true}}}}},
+        {'binoculars', {expeditions = 1}},
+        {'snowflake', {maps = {FindAreaFlag = {{'Area_Frost_North', true}}}}},
+        {'bulb', {lab = {{ResearchId = FName('GG_Color_Red'), WorkAmount = 10, RequiredWorkAmount = 10},
+            {ResearchId = FName('Tech_Unlock_Sword'), WorkAmount = 3, RequiredWorkAmount = 5}, {ResearchId = FName('Tech_Unlock_Bow'), WorkAmount = 5, RequiredWorkAmount = 5}}}},
+        {'feather', {maps = {RelicObtainForInstanceFlag_GliderSpeed = {{'R2', true}}}}},
+    }
+    assert(#cases == 19)   -- 23 new glyphs, four of them free
+    for _, c in ipairs(cases) do
+        local W = world(c[2])
+        W.G.serve()
+        local want = FREE | bit(c[1]) | (c[3] and bit(c[3]) or 0)
+        assert(W.G.maskOf(GUILD) == want, c[1] .. ': its glyph only, got ' .. string.format('%x', W.G.maskOf(GUILD)) .. ' wanted ' .. string.format('%x', want))
+        assert(count(W, 'earned ' .. c[1]) == 1 and files[root .. 'base-glyph.txt']:find('unlock ' .. GUILD .. ' ' .. c[1] .. '\n', 1, true), c[1] .. ': logged and saved')
+        -- the record carries it to the clients, in the band record
+        local band = W.palboxes['1:2:3:4'].components[2]
+        assert(select(2, W.G.readBand(band.RelativeLocation)) == want, c[1] .. ': on the band record')
+    end
+    -- what opens nothing: false flags, counts of 0, no items, an egg-less farm, wheat not grown, only colours researched
+    do
+        local W = world({maps = {FindAreaFlag = {{'PvP_Arena', false}, {'Area_Frost', false}}, RaidBossDefeatCount = {{'B', 0}},
+            NormalBossDefeatFlag = {{'81_1_grass_FBOSS_15', false}}, ItemPickupObtainForInstanceFlag = {{'X', false}},
+            TowerBossDefeatFlag = {{'BOSS_BATTLE_NAME_WorldTreeBoss', false}}},
+            items = {PredatorCrystal = 0}, buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {}}), building('FarmBlockV2_wheet', nil, {CurrentState = 1}),
+                building('FarmBlockV2_tomato', nil, {CurrentState = 4})},
+            lab = {{ResearchId = FName('GG_Color_Red'), WorkAmount = 10, RequiredWorkAmount = 10}, {ResearchId = FName('Tech_Zero'), WorkAmount = 0, RequiredWorkAmount = 0}},
+            raids = {obj('Invader', {BaseCampId = {A = 8, B = 8, C = 8, D = 8}})}})
+        W.G.serve()
+        assert(W.G.maskOf(GUILD) == FREE and not has(W, 'earned'), 'nothing earned')
+    end
+    -- wheat as text, as an enum may read
+    do
+        local W = world({buildings = {building('FarmBlockV2_wheet', nil, {CurrentState = 'EPalFarmCropState::Growup'})}})
+        W.G.serve()
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 27), 'Growup as text')
+    end
+    -- a guild that has a glyph reads nothing for it: everything earned, nothing asked of the game
+    do
+        local W, guild = world({maps = {FindAreaFlag = {{'PvP_Arena', true}}, TowerBossDefeatFlag = {}, ArenaSoloClearCount = {}, NormalBossDefeatFlag = {}},
+            items = {PredatorCrystal = 1}, expeditions = 1, buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}})},
+            raids = {obj('Invader', {BaseCampId = {A = 1, B = 2, C = 3, D = 4}})}})
+        for shape = 2, 39 do W.G.unlock(GUILD, shape) end
+        reads, W.listed = {}, {}
+        W.G.serve()
+        assert(next(reads) == nil, 'read for a glyph already earned: ' .. tostring(next(reads)))
+        assert(not W.listed.PalMapObjectModel and not W.listed.PalInvaderInfo, 'no map object walk, no raid list')
+    end
+    -- the same, one map at a time: strike earned, the alpha map is still read for keyhole and moon_eye; all three earned, not
+    do
+        local W = world({maps = {NormalBossDefeatFlag = {{'Some_FBOSS_1', true}}}})
+        W.G.unlock(GUILD, 22)
+        W.G.serve()
+        assert((reads['record.NormalBossDefeatFlag'] or 0) == 1, 'keyhole and moon_eye still wanted: read')
+        W.G.unlock(GUILD, 25); W.G.unlock(GUILD, 30)
+        reads = {}
+        W.G.serve()
+        assert(reads['record.NormalBossDefeatFlag'] == nil, 'all three earned: not read')
+        assert(reads['count PredatorCrystal'] == 1 and reads['count PalRevive'] == 1, 'the items not earned are counted')
+        assert(reads['mission.GuildExpedtionCount'] == 1 and reads['lab.ResearchRepInfoArray'] == 1, 'the guild\'s own still read')
+    end
+    -- a walk stops at its first match when that was the last shape wanted; the items after it are never read
+    do
+        local W = world({maps = {FindAreaFlag = {{'Area_A', true}, {'Area_UndergroundCave_1', true}, {'Area_B', true}, {'Area_C', true}}}})
+        W.G.unlock(GUILD, 17); W.G.unlock(GUILD, 33)   -- swords and snowflake: only the cave is wanted
+        W.G.serve()
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 23) and reads['FindAreaFlag[2].Key'] == 1, 'the cave found')
+        assert(reads['FindAreaFlag[3].Key'] == nil and reads['FindAreaFlag[4].Key'] == nil, 'and the walk stopped there')
+        -- an unknown true key is logged once, however often the map is read
+        assert(count(W, "FindAreaFlag record key 'Area_A' is true and names no glyph") == 1)
+        W.G.serve(); W.G.serve()
+        assert(count(W, "FindAreaFlag record key 'Area_A'") == 1 and count(W, "'Area_UndergroundCave_1' is true") == 0)
+    end
+    do
+        local W = world({maps = {NormalBossDefeatFlag = {{'Grass_FBOSS_4', true}, {'Grass_FBOSS_5', false}}, TowerBossDefeatFlag = {{'BOSS_BATTLE_NAME_MoonBoss', true}}}})
+        W.G.serve(); W.G.serve(); W.G.serve()
+        assert(count(W, "NormalBossDefeatFlag record key 'Grass_FBOSS_4' is true and names no glyph") == 1, 'an alpha key not chained or night: once')
+        assert(count(W, "'Grass_FBOSS_5'") == 0, 'a false key is not logged')
+        assert(count(W, "TowerBossDefeatFlag record key 'BOSS_BATTLE_NAME_MoonBoss'") == 1, 'an unknown tower: once')
+    end
+    -- the lab: one walk a pass per guild, even when the guild is listed twice, stopped at the first finished research
+    do
+        local items = {}
+        for i = 1, 185 do items[i] = counted('research' .. i, {ResearchId = FName('Tech_' .. i), WorkAmount = i == 3 and 5 or 0, RequiredWorkAmount = 5}) end
+        local W, guild = world({lab = items})
+        W.guilds[#W.guilds + 1] = guild
+        W.G.serve()
+        assert(reads['lab.ResearchRepInfoArray'] == 1, 'the lab read once in the pass')
+        assert(reads['research3.ResearchId'] == 1 and reads['research4.ResearchId'] == nil, 'stopped at the first finished one')
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 35))
+        reads = {}
+        W.G.serve()
+        assert(reads['lab.ResearchRepInfoArray'] == nil, 'earned: the lab is not read again')
+        -- none finished: the whole list, once a pass, no more than 256 entries
+        local more = {}
+        for i = 1, 300 do more[i] = counted('r' .. i, {ResearchId = FName('Tech_' .. i), WorkAmount = 0, RequiredWorkAmount = 5}) end
+        local V, g2 = world({lab = more})
+        V.guilds[#V.guilds + 1] = g2
+        V.G.serve()
+        assert(reads['lab.ResearchRepInfoArray'] == 1 and reads['r256.ResearchId'] == 1 and reads['r257.ResearchId'] == nil, 'one walk, 256 at most')
+    end
+    -- the map objects: walked only while a guild of an own base lacks the nest or the wheat, and no further once none does
+    do
+        local W = world({buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}}), building('FarmBlockV2_wheet', nil, {CurrentState = 3}),
+            counted('late', {BuildObjectId = FName('BreedFarm')})}})
+        W.G.serve()
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 26) and W.G.unlocked(W.G.maskOf(GUILD), 27))
+        assert(reads['late.BuildObjectId'] == nil, 'the walk stopped once no guild needed anything')
+        W.listed = {}
+        W.G.serve()
+        assert(not W.listed.PalMapObjectModel, 'both earned: no walk at all')
+    end
+    -- a raid reaching a base this machine does not own opens nothing; the base's guild is the one that earns
+    do
+        local W = world({raids = {obj('Invader', {BaseCampId = {A = 7, B = 7, C = 7, D = 7}})}})
+        W.addBase(5, {A = 6, B = 6, C = 6, D = 6})
+        W.lists.PalInvaderInfo[2] = obj('Invader', {BaseCampId = {A = 5, B = 2, C = 3, D = 4}})
+        W.G.serve()
+        assert(W.G.maskOf(GUILD) == FREE and W.G.unlocked(W.G.maskOf('6:6:6:6'), 20), 'the raided base\'s guild earns the shield')
+    end
+    -- unreadable parts are no deed and no error
+    do
+        local W = world({})
+        W.states[1].RecordData = setmetatable({}, {__index = function() error('unreadable') end})
+        W.states[1].InventoryData = setmetatable({}, {__index = function() error('unreadable') end})
+        W.guilds[1].Lab = nil
+        W.guilds[1].CharacterTeamMission = nil
+        W.lists.PalMapObjectModel = {obj('MapObject', {})}
+        W.lists.PalInvaderInfo = {obj('Invader', {})}
+        W.G.serve()
+        assert(W.G.maskOf(GUILD) == FREE)
+    end
+    files = {}
+    print('PASS: the 19 new deeds: each opens its glyph only (keyhole and moon_eye with strike), saved and on the band record; nothing for false, 0 or unfinished; a glyph earned is not read again; walks stop when nothing is left; the lab once a pass; unknown true keys logged once')
 end

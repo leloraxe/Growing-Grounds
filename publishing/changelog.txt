@@ -1,3 +1,14 @@
+Growing Grounds, next version (not released yet)
+
+- Base glyphs: 23 more, 39 in all. The star, leaf, heart and bolt are free for every guild, like the camp. The 19 others are earned by your guild, one deed each: enter the Arena; beat the World Tree's final boss; beat a raid boss; have a raid reach one of your bases; carry a Predator Crystal; beat an alpha Pal; find a cave; pick up a treasure placed in the world; beat a chained alpha Pal; get an egg on a Breeding Farm; grow wheat in your base; carry a Pal Reviver; bring a villager the item they asked for; beat an alpha Pal that only comes out at night; find a Sphere Homing effigy; send your guild's first expedition; reach the snowy north; finish a lab research; find a Glider Speed effigy. A locked glyph in the card tells its deed. The server reads the deeds every 5 seconds as before, and a deed your guild already has is never checked again. The names and deeds have texts in all 17 languages of the game (machine translations, not checked).
+- A 0.2.6-beta client on a server of this version still sees glyphs 1 to 16 (camp to Arena: Legend); a base that shows one of the new glyphs shows no glyph to it. This version reads a 0.2.6-beta server's glyphs as before. Update the server and all clients together all the same.
+- Not seen in game yet: every new glyph and deed is covered by automated checks only. Several deeds read game records whose exact names were never read live (the Arena area, caves, the snowy north, the World Tree boss, chained and night alphas); each record name that is true but opens no glyph is written once to the log, so a deed that never opens can be fixed.
+
+We'd love your comments, experiences and bug reports so we can investigate and improve Growing Grounds:
+https://www.nexusmods.com/palworld/mods/6047?tab=posts
+https://www.curseforge.com/palworld/lua-code-mods/growing-grounds
+https://github.com/leloraxe/Growing-Grounds/issues
+
 Growing Grounds 0.2.6-beta — your base in your colours, a sign over it, spheres in the dock
 
 - Base colours. 17 new researches in the lab, each at the end of a work tree, each a colour for your base: Red, Orange, Amber, Yellow, Lime, Green, Mint, Sky, Ice, Blue, Indigo, Violet, Purple, Magenta, Pink, White and Prism (a rainbow). Once your guild has finished one, any of its bases can wear it: the Palbox glow and screen and the line of the base's boundary. A card sits just left of the base menu: click a colour swatch to paint the base. A colour your guild has not researched is greyed with a lock, and clicking it tells you which research it is. The server keeps each base's colour (base-look.txt) and every player sees it. The game's own teal stays the default and is always free to pick.
