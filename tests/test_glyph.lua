@@ -790,8 +790,10 @@ do
     local G = W.G
     assert(table.concat(G.STEPS.size, ',') == '10,12,14,16,18,20,25,30' and table.concat(G.STEPS.height, ',') == '10,15,20,25,35,45,60,80')
     assert(table.concat(G.STEPS.brightness, ',') == '20,40,60,80,100,120', 'six brightness steps: no Off per base, the glyph grid\'s Off hides a base\'s glyph')
+    assert(table.concat(G.STEPS.opacity, ',') == '20,40,60,80,100', 'five opacity steps: no 0, the glyph grid\'s Off hides a base\'s glyph')
     local d = G.DEFAULT
-    assert(d.size == 16 and d.height == 35 and d.brightness == 100 and d.face == true, 'defaults: 16 m, 35 m, 100 %, faces the player')
+    assert(d.size == 16 and d.height == 35 and d.brightness == 100 and d.face == true and d.opacity == 100, 'defaults: 16 m, 35 m, 100 %, faces the player, solid')
+    assert(G.step('opacity', 50) == 40 and G.step('opacity', 51) == 60 and G.step('opacity', 0) == 20 and G.step('opacity', 150) == 100 and G.step('opacity', nil) == 100)
     -- a value off the steps snaps to the nearest (a tie to the lower); a non-number or none is the default
     assert(G.step('size', 13) == 12 and G.step('size', 13.1) == 14 and G.step('size', 22.5) == 20 and G.step('size', 22.6) == 25 and G.step('size', 7) == 10 and G.step('size', 1) == 10 and G.step('size', 99) == 30)
     assert(G.step('size', 6) == 10 and G.step('size', 8) == 10, 'a size saved under the old steps comes back on the new floor')
@@ -802,29 +804,49 @@ do
     assert(G.step('height', 40) == 35 and G.step('height', 45) == 45, 'a height saved under the old steps comes back on the nearest new one (a tie to the lower)')
 
     -- the packing: one number, a digit a field, 0 = "the default"; X = shape + 32 * look
-    assert(G.LOOKS == 9 * 9 * 7 * 3 and G.LOOKS == 1701, 'size 8 steps + default, height 8 + default, brightness 6 + default, face 3')
+    assert(G.LEGACY_LOOKS == 9 * 9 * 7 * 3 and G.LEGACY_LOOKS == 1701, '0.2.6: size 8 steps + default, height 8 + default, brightness 6 + default, face 3')
+    assert(G.LOOKS == 1701 * 6 and G.LOOKS == 10206, 'and the opacity\'s digit above them: 5 steps + default')
     assert(G.lookCode({}) == 0 and G.lookCode(nil) == 0 and G.lookCode({size = nil, face = nil}) == 0, 'no field, no look: 0')
     local look0 = G.readLook(0)
-    assert(look0.size == 16 and look0.height == 35 and look0.brightness == 100 and look0.face == true, '0 reads as the default look')
+    assert(look0.size == 16 and look0.height == 35 and look0.brightness == 100 and look0.face == true and look0.opacity == 100, '0 reads as the default look')
     assert(G.sameLook(look0, G.defaultLook()) and G.defaultLook() ~= G.defaultLook(), 'a fresh table each time')
+    -- every combination, the opacity unset (a 0.2.6 look) or on each of its steps: its own number, back to the same look; the
+    -- number without its opacity (G.legacyCode) is the 0.2.6 look, under 1701
+    local OPACITIES = {false, 20, 40, 60, 80, 100}
     local seen, n = {}, 0
     for _, size in ipairs(G.STEPS.size) do for _, height in ipairs(G.STEPS.height) do for _, brightness in ipairs(G.STEPS.brightness) do
-        for _, face in ipairs({true, false}) do
-            local look = {size = size, height = height, brightness = brightness, face = face}
+        for _, face in ipairs({true, false}) do for _, opacity in ipairs(OPACITIES) do
+            local look = {size = size, height = height, brightness = brightness, face = face, opacity = opacity or nil}
             local code = G.lookCode(look)
-            assert(math.type(code) == 'integer' and code > 0 and code < G.LOOKS and not seen[code], 'one number each, under 1701')
+            assert(math.type(code) == 'integer' and code > 0 and code < G.LOOKS and not seen[code], 'one number each, under 10 206')
+            assert((code < 1701) == not opacity, 'a number under 1701 exactly when the opacity is unset')
             seen[code] = true; n = n + 1
-            assert(G.sameLook(G.readLook(code), look), 'and back: ' .. size .. ' ' .. height .. ' ' .. brightness .. ' ' .. tostring(face))
-        end
+            local back = G.readLook(code)
+            assert(back.opacity == (opacity or 100), 'the opacity back, unset reads solid')
+            back.opacity = look.opacity
+            assert(G.sameLook(back, {size = size, height = height, brightness = brightness, face = face, opacity = look.opacity}),
+                'and back: ' .. size .. ' ' .. height .. ' ' .. brightness .. ' ' .. tostring(face) .. ' ' .. tostring(opacity))
+            local legacy = G.legacyCode(code)
+            assert(legacy < 1701 and legacy == G.lookCode({size = size, height = height, brightness = brightness, face = face}), 'without its opacity: the 0.2.6 number')
+            assert(64 * code + 63 < 2 ^ 24, 'the band record\'s X stays under 2^24')
+        end end
     end end end
-    assert(n == 8 * 8 * 6 * 2, 'every look has its own number')
-    assert(G.lookCode({size = 14}) ~= 0 and G.sameLook(G.readLook(G.lookCode({size = 14})), {size = 14, height = 35, brightness = 100, face = true}), 'a look with one field: the rest default')
+    assert(n == 8 * 8 * 6 * 2 * 6, 'every look has its own number')
+    assert(64 * G.LOOKS < 2 ^ 24 and 32 * G.LEGACY_LOOKS < 2 ^ 24, 'both records\' X under 2^24 for every look')
+    assert(G.lookCode({opacity = 60}) == 3 * 1701 and G.sameLook(G.readLook(3 * 1701), {size = 16, height = 35, brightness = 100, face = true, opacity = 60}),
+        'the opacity alone: its digit times 1701, the rest default')
+    assert(G.lookCode({opacity = 100}) ~= 0 and G.legacyCode(G.lookCode({opacity = 100})) == 0, 'an explicit solid is its own number, 0 without it')
+    assert(G.lookCode({size = 14}) ~= 0 and G.sameLook(G.readLook(G.lookCode({size = 14})), {size = 14, height = 35, brightness = 100, face = true, opacity = 100}), 'a look with one field: the rest default')
     assert(G.lookCode({size = 13.1}) == G.lookCode({size = 14}) and G.lookCode({size = 16}) ~= 0, 'a value is put on its step; an explicit 16 is not the same number as the default')
     assert(G.readLook(G.lookCode({face = false})).face == false and G.readLook(G.lookCode({face = true})).face == true)
-    for _, bad in ipairs({-1, 1701, 1.5, '5', 0 / 0, math.huge, true, {}}) do assert(G.readLook(bad) == nil, 'not a look: ' .. tostring(bad)) end
+    for _, bad in ipairs({-1, 10206, 1.5, '5', 0 / 0, math.huge, true, {}}) do assert(G.readLook(bad) == nil, 'not a look: ' .. tostring(bad)) end
     -- in the record: X = shape + 32 * look; a record of the first build (X = shape) is the default look
     local top = G.record(16, 0xFFFF, G.LOOKS - 1)
     assert(top.X == 16 + 32 * 1700 and top.X < 2 ^ 24 and G.record(3, 5).X == 3 and G.record(3, 5, 0).X == 3, 'under 2^24, and none is the shape alone')
+    -- the 0.2.6 record carries the look without its opacity: a 0.2.6 client draws it solid
+    local faint = G.lookCode({size = 20, height = 10, brightness = 20, face = false, opacity = 40})
+    assert(G.record(7, 99, faint).X == 7 + 32 * G.lookCode({size = 20, height = 10, brightness = 20, face = false}), 'the 0.2.6 record drops the opacity')
+    assert(select(3, G.readRecord(G.record(7, 99, faint))).opacity == 100, 'and reads solid')
     for s = 0, 16 do
         local shape, mask, look = G.readRecord({X = s + 0.0, Y = 5.0, Z = 13000003.0})
         assert(shape == s and mask == 5 and G.sameLook(look, G.defaultLook()), 'old X = shape ' .. s .. ' reads as the default look')
@@ -848,6 +870,7 @@ do
     m = metrics({size = 14, height = 15}); assert(m.height == 1500 and m.size == 1400, '14 m wide: the floor is 13 m, the 15 m pick stays')
     m = metrics({size = 14, height = 10}); assert(m.height == 1300, '14 m wide at 10 m: lifted to the 13 m floor')
     assert(metrics({face = false}).face == false)
+    assert(m.opacity == 100 and metrics({opacity = 40}).opacity == 40 and G.metrics({size = 16, height = 35, brightness = 100}).opacity == 100, 'the opacity in percent, solid when unset')
 
     -- the tint: today's at 100 %, the cap on the luminance by the teal's, the percent on top (the percent is the base's)
     BASE_COLOR_LINEAR[8] = {1, 1, 1}; BASE_COLOR_LINEAR[9] = {1, 0, 0}; BASE_COLOR_LINEAR[10] = {1, 1, 0}; BASE_COLOR_LINEAR[11] = {0, 0, 1}
@@ -1070,14 +1093,16 @@ do
     d = G.decode(G.encode(5, 3))
     assert(d.op == 0x22 and d.shape == 3 and d.look == nil, 'a shape request is still one')
     assert(G.decode(G.encodeLook(5, 0)).look == 0, 'the default look can be asked for')
-    local bad, why = G.decode({A = 0x47475323, B = 1, C = 1701, D = 0})
+    local bad, why = G.decode({A = 0x47475323, B = 1, C = G.LOOKS, D = 0})
     assert(bad == nil and why == 'out of range', 'ours but no look')
+    local faint = G.lookCode({size = 20, opacity = 20})
+    assert(faint >= 1701 and G.decode(G.encodeLook(5, faint)).look == faint and G.decode(G.encodeLook(5, G.LOOKS - 1)).look == G.LOOKS - 1, 'a look with its opacity: past the 0.2.6 range, taken')
     bad, why = G.decode({A = 0x47475323, B = 1, C = 5, D = 1})
     assert(bad == nil and why == 'out of range', 'D is 0')
     bad, why = G.decode({A = 0x47475323, B = 'x', C = 5, D = 0})
     assert(bad == nil and why == 'unreadable')
     assert(G.decode({A = 0x47475324, B = 1, C = 1, D = 0}) == nil and G.decode({A = 0x47475320, B = 1, C = 1, D = 0}) == nil, 'other ops are not ours')
-    assert(not pcall(G.encodeLook, 1, 1701) and not pcall(G.encodeLook, 1, -1) and not pcall(G.encodeLook, 1, 1.5), 'the encoder refuses a number that is no look')
+    assert(not pcall(G.encodeLook, 1, G.LOOKS) and not pcall(G.encodeLook, 1, -1) and not pcall(G.encodeLook, 1, 1.5), 'the encoder refuses a number that is no look')
     -- no older router reads it as a colour, a group or a setting
     local E = W.E
     local C = dofile(root .. 'src/colors.lua')(withUtil(E))
@@ -1152,7 +1177,7 @@ do
     assert(G.onRequest(mine, {A = 0x47475324, B = 1, C = 1, D = 0}) == nil, 'another op is not ours')
     -- refused like a shape: no guild, bad fields, another guild's base, no match, several, off, unsaved
     assert(G.onRequest({}, look) == false and has(W, 'without a readable guild'))
-    assert(G.onRequest(mine, {A = 0x47475323, B = fp, C = 1701, D = 0}) == false and has(W, 'was refused: out of range'))
+    assert(G.onRequest(mine, {A = 0x47475323, B = fp, C = G.LOOKS, D = 0}) == false and has(W, 'was refused: out of range'))
     assert(G.onRequest(mine, {A = 0x47475323, B = fp, C = 5, D = 3}) == false)
     assert(G.onRequest(mine, {A = 0x47475323, B = 'x', C = 5, D = 0}) == false and has(W, 'was refused: unreadable'))
     assert(G.onRequest({guildId = '9:9:9:9'}, look) == false, 'a base of another guild')
@@ -1377,7 +1402,8 @@ do
     local function exact(n) return n == math.floor(n) and n >= 0 and n < 2 ^ 24 end
     for shape = 0, 39 do
         for _, mask in ipairs(masks) do
-            for _, look in ipairs({0, 1, G.lookCode({size = 20, height = 80, brightness = 60, face = false}), G.LOOKS - 1}) do
+            for _, look in ipairs({0, 1, G.lookCode({size = 20, height = 80, brightness = 60, face = false}),
+                G.lookCode({size = 20, height = 80, brightness = 60, face = false, opacity = 40}), G.LOOKS - 1}) do
                 local at = G.bandRecord(shape, mask, look)
                 assert(exact(at.X) and exact(at.Y) and exact(at.Z) and at.Z >= 13100000 and at.Z <= 13165535, 'every number whole and under 2^24')
                 assert(at.X == shape + 64 * look and at.Y == mask & 0xFFFFFF and at.Z == 13100000 + (mask >> 24))
@@ -1385,19 +1411,19 @@ do
                 assert(s2 == shape and m2 == mask and G.sameLook(l2, G.readLook(look)), 'round trip: ' .. shape .. ' ' .. mask .. ' ' .. look)
                 -- the 0.2.6 record beside it: a shape past 16 is no glyph, the mask its 16 low bits, the look kept
                 local old = G.record(shape, mask, look)
-                assert(old.Z == 13000003 and old.X == (shape <= 16 and shape or 0) + 32 * look and old.Y == mask & 0xFFFF and exact(old.X))
+                assert(old.Z == 13000003 and old.X == (shape <= 16 and shape or 0) + 32 * (look % 1701) and old.Y == mask & 0xFFFF and exact(old.X))
                 local s3, m3, l3 = G.readLegacy(old)
-                assert(s3 == (shape <= 16 and shape or 0) and m3 == mask & 0xFFFF and G.sameLook(l3, G.readLook(look)))
+                assert(s3 == (shape <= 16 and shape or 0) and m3 == mask & 0xFFFF and G.sameLook(l3, G.readLook(look % 1701)), 'the look without its opacity')
                 -- either one through readRecord; neither reader takes the other's
                 assert(G.readRecord(at, 39) == shape and G.readRecord(old) == s3)
                 assert(G.readLegacy(at) == nil and G.readBand(old, 39) == nil)
             end
         end
     end
-    assert(G.bandRecord(39, TOP, G.LOOKS - 1).X == 39 + 64 * 1700 and G.bandRecord(39, TOP).Z == 13100000 + 32767)
+    assert(G.bandRecord(39, TOP, G.LOOKS - 1).X == 39 + 64 * 10205 and G.bandRecord(39, TOP, G.LOOKS - 1).X < 2 ^ 24 and G.bandRecord(39, TOP).Z == 13100000 + 32767)
     -- strict: a shape past the list, a mask bit past it, a look out of range, Y of 2^24, a Z outside the band, fractions
     local bad = {
-        {X = 40, Y = 0, Z = 13100000}, {X = 63, Y = 0, Z = 13100000}, {X = 64 * 1701, Y = 0, Z = 13100000}, {X = -1, Y = 0, Z = 13100000},
+        {X = 40, Y = 0, Z = 13100000}, {X = 63, Y = 0, Z = 13100000}, {X = 64 * 10206, Y = 0, Z = 13100000}, {X = -1, Y = 0, Z = 13100000},
         {X = 1, Y = 1 << 24, Z = 13100000}, {X = 1, Y = -1, Z = 13100000}, {X = 1, Y = 0, Z = 13100000 + (1 << 15)},
         {X = 1, Y = 0, Z = 13099999}, {X = 1, Y = 0, Z = 13165536}, {X = 1, Y = 0, Z = 13000003}, {X = 1, Y = 0, Z = 13000001},
         {X = 1.5, Y = 0, Z = 13100000}, {X = 1, Y = 0.5, Z = 13100000}, {X = 1, Y = 0, Z = 13100000.5}, {X = 0 / 0, Y = 0, Z = 13100000},
@@ -1420,7 +1446,7 @@ do
     local Old = machine({module = 'tests/fixtures/glyph_0_2_6.lua'}).G
     for shape = 0, 39 do
         for _, mask in ipairs(masks) do
-            for _, look in ipairs({0, G.LOOKS - 1}) do
+            for _, look in ipairs({0, 1700, G.lookCode({size = 12, opacity = 20}), G.LOOKS - 1}) do
                 local at = G.bandRecord(shape, mask, look)
                 local what = shape .. ' ' .. mask .. ' ' .. look
                 assert(C.readRecord(at) == nil and S.readSphere(at) == nil and Stand.recordIndex(at) == nil, 'colours, dock, stand: ' .. what)
@@ -1428,7 +1454,7 @@ do
                 assert(Old.readRecord(at) == nil, 'the published 0.2.6 glyph reader: ' .. what)
                 -- and the 0.2.6 reader reads the record written beside it: glyphs 1..16 as they are, a later one as none
                 local s0, m0, l0 = Old.readRecord(G.record(shape, mask, look))
-                assert(s0 == (shape <= 16 and shape or 0) and m0 == mask & 0xFFFF and Old.sameLook(l0, Old.readLook(look)), '0.2.6 reads: ' .. what)
+                assert(s0 == (shape <= 16 and shape or 0) and m0 == mask & 0xFFFF and Old.sameLook(l0, Old.readLook(look % 1701)), '0.2.6 reads: ' .. what)
             end
         end
     end
@@ -1753,4 +1779,120 @@ do
     end
     files = {}
     print('PASS: the 19 new deeds: each opens its glyph only (keyhole and moon_eye with strike), saved and on the band record; nothing for false, 0 or unfinished; a glyph earned is not read again; walks stop when nothing is left; the lab once a pass; unknown true keys logged once')
+end
+
+-- 21. Opacity (PK, 13 Dec 2026: "Add a transparence slider"): the file (four values or five), the request and both records,
+-- the alpha drawn = the close-range fade x the base's opacity, the brightness untouched ---------------------------------
+do
+    files = {}
+    local STATE = root .. 'base-glyph.txt'
+    -- the alpha: the fade times the opacity, solid when none is given
+    local G = machine({server = false}).G
+    assert(G.alpha(4000, 1600, 100) == 1 and G.alpha(4000, 1600) == 1 and G.alpha(4000, 1600, 40) == 0.4, 'far: the opacity alone')
+    assert(math.abs(G.alpha(1600, 1600, 40) - 0.1) < 1e-12 and math.abs(G.alpha(1600 * 1.75, 1600, 60) - 0.65 * 0.6) < 1e-12, 'close: fade x opacity')
+    assert(G.alpha(1600, 1600, 0 / 0) == 0.25 and G.alpha(1600, 1600, '40') == 0.25, 'an opacity that is not a number: the fade alone')
+    for _, opacity in ipairs(G.STEPS.opacity) do
+        for _, d in ipairs({0, 1600, 2000, 2800, 3600, 4000, 1e9}) do
+            assert(math.abs(G.alpha(d, 1600, opacity) - G.alpha(d, 1600) * opacity / 100) < 1e-12, 'the product at ' .. d .. ' and ' .. opacity .. ' %')
+        end
+    end
+
+    -- the file: five values for a look that is not solid, four for a solid one; both load
+    local W = machine()
+    G = W.G
+    local faint = G.lookCode({size = 20, height = 45, brightness = 80, face = false, opacity = 60})
+    G.set('1:1:1:1', 3); G.setLook('1:1:1:1', faint)
+    G.set('2:2:2:2', 3); G.setLook('2:2:2:2', G.lookCode({size = 20, opacity = 100}))
+    assert(G.save())
+    local text = files[STATE]
+    assert(text:find('glyph 1:1:1:1 tower_grass 20.45.80.0.60\n', 1, true), 'the opacity as a fifth value: ' .. text)
+    assert(text:find('glyph 2:2:2:2 tower_grass 20.35.100.1\n', 1, true), 'a solid look keeps its four values (a 0.2.6 build still reads the line)')
+    local again = machine().G
+    assert(again.lookOf('1:1:1:1') == faint and again.readLook(again.lookOf('2:2:2:2')).opacity == 100, 'both back after a restart')
+    files[STATE .. '.bak'] = nil
+    files[STATE] = table.concat({'; header', 'glyph 1:1:1:1 guild 12.25.100.1.20', 'glyph 2:2:2:2 guild 12.25.100.1', 'glyph 3:3:3:3 guild 12.25.100.1.55',
+        'glyph 4:4:4:4 guild 12.25.100.1.100', 'glyph 5:5:5:5 guild 12.25.100.1.x', 'glyph 6:6:6:6 guild 12.25.100.1.20.1', 'glyph 7:7:7:7 off 16.35.100.1.40'}, '\n')
+    local l = machine().G
+    local function lookAt(key) return l.readLook(l.lookOf(key)) end
+    assert(l.shapeOf('1:1:1:1') == 2 and lookAt('1:1:1:1').opacity == 20 and lookAt('1:1:1:1').size == 12, 'five values')
+    assert(l.shapeOf('2:2:2:2') == 2 and lookAt('2:2:2:2').opacity == 100 and l.lookOf('2:2:2:2') < 1701, 'four values: solid, a 0.2.6 look')
+    assert(lookAt('3:3:3:3').opacity == 60, 'an opacity off the steps snaps to the nearest')
+    assert(lookAt('4:4:4:4').opacity == 100, 'an explicit 100')
+    assert(l.shapeOf('5:5:5:5') == 0 and l.shapeOf('6:6:6:6') == 0, 'a garbled or sixth value skips the line')
+    assert(l.shapeOf('7:7:7:7') == 0 and lookAt('7:7:7:7').opacity == 40, 'off keeps its opacity')
+    files = {}
+
+    -- the request: the full look taken; the band record carries it, the 0.2.6 record the same look without the opacity
+    W = machine()
+    G = W.G
+    local k1, p1 = W.addBase(1)
+    local fp = 1 ~ 2 ~ 3 ~ 4
+    local mine = {guildId = GUILD}
+    assert(G.onRequest(mine, G.encode(fp, 1)) == true)
+    assert(G.onRequest(mine, G.encodeLook(fp, faint)) == true and G.lookOf(k1) == faint and has(W, 'now has the look 20.45.80.0.60'))
+    G.serve()
+    local legacy, bandAt
+    for _, c in pairs(p1.components) do
+        local z = c.RelativeLocation and c.RelativeLocation.Z
+        if z == 13000003 then legacy = c.RelativeLocation elseif z and z >= 13100000 then bandAt = c.RelativeLocation end
+    end
+    assert(legacy and bandAt, 'both records')
+    assert(bandAt.X == 1 + 64 * faint and bandAt.X < 2 ^ 24, 'the band carries the whole look')
+    assert(legacy.X == 1 + 32 * (faint % 1701) and legacy.X < 32 * 1701, 'the 0.2.6 record: the look without its opacity')
+    local s, _, look = G.readRecord(bandAt)
+    assert(s == 1 and look.opacity == 60 and look.size == 20 and look.face == false)
+    local Old = machine({module = 'tests/fixtures/glyph_0_2_6.lua'}).G
+    local s0, _, l0 = Old.readRecord(legacy)
+    assert(s0 == 1 and l0.size == 20 and l0.height == 45 and l0.brightness == 80 and l0.face == false and l0.opacity == nil, 'the published 0.2.6 reader: the look, drawn solid')
+    -- a 0.2.6 server refuses a look past its 1701 (its op 0x23 reader, unchanged): what the card avoids on such a server
+    local OW = machine({module = 'tests/fixtures/glyph_0_2_6.lua'})
+    local ok1 = OW.addBase(1)
+    assert(OW.G.onRequest(mine, {A = 0x47475323, B = fp, C = faint, D = 0}) == false, 'a 0.2.6 server refuses the opacity')
+    assert(OW.G.onRequest(mine, {A = 0x47475323, B = fp, C = G.legacyCode(faint), D = 0}) == true and OW.G.lookOf(ok1) == G.legacyCode(faint), 'and takes the same look without it')
+    files = {}
+
+    -- the drawing: alpha = fade x opacity, the tint's colour untouched, changed in place, kept by the fast pass
+    W = machine({server = false})
+    G = W.G
+    local STATICS = '/Script/Engine.Default__GameplayStatics'
+    local cam = {X = 100, Y = 200, Z = 300 + 3500 + 100000}
+    local manager = obj('CameraManager', {})
+    function manager:GetCameraLocation() return {X = cam.X, Y = cam.Y, Z = cam.Z} end
+    W.assets[STATICS] = obj('GameplayStatics', {GetPlayerCameraManager = function() return manager end})
+    local box = W.addBox('box1', {3, 7})
+    W.colorOf[box] = 5
+    W.setBand(box, G.bandRecord(3, 7, G.lookCode({opacity = 40})))
+    G.drawPass()
+    local a = W.actors[1]
+    local t = a.mid.params.TintColorAndOpacity
+    assert(W.spawned == 1 and t.A == 0.4, 'far: made at its opacity')
+    local r, g, b = t.R, t.G, t.B
+    W.setBand(box, G.bandRecord(3, 7, G.lookCode({opacity = 100})))
+    G.drawPass()
+    t = a.mid.params.TintColorAndOpacity
+    assert(W.spawned == 1 and t.A == 1 and t.R == r and t.G == g and t.B == b, 'solid again: in place, the colour as it was')
+    W.setBand(box, G.bandRecord(3, 7, G.lookCode({opacity = 60})))
+    G.drawPass()
+    local writes = a.mid.writes
+    cam = {X = 100 + 1600, Y = 200, Z = 300 + 3500}   -- one width away: the fade's quarter
+    G.fadePass()
+    t = a.mid.params.TintColorAndOpacity
+    assert(math.abs(t.A - 0.25 * 0.6) < 1e-12 and t.R == r and a.mid.writes == writes + 1, 'close: a quarter of 60 %')
+    G.fadePass()
+    assert(a.mid.writes == writes + 1, 'the same step: no write')
+    W.setBand(box, G.bandRecord(3, 7, G.lookCode({opacity = 20, brightness = 60})))
+    G.drawPass()
+    t = a.mid.params.TintColorAndOpacity
+    assert(W.spawned == 1 and math.abs(t.A - 0.25 * 0.2) < 1e-12 and math.abs(t.R - r * 0.6) < 1e-9, 'the 1 s pass: the fade kept, the new opacity, the brightness in the colour')
+    -- rebuilt close by (a size change): made at fade x opacity from the start
+    cam = {X = 100, Y = 200 + 1800, Z = 300 + 3500}
+    W.setBand(box, G.bandRecord(3, 7, G.lookCode({opacity = 20, brightness = 60, size = 18})))
+    G.drawPass()
+    assert(W.spawned == 2 and math.abs(W.actors[2].mid.params.TintColorAndOpacity.A - 0.25 * 0.2) < 1e-12, 'rebuilt close: fade x opacity')
+    -- from a 0.2.6 server (its record only): solid
+    local O = machine({server = false})
+    local obox = O.addBox('box1', {3 + 32 * G.legacyCode(G.lookCode({opacity = 40})), 7})
+    O.G.drawPass()
+    assert(O.actors[1].mid.params.TintColorAndOpacity.A == 1, 'a 0.2.6 record: solid')
+    print('PASS: opacity: the alpha is fade x opacity; base-glyph.txt with four values (solid) or five; the request taken whole, the band record carries it, the 0.2.6 record and the published 0.2.6 reader get it without; a 0.2.6 server refuses it; drawn in place, kept by the fast pass')
 end

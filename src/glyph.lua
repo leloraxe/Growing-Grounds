@@ -5,20 +5,22 @@
 --    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on two hidden
 --    replicated components of the base's Palbox (G.bandRecord, G.record): RelativeLocation {X = shape + 64 * look, Y = the
 --    earned mask's 24 low bits, Z = BAND + the mask's bits from 24 up}, room for 40 shapes; and beside it the 0.2.6 record
---    {X = shape + 32 * look, Y = the mask's 16 low bits, Z = RECORD}, where a shape past 16 is sent as 0, so a 0.2.6
---    client still draws glyphs 1..16.
+--    {X = shape + 32 * look, Y = the mask's 16 low bits, Z = RECORD}, where a shape past 16 is sent as 0 and the look without
+--    its opacity (G.legacyCode), so a 0.2.6 client still draws glyphs 1..16, solid.
 --  * Every machine but a dedicated server: draws one actor per Palbox that carries a record with a shape above 0, from the
 --    band record, or from the 0.2.6 record when there is none (a 0.2.6 server).
 -- Their own records and their own file, so the colours' (13 000 001) and the dock sphere's (13 000 002) are not touched, and
 -- an older build never reads the band (tests/test_glyph.lua).
 --  * The look of each glyph is the BASE's (PK, 2026-12-12: "those settings needs to be part of the palbox ... i want players to
---    modify it and other players see their menacing base"): size, height, brightness and face-you, set in the colour card
+--    modify it and other players see their menacing base"): size, height, brightness, face-you and (PK, 13 Dec 2026: "Add a
+--    transparence slider") opacity, set in the colour card
 --    (src/color_ui.lua) by the base's guild and carried by the same records (X = shape + 64 or 32 * look, see G.lookCode), so every
 --    machine draws the base as its guild chose. A request of op 0x23 sets the look and keeps the shape; 0x22 sets the shape
---    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player).
+--    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player, solid).
 --    Face-you is the engine's own MaterialBillboardComponent (no Lua per frame, JEU.md); where it cannot be made the glyph keeps
---    its slow turn and says so once. A size or face change rebuilds the actor; height and brightness move it in place.
---  * Close up, a glyph fades (PK, 2026-12-13): by this machine's camera, on this machine only (G.alpha, G.fadePass).
+--    its slow turn and says so once. A size or face change rebuilds the actor; height, brightness and opacity change it in place.
+--  * Close up, a glyph fades (PK, 2026-12-13): by this machine's camera, on this machine only (G.alpha, G.fadePass). The fade
+--    and the base's opacity multiply into the tint's alpha; the brightness stays the tint's colour.
 --  * Each player's two switches (config.lua showBaseGlyphs, Settings > Mod Settings) only decide whether THIS machine draws
 --    glyphs: they never stop it serving records. The world's switches (World Settings, src/settings.lua; config.lua is the
 --    value of a world with none saved) are baseGlyphs and baseColors: glyphs need both.
@@ -148,25 +150,32 @@ return function(E)
     -- default, a higher floor and a higher top (PK, 2026-12-13); Height: higher by default and a higher top, same floor (PK,
     -- 2026-12-13, after his first try in game). Still eight steps each, so a look's number keeps its form. The file keeps
     -- metres: a base saved under the old steps (6 or 8 m, 30 or 40 m up) comes back on the nearest new one.
+    -- Opacity (PK, 13 Dec 2026: "Add a transparence slider"): percent of solid, multiplied into the glyph's alpha with the
+    -- close-range fade; 100 (solid, the look before it) is the default.
     G.STEPS = {
         size = {10, 12, 14, 16, 18, 20, 25, 30},
         height = {10, 15, 20, 25, 35, 45, 60, 80},
         brightness = {20, 40, 60, 80, 100, 120},    -- no Off: the glyph grid's Off already hides a base's glyph
+        opacity = {20, 40, 60, 80, 100},            -- no 0, for the same reason
     }
-    G.DEFAULT = {size = 16, height = 35, brightness = 100, face = true}
+    G.DEFAULT = {size = 16, height = 35, brightness = 100, face = true, opacity = 100}
     local FIELDS = {'size', 'height', 'brightness'}
     -- One number for the whole look, in the record's X above the shape and in op 0x23's C. Mixed radix: a slider's digit is 0
     -- for "the default" and 1..n for its step, the face's is 0 default, 1 on, 2 off. So an old record (no look: 0) reads as
-    -- the default look, and a default that changes one day moves the bases that never chose.
-    local RADIX = {size = #G.STEPS.size + 1, height = #G.STEPS.height + 1, brightness = #G.STEPS.brightness + 1}
-    local LOOKS = RADIX.size * RADIX.height * RADIX.brightness * 3   -- 1701 looks
+    -- the default look, and a default that changes one day moves the bases that never chose. The opacity's digit came last
+    -- (0.2.7), above the face: a number under LEGACY_LOOKS is a 0.2.6 look (opacity digit 0: solid), and a look's number
+    -- modulo LEGACY_LOOKS is the same look without its opacity, which a 0.2.6 build reads.
+    local RADIX = {size = #G.STEPS.size + 1, height = #G.STEPS.height + 1, brightness = #G.STEPS.brightness + 1,
+        opacity = #G.STEPS.opacity + 1}
+    local LEGACY_LOOKS = RADIX.size * RADIX.height * RADIX.brightness * 3   -- 1701: every look of 0.2.6 (op 0x23 there refuses more)
+    local LOOKS = LEGACY_LOOKS * RADIX.opacity                               -- 10 206 looks
     -- The two records (PK, 13 Dec 2026). Every number stays under 2^24, so the engine's floats keep it whole.
     local LEGACY_SHAPES, LEGACY_X, LEGACY_MASK = G.LEGACY_SHAPES, 32, 0xFFFF   -- 0.2.6: X = shape + 32 * look, Y = the mask's 16 low bits
     local BAND_X, LOW_BITS = 64, 24                               -- X = shape + 64 * look (shapes 0..63), Y = 24 low bits, Z = BAND + the rest
     local LOW_MASK = (1 << LOW_BITS) - 1
     assert(COUNT < BAND_X and BAND_X * LOOKS < 2 ^ 24 and BAND + (((1 << COUNT) - 1) >> LOW_BITS) <= BAND_TOP and BAND_TOP < 2 ^ 24,
         'the glyph list fits the band record, every number under 2^24')
-    G.LOOKS = LOOKS
+    G.LOOKS, G.LEGACY_LOOKS = LOOKS, LEGACY_LOOKS
     -- The 0-based place of a value in its steps: the nearest step (a tie goes to the lower), the default's place for anything
     -- that is not a number.
     function G.stepIndex(key, v)
@@ -183,9 +192,12 @@ return function(E)
         for i, s in ipairs(steps) do if s == G.DEFAULT[key] then return i - 1 end end
     end
     function G.step(key, v) return G.STEPS[key][G.stepIndex(key, v) + 1] end
-    function G.defaultLook() return {size = G.DEFAULT.size, height = G.DEFAULT.height, brightness = G.DEFAULT.brightness, face = G.DEFAULT.face} end
-    -- The number of a look {size, height, brightness, face}: each value on its nearest step; a field that is not there (nil) is
-    -- the default (digit 0). Never fails: a look is always on the steps.
+    function G.defaultLook()
+        return {size = G.DEFAULT.size, height = G.DEFAULT.height, brightness = G.DEFAULT.brightness, face = G.DEFAULT.face,
+            opacity = G.DEFAULT.opacity}
+    end
+    -- The number of a look {size, height, brightness, face, opacity}: each value on its nearest step; a field that is not there
+    -- (nil) is the default (digit 0). Never fails: a look is always on the steps.
     function G.lookCode(look)
         look = type(look) == 'table' and look or {}
         local code, scale = 0, 1
@@ -195,8 +207,11 @@ return function(E)
             scale = scale * RADIX[key]
         end
         local face = look.face == nil and 0 or (look.face == true and 1 or 2)
-        return code + face * scale
+        local opacity = look.opacity ~= nil and G.stepIndex('opacity', look.opacity) + 1 or 0
+        return code + face * scale + opacity * LEGACY_LOOKS
     end
+    -- The same look as a 0.2.6 build numbers it: without its opacity (that build draws it solid).
+    function G.legacyCode(code) return code % LEGACY_LOOKS end
     -- The look a number says, every field filled; nil for a number that is no look.
     function G.readLook(code)
         code = int(code)
@@ -207,24 +222,28 @@ return function(E)
             code = code // RADIX[key]
             if digit > 0 then look[key] = G.STEPS[key][digit] end
         end
-        if code == 1 then look.face = true elseif code == 2 then look.face = false end
+        local face = code % 3
+        if face == 1 then look.face = true elseif face == 2 then look.face = false end
+        local opacity = code // 3
+        if opacity > 0 then look.opacity = G.STEPS.opacity[opacity] end
         return look
     end
     function G.sameLook(a, b)
         return a.size == b.size and a.height == b.height and a.brightness == b.brightness and a.face == b.face
+            and a.opacity == b.opacity
     end
     -- The look in the game's centimetres, as drawn. The glyph's bottom edge never comes under 6 m above the Palbox.
     function G.metrics(look)
         return {size = look.size * 100, height = math.max(look.height, look.size / 2 + 6) * 100,
-            brightness = look.brightness, face = look.face == true}
+            brightness = look.brightness, face = look.face == true, opacity = look.opacity or G.DEFAULT.opacity}
     end
 
     -- The record and the requests ---------------------------------------------------------------------
     -- look: the number of G.lookCode (0 or none: the default look).
     -- The 0.2.6 record, still written beside the band one so a 0.2.6 client draws glyphs 1..16: a later shape is sent as no
-    -- glyph, the mask as its 16 low bits.
+    -- glyph, the mask as its 16 low bits, the look without its opacity (a 0.2.6 client draws it solid).
     function G.record(shape, mask, look)
-        return {X = (shape <= LEGACY_SHAPES and shape or 0) + LEGACY_X * (look or 0), Y = mask & LEGACY_MASK, Z = RECORD}
+        return {X = (shape <= LEGACY_SHAPES and shape or 0) + LEGACY_X * G.legacyCode(look or 0), Y = mask & LEGACY_MASK, Z = RECORD}
     end
     -- The band record: any shape under 64 and a mask of up to 39 bits (the 24 low ones in Y, the rest in Z above BAND).
     function G.bandRecord(shape, mask, look)
@@ -235,11 +254,11 @@ return function(E)
         return int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
     end
     -- shape, mask, look (a table, every field filled) from a 0.2.6 record; nil for any other location (any other Z, a
-    -- fraction, a shape past 16, a mask of 16 bits or more, a look out of range). X = shape alone, as the first glyph build
-    -- wrote it, is the default look.
+    -- fraction, a shape past 16, a mask of 16 bits or more, a look out of range: a 0.2.6 look, no opacity). X = shape alone,
+    -- as the first glyph build wrote it, is the default look.
     function G.readLegacy(at)
         local x, y, z = whole(at)
-        if z ~= RECORD or not x or not y or x < 0 or y < 0 or y > LEGACY_MASK then return end
+        if z ~= RECORD or not x or not y or x < 0 or y < 0 or y > LEGACY_MASK or x // LEGACY_X >= LEGACY_LOOKS then return end
         local shape, look = x % LEGACY_X, G.readLook(x // LEGACY_X)
         if shape > LEGACY_SHAPES or not look then return end
         return shape, y, look
@@ -295,25 +314,33 @@ return function(E)
     -- Server state ----------------------------------------------------------------------------------------
     -- base key -> shape; base key -> look number (G.lookCode, never 0); guild key -> {shape = true}. A base with no glyph and the
     -- default look is in none of them. The file writes a look as its values (12.25.100.1: metres across, metres up, percent,
-    -- faces the player) so it does not depend on the order of the steps; a line without one is the default look.
+    -- faces the player; then .60, the opacity in percent, only when it is not solid) so it does not depend on the order of the
+    -- steps; a line without one is the default look, a look of four values is solid. A solid look keeps four values so a 0.2.6
+    -- build, which skips a line of five, still reads every base that never chose an opacity.
     local chosen, looks, unlocks, dirty = {}, {}, {}, false
     G.chosen = chosen
     local function lookText(code)
         local look = G.readLook(code)
-        return string.format('%d.%d.%d.%d', look.size, look.height, look.brightness, look.face and 1 or 0)
+        local text = string.format('%d.%d.%d.%d', look.size, look.height, look.brightness, look.face and 1 or 0)
+        if look.opacity ~= 100 then text = text .. '.' .. look.opacity end
+        return text
     end
     local function lookFromText(text)
-        local size, height, brightness, face = text:match('^(%d+)%.(%d+)%.(%d+)%.([01])$')
+        local size, height, brightness, face, opacity = text:match('^(%d+)%.(%d+)%.(%d+)%.([01])%.(%d+)$')
+        if not size then size, height, brightness, face = text:match('^(%d+)%.(%d+)%.(%d+)%.([01])$') end
         if not size then return end
-        local code = G.lookCode({size = tonumber(size), height = tonumber(height), brightness = tonumber(brightness), face = face == '1'})
+        local code = G.lookCode({size = tonumber(size), height = tonumber(height), brightness = tonumber(brightness), face = face == '1',
+            opacity = opacity and tonumber(opacity) or nil})
         return code ~= 0 and code or nil
     end
     function G.load()
         local file = util.openState(E.fs, STATE)
         if not file then return end
         for line in file:lines() do
-            -- "glyph <base> <id>" (no look: the default one) or "glyph <base> <id> <look>"; anything else is skipped
-            local key, id, look = line:match('^glyph ([%-%d:]+) ([%w_]+) (%d+%.%d+%.%d+%.[01])$')
+            -- "glyph <base> <id>" (no look: the default one) or "glyph <base> <id> <look>" (four values, or five with the
+            -- opacity); anything else is skipped
+            local key, id, look = line:match('^glyph ([%-%d:]+) ([%w_]+) (%d+%.%d+%.%d+%.[01]%.%d+)$')
+            if not key then key, id, look = line:match('^glyph ([%-%d:]+) ([%w_]+) (%d+%.%d+%.%d+%.[01])$') end
             if not key then key, id = line:match('^glyph ([%-%d:]+) ([%w_]+)$') end
             if key and (SHAPE[id] or id == 'off') then
                 if SHAPE[id] then chosen[key] = SHAPE[id] end
@@ -781,7 +808,7 @@ return function(E)
         return textureOf(LIST[shape].id, context, noImport)
     end
 
-    local draws = {}   -- Palbox full name -> {record, recordPath, band, actor, actorName, mid, midName, shape, tint, at, look, color, alpha}
+    local draws = {}   -- Palbox full name -> {record, recordPath, band, actor, actorName, mid, midName, shape, tint, at, look, color, fade, opacity}
     -- The draw state of a Palbox whose glyph record the last pass found and that still reads the same; nil otherwise.
     local function recorded(palbox)
         local name = E.valid(palbox) and read(function() return palbox:GetFullName() end)
@@ -812,7 +839,7 @@ return function(E)
     local function destroy(p)
         if actorLive(p) then pcall(function() p.actor:K2_DestroyActor() end) end
         p.actor, p.actorName, p.mid, p.midName, p.shape, p.tint, p.at, p.look = nil, nil, nil, nil, nil, nil, nil, nil
-        p.color, p.alpha = nil, nil
+        p.color, p.fade, p.opacity = nil, nil, nil
     end
     local function luminance(r, g, b) return 0.2126 * r + 0.7152 * g + 0.0722 * b end   -- Rec. 709, on linear colour
     -- The base's colour as the material's tint: linear, its brightest channel at 1, times BRIGHT (the approved look), times the
@@ -831,14 +858,21 @@ return function(E)
         return {R = r, G = g, B = b, A = 1}
     end
     local function tintKey(t) return string.format('%.4f,%.4f,%.4f', t.R, t.G, t.B) end
-    -- The fade's opacity at a distance from a glyph of a size (both in centimetres); 1 when either is not a usable number.
-    function G.alpha(distance, size)
+    -- The fade's step at a distance from a glyph of a size (both in centimetres); 1 when either is not a usable number.
+    local function fadeAt(distance, size)
         if type(distance) ~= 'number' or type(size) ~= 'number' or distance ~= distance or not (size > 0) then return 1 end
         local t = (distance / size - FADE_NEAR) / (FADE_FAR - FADE_NEAR)
         if t ~= t then return 1 end
         t = math.max(0, math.min(1, t))
         return math.floor((FADE_FLOOR + (1 - FADE_FLOOR) * t) * FADE_STEPS + 0.5) / FADE_STEPS
     end
+    -- The alpha drawn: the fade times the base's opacity (percent; none or not a number: solid).
+    local function product(fade, opacity)
+        if type(opacity) ~= 'number' or opacity ~= opacity then return fade end
+        return fade * opacity / 100
+    end
+    -- The glyph's alpha at a distance from a glyph of a size, at the base's opacity (percent, 100 when not given).
+    function G.alpha(distance, size, opacity) return product(fadeAt(distance, size), opacity) end
     local function distance(a, b)
         local x, y, z = a.X - b.X, a.Y - b.Y, a.Z - b.Z
         return math.sqrt(x * x + y * y + z * z)
@@ -859,7 +893,7 @@ return function(E)
         if at and type(at.X) == 'number' and type(at.Y) == 'number' and type(at.Z) == 'number' then return at end
     end
     G.camera = camera
-    -- The glyph's tint at its opacity (the colour and brightness are the tint's; the fade is its alpha only).
+    -- The glyph's tint at its alpha (the colour and brightness are the tint's; the fade and the opacity are its alpha only).
     local function faded(tint, alpha) return {R = tint.R, G = tint.G, B = tint.B, A = alpha} end
     local IDENTITY = {Rotation = {X = 0, Y = 0, Z = 0, W = 1}, Translation = {X = 0, Y = 0, Z = 0}, Scale3D = {X = 1, Y = 1, Z = 1}}
     local function above(palbox, look)
@@ -966,12 +1000,12 @@ return function(E)
                 return
             end
             -- made at its fade already, so a glyph rebuilt close by (a size change at the Palbox) never shows at full first
-            local alpha, cam = 1, camNow and camNow()
+            local fade, cam = 1, camNow and camNow()
             if cam then
                 local over = read(function() return above(palbox, look) end)
-                alpha = over and G.alpha(distance(cam, over), look.size) or 1
+                fade = over and fadeAt(distance(cam, over), look.size) or 1
             end
-            local ok, actor, mid, at, faces = pcall(build, palbox, texture, faded(tint, alpha), material, classes, look)
+            local ok, actor, mid, at, faces = pcall(build, palbox, texture, faded(tint, product(fade, look.opacity)), material, classes, look)
             if not ok then
                 once('build ' .. tostring(actor), 'base glyph: drawing a glyph failed: ' .. tostring(actor) .. '; tried again next second')
                 return
@@ -985,7 +1019,7 @@ return function(E)
             end
             p.actor, p.actorName, p.mid, p.midName = actor, actorName, mid, midName
             p.shape, p.tint, p.at, p.look = shape, key, at, {size = look.size, face = look.face}   -- face as asked: a fallback is not retried each second
-            p.color, p.alpha = tint, alpha
+            p.color, p.fade, p.opacity = tint, fade, look.opacity
             once('drawn ' .. shape, 'base glyph: a Palbox now shows ' .. LIST[shape].id)
             if faces then once('faces', 'base glyph: a glyph made as a billboard (it faces the player)') end
             return
@@ -994,9 +1028,9 @@ return function(E)
             p.mid:SetTextureParameterValue(FName('SlateUI'), texture)
             p.shape = shape
         end
-        if p.tint ~= key then
-            p.mid:SetVectorParameterValue(FName('TintColorAndOpacity'), faded(tint, p.alpha or 1))   -- the fade is kept
-            p.tint, p.color = key, tint
+        if p.tint ~= key or p.opacity ~= look.opacity then
+            p.mid:SetVectorParameterValue(FName('TintColorAndOpacity'), faded(tint, product(p.fade or 1, look.opacity)))   -- the fade is kept
+            p.tint, p.color, p.opacity = key, tint, look.opacity
         end
         local want = above(palbox, look)
         if math.abs(want.X - p.at.X) > 1 or math.abs(want.Y - p.at.Y) > 1 or math.abs(want.Z - p.at.Z) > 1 then
@@ -1091,10 +1125,10 @@ return function(E)
         if not cam then return end
         for _, p in pairs(draws) do
             if p.actor and p.mid and p.color and p.look and p.at then
-                local alpha = G.alpha(distance(cam, p.at), p.look.size)
-                if alpha ~= p.alpha and E.valid(p.mid) then
-                    local mid = p.mid
-                    if pcall(function() mid:SetVectorParameterValue(FName('TintColorAndOpacity'), faded(p.color, alpha)) end) then p.alpha = alpha end
+                local fade = fadeAt(distance(cam, p.at), p.look.size)
+                if fade ~= p.fade and E.valid(p.mid) then
+                    local mid, alpha = p.mid, product(fade, p.opacity)
+                    if pcall(function() mid:SetVectorParameterValue(FName('TintColorAndOpacity'), faded(p.color, alpha)) end) then p.fade = fade end
                 end
             end
         end
