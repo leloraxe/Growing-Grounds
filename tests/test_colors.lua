@@ -632,6 +632,17 @@ do
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
     assert(#sw == 21 + 40, 'the 21 colour cells and the 40 glyph cells')
+    -- (review, 13 Dec) every cell is a fixed 46 x 46 box, whatever the swatch's own 36 and whether a picture is in, and the
+    -- swatch fills it inside the frame: the grid is 346 wide, as CARD_W and cardH count it
+    local boxed, filled, looks = 0, 0, #made
+    for j, w in ipairs(made) do if w.kind == 'Slider' then looks = j; break end end   -- the look lines come after the grids
+    for j, w in ipairs(made) do
+        if w.kind == 'SizeBox' and w.state.WidthOverride == 46 and w.state.HeightOverride == 46 then boxed = boxed + 1 end
+        local p = j < looks and w.kind == 'Slot' and w.state.Padding
+        if p and p.Left == 2 and p.Top == 2 and w.state.HorizontalAlignment == 0 and w.state.VerticalAlignment == 0 then filled = filled + 1 end
+    end
+    assert(boxed == 61, 'each of the 61 cells in a 46 x 46 box, not ' .. boxed)
+    assert(filled == 61 + 39, 'the 61 swatches and the 39 pictures fill their cell inside the frame, not ' .. filled)
     -- Display order (PK, 13 Dec): colours in rows of 7, the free ones down the right-hand column; the glyphs Off, the free
     -- ones, the guild, the towers, the arenas, then the newer deeds in LIST order. The wire numbers stay the list indices.
     local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 18, 6, 7, 8, 9, 10, 11, 19, 12, 13, 14, 15, 16, 17, 20}

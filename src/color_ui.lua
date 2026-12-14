@@ -38,8 +38,8 @@ return function(E)
     -- A card of its own just left of the base screen's frame, its top on the frame's top: inside the frame the game's
     -- circuit lines run across the free corner and the task box sits under it (seen in game, 12 Dec). The card wears
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).
-    -- The game's paint swatch is 36; 42 fills the card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near
-    -- the 388 of the look lines. The tallest card (colours, 40 glyph cells, look lines) is 746, CampInfo 772 (U.cardH).
+    -- The game's paint swatch is 36; drawn 42 (each cell a fixed 46 box, the swatch filling it inside the frame) it fills the
+    -- card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near the 388 of the look lines. The tallest card (colours, 40 glyph cells, look lines) is 746, CampInfo 772 (U.cardH).
     local SWATCH, GAP, COLUMNS = 42, 4, 7
     -- The frame's tint reaches 40 past CampInfo and so does the card's (BLEED): 16 between the two tints.
     local PAD, TITLE_GAP, BLEED = 18, 8, 40
@@ -209,7 +209,9 @@ return function(E)
         local title = newTitle('Title')
         panel:AddChildToVerticalBox(titleBox(title)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
         -- One cell of a grid: the game's swatch in an overlay with the orange frame under it (and, for a glyph, the
-        -- shape's picture on top). Returns the item and the overlay; the caller registers the swatch.
+        -- shape's picture on top), in a box of CELL x CELL: every cell is that size whatever the swatch's own (36) and
+        -- whether its picture is in yet, and the swatch fills it inside the frame's 2. Returns the item and the box; the
+        -- caller registers the swatch.
         local function cell(color, withImage, lockable)
             local swatch = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(screen, class(), screen:GetOwningPlayer())
             assert(E.valid(swatch), 'Cannot create a swatch')
@@ -220,6 +222,7 @@ return function(E)
             local overlay = native(S, 'Overlay')
             local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
             local s = overlay:AddChildToOverlay(swatch); s:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
+            s:SetHorizontalAlignment(Fill); s:SetVerticalAlignment(Fill)
             local image
             if withImage then
                 -- Collapsed until the 1 s timer has set a picture: an Image without one draws a plain white box.
@@ -240,9 +243,9 @@ return function(E)
                 l:SetHorizontalAlignment(Right); l:SetVerticalAlignment(Bottom)
                 l:SetPadding({Left = 0, Top = 0, Right = 1, Bottom = 1})
             end
-            return {swatch = swatch, frame = frame, image = image, lock = lock}, overlay
+            return {swatch = swatch, frame = frame, image = image, lock = lock}, m.sized(S, overlay, CELL, CELL)
         end
-        -- The cells of `order` (indices, in display order) in rows of COLUMNS under `parent`; make(index) gives (item, overlay).
+        -- The cells of `order` (indices, in display order) in rows of COLUMNS under `parent`; make(index) gives (item, cell box).
         local function grid(parent, order, make)
             local line
             for at, index in ipairs(order) do
@@ -251,17 +254,17 @@ return function(E)
                     line = native(S, 'HorizontalBox')
                     parent:AddChildToVerticalBox(line):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = GAP})
                 end
-                local _, overlay = make(index)
-                line:AddChildToHorizontalBox(overlay):SetPadding({Left = 0, Top = 0, Right = (place % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})
+                local _, box = make(index)
+                line:AddChildToHorizontalBox(box):SetPadding({Left = 0, Top = 0, Right = (place % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})
             end
         end
         S.items, S.glyphItems = {}, nil
         grid(panel, U.colorOrder(), function(index)
             local l = C.linear(index)
-            local item, overlay = cell({R = l[1], G = l[2], B = l[3], A = 1}, false, not C.isFree(index))   -- the teal and the free colours never lock
+            local item, box = cell({R = l[1], G = l[2], B = l[3], A = 1}, false, not C.isFree(index))   -- the teal and the free colours never lock
             S.items[index] = item
             swatches[fullName(item.swatch)] = {screen = S.name, index = index}
-            return item, overlay
+            return item, box
         end)
         -- The glyph section, built only where the mod has glyphs; shown when the Palbox carries a record.
         S.section, S.glyphTitle = nil, nil
@@ -272,10 +275,10 @@ return function(E)
             section:AddChildToVerticalBox(titleBox(S.glyphTitle)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
             S.glyphItems, S.glyphOrder = {}, U.glyphOrder()
             grid(section, S.glyphOrder, function(index)
-                local item, overlay = cell(GLASS, index > 0, index > 1)
+                local item, box = cell(GLASS, index > 0, index > 1)
                 S.glyphItems[index] = item
                 swatches[fullName(item.swatch)] = {screen = S.name, index = index, kind = 'glyph'}
-                return item, overlay
+                return item, box
             end)
             section:SetVisibility(Collapsed)
             S.section = section
