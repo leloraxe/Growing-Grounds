@@ -122,7 +122,7 @@ return function(E)
     -- closer, a straight line between, in steps of 1/FADE_STEPS (the material is written only when the step changes).
     local FADE_NEAR, FADE_FAR, FADE_FLOOR, FADE_STEPS = 1, 2.5, 0.25, 20
     local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
-    local KEY_LOG = 'base glyph: %s record key \'%s\' is true and names no glyph'
+    local KEY_LOG = 'base glyph: %s record key \'%s\' is true and names no glyph (the first such key; the others are not logged)'
     local COLOR_PREFIX = 'GG_Color_'   -- GG's colour research (src/colors.lua C.id): not a deed of the lab
     -- The costly deed reads (review, 13 Dec): a lab walked whole and finding nothing rests LAB_REST seconds; the map objects
     -- are walked at most once every BUILDINGS_EVERY seconds.
@@ -451,8 +451,9 @@ return function(E)
         if s.keys then return s.keys[k] == true end
         return true
     end
-    -- One record map for one guild: only the shapes it still lacks, and the walk stops once none is left. A key that is true
-    -- but names none of the map's keyed shapes is logged once (their texts were never read live).
+    -- One record map for one guild: only the shapes it still lacks, and the walk stops once none is left. The first key that
+    -- is true but names none of the map's keyed shapes is logged, once per map: it shows how the game spells that map's keys
+    -- (one line per key printed 48 lines for the areas of one save, test copy 13 Dec).
     local function readMap(key, record, m)
         local want = {}
         for _, shape in ipairs(m.shapes) do if not has(key, shape) then want[#want + 1] = shape end end
@@ -469,7 +470,7 @@ return function(E)
                     local s = LIST[shape]
                     if (s.exact or s.contains or s.keys) and opens(s, k, v) then known = true; break end
                 end
-                if not known then once(m.name .. ' key ' .. k, string.format(KEY_LOG, m.name, k)) end
+                if not known then once(m.name .. ' key', string.format(KEY_LOG, m.name, k)) end
             end
             return #want == 0
         end)

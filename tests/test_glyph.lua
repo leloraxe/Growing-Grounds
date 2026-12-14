@@ -1633,10 +1633,18 @@ do
         W.G.serve()
         assert(W.G.unlocked(W.G.maskOf(GUILD), 23) and reads['FindAreaFlag[2].Key'] == 1, 'the cave found')
         assert(reads['FindAreaFlag[3].Key'] == nil and reads['FindAreaFlag[4].Key'] == nil, 'and the walk stopped there')
-        -- an unknown true key is logged once, however often the map is read
+        -- the first unknown true key is logged once, however often the map is read; the map's other keys never
         assert(count(W, "FindAreaFlag record key 'Area_A' is true and names no glyph") == 1)
         W.G.serve(); W.G.serve()
         assert(count(W, "FindAreaFlag record key 'Area_A'") == 1 and count(W, "'Area_UndergroundCave_1' is true") == 0)
+    end
+    -- a walk over many unknown keys (nothing found, the whole map read, every pass) logs one line for the map, not one a key
+    do
+        local W = world({maps = {FindAreaFlag = {{'Area_A', true}, {'Area_B', true}, {'Area_C', true}}}})
+        W.G.serve(); W.G.serve()
+        assert(reads['FindAreaFlag[3].Key'] ~= nil, 'the whole map was walked')
+        assert(count(W, "FindAreaFlag record key 'Area_A' is true") == 1, 'the first unknown key')
+        assert(count(W, "'Area_B'") == 0 and count(W, "'Area_C'") == 0, 'one line per map, not one per key')
     end
     do
         local W = world({maps = {NormalBossDefeatFlag = {{'Grass_FBOSS_4', true}, {'Grass_FBOSS_5', false}}, TowerBossDefeatFlag = {{'BOSS_BATTLE_NAME_MoonBoss', true}}}})
