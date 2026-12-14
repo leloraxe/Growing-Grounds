@@ -1,8 +1,9 @@
 -- Base colours (PK, 2026-12-12: "the colorfull base update ... research for specific colors ... customise his palbox
 -- texture emmesive colors and the rays from it"; then "Yes exact throught real research and also add way more colors").
--- Each base wears one of 20 colours or the game's teal. 17 are research rows of the game's own lab, at the end of one
--- work tree; the guild researches one, every base of that guild may then wear it. The last three (Olive, Plum, Rose; PK,
--- 13 Dec) are free from the start, like the teal: no lab row, no cost, open to every guild (C.COLORS free = true). Seen in a test copy of PK's world
+-- Each base wears one of 19 colours or the game's teal. 17 are research rows of the game's own lab, at the end of one
+-- work tree; the guild researches one, every base of that guild may then wear it. The last two (Plum, Rose; PK, 13 Dec;
+-- a third left out, it read as a darker Yellow on the Palbox) are free from the start, like the teal: no lab row, no
+-- cost, open to every guild (C.COLORS free = true). Seen in a test copy of PK's world
 -- (.local/colorful-base-20261212/probe/RESULT.txt): a row added before the world loads shows in the lab, starts, and
 -- stays finished after a restart; added after, the guild never lists it. With GG removed the world loads, an unfinished
 -- colour reads "None" in the lab and a finished one is dropped at the next save.
@@ -55,9 +56,10 @@ return function(E)
     -- rank 8 per tree (GG_Lab_Fire_8, C.addRows) and every colour of the tree uses it (PK, 12 Dec: researching a colour
     -- should bring the grind, on the Pal's working level, not its actual level). A tree whose band lists tribes keeps
     -- rank 7.
-    -- Olive, Plum and Rose (PK, 13 Dec; Rose in place of Rust, whose full glow looked like the Orange) are free: no row, no
-    -- tree, no work, no materials, and they glow at their own shade (C.srgb). They come after every researched colour, so a
-    -- researched colour's mask bit and wire number are the 0.2.6 ones.
+    -- Plum and Rose (PK, 13 Dec; Rose in place of Rust, whose full glow looked like the Orange; a third left out,
+    -- its card cell empty: it read as a darker Yellow on the Palbox) are free: no row, no tree, no work, no materials,
+    -- and they glow at their own shade (C.srgb). They come after every researched colour, so a researched colour's mask
+    -- bit and wire number are the 0.2.6 ones.
     C.COLORS = {
         {name = 'Red', hex = 'FF2A1A', parent = 'EmitFlame1_6', rank = 'EmitFlame1_6', work = 20000000, materials = {{'Ruby', 20}, {'PalAwakening_Material_Fire', 10}}},
         {name = 'Orange', hex = 'FF6A00', parent = 'EmitFlame4_4', rank = 'EmitFlame1_6', work = 20000000, materials = {{'PalAwakening_Material_Fire', 20}, {'Thermal_Core', 20}}},
@@ -77,7 +79,6 @@ return function(E)
         {name = 'White', hex = 'FFFFFF', parent = 'Mining1_6', rank = 'Mining1_6', work = 6000000, materials = {{'Diamond', 10}, {'PalAwakening_Material_Neutral', 10}}},
         {name = 'Prism', hex = 'D8C8FF', parent = 'Mining4_3', rank = 'Mining1_6', work = 10000000, prism = true,
             materials = {{'RainbowCrystal', 200}, {'Diamond', 20}, {'AncientParts2', 10}, {'AncientParts3', 70}}},
-        {name = 'Olive', hex = 'A8A040', free = true},
         {name = 'Plum', hex = '9A5AA8', free = true},
         {name = 'Rose', hex = 'C85A7A', free = true},
     }
@@ -113,7 +114,7 @@ return function(E)
         for i, c in ipairs(C.COLORS) do if c.name == name then return i end end
     end
     -- The glow colour as 0..1 sRGB, its brightest channel at 1. A free colour keeps its own shade: raised to full brightness,
-    -- these soft colours glowed as Orange, Yellow and Pink (test copy, 13 Dec); PK took the dim glow ("Okay! Rose!").
+    -- these soft colours glowed as Orange and Pink (test copy, 13 Dec); PK took the dim glow ("Okay! Rose!").
     function C.srgb(index)
         local c = index ~= 0 and C.COLORS[index]
         local hex = c and c.hex or C.TEAL.hex

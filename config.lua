@@ -82,8 +82,8 @@ return {
     baseColors = true,
     -- Colour research (the "Colour research" row of World Settings, this line being the value of a world that has none saved
     -- and the one a dedicated server and a guest follow). true: each colour is a research at the end of a lab tree, as above.
-    -- false: every colour is free to pick on the colour card and the 17 colour researches are not in the lab (Olive, Plum and
-    -- Rose are free either way). The lab is read when a world loads, so a change takes effect from the next load; the rows
+    -- false: every colour is free to pick on the colour card and the 17 colour researches are not in the lab (Plum and Rose
+    -- are free either way). The lab is read when a world loads, so a change takes effect from the next load; the rows
     -- leave the lab (the game drops what it no longer knows) and a colour research in progress is forgotten at the next
     -- save; the colours a guild finished come back when it is on again (color-costs.txt beside this file keeps them). A
     -- guest keeps it as its server has it.
