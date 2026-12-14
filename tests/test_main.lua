@@ -30,7 +30,7 @@ local function run()
         if name=='config' then return config end
         if name=='range' or name=='motion' or name=='texts' then return {} end
         if name=='color_texts' then return {get=noop} end
-        if name=='perf' then return {new=function() return {on=false,start=noop,stop=noop} end} end
+        if name=='perf' then return {new=function() return {on=false,start=noop,done=noop,line=noop} end} end
         if name=='util' then return realDofile(path) end   -- the shared helpers are real
         return function(env)
             if name=='objects' then assert(env.util and env.util.read and env.util.newOnce,'the shared helpers exist before any module');return objects end

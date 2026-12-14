@@ -60,13 +60,14 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual([r.get('IsServer', False) for r in rules], [False, True])
             self.assertFalse(second['workshop_deployment_verified'])
 
-
-if __name__ == '__main__':
-    unittest.main()
-
     def test_perf_switch_is_a_lua_module_and_never_shipped(self):
         # src/perf.lua ships; the perf.txt switch file never does: the allowlist names no such file, and the
         # Workshop stage copies only allowlisted files, so a perf.txt in the mod folder is never packed.
         self.assertIn('src/perf.lua', release.RUNTIME)
         self.assertFalse(any(name.endswith('perf.txt') for name in release.RUNTIME))
         self.assertFalse(any(name.endswith('perf.txt') for name in release.DOCS))
+
+
+if __name__ == '__main__':
+    unittest.main()
+

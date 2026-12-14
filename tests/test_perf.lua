@@ -17,10 +17,11 @@ local function log(m) lines[#lines+1]=m end
 -- Without perf.txt: off, no line, the start mark is nil.
 local off=P.new(folder..'/',log,fakeClock)
 assert(off.on==false)
-local t0=off.start()
+local t0=off.start('card open')
 assert(t0==nil,'no clock read when off')
 clock=0.5
-off.stop('card build',t0)
+off.done('card open',t0,'colours 20')
+off.line('card glyph rows done (rows 6, ticks 7)')
 assert(#lines==0,'off writes nothing')
 
 -- With perf.txt: on, read at creation; a later delete does not switch it off.
@@ -30,14 +31,17 @@ assert(on.on==true)
 os.remove(folder..'/perf.txt')
 assert(on.on==true,'read once at boot')
 clock=1.0
-local t1=on.start()
+local t1=on.start('card open')
+assert(lines[1]=='perf card open start','start line: '..tostring(lines[1]))
 clock=1.25
-on.stop('card build',t1)
-assert(#lines==1 and lines[1]=='perf card build 250.0 ms','line: '..tostring(lines[1]))
-on.stop('card build',t1,'cells=39')
-assert(lines[2]=='perf card build 250.0 ms cells=39','extra text: '..tostring(lines[2]))
-on.stop('no start',nil)
-assert(#lines==2,'a missing start writes nothing')
+on.done('card open',t1,'colours 20')
+assert(lines[2]=='perf card open done (colours 20; 250.0 ms os.clock)','done line: '..tostring(lines[2]))
+on.done('card open',t1)
+assert(lines[3]=='perf card open done (250.0 ms os.clock)','done without detail: '..tostring(lines[3]))
+on.done('no start',nil)
+assert(#lines==3,'a missing start writes nothing')
+on.line('card glyph rows done (rows 6, ticks 7)')
+assert(lines[4]=='perf card glyph rows done (rows 6, ticks 7)','plain line: '..tostring(lines[4]))
 clean()
 
 -- The switch must be the file named perf.txt, not a similar name.
