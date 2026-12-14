@@ -43,10 +43,14 @@ return function(E)
     -- circuit lines run across the free corner and the task box sits under it (seen in game, 12 Dec). The card wears
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).
     -- The game's paint swatch is 36; drawn 42 (each cell a fixed 46 box, the swatch filling it inside the frame) it fills the
-    -- card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near the 388 of the look lines. The tallest card (colours, 40 glyph cells, look lines) is 746, CampInfo 772 (U.cardH).
+    -- card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near the 388 of the look lines. The tallest card (colours,
+    -- 40 glyph cells, look lines) must fit CampInfo's 772 (U.cardH). To make room for a fifth look line (PK, 13 Dec: opacity) and
+    -- keep the 42 squares: the look rows are 42, the slider box's own height (the slider rows already were; the faces row was 44),
+    -- a title sits 6 above its grid (was 8), the card's bottom padding is 10 (what the glyph card showed: its grids each ended
+    -- on a hidden 4, now gone, so the sums below are what is drawn).
     local SWATCH, GAP, COLUMNS = 42, 4, 7
     -- The frame's tint reaches 40 past CampInfo and so does the card's (BLEED): 16 between the two tints.
-    local PAD, TITLE_GAP, BLEED = 18, 8, 40
+    local PAD, PAD_BOTTOM, TITLE_GAP, BLEED = 18, 10, 6, 40
     local OUTSIDE = BLEED + 16 + BLEED
     local CELL = SWATCH + 4                   -- the orange frame is 2 wide on each side
     local CARD_W = PAD * 2 + COLUMNS * CELL + (COLUMNS - 1) * GAP
@@ -57,8 +61,8 @@ return function(E)
         return rows * CELL + (rows - 1) * GAP
     end
     -- The look lines (src/glyph.lua G.STEPS): label | control, as the stand panel's rows (its slider box is 240 x 42 once its bar
-    -- is narrowed by 220, its selector cells CELL + 4 tall).
-    local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = 44, 4, 104, 8
+    -- is narrowed by 220); every row as tall as that box, the faces row's cells too.
+    local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = K.SLIDER_H, 4, 104, 8
     local LOOK_W = LABEL_W + LABEL_GAP + K.SLIDER_W
     local WIDE_W = PAD * 2 + LOOK_W
     local FIELDS = {'size', 'height', 'brightness'}
@@ -68,7 +72,7 @@ return function(E)
     -- The card's height, summed over what it shows: its padding and the colour section (title and grid), then the glyph
     -- section, then the look lines (one per slider and the faces line).
     local function cardH(withGlyphs, withLook)
-        local h = PAD * 2 + TITLE_H + TITLE_GAP + gridH(#C.COLORS + 1)
+        local h = PAD + PAD_BOTTOM + TITLE_H + TITLE_GAP + gridH(#C.COLORS + 1)
         if withGlyphs then h = h + SECTION_GAP + TITLE_H + TITLE_GAP + gridH(#E.glyph.LIST + 1) end
         if withLook then h = h + SECTION_GAP + (#FIELDS + 1) * LINE_H + #FIELDS * LINE_GAP end
         return h
@@ -272,7 +276,8 @@ return function(E)
                 local place = at - 1
                 if place % COLUMNS == 0 then
                     line = native(S, 'HorizontalBox')
-                    parent:AddChildToVerticalBox(line):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = GAP})
+                    -- the gap between rows only: none after the last (gridH counts none)
+                    parent:AddChildToVerticalBox(line):SetPadding({Left = 0, Top = place == 0 and 0 or GAP, Right = 0, Bottom = 0})
                 end
                 local _, box = make(index)
                 line:AddChildToHorizontalBox(box):SetPadding({Left = 0, Top = 0, Right = (place % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})

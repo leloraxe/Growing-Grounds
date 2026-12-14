@@ -672,13 +672,23 @@ do
     rows = 0
     for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < sw[61].at then rows = rows + 1 end end
     assert(rows == 6, 'six rows of glyphs, not ' .. rows)
+    -- the rows' slots: the gap above every row but a grid's first, none under the last (what gridH counts)
+    local firsts, between = 0, 0
+    for j, w in ipairs(made) do
+        if w.kind == 'HorizontalBox' and j < sw[61].at then
+            local slot = made[j + 1]
+            assert(slot and slot.kind == 'Slot' and slot.state.Padding.Bottom == 0, 'no gap under a row')
+            if slot.state.Padding.Top == 0 then firsts = firsts + 1 elseif slot.state.Padding.Top == 4 then between = between + 1 end
+        end
+    end
+    assert(firsts == 2 and between == 2 + 5, 'the two grids\' first rows and the gaps between rows: ' .. firsts .. ', ' .. between)
     local boxes = {}
     for _, w in ipairs(made) do if w.kind == 'VerticalBox' then boxes[#boxes + 1] = w end end
     local section = boxes[2]
     assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
     local base = slotOf()
     local plain = base.state.Size.Y
-    assert(plain == 212 and base.state.Size.X == 382, 'the colour-only card: 212 x 382 (padding, title, three rows of 46 cells)')
+    assert(plain == 202 and base.state.Size.X == 382, 'the colour-only card: 202 x 382 (padding 18 and 10, title, its gap of 6, three rows of 46 cells)')
     assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
 
     -- A record: shown, the card taller, the second title names the glyph.
@@ -852,6 +862,12 @@ do
     local lookBox = boxes[3]
     local sliders, cells = widgets('Slider'), widgets('Cell')
     assert(lookBox and #sliders == 3 and #cells == 2, 'three sliders and the two cells of Faces you were made')
+    -- every look row as tall as the slider box (42): the sliders' boxes and the two face cells
+    local tall = {}
+    for _, w in ipairs(made) do
+        if w.kind == 'SizeBox' and w.state.HeightOverride then tall[w.state.WidthOverride] = (tall[w.state.WidthOverride] or 0) + (w.state.HeightOverride == 42 and 1 or 0) end
+    end
+    assert(tall[240] == #sliders and tall[60] == 2, 'the slider boxes and the face cells are 42 tall')
     -- the orange frames: the last two of the card belong to the cells (On first, then Off)
     local orange = {}
     for _, w in ipairs(made) do if w.kind == 'Image' and w.state.ColorAndOpacity and w.state.ColorAndOpacity.G == 0.486 then orange[#orange + 1] = w end end
@@ -861,7 +877,7 @@ do
 
     glyphRecord = {shape = 0, mask = 1}
     U.refresh(500)
-    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain + 336 and slotState().Size.X == 382, 'shape 0 (Off): the glyph grid (title and six rows), no look lines, the card as wide')
+    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain + 334 and slotState().Size.X == 382, 'shape 0 (Off): the glyph grid (gap, title and six rows), no look lines, the card as wide')
     glyphRecord = nil
     U.refresh(501)
     assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain and slotState().Size.X == 382 and slotState().Position.X == -OUTSIDE - 382, 'no record: the colour card, its height and width')
@@ -869,9 +885,9 @@ do
     U.refresh(502)
     local size = slotState().Size
     assert(lookBox.state.Visibility == 0, 'a glyph: the look lines are shown')
-    assert(size.X == 388 and size.Y == plain + 336 + 198, 'wider (388) and taller (+198: four lines of 44, three gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
-    -- The tallest card fits CampInfo (744 x 772): 36 + 30 + (3*46 + 2*4) + 10 + 30 + (6*46 + 5*4) + 198 = 746.
-    assert(size.Y == 746 and size.Y <= 772 and U.cardH(true, true) == 746 and U.CAMP_INFO_H == 772, 'the tallest card is 746, under CampInfo\'s 772')
+    assert(size.X == 388 and size.Y == plain + 334 + 190, 'wider (388) and taller (+190: four lines of 42, three gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
+    -- The tallest card fits CampInfo (744 x 772): 18 + 10 + 22 + 6 + (3*46 + 2*4) + 10 + 22 + 6 + (6*46 + 5*4) + 190 = 726.
+    assert(size.Y == 726 and size.Y <= 772 and U.cardH(true, true) == 726 and U.CAMP_INFO_H == 772, 'the tallest card is 726, under CampInfo\'s 772')
     assert(U.CARD_W == 382 and U.WIDE_W == 388, 'the grid (346) fills the card: 382 wide, 388 with the look lines')
     assert(slotState().Position.X == -OUTSIDE - 388, 'the right edge stays where it was')
     local seen = {}
@@ -977,4 +993,4 @@ do
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
     assert(n == 21, 'without E.glyph only the 21 colour cells')
 end
-print('PASS: the card in 7 columns (colours with the free ones on the right, 40 glyph cells in display order, 746 at its tallest); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh')
+print('PASS: the card in 7 columns (colours with the free ones on the right, 40 glyph cells in display order, 726 at its tallest); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh')
