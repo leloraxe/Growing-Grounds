@@ -601,13 +601,11 @@ do
         stand = {key = function() return '1:2:3:4' end, fingerprint = function() return 7 end},
         preview = {palboxes = function() return {['1:2:3:4'] = palbox} end}}
     ui.colors = setmetatable({of = function() return paletteIndex, 0x3FFFF end}, {__index = C})
-    local ids = {'camp', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric', 'tower_snow',
-        'tower_sakurajima', 'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond',
-        'arena_master', 'arena_legend'}
-    local LIST = {}
-    for i, id in ipairs(ids) do LIST[i] = {id = id} end
-    -- the look's own functions are the real module's (its steps, its numbers); the rest is the stub of the card's other tests
+    -- the look's own functions and the list are the real module's (its steps, its numbers, its 39 shapes); the rest is the
+    -- stub of the card's other tests
     local Real = dofile(root .. 'src/glyph.lua')(withUtil(E))
+    local LIST = {}
+    for i, s in ipairs(Real.LIST) do LIST[i] = {id = s.id} end
     ui.glyph = {LIST = LIST, enabled = function() return true end,
         STEPS = Real.STEPS, stepIndex = Real.stepIndex, defaultLook = Real.defaultLook, lookCode = Real.lookCode, sameLook = Real.sameLook,
         encodeLook = Real.encodeLook, LOOKS = Real.LOOKS,
@@ -633,14 +631,42 @@ do
     U.refresh(100)
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
-    assert(#sw == 21 + 17, 'the 21 colour cells and the 17 glyph cells')
+    assert(#sw == 21 + 40, 'the 21 colour cells and the 40 glyph cells')
+    -- Display order (PK, 13 Dec): colours in rows of 7, the free ones down the right-hand column; the glyphs Off, the free
+    -- ones, the guild, the towers, the arenas, then the newer deeds in LIST order. The wire numbers stay the list indices.
+    local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 18, 6, 7, 8, 9, 10, 11, 19, 12, 13, 14, 15, 16, 17, 20}
+    local colorAt = {}
+    for at, i in ipairs(U.colorOrder()) do
+        assert(i == COLOR_ORDER[at], 'colour place ' .. at)
+        colorAt[i] = at
+        local l, c = C.linear(i), sw[at].w.state.Color
+        assert(c and c.R == l[1] and c.G == l[2] and c.B == l[3], 'the cell at place ' .. at .. ' wears colour ' .. i)
+    end
+    local function colourCell(i) return sw[colorAt[i]] end
+    local wantGlyphs = {'camp', 'star', 'heart', 'leaf', 'bolt', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric',
+        'tower_snow', 'tower_sakurajima', 'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond',
+        'arena_master', 'arena_legend', 'swords', 'wreath', 'skull', 'shield', 'claws', 'strike', 'swirl', 'chest', 'keyhole', 'nest', 'wheat',
+        'revive', 'handshake', 'moon_eye', 'beam_star', 'binoculars', 'snowflake', 'bulb', 'feather'}
+    local glyphOrder, glyphAt = U.glyphOrder(), {}
+    assert(#glyphOrder == 40 and glyphOrder[1] == 0, 'Off first, 40 cells')
+    for at, i in ipairs(glyphOrder) do
+        if at > 1 then assert(LIST[i].id == wantGlyphs[at - 1], 'glyph place ' .. at .. ': ' .. LIST[i].id) end
+        glyphAt[i] = at
+    end
+    -- rows of 7: the colour grid makes 3 rows, the glyph grid 6 (the HorizontalBoxes before the look lines' own)
+    local rows, lastColour = 0, sw[21].at
+    for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j < lastColour then rows = rows + 1 end end
+    assert(rows == 3, 'three rows of colours, not ' .. rows)
+    rows = 0
+    for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < sw[61].at then rows = rows + 1 end end
+    assert(rows == 6, 'six rows of glyphs, not ' .. rows)
     local boxes = {}
     for _, w in ipairs(made) do if w.kind == 'VerticalBox' then boxes[#boxes + 1] = w end end
     local section = boxes[2]
     assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
     local base = slotOf()
     local plain = base.state.Size.Y
-    assert(plain == 238 and base.state.Size.X == 296, 'the colour-only card: 238 x 296 (padding, title, four rows of cells)')
+    assert(plain == 212 and base.state.Size.X == 382, 'the colour-only card: 212 x 382 (padding, title, three rows of 46 cells)')
     assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
 
     -- A record: shown, the card taller, the second title names the glyph.
@@ -648,7 +674,7 @@ do
     U.refresh(101)
     assert(texts()[2].state.Text.text == 'Glyph: Off')
     assert(texts()[2].state.Text.text == 'Glyph: Off')
-    local function cellOf(i) return sw[21 + i + 1] end
+    local function cellOf(i) return sw[21 + glyphAt[i]] end
     local function frameOf(i) return made[cellOf(i).at + 1] end
     local function iconOf(i)    -- the Image made after the cell's frame Image
         for j = cellOf(i).at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
@@ -667,7 +693,7 @@ do
     icons[1] = {GetFullName = function() return 'Texture camp' end}
     iconCalls = 0
     U.refresh(102)
-    assert(iconCalls == 16, 'the refresh asks for each of the 16 pictures')
+    assert(iconCalls == 39, 'the refresh asks for each of the 39 pictures')
     -- at most 8 imports a pass: the others wait for the next second
     importing = 0
     U.refresh(102.5)
@@ -711,19 +737,19 @@ do
     assert(lockOf(3).state.Visibility == 4 and lockOf(3).state.BrushFromTexture, 'a locked glyph wears the game\'s lock')
     assert(lockOf(2).state.Visibility == 1 and lockOf(16).state.Visibility == 4, 'an earned glyph has none')
     -- A colour click still goes as before, and Off is a request too.
-    assert(U.click(sw[4].w, 301) == true and net.sent[#net.sent].C == 3, 'a colour cell still asks for its colour')
+    assert(U.click(colourCell(3).w, 301) == true and net.sent[#net.sent].C == 3, 'a colour cell still asks for its colour')
     assert(U.click(cellOf(0).w, 302) == true and net.sent[#net.sent].C == 0 and net.sent[#net.sent].A == 0x47475322, 'Off is asked for')
 
     -- A colour the guild has not researched: greyed toward its own grey, dimmed, the lock in its corner.
     local function colourLock(i)
-        for j = sw[i + 1].at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
+        for j = colourCell(i).at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
     end
     ui.colors.of = function() return paletteIndex, 0x3FFFF & ~(1 << 4) end   -- colour 5 not researched
     U.refresh(350)
-    local five, l5 = sw[6].w.state, C.linear(5)
+    local five, l5 = colourCell(5).w.state, C.linear(5)
     assert(five.RenderOpacity == 0.5 and colourLock(5).state.Visibility == 4, 'colour 5: dimmed and locked')
     assert(math.abs(five.Color.G - (l5[2] + ((0.2126 * l5[1] + 0.7152 * l5[2] + 0.0722 * l5[3]) - l5[2]) * 0.6)) < 1e-9, 'greyed')
-    assert(sw[5].w.state.RenderOpacity == 1 and colourLock(4).state.Visibility == 1, 'colour 4: free, no lock')
+    assert(colourCell(4).w.state.RenderOpacity == 1 and colourLock(4).state.Visibility == 1, 'colour 4: free, no lock')
     ui.colors.of = function() return paletteIndex, 0x3FFFF end
     U.refresh(351)
     assert(five.RenderOpacity == 1 and five.Color.G == l5[2] and colourLock(5).state.Visibility == 1, 'researched: its colour back, no lock')
@@ -733,7 +759,7 @@ do
     -- the lock Images a colour cell made: those in the lock's tint between its swatch and the next one
     local function locksIn(i)
         local n = 0
-        for j = sw[i + 1].at + 1, sw[i + 2].at - 1 do
+        for j = colourCell(i).at + 1, sw[colorAt[i] + 1].at - 1 do
             local c = made[j].kind == 'Image' and made[j].state.ColorAndOpacity
             if c and c.G == 0.887069 then n = n + 1 end
         end
@@ -741,11 +767,11 @@ do
     end
     assert(locksIn(17) == 1 and locksIn(5) == 1 and locksIn(0) == 0, 'a researched colour has its lock, the teal none')
     for i = 18, 20 do
-        assert(sw[i + 1].w.state.RenderOpacity == 1, C.COLORS[i].name .. ': free, lit')
+        assert(colourCell(i).w.state.RenderOpacity == 1, C.COLORS[i].name .. ': free, lit')
         assert(locksIn(i) == 0, C.COLORS[i].name .. ': no lock made')
     end
     assert(five.RenderOpacity == 0.5, 'a researched colour not done is dimmed')
-    assert(U.click(sw[20].w, 353) == true and net.sent[#net.sent].C == 19 and net.sent[#net.sent].A == 0x47475320, 'Olive is asked for with no research')
+    assert(U.click(colourCell(19).w, 353) == true and net.sent[#net.sent].C == 19 and net.sent[#net.sent].A == 0x47475320, 'Olive is asked for with no research')
     ui.colors.of = function() return paletteIndex, 0x3FFFF end
     U.refresh(360)
     -- The titles stand in a box of the grid's width that shrinks a long line: never wider than the card.
@@ -771,15 +797,18 @@ do
 
     glyphRecord = {shape = 0, mask = 1}
     U.refresh(500)
-    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain + 168 and slotState().Size.X == 296, 'shape 0 (Off): the glyph grid, no look lines, the card as before')
+    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain + 336 and slotState().Size.X == 382, 'shape 0 (Off): the glyph grid (title and six rows), no look lines, the card as wide')
     glyphRecord = nil
     U.refresh(501)
-    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain and slotState().Size.X == 296 and slotState().Position.X == -OUTSIDE - 296, 'no record: the colour card, its height and width')
+    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain and slotState().Size.X == 382 and slotState().Position.X == -OUTSIDE - 382, 'no record: the colour card, its height and width')
     glyphRecord = {shape = 2, mask = 0x3}                          -- no look in the record: the default look
     U.refresh(502)
     local size = slotState().Size
     assert(lookBox.state.Visibility == 0, 'a glyph: the look lines are shown')
-    assert(size.X == 388 and size.Y == plain + 168 + 198, 'wider (388) and taller (+198: four lines of 44, three gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
+    assert(size.X == 388 and size.Y == plain + 336 + 198, 'wider (388) and taller (+198: four lines of 44, three gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
+    -- The tallest card fits CampInfo (744 x 772): 36 + 30 + (3*46 + 2*4) + 10 + 30 + (6*46 + 5*4) + 198 = 746.
+    assert(size.Y == 746 and size.Y <= 772 and U.cardH(true, true) == 746 and U.CAMP_INFO_H == 772, 'the tallest card is 746, under CampInfo\'s 772')
+    assert(U.CARD_W == 382 and U.WIDE_W == 388, 'the grid (346) fills the card: 382 wide, 388 with the look lines')
     assert(slotState().Position.X == -OUTSIDE - 388, 'the right edge stays where it was')
     local seen = {}
     for _, w in ipairs(texts()) do seen[w.state.Text.text] = true end
@@ -884,4 +913,4 @@ do
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
     assert(n == 21, 'without E.glyph only the 21 colour cells')
 end
-print('PASS: the card\'s glyph section follows the Palbox record: 17 cells, dimmed and framed, locked note, request, pictures from the refresh')
+print('PASS: the card in 7 columns (colours with the free ones on the right, 40 glyph cells in display order, 746 at its tallest); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh')

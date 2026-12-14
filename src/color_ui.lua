@@ -1,16 +1,21 @@
 -- Base colour picker (PK, 2026-12-12: "to switch color, it will be within the main UI on a corner somewhere"): a card
 -- at the top-left corner of the base screen's frame (WBP_IngameMenu_Mission, opened at the Palbox), just outside it.
--- A title line, then the game's teal and the 17 colours as the game's own paint swatches
--- (WBP_IngameConstruction_Paint_ColorPreset, its paint menu's colour button) in a 6 x 3 grid. The base's colour has an
--- orange frame; a colour its guild has not researched is dimmed, and clicking it names the research on the title line.
+-- A title line, then the game's teal and the 20 colours as the game's own paint swatches
+-- (WBP_IngameConstruction_Paint_ColorPreset, its paint menu's colour button) in a 7 x 3 grid (PK, 13 Dec: 7 columns, bigger
+-- squares, the card filling its width): the teal and the 17 researched colours in rows of six, the free Rust, Olive and Plum
+-- down the right-hand column (COLOR_ORDER). The base's colour has an orange frame; a colour its guild has not researched is
+-- dimmed, and clicking it names the research on the title line.
 -- Values come from the base's Palbox record (src/colors.lua); a click asks the server (op 0x20) and shows the new
 -- colour at once, until the record agrees (5 s at most). Without a record (a server without colours, a Palbox out of
 -- reach) the corner stays empty. Drawn in the frame the game fills the screen (post-hooks on OnSetup and Construct);
 -- the swatch class is loaded by the 1 s timer, never inside a hook. Mouse only: the gamepad keeps the game's own
 -- navigation.
--- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 16 shapes, each swatch wearing the
--- shape's picture in the base colour; a shape the guild has not earned is dimmed and names its deed when clicked. The
--- section shows only when the Palbox carries a glyph record; without one the card keeps its colour-only height.
+-- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 39 shapes (40 cells, 7 x 6), each swatch
+-- wearing the shape's picture in the base colour; a shape the guild has not earned is dimmed and names its deed when clicked.
+-- Shown in this order (U.glyphOrder): Off, the free ones (camp, star, heart, leaf, bolt), the guild, the 7 towers, the 7
+-- arenas, then the 19 earned by the newer deeds in G.LIST order. Cells are placed in display order; every number on the wire
+-- stays the G.LIST / C.COLORS index. The section shows only when the Palbox carries a glyph record; without one the card
+-- keeps its colour-only height.
 -- Under the glyph grid, when the base has a glyph (a shape above 0), the glyph's look (PK, 12 Dec: "those settings needs to be
 -- part of the palbox ... i want players to modify it and other players see their menacing base"): four lines, label left and
 -- control right. Size, Height and Brightness are the game's stepped slider (WBP_OptionSettings_ListContentSlider, as the stand
@@ -33,7 +38,9 @@ return function(E)
     -- A card of its own just left of the base screen's frame, its top on the frame's top: inside the frame the game's
     -- circuit lines run across the free corner and the task box sits under it (seen in game, 12 Dec). The card wears
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).
-    local SWATCH, GAP, COLUMNS = 36, 4, 6     -- the game's paint swatch size; 6 x 3 cells
+    -- The game's paint swatch is 36; 42 fills the card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near
+    -- the 388 of the look lines. The tallest card (colours, 40 glyph cells, look lines) is 746, CampInfo 772 (U.cardH).
+    local SWATCH, GAP, COLUMNS = 42, 4, 7
     -- The frame's tint reaches 40 past CampInfo and so does the card's (BLEED): 16 between the two tints.
     local PAD, TITLE_GAP, BLEED = 18, 8, 40
     local OUTSIDE = BLEED + 16 + BLEED
@@ -52,7 +59,7 @@ return function(E)
     local WIDE_W = PAD * 2 + LOOK_W
     local FIELDS = {'size', 'height', 'brightness'}
     local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness'}
-    -- The glyph section under the colours: a second title line and 17 cells (Off + 16 shapes) in the same grid.
+    -- The glyph section under the colours: a second title line and 40 cells (Off + 39 shapes) in the same grid.
     local SECTION_GAP = 10
     -- The card's height, summed over what it shows: its padding and the colour section (title and grid), then the glyph
     -- section, then the look lines (one per slider and the faces line).
@@ -61,6 +68,41 @@ return function(E)
         if withGlyphs then h = h + SECTION_GAP + TITLE_H + TITLE_GAP + gridH(#E.glyph.LIST + 1) end
         if withLook then h = h + SECTION_GAP + (#FIELDS + 1) * LINE_H + #FIELDS * LINE_GAP end
         return h
+    end
+    U.cardH, U.CAMP_INFO_H = cardH, 772   -- CampInfo, the base screen's centre canvas: 744 x 772
+    U.CARD_W, U.WIDE_W = CARD_W, WIDE_W
+    -- The colours in display order (PK, 13 Dec): rows of 7, the free ones in the right-hand column. A list that does not
+    -- hold every colour once (C.COLORS changed) falls back to C.COLORS order.
+    local COLOR_ORDER = {0, 1, 2, 3, 4, 5, 18, 6, 7, 8, 9, 10, 11, 19, 12, 13, 14, 15, 16, 17, 20}
+    local function inOrder(order, count)
+        if #order ~= count + 1 then return false end
+        local seen = {}
+        for _, i in ipairs(order) do
+            if type(i) ~= 'number' or i < 0 or i > count or seen[i] then return false end
+            seen[i] = true
+        end
+        return true
+    end
+    function U.colorOrder()
+        if inOrder(COLOR_ORDER, #C.COLORS) then return COLOR_ORDER end
+        local natural = {}
+        for i = 0, #C.COLORS do natural[#natural + 1] = i end
+        return natural
+    end
+    -- The glyphs in display order (PK, 13 Dec): Off, the free ones, the guild, the towers, the arenas, then the rest in
+    -- G.LIST order. Ids, so a list without one of them (a test's) still gets every shape once.
+    local GLYPH_HEAD = {'camp', 'star', 'heart', 'leaf', 'bolt', 'guild'}
+    function U.glyphOrder()
+        local list = E.glyph and E.glyph.LIST or {}
+        local byId, order, placed = {}, {0}, {}
+        for i, s in ipairs(list) do byId[s.id] = i end
+        local function put(i) if i and not placed[i] then placed[i] = true; order[#order + 1] = i end end
+        for _, id in ipairs(GLYPH_HEAD) do put(byId[id]) end
+        for _, prefix in ipairs({'^tower_', '^arena_'}) do
+            for i, s in ipairs(list) do if s.id:find(prefix) then put(i) end end
+        end
+        for i = 1, #list do put(i) end
+        return order
     end
     local GLASS = {R = 0.02, G = 0.025, B = 0.03, A = 1}   -- a glyph cell's dark glass
     -- The game's lock (108 x 128, white: tinted like the card's corner dots), drawn 14 x 17 in a locked cell's corner. A
@@ -200,20 +242,21 @@ return function(E)
             end
             return {swatch = swatch, frame = frame, image = image, lock = lock}, overlay
         end
-        -- Cells 0..last in rows of COLUMNS under `parent`; make(index) gives (item, overlay).
-        local function grid(parent, last, make)
+        -- The cells of `order` (indices, in display order) in rows of COLUMNS under `parent`; make(index) gives (item, overlay).
+        local function grid(parent, order, make)
             local line
-            for index = 0, last do
-                if index % COLUMNS == 0 then
+            for at, index in ipairs(order) do
+                local place = at - 1
+                if place % COLUMNS == 0 then
                     line = native(S, 'HorizontalBox')
                     parent:AddChildToVerticalBox(line):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = GAP})
                 end
                 local _, overlay = make(index)
-                line:AddChildToHorizontalBox(overlay):SetPadding({Left = 0, Top = 0, Right = (index % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})
+                line:AddChildToHorizontalBox(overlay):SetPadding({Left = 0, Top = 0, Right = (place % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})
             end
         end
         S.items, S.glyphItems = {}, nil
-        grid(panel, #C.COLORS, function(index)
+        grid(panel, U.colorOrder(), function(index)
             local l = C.linear(index)
             local item, overlay = cell({R = l[1], G = l[2], B = l[3], A = 1}, false, not C.isFree(index))   -- the teal and the free colours never lock
             S.items[index] = item
@@ -227,8 +270,8 @@ return function(E)
             panel:AddChildToVerticalBox(section):SetPadding({Left = 0, Top = SECTION_GAP, Right = 0, Bottom = 0})
             S.glyphTitle = newTitle('GlyphTitle')
             section:AddChildToVerticalBox(titleBox(S.glyphTitle)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
-            S.glyphItems = {}
-            grid(section, #E.glyph.LIST, function(index)
+            S.glyphItems, S.glyphOrder = {}, U.glyphOrder()
+            grid(section, S.glyphOrder, function(index)
                 local item, overlay = cell(GLASS, index > 0, index > 1)
                 S.glyphItems[index] = item
                 swatches[fullName(item.swatch)] = {screen = S.name, index = index, kind = 'glyph'}
@@ -615,17 +658,18 @@ return function(E)
     end
     -- The glyph pictures, from the 1 s timer only (an import is never done inside a hook): each cell's brush is set once
     -- its texture exists, and again if the texture's full name changes (it was imported anew). At most ICON_IMPORTS
-    -- pictures are imported a pass (40 at once was never tried in game): the others come in the next seconds.
+    -- pictures are imported a pass (40 at once was never tried in game): the others come in the next seconds, first rows
+    -- first (display order).
     local ICON_IMPORTS = 8
     local function setIcons(S, context)
         if not (S.glyphItems and E.glyph and E.glyph.icon and E.valid(S.screen)) then return end
         -- only once the section shows: a client with glyphs off, or on a server without them, never imports the pictures
         if not (S.shown and S.shown.section == Visible) then return end
         local budget = ICON_IMPORTS
-        for i = 1, #S.glyphItems do
-            local item = S.glyphItems[i]
+        for _, i in ipairs(S.glyphOrder or {}) do
+            local item = i > 0 and S.glyphItems[i]
             local texture, tried
-            read(function() texture, tried = E.glyph.icon(i, context, budget <= 0) end)
+            if item then read(function() texture, tried = E.glyph.icon(i, context, budget <= 0) end) end
             if tried then budget = budget - 1 end
             local name = fullName(texture)
             if name and item.iconName ~= name and E.valid(item.image) then
