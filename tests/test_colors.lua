@@ -360,11 +360,11 @@ do
     local en = ColorTexts.get('en')
     assert(en.glyphNamed == 'Glyph: %s' and en.glyphLocked == '%s to unlock it' and en.glyphOff == 'Off')
     assert(en.glyphs[1] == 'Base Camp' and en.glyphs[2] == 'Guild' and en.glyphs[9] == 'Bjorn' and en.glyphs[16] == 'Arena: Legend')
-    assert(en.glyphDeeds[2] == 'Have a second player in your guild' and en.glyphDeeds[9] == "Beat Bjorn's tower")
+    assert(en.glyphDeeds[2] == 'Have a second player or a second base' and en.glyphDeeds[9] == "Beat Bjorn's tower")
     assert(en.glyphDeeds[3] == 'Beat the Rayne Syndicate Tower' and en.glyphDeeds[7] == 'Beat the PAL Genetic Research Unit Tower')
     assert(en.glyphDeeds[10] == 'Clear the Bronze solo arena' and en.glyphDeeds[16] == 'Clear the Legend solo arena')
     assert(en.glyphs[17] == 'Swords' and en.glyphs[38] == 'Bolt' and en.glyphDeeds[19] == 'Beat a raid boss' and en.glyphDeeds[35] == 'Find a Glider Speed effigy')
-    assert(string.format(en.glyphLocked, en.glyphDeeds[2]) == 'Have a second player in your guild to unlock it')
+    assert(string.format(en.glyphLocked, en.glyphDeeds[2]) == 'Have a second player or a second base to unlock it')
     -- Not left in English by accident: the other cultures' glyph name for the camp or guild differs from English somewhere.
     for _, culture in ipairs(ColorTexts.cultures) do
         if culture ~= 'en' then
@@ -866,7 +866,7 @@ do
     assert(lockOf(17).state.Visibility == 1 and lockOf(3).state.Visibility == 4, 'swords without its lock, a tower with it')
     assert(U.click(cellOf(33).w, 372) == false and texts()[2].state.Text.text == 'Star: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
     assert(U.click(cellOf(17).w, 373) == false and texts()[2].state.Text.text == 'Swords: the server needs a newer Growing Grounds')
-    assert(U.click(cellOf(2).w, 374) == false and texts()[2].state.Text.text == 'Have a second player in your guild to unlock it', 'an old glyph names its deed')
+    assert(U.click(cellOf(2).w, 374) == false and texts()[2].state.Text.text == 'Have a second player or a second base to unlock it', 'an old glyph names its deed')
     assert(#net.sent == sent, 'no glyph asked')
     -- a band record (0.2.7 and later): the free ones lit and asked for
     glyphServer, glyphRecord = 'band', {shape = 0, mask = ui.glyph.FREE, band = true}

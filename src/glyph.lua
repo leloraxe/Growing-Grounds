@@ -1,5 +1,5 @@
 -- Base glyph (PK, 2026-12-12, "Yes, build it"): a flat picture turning slowly 25 m over a base's Palbox, tinted with the base's
--- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank, and since 13 Dec 2026 eighteen more,
+-- colour. A guild earns glyphs by deeds (a second player or base, a tower boss, a solo arena rank, and since 13 Dec 2026 eighteen more,
 -- G.readDeeds); five are free (camp, star, leaf, heart, bolt). Each base picks one in the colour card, or none. Seen in the test copy (12 Dec, "Way better"): a two-sided quad drawn with the engine's widget material.
 --  * Server: what each base shows, and what each guild has earned, in base-glyph.txt (never in the save). A player asks through
 --    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on two hidden
@@ -562,11 +562,12 @@ return function(E)
         return false
     end
     -- labs: the guilds whose lab this pass has read (once each, however often a guild is listed). mine: the guilds of the
-    -- bases this machine owns; any other guild is not read (its glyph shows on no base here; the latch catches up once it
-    -- has one).
+    -- bases this machine owns, each with its count of them; any other guild is not read (its glyph shows on no base here;
+    -- the latch catches up once it has one).
     local function readGuild(guild, labs, mine, now)
         local key = guildKey(guild)
         if not key or not mine[key] then return end
+        -- the guild knot by a second member (a guild of two bases has it from readDeeds already, nothing read)
         if not has(key, SHAPE.guild) then
             local map = read(function() return guild.PlayerInfoRepInfoArray end)
             local arr = map ~= nil and read(function() return map.Items end)
@@ -660,7 +661,12 @@ return function(E)
             if E.valid(state) then E.guard('base glyph player deeds', function() readPlayer(state) end) end
         end
         local labs, mine = {}, {}
-        for _, entry in pairs(own) do if entry.guild then mine[entry.guild] = true end end
+        for _, entry in pairs(own) do if entry.guild then mine[entry.guild] = (mine[entry.guild] or 0) + 1 end end
+        -- The guild knot (PK, 14 Dec: "what if someone plays in solo?"): a second member, or a second base of the guild on this
+        -- machine; the bases are this pass's own list, so the second base reads nothing more of the game.
+        for key, bases in pairs(mine) do
+            if bases >= 2 and not has(key, SHAPE.guild) then G.unlock(key, SHAPE.guild) end
+        end
         if next(mine) ~= nil then
             for _, guild in ipairs(E.objects.all('PalGroupGuild')) do
                 if E.valid(guild) then E.guard('base glyph guild deeds', function() readGuild(guild, labs, mine, now) end) end

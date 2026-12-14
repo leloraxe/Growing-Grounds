@@ -472,6 +472,61 @@ do
     print('PASS: deeds: tower keys, the guild with a guest not counted, the latch, one log line each, the file saved')
 end
 
+-- The guild knot (PK, 14 Dec 2026: "what if someone plays in solo?"): a second member OR a second base of the guild on this
+-- machine; latched; a guild that has it reads nothing for it, and a guild with no base here is not read.
+do
+    local function counting(W, roles, id)
+        local g = guildOf(W, roles, id)
+        local n, array = {items = 0}, g.PlayerInfoRepInfoArray
+        g.PlayerInfoRepInfoArray = setmetatable({}, {__index = function(_, k) n.items = n.items + 1; return array[k] end})
+        return g, n
+    end
+    -- one member, one base: not earned
+    files = {}
+    local W = machine()
+    W.addBase(1)
+    local _, n = counting(W, {0})
+    W.G.serve()
+    assert(W.G.maskOf(GUILD) == FREE and n.items == 1, 'one member and one base: no knot, the members read')
+    -- one member, two bases: earned, and the members are not read for it
+    W.addBase(2)
+    n.items = 0
+    W.G.serve()
+    assert(W.G.unlocked(W.G.maskOf(GUILD), 2) and count(W, 'earned guild') == 1, 'one member and two bases: the knot')
+    assert(n.items == 0, 'opened by the bases: the member list not read')
+    assert(files[root .. 'base-glyph.txt']:find('unlock ' .. GUILD .. ' guild\n', 1, true), 'saved')
+    -- latched: a base gone, the knot stays and nothing is read again for it
+    files = {}
+    local L = machine()
+    L.addBase(1)
+    local _, ln = counting(L, {0})
+    local k2, p2, b2 = L.addBase(2)
+    L.G.serve()
+    assert(L.G.unlocked(L.G.maskOf(GUILD), 2))
+    L.removeBase(b2, p2, k2)
+    ln.items = 0
+    L.G.serve()
+    assert(L.G.unlocked(L.G.maskOf(GUILD), 2) and ln.items == 0 and count(L, 'earned guild') == 1, 'latched: one base again, kept, nothing read')
+    -- two members, one base: earned (as before)
+    files = {}
+    local M = machine()
+    M.addBase(1)
+    counting(M, {0, 0})
+    M.G.serve()
+    assert(M.G.unlocked(M.G.maskOf(GUILD), 2), 'two members and one base: the knot')
+    -- two bases of two guilds are one each: neither earns it; a guild with no base here is not read, however many members
+    files = {}
+    local T = machine()
+    T.addBase(1); T.addBase(2, {A = 5, B = 5, C = 5, D = 5})
+    counting(T, {0}); counting(T, {0}, {A = 5, B = 5, C = 5, D = 5})
+    local _, far = counting(T, {0, 0, 0}, {A = 8, B = 8, C = 8, D = 8})
+    T.G.serve()
+    assert(T.G.maskOf(GUILD) == FREE and T.G.maskOf('5:5:5:5') == FREE, 'one base each: no knot')
+    assert(far.items == 0 and T.G.maskOf('8:8:8:8') == FREE, 'a guild with no base here: not read, nothing earned')
+    files = {}
+    print('PASS: the guild knot: a second member or a second base (one member and one base not), latched, nothing read once earned or by the bases')
+end
+
 do
     files = {}
     local W = machine()
@@ -577,7 +632,7 @@ do
     local G = W.G
     local k1, p1, b1 = W.addBase(1)
     local k2, p2 = W.addBase(2, {A = 8, B = 8, C = 8, D = 8})
-    local k3, p3 = W.addBase(3, nil, false)
+    local k3, p3 = W.addBase(3, {A = 9, B = 9, C = 9, D = 9}, false)   -- a guild of its own: two bases would earn the knot
     G.serve()
     local r1, r2, b1r, b2r = p1.components[1], p2.components[1], p1.components[2], p2.components[2]
     assert(r1 and r1.RelativeLocation.X == 0 and r1.RelativeLocation.Y == 1 and r1.RelativeLocation.Z == 13000003,
