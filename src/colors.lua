@@ -1,14 +1,18 @@
 -- Base colours (PK, 2026-12-12: "the colorfull base update ... research for specific colors ... customise his palbox
 -- texture emmesive colors and the rays from it"; then "Yes exact throught real research and also add way more colors").
--- Each base wears one of 17 colours or the game's teal. Each colour is a research row of the game's own lab, at the end
--- of one work tree; the guild researches it, every base of that guild may then wear it. Seen in a test copy of PK's world
+-- Each base wears one of 20 colours or the game's teal. 17 are research rows of the game's own lab, at the end of one
+-- work tree; the guild researches one, every base of that guild may then wear it. The last three (Rust, Olive, Plum; PK,
+-- 13 Dec) are free from the start, like the teal: no lab row, no cost, open to every guild (C.COLORS free = true). Seen in a test copy of PK's world
 -- (.local/colorful-base-20261212/probe/RESULT.txt): a row added before the world loads shows in the lab, starts, and
 -- stays finished after a restart; added after, the guild never lists it. With GG removed the world loads, an unfinished
 -- colour reads "None" in the lab and a finished one is dropped at the next save.
 --  * Rows, every machine: GG_Color_<Name> in DT_LabResearchDataTable, its two texts in DT_LabResearchText.
 --  * Server: what each base wears, in base-look.txt (never in the save); a player asks through the game's
 --    RequestRepair_ToServer (op 0x20, routed by src/stand.lua's one hook); the server answers on one hidden replicated
---    component of the base's Palbox: RelativeLocation {X = colour, Y = the guild's researched colours, Z = RECORD}.
+--    component of the base's Palbox: RelativeLocation {X = colour, Y = the guild's researched colours, Z = RECORD}. Y holds
+--    the 17 researched colours' bits only, never a free colour's (they need none), also with the lock Off: a 0.2.6 client
+--    (17 colours) then still reads every base that wears a researched colour; one that wears a free colour shows the teal
+--    there, since its reader refuses X above 17.
 --  * Every machine but a dedicated server: paints each Palbox that carries a record (glow textures, screen tint, dock
 --    sphere glow, the build-mode boundary curtain) and tints GG's own level-up effects (E.colors.tint, src/ribbon.lua).
 --    Switches: the world's (PK, 2026-12-12; World Settings "Base colours", config.lua baseColors when the world has no
@@ -51,6 +55,8 @@ return function(E)
     -- rank 8 per tree (GG_Lab_Fire_8, C.addRows) and every colour of the tree uses it (PK, 12 Dec: researching a colour
     -- should bring the grind, on the Pal's working level, not its actual level). A tree whose band lists tribes keeps
     -- rank 7.
+    -- Rust, Olive and Plum (PK, 13 Dec) are free: no row, no tree, no work, no materials. They come after every researched
+    -- colour, so a researched colour's mask bit and wire number are the 0.2.6 ones.
     C.COLORS = {
         {name = 'Red', hex = 'FF2A1A', parent = 'EmitFlame1_6', rank = 'EmitFlame1_6', work = 20000000, materials = {{'Ruby', 20}, {'PalAwakening_Material_Fire', 10}}},
         {name = 'Orange', hex = 'FF6A00', parent = 'EmitFlame4_4', rank = 'EmitFlame1_6', work = 20000000, materials = {{'PalAwakening_Material_Fire', 20}, {'Thermal_Core', 20}}},
@@ -70,9 +76,22 @@ return function(E)
         {name = 'White', hex = 'FFFFFF', parent = 'Mining1_6', rank = 'Mining1_6', work = 6000000, materials = {{'Diamond', 10}, {'PalAwakening_Material_Neutral', 10}}},
         {name = 'Prism', hex = 'D8C8FF', parent = 'Mining4_3', rank = 'Mining1_6', work = 10000000, prism = true,
             materials = {{'RainbowCrystal', 200}, {'Diamond', 20}, {'AncientParts2', 10}, {'AncientParts3', 70}}},
+        {name = 'Rust', hex = 'C8643C', free = true},
+        {name = 'Olive', hex = 'A8A040', free = true},
+        {name = 'Plum', hex = '9A5AA8', free = true},
     }
     C.MARK, C.OP, C.RECORD = MARK, OP, RECORD
     local COUNT = #C.COLORS
+    -- The researched colours: 1..RESEARCHED, each with its lab row and its mask bit (index - 1); every free one after them.
+    local RESEARCHED = 0
+    for i, c in ipairs(C.COLORS) do
+        if not c.free then
+            assert(RESEARCHED == i - 1, 'a researched colour after a free one')
+            RESEARCHED = i
+        end
+    end
+    C.RESEARCHED = RESEARCHED
+    function C.isFree(index) return index == 0 or (C.COLORS[index] ~= nil and C.COLORS[index].free == true) end
     -- The game's own look (probe keep, 12 Dec): the teal maps and the screen's tint.
     C.TEAL = {hex = '5AE8DC'}
     local GAME = {
@@ -189,14 +208,18 @@ return function(E)
     function C.readRecord(at)
         if type(at) ~= 'table' and type(at) ~= 'userdata' then return end
         local x, y, z = int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
-        if z ~= RECORD or not x or not y or x < 0 or x > COUNT or y < 0 or y >= (1 << COUNT) then return end
+        if z ~= RECORD or not x or not y or x < 0 or x > COUNT or y < 0 or y >= (1 << RESEARCHED) then return end
         return x, y
     end
-    function C.unlocked(mask, index) return index == 0 or (mask >> (index - 1)) & 1 == 1 end
-    -- A guild's researched colours from its lab's entries: a list of {id, work, required}.
+    -- The teal and the free colours are open to every guild; a researched one needs its bit.
+    function C.unlocked(mask, index)
+        if C.isFree(index) then return true end
+        return type(mask) == 'number' and index >= 1 and index <= RESEARCHED and (mask >> (index - 1)) & 1 == 1
+    end
+    -- A guild's researched colours from its lab's entries: a list of {id, work, required}. Researched colours only.
     function C.mask(entries)
         local byId = {}
-        for i = 1, COUNT do byId[C.id(i)] = i end
+        for i = 1, RESEARCHED do byId[C.id(i)] = i end
         local mask = 0
         for _, e in ipairs(entries or {}) do
             local i = byId[e.id]
@@ -274,7 +297,7 @@ return function(E)
             if not E.valid(tables[k]) then return nil, 'assign table ' .. path:match('[^.]+$') .. ' not loaded' end
         end
         local made, wrong = {}, {}
-        for i = 1, COUNT do
+        for i = 1, RESEARCHED do
             local source
             local ok, err = pcall(function()
                 local rank = lab:FindRow(C.COLORS[i].rank)
@@ -331,7 +354,7 @@ return function(E)
         local defines, why = addAssign(lab)
         defines = defines or {}
         local wrong = {}
-        for i = 1, COUNT do
+        for i = 1, RESEARCHED do
             local id = C.id(i)
             local ok, err = pcall(function()
                 local parent, rank = lab:FindRow(C.COLORS[i].parent), lab:FindRow(C.COLORS[i].rank)
@@ -352,7 +375,7 @@ return function(E)
             return false
         end
         rowsDone = true
-        E.log('base colours: ' .. COUNT .. ' colour research rows in the lab')
+        E.log('base colours: ' .. RESEARCHED .. ' colour research rows in the lab')
         return true
     end
     -- The rows' names and descriptions in the game's language; again when it changes.
@@ -371,7 +394,7 @@ return function(E)
         local lab = E.objects.find(LAB)
         if not E.valid(lab) then rowsDone = false; return true end
         local gone, wrong = 0, {}
-        for i = 1, COUNT do
+        for i = 1, RESEARCHED do
             local id = C.id(i)
             local ok, err = pcall(function()
                 if lab:FindRow(id) then lab:RemoveRow(id) end
@@ -385,7 +408,7 @@ return function(E)
             if gone > 0 then rowsDone = false end   -- some rows are gone: the whole is not in any more, a later add completes it
             return false
         end
-        if rowsDone then E.log('base colours: ' .. COUNT .. ' colour research rows taken out of the lab (Colour research is Off)') end
+        if rowsDone then E.log('base colours: ' .. RESEARCHED .. ' colour research rows taken out of the lab (Colour research is Off)') end
         rowsDone = false
         return true
     end
@@ -394,8 +417,8 @@ return function(E)
         if not E.valid(words) then return end
         local t, culture = texts()
         if textsFor == culture then return end
-        for i, c in ipairs(C.COLORS) do
-            local key = c.name:upper()
+        for i = 1, RESEARCHED do   -- a free colour has no research row, so no row text
+            local key = C.COLORS[i].name:upper()
             local name = t.names[i + 1]
             for _, line in ipairs({{'NAME_GG_COLOR_' .. key, string.format(t.named, name)},
                     {'DESC_GG_COLOR_' .. key, string.format(t.desc, name)}}) do
@@ -451,7 +474,8 @@ return function(E)
     end
     local function enabled() return worldOn('baseColors') and not E.config.resetToVanilla end
     -- The colour lock off (World Settings "Colour research"): every colour is free to pick. Asked each time, never kept.
-    local ALL = (1 << COUNT) - 1
+    -- ALL is every researched colour's bit (the free ones carry none): the 0.2.6 "all researched" mask, unchanged.
+    local ALL = (1 << RESEARCHED) - 1
     local function free() return not worldOn('colorResearch') end
     C.ALL = ALL
     local function entries(guild)

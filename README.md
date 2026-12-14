@@ -13,7 +13,7 @@
 - **Walls that hold:** what you build in your base gets up to 4.5 times its HP.
 - **Pals that learn on the job:** base Pals earn up to +150% EXP.
 - **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, and which wild Pals to fight.
-- **Base colours:** research 17 colours in the lab, then paint your Palbox and border.
+- **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
 - **An upgrade you can see:** a wave crosses your base and its border steps out.
@@ -64,7 +64,7 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 
 ## Base colours
 
-Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal is always free.
+Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal and three more colours, Rust, Olive and Plum, are free from the start.
 
 ![In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.](assets/showcase/glance/base-look-card.jpg)
 

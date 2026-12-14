@@ -215,7 +215,7 @@ return function(E)
         S.items, S.glyphItems = {}, nil
         grid(panel, #C.COLORS, function(index)
             local l = C.linear(index)
-            local item, overlay = cell({R = l[1], G = l[2], B = l[3], A = 1}, false, index > 0)
+            local item, overlay = cell({R = l[1], G = l[2], B = l[3], A = 1}, false, not C.isFree(index))   -- the teal and the free colours never lock
             S.items[index] = item
             swatches[fullName(item.swatch)] = {screen = S.name, index = index}
             return item, overlay

@@ -36,8 +36,9 @@ local C = dofile(root .. 'src/colors.lua')(withUtil(E))
 local paintPass = C.paintPass
 function C.paintPass(walk) return paintPass(walk or E.preview.walk(os.time())) end
 
--- The list: 17 colours, names unique, a hex each, a tree each, at most four materials once padded.
-assert(#C.COLORS == 17, 'way more colours: 17 and the teal')
+-- The list: 17 researched colours, names unique, a hex each, a tree each, at most four materials once padded; then the
+-- three free ones (PK, 13 Dec: Rust, Olive, Plum), with no tree, no work and no materials.
+assert(#C.COLORS == 20 and C.RESEARCHED == 17, 'way more colours: 17 researched, 3 free, and the teal')
 local seen = {}
 -- Each tree's first-column and second-column last research (depth-first in table order, DT_LabResearchDataTable dump of
 -- 12 Dec): the primary colour under the first (far left), the second under the second; the far right stays free.
@@ -46,8 +47,9 @@ local first = {EmitFlame1_6 = 1, Deforest1_6 = 1, GenerateEnergy1_6 = 1, Seeding
 local secondColumn = {EmitFlame4_4 = 'EmitFlame1_6', Deforest2_6 = 'Deforest1_6', Seeding2_6 = 'Seeding1_6', Cool4_3 = 'Cool1_6',
     Watering4_2 = 'Watering1_6', Handcraft4_4 = 'Handcraft1_6', Medicine3_3 = 'Medicine1_6', Mining4_3 = 'Mining1_6'}
 local trees, used = {}, {}
-for i, c in ipairs(C.COLORS) do
-    assert(not seen[c.name] and c.hex:match('^%x%x%x%x%x%x$'), c.name)
+for i = 1, C.RESEARCHED do
+    local c = C.COLORS[i]
+    assert(not seen[c.name] and c.hex:match('^%x%x%x%x%x%x$') and not c.free, c.name)
     seen[c.name] = true
     assert(first[c.rank], c.name .. ': the rank row is a tree\'s rank-7 first-column research')
     assert(c.parent == c.rank or secondColumn[c.parent] == c.rank, c.name .. ': under its tree\'s first or second column')
@@ -61,7 +63,15 @@ local n = 0
 for _ in pairs(trees) do n = n + 1 end
 assert(n == 9, 'every one of the nine lab trees gives a colour')
 for rank in pairs(first) do assert(used[rank], rank .. ': every tree has its primary colour on the far left') end
-print('PASS: 17 colours, a primary under each tree\'s first column and a second under its second; no split')
+local FREE = {[18] = {'Rust', 'C8643C'}, [19] = {'Olive', 'A8A040'}, [20] = {'Plum', '9A5AA8'}}
+for i, want in pairs(FREE) do
+    local c = C.COLORS[i]
+    assert(c.name == want[1] and c.hex == want[2] and c.free == true and not seen[c.name], want[1] .. ' is free, at ' .. i)
+    assert(c.parent == nil and c.rank == nil and c.work == nil and c.materials == nil, c.name .. ': no lab row to build')
+    assert(C.isFree(i) and C.index(c.name) == i)
+end
+assert(C.isFree(0) and not C.isFree(1) and not C.isFree(17) and not C.isFree(21), 'the teal and the three only')
+print('PASS: 17 colours, a primary under each tree\'s first column and a second under its second; no split; Rust, Olive and Plum free after them')
 
 -- Colour values.
 local s = C.srgb(1)
@@ -108,18 +118,25 @@ local d = C.decode(g)
 assert(d.fingerprint == 0xF0000001 and d.index == 5)
 assert(C.decode({A = 0x47475310, B = 1, C = 1, D = 0}) == nil, 'a stand setting is not a colour')
 assert(C.decode({A = 0x47475301, B = 1, C = 1, D = 0}) == nil, 'a group request is not a colour')
-local bad, why = C.decode({A = 0x47475320, B = 1, C = 18, D = 0})
+assert(C.decode({A = 0x47475320, B = 1, C = 20, D = 0}).index == 20, 'Plum can be asked for')
+local bad, why = C.decode({A = 0x47475320, B = 1, C = 21, D = 0})
 assert(bad == nil and why == 'out of range')
-assert(not pcall(C.encode, 1, 18), 'only 0..17 can be sent')
+assert(not pcall(C.encode, 1, 21), 'only 0..20 can be sent')
 local r = C.record(3, 5)
 local index, mask = C.readRecord(r)
 assert(index == 3 and mask == 5)
-assert(C.readRecord({X = 3, Y = 5, Z = 12000000}) == nil and C.readRecord({X = 18, Y = 0, Z = C.RECORD}) == nil
-    and C.readRecord({X = 1, Y = 1 << 17, Z = C.RECORD}) == nil, 'only this record, in range')
+assert(C.readRecord({X = 18, Y = 0, Z = C.RECORD}) == 18 and C.readRecord({X = 20, Y = (1 << 17) - 1, Z = C.RECORD}) == 20, 'a free colour worn')
+assert(C.readRecord({X = 3, Y = 5, Z = 12000000}) == nil and C.readRecord({X = 21, Y = 0, Z = C.RECORD}) == nil
+    and C.readRecord({X = 1, Y = 1 << 17, Z = C.RECORD}) == nil and C.readRecord({X = 1, Y = 1 << 19, Z = C.RECORD}) == nil,
+    'only this record, in range: the mask holds the 17 researched colours only')
 assert(C.unlocked(0, 0) and not C.unlocked(0, 1) and C.unlocked(1, 1) and C.unlocked(1 << 16, 17))
+assert(C.unlocked(0, 18) and C.unlocked(0, 19) and C.unlocked(0, 20) and C.unlocked(nil, 20), 'the free colours need no research')
+assert(not C.unlocked((1 << 20) - 1, 21), 'no colour past Plum')
 assert(C.mask({{id = 'GG_Color_Red', work = 10, required = 10}, {id = 'GG_Color_Blue', work = 9, required = 10},
-    {id = 'Handcraft1_2', work = 5, required = 5}, {id = 'GG_Color_Prism', work = 5000000, required = 5000000}}) == (1 | (1 << 16)),
-    'finished colours only, game rows ignored')
+    {id = 'Handcraft1_2', work = 5, required = 5}, {id = 'GG_Color_Prism', work = 5000000, required = 5000000},
+    {id = 'GG_Color_Rust', work = 5, required = 5}, {id = 'GG_Color_Plum', work = 5, required = 5}}) == (1 | (1 << 16)),
+    'finished colours only, game rows ignored, a free colour never in the mask')
+assert(C.ALL == (1 << 17) - 1, 'ALL: every researched colour, no free one (a 0.2.6 client reads it as all researched)')
 -- No older decoder takes the colour record (src/stand.lua's records sit at 12 000 000 .. 12 000 511).
 local Stand = dofile(root .. 'src/stand.lua')(withUtil({root = '/nonexistent/', fs = fs, config = config, valid = valid, log = E.log,
     guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview}))
@@ -226,13 +243,17 @@ do
         'the primary and the second colour of a tree both research at rank 8')
     assert(labRows.GG_Color_Pink.AssignDefineId.name == 'Lab_Medicine_7' and labRows.GG_Color_Magenta.AssignDefineId.name == 'Lab_Medicine_7',
         'a tree whose band has tribes keeps rank 7')
-    for i, c in ipairs(C.COLORS) do
+    for i = 1, C.RESEARCHED do
+        local c = C.COLORS[i]
         local want = c.rank:find('^Medicine') and 'Lab_Medicine_7' or 'GG_Lab_' .. c.rank:gsub('1_6$', '') .. '_8'
         assert(labRows[C.id(i)].AssignDefineId.name == want, c.name .. ' researches at ' .. want)
     end
     local tribeLogs = 0
     for _, m in ipairs(logs) do if m:find('lists tribes', 1, true) then tribeLogs = tribeLogs + 1 end end
     assert(tribeLogs == 1, 'the tree with tribes is said once')
+    for i = 18, 20 do
+        assert(labRows[C.id(i)] == nil and textRows['NAME_GG_COLOR_' .. C.COLORS[i].name:upper()] == nil, C.COLORS[i].name .. ': free, no lab row, no row text')
+    end
     assert(labRows.GG_Color_Red.LabCategorySubType == 29, 'a field AddRow dropped is written again')
     assert(textRows.NAME_GG_COLOR_RED.TextData.text == 'Couleur de la base : Rouge', 'texts in the game\'s language')
     assert(textRows.DESC_GG_COLOR_PRISM.TextData.text:find('Prisme', 1, true))
@@ -276,18 +297,24 @@ do
 end
 print('PASS: a rank-8 work band per tree in both assign tables, the 17 rows point at it and read back; their words follow the game\'s language; removeRows takes them out by Lua string, keeps the bands, and a failing RemoveRow is said once')
 
--- Words: every culture names the teal and the 17 colours, and each line holds one %s.
+-- Words: every culture names the teal, the 17 colours and the 3 free ones, and each line holds one %s.
 local ColorTexts = dofile(root .. 'src/color_texts.lua')
 for _, culture in ipairs(ColorTexts.cultures) do
     local w = ColorTexts.get(culture)
-    assert(#w.names == 18, culture .. ' names')
+    assert(#w.names == 21, culture .. ' names')
+    local seenName = {}
+    for i, name in ipairs(w.names) do
+        assert(type(name) == 'string' and name ~= '' and #name <= 40 and not seenName[name], culture .. ' name ' .. i)
+        seenName[name] = true
+    end
     for _, key in ipairs({'named', 'desc', 'locked'}) do
         local _, count = w[key]:gsub('%%s', '')
         assert(count == 1 and not w[key]:gsub('%%s', ''):find('%', 1, true), culture .. ' ' .. key)
     end
 end
 assert(ColorTexts.get('xx') == ColorTexts.get('en'))
-print('PASS: the teal and 17 colours named in all 17 cultures')
+assert(ColorTexts.get('en').names[19] == 'Rust' and ColorTexts.get('en').names[20] == 'Olive' and ColorTexts.get('en').names[21] == 'Plum')
+print('PASS: the teal, 17 colours and Rust, Olive and Plum named in all 17 cultures')
 
 -- The base glyphs' words (the card's second section): every culture has the 39 names, the 39 deed lines (the free ones'
 -- empty - camp, star, leaf, heart, bolt - the others not), Off, and the two format lines that take one %s.
@@ -400,10 +427,27 @@ do
     C.serve()
     assert(records[1].RelativeLocation.Y == 1, 'the lock On again: the guild\'s own mask')
     assert(C.onRequest({}, C.encode(fp, 11)) == false and C.colorOf('1:2:3:4') == 10, 'Indigo is not researched and the lock is On: refused')
+    -- The free colours (PK, 13 Dec): taken with the lock On and no research; the mask still carries researched colours only.
+    -- 0.2.6's reader (git show v0.2.6-beta:src/colors.lua): Z 13000001, X 0..17, Y under 2^17.
+    local function old(at) if at.Z == 13000001 and at.X >= 0 and at.X <= 17 and at.Y >= 0 and at.Y < (1 << 17) then return at.X, at.Y end end
+    assert(C.onRequest({}, C.encode(fp, 18)) == true and C.colorOf('1:2:3:4') == 18, 'Rust needs no research: kept')
+    C.serve()
+    assert(records[1].RelativeLocation.X == 18 and records[1].RelativeLocation.Y == 1, 'Rust worn, the guild\'s mask unchanged (no bit for a free colour)')
+    assert(old(records[1].RelativeLocation) == nil and C.readRecord(records[1].RelativeLocation) == 18, 'a 0.2.6 client refuses it (teal there); a new one reads Rust')
+    assert(C.onRequest({}, C.encode(fp, 20)) == true and C.colorOf('1:2:3:4') == 20, 'Plum too')
+    world.colorResearch = false
+    C.serve()
+    assert(records[1].RelativeLocation.Y == ALL, 'lock Off: ALL, still the 17 researched bits only')
+    assert(C.onRequest({}, C.encode(fp, 1)) == true, 'Red')
+    C.serve()
+    assert(old(records[1].RelativeLocation) == 1 and select(2, old(records[1].RelativeLocation)) == ALL, 'a 0.2.6 client reads a researched colour with the lock Off')
+    world.colorResearch = true
+    C.serve()
+    assert(old(records[1].RelativeLocation) == 1 and select(2, old(records[1].RelativeLocation)) == 1, 'and with it On')
     C.set('1:2:3:4', 0)
     E.worldOn = nil
 end
-print('PASS: a request needs the sender\'s guild to own the base and to have finished the colour\'s research; with the lock Off every colour is served and accepted')
+print('PASS: a request needs the sender\'s guild to own the base and to have finished the colour\'s research; with the lock Off every colour is served and accepted; the free colours need none and never enter the mask')
 
 -- Paint: a Palbox with a record wears its colour; the teal puts the game's maps back.
 do
@@ -589,14 +633,14 @@ do
     U.refresh(100)
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
-    assert(#sw == 18 + 17, 'the 18 colour cells and the 17 glyph cells')
+    assert(#sw == 21 + 17, 'the 21 colour cells and the 17 glyph cells')
     local boxes = {}
     for _, w in ipairs(made) do if w.kind == 'VerticalBox' then boxes[#boxes + 1] = w end end
     local section = boxes[2]
     assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
     local base = slotOf()
     local plain = base.state.Size.Y
-    assert(plain == 194 and base.state.Size.X == 296, 'the colour-only card: 194 x 296 (padding, title, three rows of cells)')
+    assert(plain == 238 and base.state.Size.X == 296, 'the colour-only card: 238 x 296 (padding, title, four rows of cells)')
     assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
 
     -- A record: shown, the card taller, the second title names the glyph.
@@ -604,7 +648,7 @@ do
     U.refresh(101)
     assert(texts()[2].state.Text.text == 'Glyph: Off')
     assert(texts()[2].state.Text.text == 'Glyph: Off')
-    local function cellOf(i) return sw[18 + i + 1] end
+    local function cellOf(i) return sw[21 + i + 1] end
     local function frameOf(i) return made[cellOf(i).at + 1] end
     local function iconOf(i)    -- the Image made after the cell's frame Image
         for j = cellOf(i).at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
@@ -683,6 +727,27 @@ do
     ui.colors.of = function() return paletteIndex, 0x3FFFF end
     U.refresh(351)
     assert(five.RenderOpacity == 1 and five.Color.G == l5[2] and colourLock(5).state.Visibility == 1, 'researched: its colour back, no lock')
+    -- Nothing researched: the free colours (Rust, Olive, Plum) stay lit, with no lock made for them; a click asks for one.
+    ui.colors.of = function() return paletteIndex, 0 end
+    U.refresh(352)
+    -- the lock Images a colour cell made: those in the lock's tint between its swatch and the next one
+    local function locksIn(i)
+        local n = 0
+        for j = sw[i + 1].at + 1, sw[i + 2].at - 1 do
+            local c = made[j].kind == 'Image' and made[j].state.ColorAndOpacity
+            if c and c.G == 0.887069 then n = n + 1 end
+        end
+        return n
+    end
+    assert(locksIn(17) == 1 and locksIn(5) == 1 and locksIn(0) == 0, 'a researched colour has its lock, the teal none')
+    for i = 18, 20 do
+        assert(sw[i + 1].w.state.RenderOpacity == 1, C.COLORS[i].name .. ': free, lit')
+        assert(locksIn(i) == 0, C.COLORS[i].name .. ': no lock made')
+    end
+    assert(five.RenderOpacity == 0.5, 'a researched colour not done is dimmed')
+    assert(U.click(sw[20].w, 353) == true and net.sent[#net.sent].C == 19 and net.sent[#net.sent].A == 0x47475320, 'Olive is asked for with no research')
+    ui.colors.of = function() return paletteIndex, 0x3FFFF end
+    U.refresh(360)
     -- The titles stand in a box of the grid's width that shrinks a long line: never wider than the card.
     local scaled = 0
     for _, w in ipairs(made) do if w.kind == 'ScaleBox' and w.state.Stretch == 3 and w.state.StretchDirection == 1 then scaled = scaled + 1 end end
@@ -817,6 +882,6 @@ do
     U2.refresh(500)
     local n = 0
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
-    assert(n == 18, 'without E.glyph only the 18 colour cells')
+    assert(n == 21, 'without E.glyph only the 21 colour cells')
 end
 print('PASS: the card\'s glyph section follows the Palbox record: 17 cells, dimmed and framed, locked note, request, pictures from the refresh')
