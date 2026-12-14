@@ -34,7 +34,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_base_glyph_module_and_all_pictures_ship(self):
         pictures = sorted(p.relative_to(release.ROOT).as_posix() for p in (release.ROOT/'assets/glyphs').glob('*.png'))
-        self.assertEqual(len(pictures), 16)
+        self.assertEqual(len(pictures), 39)   # 16 of 0.2.6 and 23 more (13 Dec 2026)
         for name in ['src/glyph.lua'] + pictures:
             with self.subTest(name=name):
                 self.assertIn(name, release.RUNTIME)
