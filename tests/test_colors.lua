@@ -574,6 +574,21 @@ do
         made[#made + 1] = w
         return w
     end
+    -- The game's timer: ExecuteInGameThreadWithDelay(0, fn) runs fn at the start of a later frame. Queued here; drain() runs the
+    -- queue a tick at a time (what a tick queues runs on the next one) and gives the number of ticks.
+    local queue = {}
+    ExecuteInGameThreadWithDelay = function(_, fn) queue[#queue + 1] = fn end
+    local function drain(onTick)
+        local ticks = 0
+        while #queue > 0 do
+            local due = queue
+            queue = {}
+            ticks = ticks + 1
+            for _, fn in ipairs(due) do fn() end
+            if onTick then onTick(ticks) end
+        end
+        return ticks
+    end
     local textClass = {isText = true}
     local example = widget('Example')
     example.GetClass = function() return textClass end
@@ -1080,6 +1095,159 @@ do
     fire('CommonButtonBaseClicked', cells[2]); assert(#net.sent == sent + 2, 'the cell hook asks')
     U.refresh(1000)
 
+    -- (perf audit, 14 Dec) The painted card, cell by cell, as the card built in one piece showed it: what the player sees must
+    -- not change when the card is built and painted otherwise. A fresh card on a Palbox with a glyph, a colour not researched
+    -- and some pictures in; each cell gives its swatch's colour and opacity, its frame, picture and lock (visibility, opacity,
+    -- tint), then the card's size and the look lines.
+    do
+        ui.texts = function() return dofile(root .. 'src/texts.lua').get('en') end
+        made = {}
+        local U3 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        glyphServer, glyphRecord = 'band', {shape = 2, mask = 0x3 | (1 << 20), band = true,
+            look = {size = 30, height = 80, brightness = 20, face = false, opacity = 40}}
+        ui.colors.of = function() return 7, 0x3FFFF & ~(1 << 4) end   -- colour 7 shown, colour 5 not researched
+        icons = {[1] = {GetFullName = function() return 'Texture camp' end}, [2] = {GetFullName = function() return 'Texture guild' end}}
+        U3.refresh(2000); drain()
+        U3.refresh(2001); drain()
+        local function v(x) if x == nil then return '-' end; if type(x) == 'number' then return string.format('%.4g', x) end; return tostring(x) end
+        local function tint(c) return c and (v(c.R) .. '/' .. v(c.G) .. '/' .. v(c.B)) or '-' end
+        local out = {}
+        for j, w in ipairs(made) do
+            if w.kind == 'Swatch' then
+                local parts = {}
+                for k = j + 1, #made do
+                    local x = made[k]
+                    if x.kind == 'SizeBox' and x.state.WidthOverride == 46 then break end
+                    if x.kind == 'Image' then parts[#parts + 1] = x end
+                end
+                local line = {tint(w.state.Color), v(w.state.RenderOpacity)}
+                for _, x in ipairs(parts) do
+                    line[#line + 1] = v(x.state.Visibility) .. ':' .. v(x.state.RenderOpacity) .. ':' .. tint(x.state.ColorAndOpacity) .. ':' .. (x.state.BrushFromTexture and 'b' or '-')
+                end
+                out[#out + 1] = table.concat(line, ' ')
+            end
+        end
+        local size = cardSlot.state.Size
+        out[#out + 1] = 'card ' .. v(size.X) .. 'x' .. v(size.Y) .. ' at ' .. v(cardSlot.state.Position.X)
+        -- each kind in the order made (the order between kinds is the build's own business)
+        for _, kind in ipairs({'Slider', 'CanvasPanel', 'VerticalBox', 'HorizontalBox', 'Image'}) do
+            local after = false
+            for _, w in ipairs(made) do
+                if w.kind == 'Slider' then after = true end
+                if w.kind == kind and kind == 'Slider' then out[#out + 1] = 'slider ' .. v(w.state.ValueInt) .. ' ' .. w.BP_PalTextBlock_Value.state.Text.text
+                elseif w.kind == kind and kind ~= 'Image' then out[#out + 1] = kind .. ' ' .. v(w.state.Visibility) .. ' ' .. v(w.state.RenderOpacity)
+                elseif w.kind == kind and after and w.state.ColorAndOpacity and (w.state.ColorAndOpacity.G == 0.486 or w.state.ColorAndOpacity.G == 0.231) then
+                    out[#out + 1] = 'look image ' .. v(w.state.Visibility) .. ' ' .. tint(w.state.ColorAndOpacity) end
+            end
+        end
+        for _, w in ipairs(made) do if w.kind == 'Text' and w.state.Text then out[#out + 1] = 'text ' .. w.state.Text.text end end
+        local snapshot = table.concat(out, '\n')
+        if os.getenv('GG_PRINT_SNAPSHOT') then print(snapshot) end
+        local GOLDEN = [[
+0.1246/1/0.8863 1 1:-:1/0.486/0:-
+0.3231/0.1022/0.3916 1 1:-:1/0.486/0:-
+0.5776/0.1022/0.1946 1 1:-:1/0.486/0:-
+1/0.02315/0.01033 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+1/0.1441/0 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+1/0.3613/0 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+1/0.807/0.01033 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.6361/0.8795/0.4836 0.5 1:-:1/0.486/0:- 4:-:0.8906/0.8871/0.8813:b
+0.01033/1/0.04231 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.04231/1/0.4342 1 4:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.06848/0.4793/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.5776/0.8714/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.02315/0.107/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.1022/0.04231/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.3231/0.06848/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.5271/0.02315/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+1/0.02315/0.6867 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+1/0.1946/0.4793 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+1/1/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.6867/0.5776/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 1 1:-:1/0.486/0:-
+0.02/0.025/0.03 1 1:-:1/0.486/0:- 4:1:0.04231/1/0.4342:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:-
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:-
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:-
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:-
+0.02/0.025/0.03 1 4:-:1/0.486/0:- 4:1:0.04231/1/0.4342:b 1:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 1 1:-:1/0.486/0:- 1:1:0.04231/1/0.4342:- 1:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
+card 388x772 at -484
+slider 7 30 m
+slider 7 80 m
+slider 0 20 %
+slider 1 40 %
+CanvasPanel 4 -
+VerticalBox - -
+VerticalBox 0 -
+VerticalBox 0 -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - -
+HorizontalBox - 1
+HorizontalBox - -
+HorizontalBox - -
+look image 1 1/0.486/0
+look image 3 0.196/0.231/0.239
+look image 4 1/0.486/0
+look image 3 0.196/0.231/0.239
+text Base Color: Mint
+text Glyph: Guild
+text 30 m
+text Size
+text 80 m
+text Height
+text 20 %
+text Brightness
+text 40 %
+text Opacity
+text On
+text Off
+text Faces you]]
+        assert(snapshot == GOLDEN, 'the painted card differs from the one built in one piece')
+        ui.colors.of = function() return paletteIndex, 0x3FFFF end
+        glyphServer, glyphRecord, icons = nil, nil, {}
+    end
     -- The record goes (glyphs off on the server): collapsed, the card back to today's height.
     glyphRecord = nil
     U.refresh(400)
