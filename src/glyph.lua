@@ -1,5 +1,5 @@
 -- Base glyph (PK, 2026-12-12, "Yes, build it"): a flat picture turning slowly 25 m over a base's Palbox, tinted with the base's
--- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank, and since 13 Dec 2026 nineteen more,
+-- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank, and since 13 Dec 2026 eighteen more,
 -- G.readDeeds); five are free (camp, star, leaf, heart, bolt). Each base picks one in the colour card, or none. Seen in the test copy (12 Dec, "Way better"): a two-sided quad drawn with the engine's widget material.
 --  * Server: what each base shows, and what each guild has earned, in base-glyph.txt (never in the save). A player asks through
 --    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on two hidden
@@ -69,7 +69,6 @@ return function(E)
         {id = 'handshake', deed = 'record', map = 'NpcItemTradeFlag'},
         {id = 'moon_eye', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'night'},
         {id = 'beam_star', deed = 'record', map = 'RelicObtainForInstanceFlag_SphereHoming'},
-        {id = 'binoculars', deed = 'expedition'},
         {id = 'snowflake', deed = 'record', map = 'FindAreaFlag', contains = 'frost'},
         {id = 'star', deed = 'free'},
         {id = 'bulb', deed = 'research'},
@@ -245,7 +244,7 @@ return function(E)
     function G.record(shape, mask, look)
         return {X = (shape <= LEGACY_SHAPES and shape or 0) + LEGACY_X * G.legacyCode(look or 0), Y = mask & LEGACY_MASK, Z = RECORD}
     end
-    -- The band record: any shape under 64 and a mask of up to 39 bits (the 24 low ones in Y, the rest in Z above BAND).
+    -- The band record: any shape under 64 and a mask of up to 40 bits (the 24 low ones in Y, the rest in Z above BAND).
     function G.bandRecord(shape, mask, look)
         return {X = shape + BAND_X * (look or 0), Y = mask & LOW_MASK, Z = BAND + (mask >> LOW_BITS)}
     end
@@ -579,13 +578,6 @@ return function(E)
                 if members >= 2 then break end
             end
             if members >= 2 then G.unlock(key, SHAPE.guild) end
-        end
-        if not has(key, SHAPE.binoculars) then
-            -- a stale object is not read; its type was never read live, so one that has no IsValid (a struct) is read as it is
-            local mission = read(function() return guild.CharacterTeamMission end)
-            local live = mission ~= nil and read(function() return E.valid(mission) end)
-            local n = live ~= false and int(read(function() return mission.GuildExpedtionCount end))   -- the game's spelling
-            if n and n >= 1 then G.unlock(key, SHAPE.binoculars) end
         end
         if not has(key, SHAPE.bulb) and not labs[key] then
             labs[key] = true

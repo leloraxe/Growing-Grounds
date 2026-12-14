@@ -247,13 +247,13 @@ local FREE_Z = 13100000 + (FREE >> 24)     -- the band record's Z for a mask of 
 do
     local W = machine()
     local G = W.G
-    assert(#G.LIST == 39 and G.RECORD == 13000003 and G.BAND == 13100000 and G.MARK == 0x47475300 and G.OP == 0x22)
+    assert(#G.LIST == 38 and G.RECORD == 13000003 and G.BAND == 13100000 and G.MARK == 0x47475300 and G.OP == 0x22)
     local ids = {'camp', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric', 'tower_snow', 'tower_sakurajima',
         'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond', 'arena_master', 'arena_legend',
-        -- 13 Dec 2026, appended in PK's order
+        -- 13 Dec 2026, appended in PK's order (the binoculars after the beam star dropped, PK, 14 Dec: "remove the spyglass")
         'swords', 'wreath', 'skull', 'shield', 'claws', 'strike', 'swirl', 'chest', 'keyhole', 'nest', 'wheat', 'revive', 'handshake',
-        'moon_eye', 'beam_star', 'binoculars', 'snowflake', 'star', 'bulb', 'feather', 'leaf', 'heart', 'bolt'}
-    assert(#ids == 39)
+        'moon_eye', 'beam_star', 'snowflake', 'star', 'bulb', 'feather', 'leaf', 'heart', 'bolt'}
+    assert(#ids == 38)
     for i, id in ipairs(ids) do
         assert(G.LIST[i].id == id, 'the released order: ' .. id)
         local f = assert(io.open(root .. 'assets/glyphs/' .. id .. '.png', 'rb'), 'its picture: ' .. id); f:close()
@@ -261,7 +261,7 @@ do
     -- free: the camp, star, leaf, heart, bolt; every other one has a deed
     local free = {camp = true, star = true, leaf = true, heart = true, bolt = true}
     for i, s in ipairs(G.LIST) do assert((s.deed == 'free') == (free[s.id] or false), 'free or earned: ' .. s.id) end
-    assert(G.FREE == 1 | (1 << 33) | (1 << 36) | (1 << 37) | (1 << 38))
+    assert(G.FREE == 1 | (1 << 32) | (1 << 35) | (1 << 36) | (1 << 37))
     assert(G.LIST[1].deed == 'free' and G.LIST[2].deed == 'guild' and G.LIST[3].deed == 'tower' and G.LIST[3].key == 'GrassBoss')
     assert(G.LIST[10].deed == 'arena' and G.LIST[10].rank == 0 and G.LIST[10].name == 'bronze' and G.LIST[16].rank == 6)
     for s = 0, 16 do
@@ -281,7 +281,7 @@ do
     -- unlocked
     assert(G.unlocked(0, 0) and G.unlocked(1, 1) and not G.unlocked(1, 2) and G.unlocked(3, 2) and G.unlocked(1 << 15, 16))
     assert(not G.unlocked(0, 1) and not G.unlocked(nil, 3) and not G.unlocked(1, 17) and G.unlocked(0, 0), 'Off needs nothing')
-    assert(G.unlocked(1 << 38, 39) and not G.unlocked(-1 >> 1, 40), 'up to 39')
+    assert(G.unlocked(1 << 37, 38) and not G.unlocked(-1 >> 1, 39), 'up to 38')
     -- encode / decode
     local g = G.encode(0xFFFFFFFE, 7)
     assert(g.A == 0x47475322 and g.B == -2 and g.C == 7 and g.D == 0, 'the fingerprint travels signed')
@@ -289,14 +289,14 @@ do
     assert(d and d.fingerprint == 0xFFFFFFFE and d.shape == 7)
     assert(G.decode({A = 0x47475320, B = 1, C = 1, D = 0}) == nil, 'a colour request is not ours (nil, no word)')
     assert(G.decode({A = 0x47475301, B = 1, C = 1, D = 0}) == nil and G.decode({A = 5, B = 1, C = 1, D = 0}) == nil)
-    assert(G.decode({A = 0x47475322, B = 1, C = 39, D = 0}).shape == 39, 'a new glyph travels')
-    local bad, why = G.decode({A = 0x47475322, B = 1, C = 40, D = 0})
+    assert(G.decode({A = 0x47475322, B = 1, C = 38, D = 0}).shape == 38, 'a new glyph travels')
+    local bad, why = G.decode({A = 0x47475322, B = 1, C = 39, D = 0})
     assert(bad == nil and why == 'out of range', 'ours but bad')
     bad, why = G.decode({A = 0x47475322, B = 1, C = 1, D = 1})
     assert(bad == nil and why == 'out of range')
     bad, why = G.decode({A = 0x47475322, B = 'x', C = 1, D = 0})
     assert(bad == nil and why == 'unreadable')
-    assert(not pcall(G.encode, 1, 40) and not pcall(G.encode, 1, -1), 'the encoder refuses a shape out of range')
+    assert(not pcall(G.encode, 1, 39) and not pcall(G.encode, 1, -1), 'the encoder refuses a shape out of range')
     assert(G.decode(G.encode(5, 0)).shape == 0, 'Off travels')
     assert(G.path('camp') == root .. 'assets/glyphs/camp.png')
     -- enabled
@@ -305,7 +305,7 @@ do
     W.config.baseColors = false; assert(not G.enabled(), 'glyphs need the colours'); W.config.baseColors = nil
     W.config.resetToVanilla = true; assert(not G.enabled()); W.config.resetToVanilla = nil
     assert(G.enabled())
-    print('PASS: the list (39, five free, each with its picture), the 0.2.6 record (Z 13 000 003, shape 0..16, mask under 2^16), the request wire, the switch')
+    print('PASS: the list (38, five free, each with its picture), the 0.2.6 record (Z 13 000 003, shape 0..16, mask under 2^16), the request wire, the switch')
 end
 
 -- 2. Every older decoder refuses Z 13000003 ---------------------------------------------------------------------------
@@ -387,8 +387,23 @@ do
     assert(loaded.shapeOf('1:1:1:1') == 0 and loaded.shapeOf('2:2:2:2') == 1 and loaded.shapeOf('3:3:3:3') == 0 and loaded.shapeOf('4:4:4:4') == 0
         and loaded.shapeOf('6:6:6:6') == 0 and loaded.shapeOf('7:7:7:7') == 12, 'unknown ids and garbage are skipped')
     assert(loaded.maskOf('8:8:8:8') == FREE and loaded.maskOf('9:9:9:9') == FREE | 2 and loaded.maskOf('5:5:5:5') == FREE, 'and so are unknown unlocks')
+    -- the binoculars, dropped before release (PK, 14 Dec: "remove the spyglass"), are an unknown id like any other: a file
+    -- that has them (PK's server earned the unlock) loads, the base falls back to no glyph with its look, the rest is read,
+    -- and the next write leaves them out
+    files[root .. 'base-glyph.txt'] = table.concat({'; header', 'glyph 1:1:1:1 binoculars 16.35.60.0', 'glyph 2:2:2:2 binoculars',
+        'glyph 3:3:3:3 snowflake', 'unlock 9:9:9:9 binoculars', 'unlock 9:9:9:9 bolt', 'unlock 9:9:9:9 guild', 'unlock 9:9:9:9 feather'}, '\n')
+    local spy = machine().G
+    assert(spy.shapeOf('1:1:1:1') == 0 and spy.shapeOf('2:2:2:2') == 0, 'a base that showed the binoculars shows no glyph')
+    assert(spy.lookOf('1:1:1:1') == 0 and spy.lookOf('2:2:2:2') == 0, 'and its line is skipped whole, as any unknown glyph')
+    assert(spy.LIST[spy.shapeOf('3:3:3:3')].id == 'snowflake', 'the glyph after it still read by its id')
+    local feather
+    for i, s in ipairs(spy.LIST) do assert(s.id ~= 'binoculars', 'no binoculars in the list'); if s.id == 'feather' then feather = i end end
+    assert(spy.maskOf('9:9:9:9') == FREE | 2 | (1 << (feather - 1)), 'the binoculars unlock skipped, the guild and the feather kept')
+    spy.set('3:3:3:3', 1)
+    assert(not files[root .. 'base-glyph.txt']:find('binoculars', 1, true), 'the next write leaves them out')
+    assert(files[root .. 'base-glyph.txt']:find('unlock 9:9:9:9 feather\n', 1, true), 'and keeps the rest')
     files = {}
-    print('PASS: base-glyph.txt: ids not numbers, round trip, .bak, a failed write keeps the old file, unknown lines skipped')
+    print('PASS: base-glyph.txt: ids not numbers, round trip, .bak, a failed write keeps the old file, unknown lines skipped (the dropped binoculars too)')
 end
 
 -- 4. The deeds ----------------------------------------------------------------------------------------------------
@@ -499,7 +514,7 @@ do
     -- no guild
     assert(G.onRequest({}, G.encode(fp, 1)) == false and has(W, 'without a readable guild'))
     -- bad fields
-    assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 40, D = 0}) == false and has(W, 'was refused: out of range'))
+    assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 39, D = 0}) == false and has(W, 'was refused: out of range'))
     assert(G.onRequest(mine, {A = 0x47475322, B = fp, C = 1, D = 4}) == false)
     assert(G.onRequest(mine, {A = 0x47475322, B = 'x', C = 1, D = 0}) == false and has(W, 'was refused: unreadable'))
     assert(G.shapeOf(k1) == 0)
@@ -770,13 +785,13 @@ do
     assert(W.G.of(box) == nil and W.spawned == 0)
     -- icon: imported once from a timer, kept; nil for Off and for numbers out of the list
     local time = W.E.objects.tracked('PalTimeManager')[1]
-    assert(W.G.icon(0, time) == nil and W.G.icon(40, time) == nil and W.G.icon(nil, time) == nil)
+    assert(W.G.icon(0, time) == nil and W.G.icon(39, time) == nil and W.G.icon(nil, time) == nil)
     assert(W.G.icon(5, time, true) == nil and #W.imports == 0, 'noImport: none imported')
     local t, tried = W.G.icon(5, time)
     assert(t and tried == true and t.path == root .. 'assets/glyphs/tower_desert.png' and #W.imports == 1, 'imported, and said so')
     local t2, tried2 = W.G.icon(5, time)
     assert(t2 == t and tried2 == false and W.G.icon(5, time, true) == t and #W.imports == 1, 'imported once, kept')
-    assert(select(1, W.G.icon(39, time)).path == root .. 'assets/glyphs/bolt.png', 'a new glyph\'s picture')
+    assert(select(1, W.G.icon(38, time)).path == root .. 'assets/glyphs/bolt.png', 'a new glyph\'s picture')
     t.alive = false
     assert(W.G.icon(5, time) ~= t and #W.imports == 3, 'a collected texture is imported again')
     W.importFails = true
@@ -1404,22 +1419,23 @@ do
     print('PASS: the close-range fade: full at 2.5 widths, a quarter at 1, twentieths between; the alpha only, a write per step, kept by the 1 s pass, a glyph rebuilt close made at its fade, the quad too, stale handles, a new world, no camera, nothing drawn reads nothing')
 end
 
--- 18. The band record for 39 shapes (PK, 13 Dec 2026): X = shape + 64 * look, Y = the mask's 24 low bits, Z = 13 100 000 + the
+-- 18. The band record for the list's shapes (38 since 14 Dec) (PK, 13 Dec 2026): X = shape + 64 * look, Y = the mask's 24 low bits, Z = 13 100 000 + the
 -- rest; the 0.2.6 record beside it; older decoders refuse the band -------------------------------------------------------
 do
     local W = machine()
     local G, E = W.G, W.E
-    local TOP = (1 << 39) - 1
-    local masks = {0, 1, 5, 0xFFFF, 0x10000, (1 << 24) - 1, 1 << 24, (1 << 24) | 7, 1 << 38, TOP}
+    local N = #G.LIST
+    local TOP = (1 << N) - 1
+    local masks = {0, 1, 5, 0xFFFF, 0x10000, (1 << 24) - 1, 1 << 24, (1 << 24) | 7, 1 << (N - 1), TOP}
     local function exact(n) return n == math.floor(n) and n >= 0 and n < 2 ^ 24 end
-    for shape = 0, 39 do
+    for shape = 0, N do
         for _, mask in ipairs(masks) do
             for _, look in ipairs({0, 1, G.lookCode({size = 20, height = 80, brightness = 60, face = false}),
                 G.lookCode({size = 20, height = 80, brightness = 60, face = false, opacity = 40}), G.LOOKS - 1}) do
                 local at = G.bandRecord(shape, mask, look)
                 assert(exact(at.X) and exact(at.Y) and exact(at.Z) and at.Z >= 13100000 and at.Z <= 13165535, 'every number whole and under 2^24')
                 assert(at.X == shape + 64 * look and at.Y == mask & 0xFFFFFF and at.Z == 13100000 + (mask >> 24))
-                local s2, m2, l2 = G.readBand({X = at.X + 0.0, Y = at.Y + 0.0, Z = at.Z + 0.0}, 39)
+                local s2, m2, l2 = G.readBand({X = at.X + 0.0, Y = at.Y + 0.0, Z = at.Z + 0.0}, N)
                 assert(s2 == shape and m2 == mask and G.sameLook(l2, G.readLook(look)), 'round trip: ' .. shape .. ' ' .. mask .. ' ' .. look)
                 -- the 0.2.6 record beside it: a shape past 16 is no glyph, the mask its 16 low bits, the look kept
                 local old = G.record(shape, mask, look)
@@ -1427,22 +1443,22 @@ do
                 local s3, m3, l3 = G.readLegacy(old)
                 assert(s3 == (shape <= 16 and shape or 0) and m3 == mask & 0xFFFF and G.sameLook(l3, G.readLook(look % 1701)), 'the look without its opacity')
                 -- either one through readRecord; neither reader takes the other's
-                assert(G.readRecord(at, 39) == shape and G.readRecord(old) == s3)
-                assert(G.readLegacy(at) == nil and G.readBand(old, 39) == nil)
+                assert(G.readRecord(at, N) == shape and G.readRecord(old) == s3)
+                assert(G.readLegacy(at) == nil and G.readBand(old, N) == nil)
             end
         end
     end
-    assert(G.bandRecord(39, TOP, G.LOOKS - 1).X == 39 + 64 * 10205 and G.bandRecord(39, TOP, G.LOOKS - 1).X < 2 ^ 24 and G.bandRecord(39, TOP).Z == 13100000 + 32767)
+    assert(G.bandRecord(N, TOP, G.LOOKS - 1).X == N + 64 * 10205 and G.bandRecord(N, TOP, G.LOOKS - 1).X < 2 ^ 24 and G.bandRecord(N, TOP).Z == 13100000 + (TOP >> 24))
     -- strict: a shape past the list, a mask bit past it, a look out of range, Y of 2^24, a Z outside the band, fractions
     local bad = {
-        {X = 40, Y = 0, Z = 13100000}, {X = 63, Y = 0, Z = 13100000}, {X = 64 * 10206, Y = 0, Z = 13100000}, {X = -1, Y = 0, Z = 13100000},
-        {X = 1, Y = 1 << 24, Z = 13100000}, {X = 1, Y = -1, Z = 13100000}, {X = 1, Y = 0, Z = 13100000 + (1 << 15)},
+        {X = N + 1, Y = 0, Z = 13100000}, {X = 63, Y = 0, Z = 13100000}, {X = 64 * 10206, Y = 0, Z = 13100000}, {X = -1, Y = 0, Z = 13100000},
+        {X = 1, Y = 1 << 24, Z = 13100000}, {X = 1, Y = -1, Z = 13100000}, {X = 1, Y = 0, Z = 13100000 + (1 << (N - 24))},
         {X = 1, Y = 0, Z = 13099999}, {X = 1, Y = 0, Z = 13165536}, {X = 1, Y = 0, Z = 13000003}, {X = 1, Y = 0, Z = 13000001},
         {X = 1.5, Y = 0, Z = 13100000}, {X = 1, Y = 0.5, Z = 13100000}, {X = 1, Y = 0, Z = 13100000.5}, {X = 0 / 0, Y = 0, Z = 13100000},
         {X = '1', Y = 0, Z = 13100000}, {X = 1, Z = 13100000}, {}}
-    for i, at in ipairs(bad) do assert(G.readBand(at, 39) == nil, 'not a band record: ' .. i) end
-    assert(G.readBand(5, 39) == nil and G.readBand(nil, 39) == nil)
-    assert(G.readBand(setmetatable({}, {__index = function() error('unreadable') end}), 39) == nil)
+    for i, at in ipairs(bad) do assert(G.readBand(at, N) == nil, 'not a band record: ' .. i) end
+    assert(G.readBand(5, N) == nil and G.readBand(nil, N) == nil)
+    assert(G.readBand(setmetatable({}, {__index = function() error('unreadable') end}), N) == nil)
     -- the list's own length bounds the reader: a shape or a mask bit past it is refused
     assert(G.readBand(G.bandRecord(#G.LIST, 1)) == #G.LIST and G.readBand(G.bandRecord(#G.LIST + 1, 1)) == nil)
     assert(G.readBand(G.bandRecord(1, 1 << #G.LIST)) == nil and G.readBand(G.bandRecord(1, (1 << #G.LIST) - 1)) == 1)
@@ -1456,7 +1472,7 @@ do
     local Preview = assert(load(patched, '@src/preview.lua'))()(withUtil({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
         runtime = {}, objects = E.objects}))
     local Old = machine({module = 'tests/fixtures/glyph_0_2_6.lua'}).G
-    for shape = 0, 39 do
+    for shape = 0, N do
         for _, mask in ipairs(masks) do
             for _, look in ipairs({0, 1700, G.lookCode({size = 12, opacity = 20}), G.LOOKS - 1}) do
                 local at = G.bandRecord(shape, mask, look)
@@ -1470,7 +1486,7 @@ do
             end
         end
     end
-    print('PASS: the band record: 39 shapes, masks up to 2^39 - 1, every number whole under 2^24, strict; the 0.2.6 record beside it; no older decoder reads the band, the published 0.2.6 reader reads the 0.2.6 record')
+    print('PASS: the band record: 38 shapes, masks up to 2^38 - 1, every number whole under 2^24, strict; the 0.2.6 record beside it; no older decoder reads the band, the published 0.2.6 reader reads the 0.2.6 record')
 end
 
 -- 19. Clients: the band record first, the 0.2.6 record from a 0.2.6 server; a 0.2.6 client reads its own ------------------
@@ -1546,7 +1562,7 @@ do
     print('PASS: clients read the band record first and the 0.2.6 record without it; a 0.2.6 client draws glyphs 1..16 from its own record and none for a later one')
 end
 
--- 20. The 19 deeds of 13 Dec 2026: each opens its glyph only; a guild that has a glyph reads nothing for it; a map walk stops
+-- 20. The 18 deeds of 13 Dec 2026 (the expedition's dropped 14 Dec): each opens its glyph only; a guild that has a glyph reads nothing for it; a map walk stops
 -- once nothing is left to find; the lab is walked once a pass; keyed maps log a true key they do not know, once -------------
 do
     local reads = {}   -- what the game was asked, by name
@@ -1569,7 +1585,7 @@ do
         W.addBase(1)
         local guild = guildOf(W, {0})
         local live = function() return true end
-        guild.CharacterTeamMission = counted('mission', {GuildExpedtionCount = d.expeditions or 0, IsValid = live})
+        guild.CharacterTeamMission = counted('mission', {GuildExpedtionCount = 1, IsValid = live})   -- an expedition sent: no glyph since 14 Dec
         guild.Lab = counted('lab', {ResearchRepInfoArray = {Items = d.lab or {}}, IsValid = live})
         local maps = {}
         for name, list in pairs(d.maps or {}) do maps[name] = mapOf(name, list) end
@@ -1605,13 +1621,12 @@ do
         {'handshake', {maps = {NpcItemTradeFlag = {{'Trade_1', true}}}}},
         {'moon_eye', {maps = {NormalBossDefeatFlag = {{'Sakura_Purple_D_LilyQueen_Dark', true}}}}, 'strike'},
         {'beam_star', {maps = {RelicObtainForInstanceFlag_SphereHoming = {{'R1', true}}}}},
-        {'binoculars', {expeditions = 1}},
         {'snowflake', {maps = {FindAreaFlag = {{'Area_Frost_North', true}}}}},
         {'bulb', {lab = {{ResearchId = FName('GG_Color_Red'), WorkAmount = 10, RequiredWorkAmount = 10},
             {ResearchId = FName('Tech_Unlock_Sword'), WorkAmount = 3, RequiredWorkAmount = 5}, {ResearchId = FName('Tech_Unlock_Bow'), WorkAmount = 5, RequiredWorkAmount = 5}}}},
         {'feather', {maps = {RelicObtainForInstanceFlag_GliderSpeed = {{'R2', true}}}}},
     }
-    assert(#cases == 19)   -- 23 new glyphs, four of them free
+    assert(#cases == 18)   -- 22 new glyphs, four of them free
     for _, c in ipairs(cases) do
         local W = world(c[2])
         W.G.serve()
@@ -1643,9 +1658,9 @@ do
     -- a guild that has a glyph reads nothing for it: everything earned, nothing asked of the game
     do
         local W, guild = world({maps = {FindAreaFlag = {{'PvP_Arena', true}}, TowerBossDefeatFlag = {}, ArenaSoloClearCount = {}, NormalBossDefeatFlag = {}},
-            items = {PredatorCrystal = 1}, expeditions = 1, buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}})},
+            items = {PredatorCrystal = 1}, buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}})},
             raids = {obj('Invader', {BaseCampId = {A = 1, B = 2, C = 3, D = 4}})}})
-        for shape = 2, 39 do W.G.unlock(GUILD, shape) end
+        for shape = 2, #W.G.LIST do W.G.unlock(GUILD, shape) end
         reads, W.listed = {}, {}
         W.G.serve()
         assert(next(reads) == nil, 'read for a glyph already earned: ' .. tostring(next(reads)))
@@ -1662,12 +1677,13 @@ do
         W.G.serve()
         assert(reads['record.NormalBossDefeatFlag'] == nil, 'all three earned: not read')
         assert(reads['count PredatorCrystal'] == 1 and reads['count PalRevive'] == 1, 'the items not earned are counted')
-        assert(reads['mission.GuildExpedtionCount'] == 1 and reads['lab.ResearchRepInfoArray'] == 1, 'the guild\'s own still read')
+        assert(reads['lab.ResearchRepInfoArray'] == 1, 'the guild\'s own still read')
+        assert(reads['mission.GuildExpedtionCount'] == nil, 'the expedition count is never read (no glyph since 14 Dec)')
     end
     -- a walk stops at its first match when that was the last shape wanted; the items after it are never read
     do
         local W = world({maps = {FindAreaFlag = {{'Area_A', true}, {'Area_UndergroundCave_1', true}, {'Area_B', true}, {'Area_C', true}}}})
-        W.G.unlock(GUILD, 17); W.G.unlock(GUILD, 33)   -- swords and snowflake: only the cave is wanted
+        W.G.unlock(GUILD, 17); W.G.unlock(GUILD, 32)   -- swords and snowflake: only the cave is wanted
         W.G.serve()
         assert(W.G.unlocked(W.G.maskOf(GUILD), 23) and reads['FindAreaFlag[2].Key'] == 1, 'the cave found')
         assert(reads['FindAreaFlag[3].Key'] == nil and reads['FindAreaFlag[4].Key'] == nil, 'and the walk stopped there')
@@ -1700,7 +1716,7 @@ do
         W.G.serve()
         assert(reads['lab.ResearchRepInfoArray'] == 1, 'the lab read once in the pass')
         assert(reads['research3.ResearchId'] == 1 and reads['research4.ResearchId'] == nil, 'stopped at the first finished one')
-        assert(W.G.unlocked(W.G.maskOf(GUILD), 35))
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 34))
         reads = {}
         W.G.serve()
         assert(reads['lab.ResearchRepInfoArray'] == nil, 'earned: the lab is not read again')
@@ -1716,33 +1732,28 @@ do
         V.now = V.now + 5; V.G.serve()
         V.now = V.now + 50; V.G.serve()
         assert(reads['lab.ResearchRepInfoArray'] == nil and reads['r1.ResearchId'] == nil, 'nothing finished: the lab rests')
-        assert((reads['mission.GuildExpedtionCount'] or 0) >= 2, 'the expedition count is still read each pass')
         V.now = V.now + 5; V.G.serve()
         assert(reads['lab.ResearchRepInfoArray'] == 1, 'after 60 s it is walked again')
         more[2] = counted('r2', {ResearchId = FName('Tech_2'), WorkAmount = 5, RequiredWorkAmount = 5})
         V.now = V.now + 60; V.G.serve()
-        assert(V.G.unlocked(V.G.maskOf(GUILD), 35), 'a research finished meanwhile opens the bulb at the next walk')
+        assert(V.G.unlocked(V.G.maskOf(GUILD), 34), 'a research finished meanwhile opens the bulb at the next walk')
     end
     -- (review, 13 Dec) a guild with no base on this machine is not read at all (a dedicated server keeps every player's solo
-    -- guild); a stale lab is not read further; a mission that is no object (a struct, no IsValid) is still read
+    -- guild); a stale lab is not read further
     do
         local W = world({})
         local items = {}
         for i = 1, 185 do items[i] = counted('far' .. i, {ResearchId = FName('Tech_' .. i), WorkAmount = 0, RequiredWorkAmount = 5}) end
         local far = guildOf(W, {0, 0}, {A = 8, B = 8, C = 8, D = 8})
         far.Lab = counted('farLab', {ResearchRepInfoArray = {Items = items}, IsValid = function() return true end})
-        far.CharacterTeamMission = counted('farMission', {GuildExpedtionCount = 3, IsValid = function() return true end})
         W.G.serve()
-        assert(reads['farLab.ResearchRepInfoArray'] == nil and reads['far1.ResearchId'] == nil and reads['farMission.GuildExpedtionCount'] == nil,
-            'a base-less guild: no lab, no mission read')
+        assert(reads['farLab.ResearchRepInfoArray'] == nil and reads['far1.ResearchId'] == nil, 'a base-less guild: no lab read')
         assert(W.G.maskOf('8:8:8:8') == FREE, 'and nothing earned for it')
         assert(reads['lab.ResearchRepInfoArray'] == 1, 'the base\'s own guild is read')
         local stale = W.guilds[1]
         stale.Lab = counted('staleLab', {ResearchRepInfoArray = {Items = items}, IsValid = function() return false end})
-        stale.CharacterTeamMission = {GuildExpedtionCount = 1}
         W.now = W.now + 200; W.G.serve()
         assert(reads['staleLab.ResearchRepInfoArray'] == nil, 'a stale lab: its list is not read')
-        assert(W.G.unlocked(W.G.maskOf(GUILD), 32), 'a mission read as a struct still opens the binoculars')
     end
     -- (review, 13 Dec) the map objects: one walk at most every 120 s while a guild still lacks the nest or the wheat
     do
@@ -1790,7 +1801,7 @@ do
         assert(W.G.maskOf(GUILD) == FREE)
     end
     files = {}
-    print('PASS: the 19 new deeds: each opens its glyph only (keyhole and moon_eye with strike), saved and on the band record; nothing for false, 0 or unfinished; a glyph earned is not read again; walks stop when nothing is left; the lab once a pass; unknown true keys logged once')
+    print('PASS: the 18 new deeds: each opens its glyph only (keyhole and moon_eye with strike), saved and on the band record; nothing for false, 0 or unfinished; a glyph earned is not read again; walks stop when nothing is left; the lab once a pass; unknown true keys logged once')
 end
 
 -- 21. Opacity (PK, 13 Dec 2026: "Add a transparence slider"): the file (four values or five), the request and both records,

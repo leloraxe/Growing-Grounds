@@ -76,7 +76,7 @@ Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in th
 
 ## Base glyphs
 
-A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. 39 glyphs: the camp, star, leaf, heart and bolt are free; your guild earns the rest by deeds: the guild knot comes with a second member, each tower boss you beat gives its crest, each solo arena rank its own, and 19 more come from a raid boss beaten, a cave found, a chained alpha, an egg on your Breeding Farm, a first expedition and other firsts. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity (20 to 100 %), and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
+A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. 38 glyphs: the camp, star, leaf, heart and bolt are free; your guild earns the rest by deeds: the guild knot comes with a second member, each tower boss you beat gives its crest, each solo arena rank its own, and 18 more come from a raid boss beaten, a cave found, a chained alpha, an egg on your Breeding Farm and other firsts. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity (20 to 100 %), and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
 ![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](assets/showcase/glance/glyph-fly.webp)
 
@@ -136,12 +136,12 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   under Lv.7 where the colours sit: primary colour under Lv.7, second colour in the
   next column, the right side free on purpose.
 - **Base glyphs.** A sign glows over your Palbox in your base's colour, so you can
-  find your base from far away. 39 glyphs: the camp, star, leaf, heart and bolt are
+  find your base from far away. 38 glyphs: the camp, star, leaf, heart and bolt are
   free, the others earned by your guild's deeds: the guild knot comes when a second
   player joins your guild, each tower boss you beat gives its crest, each solo arena
-  rank gives its own, and 19 more each have a deed of their own (the card names it),
+  rank gives its own, and 18 more each have a deed of their own (the card names it),
   such as entering the Arena, beating a raid boss or a chained alpha, finding a cave,
-  an egg on a Breeding Farm, wheat grown at a base or your guild's first expedition. Pick one in the
+  an egg on a Breeding Farm or wheat grown at a base. Pick one in the
   same card, with its look: size (10 to 30 m, 16 by default), height (10 to 80 m, 35
   by default), brightness (20 to 120 %) and Faces you (Off: it turns slowly). The
   look belongs to the base, so every player sees it. Up close the glyph fades to a

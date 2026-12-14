@@ -10,10 +10,10 @@
 -- reach) the corner stays empty. Drawn in the frame the game fills the screen (post-hooks on OnSetup and Construct);
 -- the swatch class is loaded by the 1 s timer, never inside a hook. Mouse only: the gamepad keeps the game's own
 -- navigation.
--- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 39 shapes (40 cells, 7 x 6), each swatch
+-- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 38 shapes (39 cells, 7 x 6), each swatch
 -- wearing the shape's picture in the base colour; a shape the guild has not earned is dimmed and names its deed when clicked.
 -- Shown in this order (U.glyphOrder): Off, the free ones (camp, star, heart, leaf, bolt), the guild, the 7 towers, the 7
--- arenas, then the 19 earned by the newer deeds in G.LIST order. Cells are placed in display order; every number on the wire
+-- arenas, then the 18 earned by the newer deeds in G.LIST order. Cells are placed in display order; every number on the wire
 -- stays the G.LIST / C.COLORS index. The section shows only when the Palbox carries a glyph record; without one the card
 -- keeps its colour-only height.
 -- Under the glyph grid, when the base has a glyph (a shape above 0), the glyph's look (PK, 12 Dec: "those settings needs to be
@@ -44,7 +44,7 @@ return function(E)
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).
     -- The game's paint swatch is 36; drawn 42 (each cell a fixed 46 box, the swatch filling it inside the frame) it fills the
     -- card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near the 388 of the look lines. The tallest card (colours,
-    -- 40 glyph cells, look lines) must fit CampInfo's 772 (U.cardH). To make room for a fifth look line (PK, 13 Dec: opacity) and
+    -- 39 glyph cells, look lines) must fit CampInfo's 772 (U.cardH). To make room for a fifth look line (PK, 13 Dec: opacity) and
     -- keep the 42 squares: the look rows are 42, the slider box's own height (the slider rows already were; the faces row was 44),
     -- a title sits 6 above its grid (was 8), the card's bottom padding is 10 (what the glyph card showed: its grids each ended
     -- on a hidden 4, now gone, so the sums below are what is drawn).
@@ -68,7 +68,7 @@ return function(E)
     local FIELDS = {'size', 'height', 'brightness', 'opacity'}
     local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness', opacity = 'lookOpacity'}
     local NEWER = {opacity = true}   -- a look field a 0.2.6 server cannot keep
-    -- The glyph section under the colours: a second title line and 40 cells (Off + 39 shapes) in the same grid.
+    -- The glyph section under the colours: a second title line and 39 cells (Off + 38 shapes) in the same grid.
     local SECTION_GAP = 10
     -- The card's height, summed over what it shows: its padding and the colour section (title and grid), then the glyph
     -- section, then the look lines (one per slider and the faces line).

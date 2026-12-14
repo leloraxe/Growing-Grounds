@@ -24,7 +24,7 @@ RUNTIME = [
     'assets/glyphs/arena_gold.png', 'assets/glyphs/arena_platinum.png', 'assets/glyphs/arena_diamond.png', 'assets/glyphs/arena_master.png', 'assets/glyphs/arena_legend.png',
     'assets/glyphs/swords.png', 'assets/glyphs/wreath.png', 'assets/glyphs/skull.png', 'assets/glyphs/shield.png', 'assets/glyphs/claws.png', 'assets/glyphs/strike.png',
     'assets/glyphs/swirl.png', 'assets/glyphs/chest.png', 'assets/glyphs/keyhole.png', 'assets/glyphs/nest.png', 'assets/glyphs/wheat.png', 'assets/glyphs/revive.png',
-    'assets/glyphs/handshake.png', 'assets/glyphs/moon_eye.png', 'assets/glyphs/beam_star.png', 'assets/glyphs/binoculars.png', 'assets/glyphs/snowflake.png', 'assets/glyphs/star.png',
+    'assets/glyphs/handshake.png', 'assets/glyphs/moon_eye.png', 'assets/glyphs/beam_star.png', 'assets/glyphs/snowflake.png', 'assets/glyphs/star.png',
     'assets/glyphs/bulb.png', 'assets/glyphs/feather.png', 'assets/glyphs/leaf.png', 'assets/glyphs/heart.png', 'assets/glyphs/bolt.png',
     'assets/base-range.png',
     'assets/gg-mark.png',

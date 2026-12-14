@@ -333,18 +333,18 @@ assert(ColorTexts.get('fr').names[20] == 'Vieux rose' and ColorTexts.get('fr').n
 assert(ColorTexts.get('de').names[20] == 'Altrosa', 'German: Rose stays Altrosa')
 print('PASS: the teal, 17 colours and Plum and Rose named in all 17 cultures')
 
--- The base glyphs' words (the card's second section): every culture has the 39 names, the 39 deed lines (the free ones'
+-- The base glyphs' words (the card's second section): every culture has the 38 names, the 38 deed lines (the free ones'
 -- empty - camp, star, leaf, heart, bolt - the others not), Off, and the two format lines that take one %s.
 assert(#ColorTexts.cultures == 17)
-local FREE_GLYPHS = {[1] = true, [34] = true, [37] = true, [38] = true, [39] = true}
+local FREE_GLYPHS = {[1] = true, [33] = true, [36] = true, [37] = true, [38] = true}
 for _, culture in ipairs(ColorTexts.cultures) do
     local w = ColorTexts.get(culture)
-    assert(type(w.glyphs) == 'table' and #w.glyphs == 39, culture .. ' glyph names')
-    assert(type(w.glyphDeeds) == 'table' and #w.glyphDeeds == 39, culture .. ' glyph deeds')
+    assert(type(w.glyphs) == 'table' and #w.glyphs == 38, culture .. ' glyph names')
+    assert(type(w.glyphDeeds) == 'table' and #w.glyphDeeds == 38, culture .. ' glyph deeds')
     assert(type(w.glyphOff) == 'string' and w.glyphOff ~= '', culture .. ' glyphOff')
     assert(w.glyphDeeds[1] == '', culture .. ': the camp is never locked, so its deed line is empty')
     local seen = {}
-    for i = 1, 39 do
+    for i = 1, 38 do
         assert(type(w.glyphs[i]) == 'string' and w.glyphs[i] ~= '', culture .. ' glyph name ' .. i)
         assert(not seen[w.glyphs[i]] or i <= 9, culture .. ' glyph name ' .. i .. ' is not another\'s')   -- the towers' names may repeat in Latin letters
         seen[w.glyphs[i]] = true
@@ -363,7 +363,7 @@ do
     assert(en.glyphDeeds[2] == 'Have a second player in your guild' and en.glyphDeeds[9] == "Beat Bjorn's tower")
     assert(en.glyphDeeds[3] == 'Beat the Rayne Syndicate Tower' and en.glyphDeeds[7] == 'Beat the PAL Genetic Research Unit Tower')
     assert(en.glyphDeeds[10] == 'Clear the Bronze solo arena' and en.glyphDeeds[16] == 'Clear the Legend solo arena')
-    assert(en.glyphs[17] == 'Swords' and en.glyphs[39] == 'Bolt' and en.glyphDeeds[19] == 'Beat a raid boss' and en.glyphDeeds[36] == 'Find a Glider Speed effigy')
+    assert(en.glyphs[17] == 'Swords' and en.glyphs[38] == 'Bolt' and en.glyphDeeds[19] == 'Beat a raid boss' and en.glyphDeeds[35] == 'Find a Glider Speed effigy')
     assert(string.format(en.glyphLocked, en.glyphDeeds[2]) == 'Have a second player in your guild to unlock it')
     -- Not left in English by accident: the other cultures' glyph name for the camp or guild differs from English somewhere.
     for _, culture in ipairs(ColorTexts.cultures) do
@@ -631,7 +631,7 @@ do
         stand = {key = function() return '1:2:3:4' end, fingerprint = function() return 7 end},
         preview = {palboxes = function() return {['1:2:3:4'] = palbox} end}}
     ui.colors = setmetatable({of = function() return paletteIndex, 0x3FFFF end}, {__index = C})
-    -- the look's own functions and the list are the real module's (its steps, its numbers, its 39 shapes); the rest is the
+    -- the look's own functions and the list are the real module's (its steps, its numbers, its 38 shapes); the rest is the
     -- stub of the card's other tests
     local Real = dofile(root .. 'src/glyph.lua')(withUtil(E))
     local LIST = {}
@@ -662,7 +662,7 @@ do
     U.refresh(100)
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
-    assert(#sw == 20 + 40, 'the 20 colour cells and the 40 glyph cells')
+    assert(#sw == 20 + 39, 'the 20 colour cells and the 39 glyph cells')
     -- (review, 13 Dec) every cell is a fixed 46 x 46 box, whatever the swatch's own 36 and whether a picture is in, and the
     -- swatch fills it inside the frame: the grid is 346 wide, as CARD_W and cardH count it
     local boxed, filled, looks = 0, 0, #made
@@ -672,8 +672,8 @@ do
         local p = j < looks and w.kind == 'Slot' and w.state.Padding
         if p and p.Left == 2 and p.Top == 2 and w.state.HorizontalAlignment == 0 and w.state.VerticalAlignment == 0 then filled = filled + 1 end
     end
-    assert(boxed == 60, 'each of the 60 cells in a 46 x 46 box, not ' .. boxed)
-    assert(filled == 60 + 39, 'the 60 swatches and the 39 pictures fill their cell inside the frame, not ' .. filled)
+    assert(boxed == 59, 'each of the 59 cells in a 46 x 46 box, not ' .. boxed)
+    assert(filled == 59 + 38, 'the 59 swatches and the 38 pictures fill their cell inside the frame, not ' .. filled)
     -- Display order (PK, 14 Dec): colours in rows of 7, the teal, Plum and Rose down the left-hand column, the researched ones
     -- after them in their own order, the bottom-right cell empty (13 Dec: "we will let one color off"); the glyphs Off, the free ones, the guild, the towers, the arenas, then the
     -- newer deeds in LIST order. The wire numbers stay the list indices.
@@ -690,9 +690,9 @@ do
     local wantGlyphs = {'camp', 'star', 'heart', 'leaf', 'bolt', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric',
         'tower_snow', 'tower_sakurajima', 'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond',
         'arena_master', 'arena_legend', 'swords', 'wreath', 'skull', 'shield', 'claws', 'strike', 'swirl', 'chest', 'keyhole', 'nest', 'wheat',
-        'revive', 'handshake', 'moon_eye', 'beam_star', 'binoculars', 'snowflake', 'bulb', 'feather'}
+        'revive', 'handshake', 'moon_eye', 'beam_star', 'snowflake', 'bulb', 'feather'}
     local glyphOrder, glyphAt = U.glyphOrder(), {}
-    assert(#glyphOrder == 40 and glyphOrder[1] == 0, 'Off first, 40 cells')
+    assert(#glyphOrder == 39 and glyphOrder[1] == 0, 'Off first, 39 cells')
     for at, i in ipairs(glyphOrder) do
         if at > 1 then assert(LIST[i].id == wantGlyphs[at - 1], 'glyph place ' .. at .. ': ' .. LIST[i].id) end
         glyphAt[i] = at
@@ -717,12 +717,12 @@ do
     end
     assert(sw[20].w.state.Color.R == C.linear(17)[1], 'the last colour cell is the Prism, under the sixth column')
     rows = 0
-    for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < sw[60].at then rows = rows + 1 end end
+    for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < sw[#sw].at then rows = rows + 1 end end
     assert(rows == 6, 'six rows of glyphs, not ' .. rows)
     -- the rows' slots: the gap above every row but a grid's first, none under the last (what gridH counts)
     local firsts, between = 0, 0
     for j, w in ipairs(made) do
-        if w.kind == 'HorizontalBox' and j < sw[60].at then
+        if w.kind == 'HorizontalBox' and j < sw[#sw].at then
             local slot = made[j + 1]
             assert(slot and slot.kind == 'Slot' and slot.state.Padding.Bottom == 0, 'no gap under a row')
             if slot.state.Padding.Top == 0 then firsts = firsts + 1 elseif slot.state.Padding.Top == 4 then between = between + 1 end
@@ -762,7 +762,7 @@ do
     icons[1] = {GetFullName = function() return 'Texture camp' end}
     iconCalls = 0
     U.refresh(102)
-    assert(iconCalls == 39, 'the refresh asks for each of the 39 pictures')
+    assert(iconCalls == 38, 'the refresh asks for each of the 38 pictures')
     -- at most 8 imports a pass: the others wait for the next second
     importing = 0
     U.refresh(102.5)
@@ -855,28 +855,28 @@ do
         end
         return n
     end
-    assert(glyphLocks(34) == 0 and glyphLocks(1) == 0 and glyphLocks(2) == 1 and glyphLocks(17) == 1, 'no lock is made for the free glyphs')
+    assert(glyphLocks(33) == 0 and glyphLocks(1) == 0 and glyphLocks(2) == 1 and glyphLocks(17) == 1, 'no lock is made for the free glyphs')
     glyphServer, glyphRecord = 'legacy', {shape = 0, mask = 1, band = false}
     U.refresh(370)
     assert(colourCell(18).w.state.RenderOpacity == 0.5 and colourCell(0).w.state.RenderOpacity == 1, 'Plum greyed on a 0.2.6 server, the teal not')
     sent = #net.sent
     assert(U.click(colourCell(18).w, 371) == false and #net.sent == sent, 'Plum: nothing sent')
     assert(texts()[1].state.Text.text == 'Plum: the server needs a newer Growing Grounds', texts()[1].state.Text.text)
-    assert(cellOf(34).w.state.RenderOpacity == 0.3 and cellOf(17).w.state.RenderOpacity == 0.3, 'star and swords greyed')
+    assert(cellOf(33).w.state.RenderOpacity == 0.3 and cellOf(17).w.state.RenderOpacity == 0.3, 'star and swords greyed')
     assert(lockOf(17).state.Visibility == 1 and lockOf(3).state.Visibility == 4, 'swords without its lock, a tower with it')
-    assert(U.click(cellOf(34).w, 372) == false and texts()[2].state.Text.text == 'Star: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
+    assert(U.click(cellOf(33).w, 372) == false and texts()[2].state.Text.text == 'Star: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
     assert(U.click(cellOf(17).w, 373) == false and texts()[2].state.Text.text == 'Swords: the server needs a newer Growing Grounds')
     assert(U.click(cellOf(2).w, 374) == false and texts()[2].state.Text.text == 'Have a second player in your guild to unlock it', 'an old glyph names its deed')
     assert(#net.sent == sent, 'no glyph asked')
     -- a band record (0.2.7 and later): the free ones lit and asked for
     glyphServer, glyphRecord = 'band', {shape = 0, mask = ui.glyph.FREE, band = true}
     U.refresh(390)
-    assert(colourCell(18).w.state.RenderOpacity == 1 and cellOf(34).w.state.RenderOpacity == 1, 'Plum and the star lit')
+    assert(colourCell(18).w.state.RenderOpacity == 1 and cellOf(33).w.state.RenderOpacity == 1, 'Plum and the star lit')
     assert(U.click(colourCell(18).w, 391) == true and net.sent[#net.sent].C == 18, 'Plum asked for')
     paletteIndex = 18
     U.refresh(392)
     paletteIndex = 2
-    assert(U.click(cellOf(34).w, 393) == true and net.sent[#net.sent].C == 34, 'the star asked for')
+    assert(U.click(cellOf(33).w, 393) == true and net.sent[#net.sent].C == 33, 'the star asked for')
     U.refresh(400)
     -- no glyph record (glyphs off on that server): a free colour is asked for; never answered, the same line shows
     glyphServer, glyphRecord = nil, nil
@@ -1087,4 +1087,4 @@ do
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
     assert(n == 20, 'without E.glyph only the 20 colour cells')
 end
-print('PASS: the card in 7 columns (colours with Plum and Rose on the right, the bottom-right cell empty, 40 glyph cells in display order, 772 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')
+print('PASS: the card in 7 columns (colours with Plum and Rose on the right, the bottom-right cell empty, 39 glyph cells in display order, 772 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')
