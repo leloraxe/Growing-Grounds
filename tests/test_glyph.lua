@@ -1224,8 +1224,20 @@ do
     G.serve()
     assert(record.RelativeLocation.X == 1 + 32 * code2 and record.alive, 'and still serves the record')
     W.config.showBaseGlyphs, W.config.showBaseColors = nil, nil
+    -- a number with no opacity digit (a 0.2.6 client, or one that has not found the band record) keeps the base's opacity
+    assert(G.onRequest(mine, G.encodeLook(fp, G.lookCode({size = 18, height = 20, brightness = 40, face = false, opacity = 60}))) == true)
+    assert(G.readLook(G.lookOf(k1)).opacity == 60)
+    local old = G.legacyCode(G.lookCode({size = 10, height = 45, brightness = 120, face = true, opacity = 100}))
+    assert(old < G.LEGACY_LOOKS)
+    assert(G.onRequest(mine, G.encodeLook(fp, old)) == true and has(W, 'now has the look 10.45.120.1.60'))
+    local kept = G.readLook(G.lookOf(k1))
+    assert(kept.size == 10 and kept.height == 45 and kept.brightness == 120 and kept.face == true and kept.opacity == 60,
+        'an old client\'s change goes through and the opacity another member chose stays')
+    assert(G.onRequest(mine, G.encodeLook(fp, 0)) == true and G.lookOf(k1) == 3 * G.LEGACY_LOOKS, 'the old default look keeps it too')
+    assert(G.onRequest(mine, G.encodeLook(fp, G.lookCode({size = 10, height = 45, brightness = 120, face = true, opacity = 100}))) == true
+        and G.readLook(G.lookOf(k1)).opacity == 100, 'a new client choosing solid gets solid')
     files = {}
-    print('PASS: op 0x23: validated like 0x22, keeps the shape, the record carries it, 0x22 keeps the look, it lasts; the player\'s switches never stop serving')
+    print('PASS: op 0x23: validated like 0x22, keeps the shape, the record carries it, 0x22 keeps the look, it lasts; the player\'s switches never stop serving; a look with no opacity digit keeps the base\'s opacity')
 end
 
 -- 17. The world's switches: World Settings first, config.lua for a world with no line -------------------------------------------

@@ -745,8 +745,12 @@ return function(E)
         local mask = G.maskOf(guildId)
         local ok, changed, text
         if d.op == LOOK_OP then
-            ok, changed = G.setLook(key, d.look)
-            text = 'base glyph: base ' .. key .. ' now has the look ' .. lookText(d.look)
+            -- A number under LEGACY_LOOKS has no opacity digit: it comes from a client that cannot see the opacity (a 0.2.6
+            -- build, or one that has not found the band record yet). It keeps the base's opacity instead of making it solid.
+            local look = d.look
+            if look < LEGACY_LOOKS then look = look + (G.lookOf(key) // LEGACY_LOOKS) * LEGACY_LOOKS end
+            ok, changed = G.setLook(key, look)
+            text = 'base glyph: base ' .. key .. ' now has the look ' .. lookText(look)
         else
             if not G.unlocked(mask, d.shape) then
                 once('request locked ' .. d.shape, 'base glyph: guild ' .. guildId .. ' asked for ' .. LIST[d.shape].id .. ', not earned; refused')
