@@ -356,7 +356,18 @@ do
         end
     end
 end
-print('PASS: the base glyphs named and their deeds told in all 17 cultures')
+-- The look lines' words: one short word each in every culture, none left empty, no two alike within a culture.
+for _, culture in ipairs(ColorTexts.cultures) do
+    local w = ColorTexts.get(culture)
+    local seen = {}
+    for _, key in ipairs({'lookSize', 'lookHeight', 'lookBrightness', 'lookOpacity', 'lookFace'}) do
+        assert(type(w[key]) == 'string' and w[key] ~= '' and #w[key] <= 40 and not seen[w[key]], culture .. ' ' .. key)
+        seen[w[key]] = true
+    end
+    if culture ~= 'en' then assert(w.lookOpacity ~= 'Opacity', culture .. ' Opacity is translated') end
+end
+assert(ColorTexts.get('en').lookOpacity == 'Opacity')
+print('PASS: the base glyphs named and their deeds told in all 17 cultures; the five look words in each')
 
 -- State: kept per base, the teal not written, a bad line skipped.
 assert(C.set('1:2:3:4', 3) and C.colorOf('1:2:3:4') == 3)
@@ -608,7 +619,7 @@ do
     for i, s in ipairs(Real.LIST) do LIST[i] = {id = s.id} end
     ui.glyph = {LIST = LIST, enabled = function() return true end,
         STEPS = Real.STEPS, stepIndex = Real.stepIndex, defaultLook = Real.defaultLook, lookCode = Real.lookCode, sameLook = Real.sameLook,
-        encodeLook = Real.encodeLook, LOOKS = Real.LOOKS,
+        encodeLook = Real.encodeLook, LOOKS = Real.LOOKS, legacyCode = Real.legacyCode,
         of = function() if glyphRecord then return glyphRecord.shape, glyphRecord.mask, glyphRecord.look, glyphRecord.band end end,
         server = function() return glyphServer end, FREE = Real.FREE, LEGACY_SHAPES = Real.LEGACY_SHAPES,
         unlocked = function(mask, shape) return shape == 0 or (mask >> (shape - 1)) & 1 == 1 end,
@@ -851,7 +862,7 @@ do
     -- The titles stand in a box of the grid's width that shrinks a long line: never wider than the card.
     local scaled = 0
     for _, w in ipairs(made) do if w.kind == 'ScaleBox' and w.state.Stretch == 3 and w.state.StretchDirection == 1 then scaled = scaled + 1 end end
-    assert(scaled == 2 + 4, 'both titles and the four look labels shrink to fit')
+    assert(scaled == 2 + 5, 'both titles and the five look labels shrink to fit')
 
     -- The look lines (PK, 12 Dec: the glyph's size, height, brightness and facing are the base's): under the glyph grid, only with a
     -- shape above 0; four lines, label left, control right. The card is wider and taller then, and its right edge stays put.
@@ -861,7 +872,7 @@ do
     local function widgets(kind) local r = {}; for _, w in ipairs(made) do if w.kind == kind then r[#r + 1] = w end end; return r end
     local lookBox = boxes[3]
     local sliders, cells = widgets('Slider'), widgets('Cell')
-    assert(lookBox and #sliders == 3 and #cells == 2, 'three sliders and the two cells of Faces you were made')
+    assert(lookBox and #sliders == 4 and #cells == 2, 'four sliders and the two cells of Faces you were made')
     -- every look row as tall as the slider box (42): the sliders' boxes and the two face cells
     local tall = {}
     for _, w in ipairs(made) do
@@ -885,24 +896,30 @@ do
     U.refresh(502)
     local size = slotState().Size
     assert(lookBox.state.Visibility == 0, 'a glyph: the look lines are shown')
-    assert(size.X == 388 and size.Y == plain + 334 + 190, 'wider (388) and taller (+190: four lines of 42, three gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
-    -- The tallest card fits CampInfo (744 x 772): 18 + 10 + 22 + 6 + (3*46 + 2*4) + 10 + 22 + 6 + (6*46 + 5*4) + 190 = 726.
-    assert(size.Y == 726 and size.Y <= 772 and U.cardH(true, true) == 726 and U.CAMP_INFO_H == 772, 'the tallest card is 726, under CampInfo\'s 772')
+    assert(size.X == 388 and size.Y == plain + 334 + 236, 'wider (388) and taller (+236: five lines of 42, four gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
+    -- The tallest card fits CampInfo (744 x 772): 18 + 10 + 22 + 6 + (3*46 + 2*4) + 10 + 22 + 6 + (6*46 + 5*4) + 236 = 772.
+    assert(size.Y == 772 and size.Y <= 772 and U.cardH(true, true) == 772 and U.CAMP_INFO_H == 772, 'the tallest card, with five look lines, is 772: CampInfo\'s height')
     assert(U.CARD_W == 382 and U.WIDE_W == 388, 'the grid (346) fills the card: 382 wide, 388 with the look lines')
     assert(slotState().Position.X == -OUTSIDE - 388, 'the right edge stays where it was')
     local seen = {}
     for _, w in ipairs(texts()) do seen[w.state.Text.text] = true end
-    for _, word in ipairs({'Size', 'Height', 'Brightness', 'Faces you', 'On', 'Off'}) do assert(seen[word], 'the label ' .. word) end
+    for _, word in ipairs({'Size', 'Height', 'Brightness', 'Opacity', 'Faces you', 'On', 'Off'}) do assert(seen[word], 'the label ' .. word) end
+    -- the lines in this order, top to bottom: Size, Height, Brightness, Opacity, Faces you
+    local order, labels = {}, {Size = 1, Height = 2, Brightness = 3, Opacity = 4, ['Faces you'] = 5}
+    for _, w in ipairs(texts()) do if labels[w.state.Text.text] then order[#order + 1] = labels[w.state.Text.text] end end
+    assert(table.concat(order, ',') == '1,2,3,4,5', 'the line order: ' .. table.concat(order, ','))
     -- each slider sits on its step with our text: 16 m is the 4th size step, 35 m the 5th height, 100 % the 5th brightness
     assert(sliders[1].state.ValueInt == 3 and valueText(sliders[1]) == '16 m', 'size: 16 m, step 3')
     assert(sliders[2].state.ValueInt == 4 and valueText(sliders[2]) == '35 m', 'height: 35 m, step 4')
     assert(sliders[3].state.ValueInt == 4 and valueText(sliders[3]) == '100 %', 'brightness: 100 %, step 4')
+    assert(sliders[4].state.ValueInt == 4 and valueText(sliders[4]) == '100 %', 'opacity: 100 % (solid), step 4')
     assert(faceOn.state.Visibility == 4 and faceOff.state.Visibility == 1, 'faces you: On framed (the default look)')
     -- the record's own look shows
-    glyphRecord = {shape = 2, mask = 0x3, look = {size = 30, height = 80, brightness = 20, face = false}}
+    glyphRecord = {shape = 2, mask = 0x3, look = {size = 30, height = 80, brightness = 20, face = false, opacity = 40}}
     U.refresh(503)
     assert(sliders[1].state.ValueInt == 7 and valueText(sliders[1]) == '30 m' and sliders[2].state.ValueInt == 7 and valueText(sliders[2]) == '80 m'
         and sliders[3].state.ValueInt == 0 and valueText(sliders[3]) == '20 %' and faceOn.state.Visibility == 1 and faceOff.state.Visibility == 4, 'the record\'s look')
+    assert(sliders[4].state.ValueInt == 1 and valueText(sliders[4]) == '40 %', 'the record\'s opacity')
     glyphRecord.look = ui.glyph.defaultLook()
     U.refresh(504)
 
@@ -922,7 +939,7 @@ do
     assert(U.release(sliders[1], 520) == true and #net.sent == sent + 1, 'let go: one request')
     local r = lastRequest()
     assert(r.A == 0x47475323 and r.B == 7 and r.D == 0, 'op 0x23 with the base\'s fingerprint')
-    local asked = ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true})
+    local asked = ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 100})
     assert(r.C == asked, 'the whole look in C: 20 m, the rest as shown')
     assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '20 m', 'put on its step')
     -- the wish shows until the record agrees, then goes
@@ -930,7 +947,7 @@ do
     assert(valueText(sliders[1]) == '20 m' and sliders[1].state.ValueInt == 5, 'the asked value shows while the record has not changed')
     U.refresh(524)
     assert(valueText(sliders[1]) == '20 m', 'still, under 5 s')
-    glyphRecord.look = {size = 20, height = 35, brightness = 100, face = true}
+    glyphRecord.look = {size = 20, height = 35, brightness = 100, face = true, opacity = 100}
     U.refresh(525)
     assert(valueText(sliders[1]) == '20 m', 'the record agrees')
     glyphRecord.look = ui.glyph.defaultLook()
@@ -948,18 +965,58 @@ do
     -- a request for the brightness keeps the other fields of what the card shows (two asks in a row compose)
     drag(sliders[3], 1); U.grab(sliders[3]); assert(U.release(sliders[3], 710) == true)
     drag(sliders[2], 0); U.grab(sliders[2]); assert(U.release(sliders[2], 711) == true)
-    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true})
+    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true, opacity = 100})
     assert(lastRequest().C == both, 'the second ask carries the first one\'s value too')
     U.refresh(790)
 
     -- Faces you: a click on the other cell asks at once, a click on the shown one asks nothing
     sent = #net.sent
     assert(U.clickFace(cells[2], 800) == true and #net.sent == sent + 1, 'Off clicked')
-    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = false}), 'the look with face off')
+    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = false, opacity = 100}), 'the look with face off')
     assert(faceOff.state.Visibility == 4 and faceOn.state.Visibility == 1, 'the card shows it at once')
     assert(U.clickFace(cells[2], 801) == false and #net.sent == sent + 1, 'the shown one again: nothing')
     assert(U.clickFace(cells[1], 802) == true and #net.sent == sent + 2 and faceOn.state.Visibility == 4, 'On again')
     U.refresh(810)
+    -- Opacity: a let-go asks for the whole look with it (a band record, a server of this version)
+    glyphRecord = {shape = 2, mask = 0x3, look = ui.glyph.defaultLook(), band = true}
+    glyphServer = 'band'
+    U.refresh(820)
+    local opacityRow
+    for j, w in ipairs(made) do if w == sliders[4] then for k = j + 1, #made do if made[k].kind == 'HorizontalBox' then opacityRow = made[k]; break end end break end end
+    assert(opacityRow and (opacityRow.state.RenderOpacity or 1) == 1, 'a band record: the Opacity line lit')
+    sent = #net.sent
+    drag(sliders[4], 2); U.grab(sliders[4])
+    assert(U.release(sliders[4], 821) == true and #net.sent == sent + 1 and valueText(sliders[4]) == '60 %', 'opacity 60 % asked')
+    local faint = ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = true, opacity = 60})
+    assert(lastRequest().A == 0x47475323 and lastRequest().C == faint and faint >= 1701, 'the whole look with its opacity: ' .. lastRequest().C)
+    glyphRecord.look = {size = 16, height = 35, brightness = 100, face = true, opacity = 60}
+    U.refresh(822)
+    drag(sliders[1], 5); U.grab(sliders[1]); assert(U.release(sliders[1], 823) == true)
+    assert(lastRequest().C == ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 60}), 'a size change keeps the opacity')
+    glyphRecord.look = ui.glyph.defaultLook()
+    U.refresh(840)
+    -- a 0.2.6 server (its record only): the Opacity line greyed; a let-go asks nothing, says the server needs a newer GG and goes
+    -- back; the other lines ask the same look without the opacity (its op 0x23 refuses 1701 and up)
+    glyphRecord = {shape = 2, mask = 0x3, look = ui.glyph.defaultLook(), band = false}
+    glyphServer = 'legacy'
+    U.refresh(850)
+    assert(opacityRow.state.RenderOpacity == 0.5, 'a 0.2.6 server: the Opacity line greyed')
+    for _, w in ipairs(made) do
+        if w.kind == 'HorizontalBox' and w ~= opacityRow then assert((w.state.RenderOpacity or 1) == 1, 'only the Opacity line is greyed') end
+    end
+    sent = #net.sent
+    drag(sliders[4], 1); U.grab(sliders[4])
+    assert(U.release(sliders[4], 851) == false and #net.sent == sent, 'opacity on a 0.2.6 server: nothing sent')
+    assert(valueText(sliders[4]) == '100 %' and sliders[4].state.ValueInt == 4, 'back on the step shown')
+    assert(texts()[2].state.Text.text == 'Opacity: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
+    drag(sliders[2], 5); U.grab(sliders[2])
+    assert(U.release(sliders[2], 852) == true and #net.sent == sent + 1, 'a height change is asked')
+    assert(lastRequest().C == ui.glyph.lookCode({size = 16, height = 45, brightness = 100, face = true}) and lastRequest().C < 1701, 'without the opacity: under 1701')
+    assert(U.clickFace(cells[2], 853) == true and lastRequest().C < 1701, 'Faces you too')
+    glyphRecord = {shape = 2, mask = 0x3, look = ui.glyph.defaultLook(), band = true}
+    glyphServer = 'band'
+    U.refresh(870)
+    assert(opacityRow.state.RenderOpacity == 1, 'a band record again: lit')
     -- a control that is not ours (the game's own, the stand panel's): nothing
     local stranger = widget('Slider'); stranger.CurrentValue = 5
     sent = #net.sent
@@ -993,4 +1050,4 @@ do
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
     assert(n == 21, 'without E.glyph only the 21 colour cells')
 end
-print('PASS: the card in 7 columns (colours with the free ones on the right, 40 glyph cells in display order, 726 at its tallest); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh')
+print('PASS: the card in 7 columns (colours with the free ones on the right, 40 glyph cells in display order, 772 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')

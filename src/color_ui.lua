@@ -17,18 +17,18 @@
 -- stays the G.LIST / C.COLORS index. The section shows only when the Palbox carries a glyph record; without one the card
 -- keeps its colour-only height.
 -- Under the glyph grid, when the base has a glyph (a shape above 0), the glyph's look (PK, 12 Dec: "those settings needs to be
--- part of the palbox ... i want players to modify it and other players see their menacing base"): four lines, label left and
--- control right. Size, Height and Brightness are the game's stepped slider (WBP_OptionSettings_ListContentSlider, as the stand
--- panel makes it standalone: an integer slider over the steps' places, our text "12 m" on it), Faces you an On / Off pair in the
--- game's selector style. A slider sends ONE request when let go (OnMouseCaptureEnd), a switch when clicked (op 0x23, the whole
+-- part of the palbox ... i want players to modify it and other players see their menacing base"): five lines, label left and
+-- control right. Size, Height, Brightness and Opacity (PK, 13 Dec: "Add a transparence slider") are the game's stepped slider
+-- (WBP_OptionSettings_ListContentSlider, as the stand panel makes it standalone: an integer slider over the steps' places, our
+-- text "12 m" on it), Faces you an On / Off pair in the game's selector style. A slider sends ONE request when let go (OnMouseCaptureEnd), a switch when clicked (op 0x23, the whole
 -- look); the value asked shows at once until the record agrees (PENDING). The card grows wider and taller to hold them, and
 -- keeps its colour-only or colour-and-glyph size without them. Mouse only; our sliders are told apart by full name.
 -- A locked colour or glyph (PK, 12 Dec, on his server: "OHH THEY ARE LOCKED, okay add a greyer icon and even a lock on
 -- them, same for the colors") is greyed and wears the game's own lock (T_icon_pal_lock_0) in its lower right corner. A
 -- title too long for the card (a deed line in some languages) is shrunk to its width instead of being cut.
--- A 0.2.6 server (review, 13 Dec): it knows neither the free colours nor the glyphs past 16. Where the Palbox carries only
--- its 0.2.6 glyph record (E.glyph.server), those cells are greyed without the lock and a click says the server needs a
--- newer Growing Grounds, nothing sent. Where no glyph record tells (glyphs off on that server), a free colour is asked
+-- A 0.2.6 server (review, 13 Dec): it knows neither the free colours, the glyphs past 16 nor the opacity. Where the Palbox
+-- carries only its 0.2.6 glyph record (E.glyph.server), those cells and the Opacity line are greyed without the lock and a
+-- click (a let-go) says the server needs a newer Growing Grounds, nothing sent; a look asked there goes without its opacity. Where no glyph record tells (glyphs off on that server), a free colour is asked
 -- for, and the same line shows if the server never answers.
 return function(E)
     local U = {}
@@ -65,8 +65,9 @@ return function(E)
     local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = K.SLIDER_H, 4, 104, 8
     local LOOK_W = LABEL_W + LABEL_GAP + K.SLIDER_W
     local WIDE_W = PAD * 2 + LOOK_W
-    local FIELDS = {'size', 'height', 'brightness'}
-    local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness'}
+    local FIELDS = {'size', 'height', 'brightness', 'opacity'}
+    local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness', opacity = 'lookOpacity'}
+    local NEWER = {opacity = true}   -- a look field a 0.2.6 server cannot keep
     -- The glyph section under the colours: a second title line and 40 cells (Off + 39 shapes) in the same grid.
     local SECTION_GAP = 10
     -- The card's height, summed over what it shows: its padding and the colour section (title and grid), then the glyph
@@ -323,13 +324,13 @@ return function(E)
                 local c = row:AddChildToHorizontalBox(control)
                 c:SetVerticalAlignment(Center); c:SetHorizontalAlignment(Right)
                 look:AddChildToVerticalBox(row):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = last and 0 or LINE_GAP})
-                return label
+                return label, row
             end
             for _, field in ipairs(FIELDS) do
                 local steps = E.glyph.STEPS[field]
                 local w, box = m.slider(S, 0, #steps - 1, example.Font)
                 local item = {slider = w, field = field, steps = steps}
-                item.label = line(field, box)
+                item.label, item.row = line(field, box)
                 S.lookItems[field] = item
                 controls[fullName(w)] = {screen = S.name, kind = 'slider', field = field, item = item}
             end
@@ -497,10 +498,10 @@ return function(E)
                 set(S, 'glock' .. i, not free and not old and item.lockName ~= nil, function(v) item.lock:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
             end
         end
-        if looks then U.paintLook(S, record or E.glyph.defaultLook(), t, now) end
+        if looks then U.paintLook(S, record or E.glyph.defaultLook(), t, now, band) end
     end
     -- What a slider shows for one of its steps: "12 m", "25 m", "100 %".
-    local function shown(field, value) return field == 'brightness' and (value .. ' %') or (value .. ' m') end
+    local function shown(field, value) return (field == 'brightness' or field == 'opacity') and (value .. ' %') or (value .. ' m') end
     -- The look shown: a click or a let-go slider waiting for the server, else the record's.
     local function chosenLook(S, look, now)
         local w = S.lookWish
@@ -522,14 +523,17 @@ return function(E)
         item.slider.BP_PalTextBlock_Value:SetText(FText(shown(item.field, item.steps[at + 1])))
     end
     -- The look lines: labels in the player's language, each slider on its step, the chosen On / Off framed. A slider held by the
-    -- mouse is left alone (its let-go sends it).
-    function U.paintLook(S, record, t, now)
+    -- mouse is left alone (its let-go sends it). band false (a 0.2.6 server): the Opacity line greyed.
+    function U.paintLook(S, record, t, now, band)
         local look = chosenLook(S, record, now)
         local texts = E.texts and E.texts() or {on = 'On', off = 'Off'}
         for _, field in ipairs(FIELDS) do
             local item = S.lookItems[field]
             local info = controls[fullName(item.slider)]
             set(S, 'lw' .. field, t[FIELD_WORDS[field]], function(v) item.label:SetText(FText(v)) end)
+            if NEWER[field] then
+                set(S, 'lold' .. field, band == false, function(v) item.row:SetRenderOpacity(v and LOCKED_COLOR or 1) end)
+            end
             local held = info and info.dragging and now - info.dragging < DRAG_STALE
             if not held then
                 set(S, 'lv' .. field, look[field], function(v) put(item, E.glyph.stepIndex(field, v)) end)
@@ -541,23 +545,30 @@ return function(E)
             set(S, 'ff' .. tostring(value), look.face == value, function(v) cell.frame:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
         end
     end
-    -- A look asked of the server: the whole look in one message, shown at once until the record agrees.
-    local function askLook(S, look, now)
+    -- A look asked of the server: the whole look in one message, shown at once until the record agrees. band false (a 0.2.6
+    -- server, whose op 0x23 refuses a number with an opacity): the same look without its opacity.
+    local function askLook(S, look, now, band)
+        local code = E.glyph.lookCode(look)
+        if band == false and E.glyph.legacyCode then code = E.glyph.legacyCode(code) end
         local net = S.screen:GetOwningPlayer().Transmitter:GetMapObject()
-        net:RequestRepair_ToServer(E.glyph.encodeLook(S.fingerprint, E.glyph.lookCode(look)))
+        net:RequestRepair_ToServer(E.glyph.encodeLook(S.fingerprint, code))
         S.lookWish = {key = S.key, look = look, at = now}
-        E.log(string.format('base glyphs: asked for the look %s m across, %s m up, %s %%, faces you: %s', tostring(look.size),
-            tostring(look.height), tostring(look.brightness), tostring(look.face)))
+        E.log(string.format('base glyphs: asked for the look %s m across, %s m up, %s %%, faces you: %s, opacity %s %%', tostring(look.size),
+            tostring(look.height), tostring(look.brightness), tostring(look.face), tostring(look.opacity)))
         U.paint(S, now)
         return true
     end
-    -- The look on the card now (wish included) and what the record says, for a change made on a control.
+    -- The look on the card now (wish included) and what the record says, for a change made on a control; and whether the
+    -- record is the band one (false: a 0.2.6 server).
     local function lookNow(S, now)
         local palbox = baseOf(S)
-        local shape, record = nil, nil
-        if E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, _, record = E.glyph.of(palbox) end
+        local shape, record, band = nil, nil, nil
+        if E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, _, record, band = E.glyph.of(palbox) end
         if not shape or shape == 0 or not S.fingerprint then return end
-        return chosenLook(S, record or E.glyph.defaultLook(), now)
+        return chosenLook(S, record or E.glyph.defaultLook(), now), band
+    end
+    local function copyLook(look)
+        return {size = look.size, height = look.height, brightness = look.brightness, face = look.face, opacity = look.opacity}
     end
     local function ours(object, kind)
         local info = controls[fullName(object)]
@@ -584,22 +595,31 @@ return function(E)
         local at = placeOf(slider, info.item.steps)
         if not at then return false end
         put(info.item, at)
-        local look = lookNow(S, now)
+        local look, band = lookNow(S, now)
         if not look then return false end
         local value = info.item.steps[at + 1]
         if look[info.field] == value then return false end
-        local ask = {size = look.size, height = look.height, brightness = look.brightness, face = look.face}
+        if NEWER[info.field] and band == false then
+            -- a 0.2.6 server keeps no opacity: back on the step shown, and the note on the glyph title
+            put(info.item, E.glyph.stepIndex(info.field, look[info.field]))
+            S.glyphNote = serverNote(S, words()[FIELD_WORDS[info.field]], now)
+            U.paint(S, now)
+            return false
+        end
+        local ask = copyLook(look)
         ask[info.field] = value
-        return askLook(S, ask, now)
+        return askLook(S, ask, now, band)
     end
     -- On or Off clicked.
     function U.clickFace(cell, now)
         local info, S = ours(cell, 'face')
         if not info then return false end
         now = now or clock()
-        local look = lookNow(S, now)
+        local look, band = lookNow(S, now)
         if not look or look.face == info.value then return false end
-        return askLook(S, {size = look.size, height = look.height, brightness = look.brightness, face = info.value}, now)
+        local ask = copyLook(look)
+        ask.face = info.value
+        return askLook(S, ask, now, band)
     end
     -- A glyph cell let go: name the deed when it is not earned, else ask the server for it.
     local function clickGlyph(S, info, now)
