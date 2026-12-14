@@ -611,11 +611,12 @@ do
         local kind = cls.isText and 'Text' or cls.path:match('[^.]+$')
         return widget(kind)
     end
+    local finds, classChecks = {}, 0   -- objects.find calls by path; full-name checks of a kept class (the card's own counters)
     local missing = {}    -- paths LoadAsset cannot give (a game build without the class)
     LoadAsset = function(path)
         if missing[path] then return nil end
         local kind = path:find('ListContentSlider', 1, true) and 'Slider' or path:find('CheckBox_0', 1, true) and 'Cell' or 'Swatch'
-        return {kind = kind, GetFullName = function() return kind .. 'Class' end}
+        return {kind = kind, GetFullName = function() classChecks = classChecks + 1; return kind .. 'Class' end}
     end
     RegisterHook = function(path, fn) hooks[path] = fn end
     local palbox = {alive = true}
@@ -626,6 +627,7 @@ do
         objects = {all = function(name) return name == 'WBP_IngameMenu_Mission_C' and {screen} or {} end,
             tracked = function(name) return name == 'PalTimeManager' and {{alive = true}} or nil end,
             find = function(path)
+                finds[path] = (finds[path] or 0) + 1
                 if path:find('WidgetBlueprintLibrary') then
                     return {Create = function(_, _, cls)
                         local w = widget(cls and cls.kind or 'Swatch')
@@ -674,7 +676,13 @@ do
     local function slotOf() return cardSlot end
 
     -- No glyph record: the card is today's, the glyph section collapsed.
+    finds, classChecks = {}, 0
     U.refresh(100)
+    -- (perf audit, 14 Dec) a build looks each widget class up once, not once per widget: objects.find compares a full name on
+    -- every call. The swatch class is checked once per build, not once per cell: what remains (22) is the 1 s refresh's own
+    -- loads and hooks and the look lines' slider and cell (was 80, one more per cell).
+    for path, n in pairs(finds) do assert(n == 1, path .. ' looked up ' .. n .. ' times in one build') end
+    assert(classChecks <= 22, 'the kept classes checked ' .. classChecks .. ' times in one refresh that builds the card')
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
     assert(#sw == 20 + 39, 'the 20 colour cells and the 39 glyph cells')

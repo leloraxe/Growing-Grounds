@@ -201,6 +201,9 @@ return function(E)
     end
     local function build(S)
         local screen = S.screen
+        -- the widget classes this build makes, each looked up once (src/widgets.lua), and the swatch class checked once
+        S.classes = {}
+        local swatchClass = class()
         local campInfo = campInfoOf(screen)
         local example = read(function() return screen.WBP_IngameMenu_MissionLevelEffect_1.Text_Efefct end)
         if not E.valid(campInfo) or not E.valid(example) then once('no camp info', 'base colours: the base screen\'s centre panel was not found; no picker'); return false end
@@ -240,7 +243,7 @@ return function(E)
         -- whether its picture is in yet, and the swatch fills it inside the frame's 2. Returns the item and the box; the
         -- caller registers the swatch.
         local function cell(color, withImage, lockable)
-            local swatch = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(screen, class(), screen:GetOwningPlayer())
+            local swatch = m.create(S, swatchClass)
             assert(E.valid(swatch), 'Cannot create a swatch')
             swatch:SetColor(color)
             local frame = native(S, 'Image')

@@ -110,7 +110,19 @@ return function(E)
             assert(E.valid(w), 'Cannot create ' .. name)
             return w
         end
-        function m.native(S, name) return m.make(S, object('/Script/UMG.' .. name), name) end
+        -- A class by path. A caller that keeps S.classes (emptied at each build) looks each class up once per build, not once per
+        -- widget: objects.find compares a full name on every call. Without it, as before: a lookup each time.
+        local function classOf(S, path)
+            local cache = S.classes
+            if not cache then return object(path) end
+            local c = cache[path]
+            if c == nil then
+                c = object(path)
+                if E.valid(c) then cache[path] = c end
+            end
+            return c
+        end
+        function m.native(S, name) return m.make(S, classOf(S, '/Script/UMG.' .. name), name) end
         -- A child in a box of the given width and height (either may be nil).
         function m.sized(S, child, w, h)
             local box = m.native(S, 'SizeBox')
@@ -121,7 +133,7 @@ return function(E)
         end
         -- One of the game's own widgets, made for the screen.
         function m.create(S, class)
-            return object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(S.screen, class, S.screen:GetOwningPlayer())
+            return classOf(S, '/Script/UMG.Default__WidgetBlueprintLibrary'):Create(S.screen, class, S.screen:GetOwningPlayer())
         end
         -- The game's work cell as a plain button: a click never ticks it, the handler sets the state. Not registered.
         function m.cell(S)
