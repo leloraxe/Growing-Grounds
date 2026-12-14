@@ -1446,8 +1446,8 @@ do
     G.drawPass()
     local a = W.actors[1]
     assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_desert.png', 'the band record is read first')
-    local shape, mask = G.of(box)
-    assert(shape == 5 and mask == 7 | 16, 'of: the band record')
+    local shape, mask, _, band = G.of(box)
+    assert(shape == 5 and mask == 7 | 16 and band == true and G.server(box) == 'band', 'of: the band record, and it says so')
     -- the band record moves: the glyph follows it, the 0.2.6 one is not read
     W.setBand(box, G.bandRecord(6, 7 | 32))
     W.setRecord(box, 2, 1)
@@ -1466,6 +1466,8 @@ do
     O.G.drawPass()
     assert(O.spawned == 1 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png' and O.G.of(obox) == 4,
         'no band record: the 0.2.6 one')
+    -- (review, 13 Dec) the card is told it is a 0.2.6 server, also with glyphs off on this machine
+    assert(select(4, O.G.of(obox)) == false and O.G.server(obox) == 'legacy', 'of and server: the 0.2.6 record')
     -- the band record arrives later (the server updated): it is taken at the next search
     O.now = O.now + 5
     O.setBand(obox, O.G.bandRecord(7, 15 | 64))
@@ -1495,6 +1497,13 @@ do
     P.setRecord(pbox, old.X, old.Y, old.Z)
     P.G.drawPass()
     assert(not P.actors[1].alive and P.G.of(pbox) == 0, '0.2.6 client: a later glyph shows as none')
+    -- (review, 13 Dec) this player's glyphs off: the card is still told a 0.2.6 server; no glyph record tells nothing
+    files = {}
+    local Q = machine({server = false})
+    Q.config.showBaseGlyphs = false
+    local qbox, none = Q.addBox('box1', {0, 1}), Q.addBox('box2')
+    Q.G.drawPass()
+    assert(Q.G.server(qbox) == 'legacy' and Q.G.server(none) == nil, 'told with this player\'s switch off; nothing without a record')
     files = {}
     print('PASS: clients read the band record first and the 0.2.6 record without it; a 0.2.6 client draws glyphs 1..16 from its own record and none for a later one')
 end

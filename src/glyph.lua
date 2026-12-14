@@ -103,6 +103,7 @@ return function(E)
         end
     end
     G.FREE = FREE
+    G.LEGACY_SHAPES = 16   -- the shapes a 0.2.6 server serves (its record, below)
     G.LIST, G.RECORD, G.BAND, G.MARK, G.OP, G.LOOK_OP = LIST, RECORD, BAND, MARK, OP, LOOK_OP
 
     -- The drawing, as proven in the test copy (12 Dec).
@@ -160,7 +161,7 @@ return function(E)
     local RADIX = {size = #G.STEPS.size + 1, height = #G.STEPS.height + 1, brightness = #G.STEPS.brightness + 1}
     local LOOKS = RADIX.size * RADIX.height * RADIX.brightness * 3   -- 1701 looks
     -- The two records (PK, 13 Dec 2026). Every number stays under 2^24, so the engine's floats keep it whole.
-    local LEGACY_SHAPES, LEGACY_X, LEGACY_MASK = 16, 32, 0xFFFF   -- 0.2.6: X = shape + 32 * look, Y = the mask's 16 low bits
+    local LEGACY_SHAPES, LEGACY_X, LEGACY_MASK = G.LEGACY_SHAPES, 32, 0xFFFF   -- 0.2.6: X = shape + 32 * look, Y = the mask's 16 low bits
     local BAND_X, LOW_BITS = 64, 24                               -- X = shape + 64 * look (shapes 0..63), Y = 24 low bits, Z = BAND + the rest
     local LOW_MASK = (1 << LOW_BITS) - 1
     assert(COUNT < BAND_X and BAND_X * LOOKS < 2 ^ 24 and BAND + (((1 << COUNT) - 1) >> LOW_BITS) <= BAND_TOP and BAND_TOP < 2 ^ 24,
@@ -780,14 +781,28 @@ return function(E)
     end
 
     local draws = {}   -- Palbox full name -> {record, recordPath, band, actor, actorName, mid, midName, shape, tint, at, look, color, alpha}
-    -- shape, mask, look of one Palbox as its record says now; nil without a record (or with glyphs off). The base screen reads this.
-    function G.of(palbox)
-        if not enabled() then return end
+    -- The draw state of a Palbox whose glyph record the last pass found and that still reads the same; nil otherwise.
+    local function recorded(palbox)
         local name = E.valid(palbox) and read(function() return palbox:GetFullName() end)
         local p = name and draws[name]
-        if p and p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then
-            return G.readRecord(read(function() return p.record.RelativeLocation end))
-        end
+        if p and p.record and E.valid(p.record) and read(function() return p.record:GetFullName() end) == p.recordPath then return p end
+    end
+    -- shape, mask, look of one Palbox as its record says now, and whether that is the band record (false: only the 0.2.6
+    -- record, a 0.2.6 server, which serves shapes 1..16 alone); nil without a record (or with glyphs off). The base screen
+    -- reads this.
+    function G.of(palbox)
+        if not enabled() then return end
+        local p = recorded(palbox)
+        if not p then return end
+        local shape, mask, look = G.readRecord(read(function() return p.record.RelativeLocation end))
+        if shape then return shape, mask, look, p.band == true end
+    end
+    -- What serves a Palbox, whatever this machine's glyph switches: 'band' (a server of 0.2.7 or later), 'legacy' (only the
+    -- 0.2.6 record: a 0.2.6 server, which knows neither the free colours nor the glyphs past 16), nil (no glyph record:
+    -- glyphs off on that server, or not arrived yet). The colour card reads it for the free colours.
+    function G.server(palbox)
+        local p = recorded(palbox)
+        if p then return p.band and 'band' or 'legacy' end
     end
 
     local function actorLive(p)

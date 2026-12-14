@@ -26,6 +26,10 @@
 -- A locked colour or glyph (PK, 12 Dec, on his server: "OHH THEY ARE LOCKED, okay add a greyer icon and even a lock on
 -- them, same for the colors") is greyed and wears the game's own lock (T_icon_pal_lock_0) in its lower right corner. A
 -- title too long for the card (a deed line in some languages) is shrunk to its width instead of being cut.
+-- A 0.2.6 server (review, 13 Dec): it knows neither the free colours nor the glyphs past 16. Where the Palbox carries only
+-- its 0.2.6 glyph record (E.glyph.server), those cells are greyed without the lock and a click says the server needs a
+-- newer Growing Grounds, nothing sent. Where no glyph record tells (glyphs off on that server), a free colour is asked
+-- for, and the same line shows if the server never answers.
 return function(E)
     local U = {}
     local C = E.colors
@@ -139,6 +143,22 @@ return function(E)
         if E.worldOn then return E.worldOn('baseColors') end
         return E.config.baseColors ~= false
     end
+    -- Is this Palbox served by a 0.2.6 server (only the 0.2.6 glyph record)? nil when nothing tells.
+    local function oldServer(palbox)
+        local glyph = E.glyph
+        return glyph ~= nil and glyph.server ~= nil and read(function() return glyph.server(palbox) end) == 'legacy'
+    end
+    -- A colour a 0.2.6 server cannot serve: a free one but the teal.
+    local function newColor(i) return i > 0 and C.isFree(i) end
+    -- A glyph a 0.2.6 server cannot serve: past its 16.
+    local function newGlyph(i) return i > ((E.glyph and E.glyph.LEGACY_SHAPES) or 16) end
+    -- A glyph every guild has (camp, star, heart, leaf, bolt): no lock is made for it.
+    local function freeGlyph(i)
+        local free = (E.glyph and E.glyph.FREE) or 1
+        return i > 0 and (free >> (i - 1)) & 1 == 1
+    end
+    -- The note for something only a newer server gives.
+    local function serverNote(S, name, now) return {key = S.key, at = now, text = string.format(words().serverOld, name)} end
     -- The swatch class and the lock texture are kept by the widget kit, as the slider and cell classes: checked before each use.
     local function class() return (have(swatchPath)) end
     -- From the timer only: LoadAsset gives the class (and the lock) in memory or loads it.
@@ -275,7 +295,7 @@ return function(E)
             section:AddChildToVerticalBox(titleBox(S.glyphTitle)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
             S.glyphItems, S.glyphOrder = {}, U.glyphOrder()
             grid(section, S.glyphOrder, function(index)
-                local item, box = cell(GLASS, index > 0, index > 1)
+                local item, box = cell(GLASS, index > 0, not freeGlyph(index) and index > 0)   -- Off and the free ones never lock
                 S.glyphItems[index] = item
                 swatches[fullName(item.swatch)] = {screen = S.name, index = index, kind = 'glyph'}
                 return item, box
@@ -386,10 +406,15 @@ return function(E)
     end
     -- The colour shown: a click waiting for the server, else the record's.
     -- `field` is 'wish' for the colour and 'glyphWish' for the glyph.
+    -- A wish that carries a note (a free colour asked of a server nothing told the version of) leaves it when it runs out
+    -- unanswered.
     local function chosen(S, field, index, now)
         local w = S[field]
         if w and w.key == S.key then
-            if w.index == index or now - w.at > PENDING then S[field] = nil else return w.index end
+            if w.index == index or now - w.at > PENDING then
+                S[field] = nil
+                if w.index ~= index and w.note then S.note = {key = S.key, at = now, text = w.note} end
+            else return w.index end
         end
         return index
     end
@@ -411,9 +436,11 @@ return function(E)
         local line = string.format(t.named, t.names[shown + 1])
         if S.note and S.note.key == S.key and now - S.note.at <= NOTE then line = S.note.text else S.note = nil end
         set(S, 'title', line, function(v) S.title:SetText(FText(v)) end)
+        local old = oldServer(palbox)
         for i, item in pairs(S.items) do
             set(S, 'frame' .. i, i == shown, function(v) item.frame:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
-            local free = C.unlocked(mask, i) and true or false
+            -- a free colour on a 0.2.6 server: greyed (it makes no lock)
+            local free = (C.unlocked(mask, i) and not (old and newColor(i))) and true or false
             set(S, 'dim' .. i, free, function(v)
                 -- a locked colour: toward its own grey, so the hue still reads, and dimmed
                 local l = C.linear(i)
@@ -426,8 +453,8 @@ return function(E)
             end
         end
         -- The glyph section: with a record, the second title and the cells; without one, collapsed and the colour-only height.
-        local shape, gmask, record = nil, nil, nil
-        if S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record = E.glyph.of(palbox) end
+        local shape, gmask, record, band = nil, nil, nil, nil
+        if S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record, band = E.glyph.of(palbox) end
         -- the look lines come with a glyph: the card is wider and taller then
         local looks = shape ~= nil and shape > 0 and S.lookPanel ~= nil
         local width, height = looks and WIDE_W or CARD_W, cardH(shape ~= nil, looks)
@@ -446,7 +473,9 @@ return function(E)
         -- in its overlay), so it is dimmed with it: a locked glyph read as earned (PK, 12 Dec: "all my glyph are unlocked").
         for i = 0, #S.glyphItems do
             local item = S.glyphItems[i]
-            local free = E.glyph.unlocked(gmask, i) and true or false
+            -- past 16 on a 0.2.6 server (its record only): greyed without the lock, whatever the guild did
+            local old = band == false and newGlyph(i)
+            local free = (E.glyph.unlocked(gmask, i) and not old) and true or false
             set(S, 'gframe' .. i, i == gshown, function(v) item.frame:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
             set(S, 'gdim' .. i, free, function(v)
                 item.swatch:SetRenderOpacity(v and 1 or LOCKED_CELL)
@@ -460,7 +489,7 @@ return function(E)
                 set(S, 'gicon' .. i, item.iconName ~= nil, function(v) item.image:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
             end
             if item.lock then
-                set(S, 'glock' .. i, not free and item.lockName ~= nil, function(v) item.lock:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
+                set(S, 'glock' .. i, not free and not old and item.lockName ~= nil, function(v) item.lock:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
             end
         end
         if looks then U.paintLook(S, record or E.glyph.defaultLook(), t, now) end
@@ -570,12 +599,19 @@ return function(E)
     -- A glyph cell let go: name the deed when it is not earned, else ask the server for it.
     local function clickGlyph(S, info, now)
         local palbox = baseOf(S)
-        local shape, mask = nil, nil
-        if E.glyph and E.valid(palbox) then shape, mask = E.glyph.of(palbox) end
+        local shape, mask, _, band = nil, nil, nil, nil
+        if E.glyph and E.valid(palbox) then shape, mask, _, band = E.glyph.of(palbox) end
         if not shape or not S.fingerprint then return false end
         local t = words()
+        local deed = t.glyphDeeds[info.index]
+        -- past 16 on a 0.2.6 server, or a shape with no deed line (a free one) its record does not open: the server is older
+        if (band == false and newGlyph(info.index)) or (not E.glyph.unlocked(mask, info.index) and (deed or '') == '') then
+            S.glyphNote = serverNote(S, t.glyphs[info.index], now)
+            U.paint(S, now)
+            return false
+        end
         if not E.glyph.unlocked(mask, info.index) then
-            S.glyphNote = {key = S.key, at = now, text = string.format(t.glyphLocked, t.glyphDeeds[info.index])}
+            S.glyphNote = {key = S.key, at = now, text = string.format(t.glyphLocked, deed)}
             U.paint(S, now)
             return false
         end
@@ -599,6 +635,12 @@ return function(E)
         if E.valid(palbox) then index, mask = C.of(palbox) end
         if not index or not S.fingerprint then return false end
         local t = words()
+        local fresh = newColor(info.index)
+        if fresh and oldServer(palbox) then
+            S.note = serverNote(S, t.names[info.index + 1], now)
+            U.paint(S, now)
+            return false
+        end
         if not C.unlocked(mask, info.index) then
             S.note = {key = S.key, at = now, text = string.format(t.locked, t.names[info.index + 1])}
             U.paint(S, now)
@@ -607,7 +649,10 @@ return function(E)
         if chosen(S, 'wish', index, now) == info.index then return false end
         local net = S.screen:GetOwningPlayer().Transmitter:GetMapObject()
         net:RequestRepair_ToServer(C.encode(S.fingerprint, info.index))
-        S.wish, S.note = {key = S.key, index = info.index, at = now}, nil
+        -- a free colour with no glyph record to tell the server's version: if it never answers, it is older
+        local note = fresh and not (E.glyph and E.glyph.server and read(function() return E.glyph.server(palbox) end)) and
+            string.format(t.serverOld, t.names[info.index + 1]) or nil
+        S.wish, S.note = {key = S.key, index = info.index, at = now, note = note}, nil
         E.log('base colours: asked for ' .. (info.index == 0 and 'the game\'s teal' or C.COLORS[info.index].name))
         U.paint(S, now)
         return true

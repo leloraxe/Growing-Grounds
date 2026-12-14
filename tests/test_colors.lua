@@ -307,7 +307,7 @@ for _, culture in ipairs(ColorTexts.cultures) do
         assert(type(name) == 'string' and name ~= '' and #name <= 40 and not seenName[name], culture .. ' name ' .. i)
         seenName[name] = true
     end
-    for _, key in ipairs({'named', 'desc', 'locked'}) do
+    for _, key in ipairs({'named', 'desc', 'locked', 'serverOld'}) do
         local _, count = w[key]:gsub('%%s', '')
         assert(count == 1 and not w[key]:gsub('%%s', ''):find('%', 1, true), culture .. ' ' .. key)
     end
@@ -574,7 +574,7 @@ do
     end
     RegisterHook = function(path, fn) hooks[path] = fn end
     local palbox = {alive = true}
-    local paletteIndex, glyphRecord = 2, nil
+    local paletteIndex, glyphRecord, glyphServer = 2, nil, nil
     local iconCalls, icons, importing = 0, {}, nil
     local ui = {root = root, config = {}, valid = valid, log = function(m) logs[#logs + 1] = m end,
         guard = function(_, fn) fn() end, colorTexts = dofile(root .. 'src/color_texts.lua').get,
@@ -609,7 +609,8 @@ do
     ui.glyph = {LIST = LIST, enabled = function() return true end,
         STEPS = Real.STEPS, stepIndex = Real.stepIndex, defaultLook = Real.defaultLook, lookCode = Real.lookCode, sameLook = Real.sameLook,
         encodeLook = Real.encodeLook, LOOKS = Real.LOOKS,
-        of = function() if glyphRecord then return glyphRecord.shape, glyphRecord.mask, glyphRecord.look end end,
+        of = function() if glyphRecord then return glyphRecord.shape, glyphRecord.mask, glyphRecord.look, glyphRecord.band end end,
+        server = function() return glyphServer end, FREE = Real.FREE, LEGACY_SHAPES = Real.LEGACY_SHAPES,
         unlocked = function(mask, shape) return shape == 0 or (mask >> (shape - 1)) & 1 == 1 end,
         encode = function(fp, shape) return {A = 0x47475322, B = fp, C = shape, D = 0} end,
         icon = function(i, _, noImport)
@@ -785,6 +786,58 @@ do
     assert(U.click(colourCell(19).w, 353) == true and net.sent[#net.sent].C == 19 and net.sent[#net.sent].A == 0x47475320, 'Olive is asked for with no research')
     ui.colors.of = function() return paletteIndex, 0x3FFFF end
     U.refresh(360)
+    -- (review, 13 Dec) A 0.2.6 server: the Palbox carries only its 0.2.6 glyph record. The free colours and the glyphs past
+    -- 16 are greyed without the lock, and a click says the server needs a newer Growing Grounds, nothing sent; the old
+    -- glyphs keep their lock and their deed line.
+    local function glyphLocks(i)   -- lock-tinted Images between a glyph cell's swatch and the next one
+        local n, last = 0, sw[21 + glyphAt[i] + 1] and sw[21 + glyphAt[i] + 1].at or #made
+        for j = cellOf(i).at + 1, last - 1 do
+            local c = made[j].kind == 'Image' and made[j].state.ColorAndOpacity
+            if c and c.G == 0.887069 then n = n + 1 end
+        end
+        return n
+    end
+    assert(glyphLocks(34) == 0 and glyphLocks(1) == 0 and glyphLocks(2) == 1 and glyphLocks(17) == 1, 'no lock is made for the free glyphs')
+    glyphServer, glyphRecord = 'legacy', {shape = 0, mask = 1, band = false}
+    U.refresh(370)
+    assert(colourCell(18).w.state.RenderOpacity == 0.5 and colourCell(0).w.state.RenderOpacity == 1, 'Rust greyed on a 0.2.6 server, the teal not')
+    sent = #net.sent
+    assert(U.click(colourCell(18).w, 371) == false and #net.sent == sent, 'Rust: nothing sent')
+    assert(texts()[1].state.Text.text == 'Rust: the server needs a newer Growing Grounds', texts()[1].state.Text.text)
+    assert(cellOf(34).w.state.RenderOpacity == 0.3 and cellOf(17).w.state.RenderOpacity == 0.3, 'star and swords greyed')
+    assert(lockOf(17).state.Visibility == 1 and lockOf(3).state.Visibility == 4, 'swords without its lock, a tower with it')
+    assert(U.click(cellOf(34).w, 372) == false and texts()[2].state.Text.text == 'Star: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
+    assert(U.click(cellOf(17).w, 373) == false and texts()[2].state.Text.text == 'Swords: the server needs a newer Growing Grounds')
+    assert(U.click(cellOf(2).w, 374) == false and texts()[2].state.Text.text == 'Have a second player in your guild to unlock it', 'an old glyph names its deed')
+    assert(#net.sent == sent, 'no glyph asked')
+    -- a band record (0.2.7 and later): the free ones lit and asked for
+    glyphServer, glyphRecord = 'band', {shape = 0, mask = ui.glyph.FREE, band = true}
+    U.refresh(390)
+    assert(colourCell(18).w.state.RenderOpacity == 1 and cellOf(34).w.state.RenderOpacity == 1, 'Rust and the star lit')
+    assert(U.click(colourCell(18).w, 391) == true and net.sent[#net.sent].C == 18, 'Rust asked for')
+    paletteIndex = 18
+    U.refresh(392)
+    paletteIndex = 2
+    assert(U.click(cellOf(34).w, 393) == true and net.sent[#net.sent].C == 34, 'the star asked for')
+    U.refresh(400)
+    -- no glyph record (glyphs off on that server): a free colour is asked for; never answered, the same line shows
+    glyphServer, glyphRecord = nil, nil
+    sent = #net.sent
+    assert(U.click(colourCell(20).w, 410) == true and #net.sent == sent + 1, 'Plum asked for')
+    U.refresh(414)
+    assert(texts()[1].state.Text.text == 'Base Color: Plum', 'the wish shows')
+    U.refresh(416)
+    assert(texts()[1].state.Text.text == 'Plum: the server needs a newer Growing Grounds', 'never answered: the server is older')
+    U.refresh(423)
+    assert(U.click(colourCell(19).w, 430) == true)
+    paletteIndex = 19
+    U.refresh(431)
+    paletteIndex = 2
+    U.refresh(437)
+    assert(texts()[1].state.Text.text == 'Base Color: Orange', 'answered: no note')
+    assert(U.click(colourCell(3).w, 440) == true)
+    U.refresh(446)
+    assert(texts()[1].state.Text.text == 'Base Color: Orange', 'a researched colour never answered: no note')
     -- The titles stand in a box of the grid's width that shrinks a long line: never wider than the card.
     local scaled = 0
     for _, w in ipairs(made) do if w.kind == 'ScaleBox' and w.state.Stretch == 3 and w.state.StretchDirection == 1 then scaled = scaled + 1 end end
