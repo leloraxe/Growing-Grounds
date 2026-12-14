@@ -406,9 +406,17 @@ return function(E)
             records=12000000,group=4747000},   -- records..+511 on the Palbox; group+1..+6 on a Pal
         color={op=0x20,z=13000001},
         dock={z=13000002},
-        glyph={op=0x22,lookOp=0x23,z=13000003},
+        -- z: the 0.2.6 glyph record (shapes 1..16); band..bandTop: the record for more shapes, whose Z carries the mask's
+        -- bits from 24 up (src/glyph.lua), found as one record under its band's first Z (P.recordKey)
+        glyph={op=0x22,lookOp=0x23,z=13000003,band=13100000,bandTop=13165535},
     }
-    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true}
+    local GLYPH_BAND,GLYPH_TOP=P.wire.glyph.band,P.wire.glyph.bandTop
+    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true,[GLYPH_BAND]=true}
+    -- The key a record is found under: its Z, or a band's first Z for any whole Z of that band.
+    function P.recordKey(z)
+        if type(z)=='number' and z%1==0 and z>=GLYPH_BAND and z<=GLYPH_TOP then return GLYPH_BAND end
+        return z
+    end
     local PALBOX='BP_BuildObject_PalBoxV2_C'
     local SCENE='Class /Script/Engine.SceneComponent'
     local function nameOf(object) return read(function() return object:GetFullName() end) end
@@ -435,7 +443,8 @@ return function(E)
         end
         return out
     end
-    -- Every GG record on one Palbox, by Z: {[Z]={component, ...}} in the order the engine lists them.
+    -- Every GG record on one Palbox, by Z (a band's records under its first Z): {[Z]={component, ...}} in the order the
+    -- engine lists them.
     local function scan(palbox)
         local found={}
         local class=find(componentPath)
@@ -443,7 +452,7 @@ return function(E)
         for _,item in ipairs(read(function() return palbox:K2_GetComponentsByClass(class) end) or {}) do
             local c=read(function() return item:get() end)
             if E.valid(c) and read(function() return c:GetClass():GetFullName() end)==SCENE then
-                local z=read(function() return c.RelativeLocation.Z end)
+                local z=P.recordKey(read(function() return c.RelativeLocation.Z end))
                 if RECORD_Z[z] then
                     found[z]=found[z] or {}
                     table.insert(found[z],c)
@@ -457,7 +466,7 @@ return function(E)
         local list=scan(palbox)[Z] or {}
         return list[1],{table.unpack(list,2)}
     end
-    -- Server: the one record per Palbox that a module keeps, for its Z. show() makes it once and then moves it in place;
+    -- Server: the one record per Palbox that a module keeps, for its Z (a band's first Z for a band). show() makes it once and then moves it in place;
     -- extra copies are destroyed; hide() takes it away. want is the record's {X, Y, Z}; noCreate is for a request hook,
     -- where nothing is constructed (JEU.md): a missing record is left to the next serve.
     function P.board(Z)

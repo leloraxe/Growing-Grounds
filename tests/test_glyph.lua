@@ -147,6 +147,21 @@ local function machine(opts)
         c.RelativeLocation = {X = x + 0.0, Y = y + 0.0, Z = (z or 13000003) + 0.0}
         return c
     end
+    -- The band record beside it (a newer server writes both), or none (nil).
+    function W.setBand(palbox, at)
+        local c = palbox.components[2]
+        if not at then
+            if c then c.alive = false; palbox.components[2] = nil end
+            return
+        end
+        if not c then
+            c = obj('band', {})
+            function c:GetClass() return SCENE end
+            palbox.components[2] = c
+        end
+        c.RelativeLocation = {X = at.X + 0.0, Y = at.Y + 0.0, Z = at.Z + 0.0}
+        return c
+    end
     -- The drawing: a world that makes actors, with every call they get kept.
     function world:SpawnActor(class, at, rot)
         if W.failSpawn then error('spawn failed') end
@@ -203,7 +218,7 @@ local function machine(opts)
         return actor
     end
     LoadAsset = nil
-    W.G = dofile(root .. 'src/glyph.lua')(withUtil(W.E))
+    W.G = dofile(root .. (opts.module or 'src/glyph.lua'))(withUtil(W.E))
     -- main.lua's one walk of the Palboxes per second, here at the test's own clock: the pass is handed it
     local drawPass = W.G.drawPass
     function W.G.drawPass(walk) return drawPass(walk or W.E.preview.walk(W.now)) end
@@ -229,7 +244,7 @@ local SLOW = 32 * G0.lookCode({face = false})
 do
     local W = machine()
     local G = W.G
-    assert(#G.LIST == 16 and G.RECORD == 13000003 and G.MARK == 0x47475300 and G.OP == 0x22)
+    assert(#G.LIST == 16 and G.RECORD == 13000003 and G.BAND == 13100000 and G.MARK == 0x47475300 and G.OP == 0x22)
     local ids = {'camp', 'guild', 'tower_grass', 'tower_forest', 'tower_desert', 'tower_electric', 'tower_snow', 'tower_sakurajima',
         'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond', 'arena_master', 'arena_legend'}
     for i, id in ipairs(ids) do assert(G.LIST[i].id == id, 'the released order: ' .. id) end
@@ -484,19 +499,21 @@ do
     assert(G.onRequest(mine, G.encode(fp, 1)) == true and G.shapeOf(k1) == 1)
     assert(W.attached == 0 and not W.palboxes[k1].components[1], 'nothing is constructed inside the request hook')
     G.serve()
-    local record = W.palboxes[k1].components[1]
-    assert(record and W.attached == 1, 'the next pass writes the missing record')
+    local record, bandRecord = W.palboxes[k1].components[1], W.palboxes[k1].components[2]
+    assert(record and bandRecord and W.attached == 2, 'the next pass writes the two missing records')
     assert(record and record.RelativeLocation.X == 1 and record.RelativeLocation.Y == 1 and record.RelativeLocation.Z == 13000003)
+    assert(bandRecord.RelativeLocation.X == 1 and bandRecord.RelativeLocation.Y == 1 and bandRecord.RelativeLocation.Z == 13100000)
     assert(has(W, 'base glyph: base ' .. k1 .. ' now shows camp'))
     assert(files[root .. 'base-glyph.txt']:find('glyph ' .. k1 .. ' camp', 1, true), 'saved')
     -- an earned one is taken, and the record is written at once
     G.unlock(GUILD, 3)
     assert(G.onRequest(mine, G.encode(fp, 3)) == true and G.shapeOf(k1) == 3)
     assert(record.RelativeLocation.X == 3 and record.RelativeLocation.Y == (1 | 4), 'the record is updated in the request')
+    assert(bandRecord.RelativeLocation.X == 3 and bandRecord.RelativeLocation.Y == (1 | 4), 'and the band record with it')
     local logged = #W.logs
     assert(G.onRequest(mine, G.encode(fp, 3)) == true and #W.logs == logged, 'the same pick again: taken, nothing to say')
     -- Off
-    assert(G.onRequest(mine, G.encode(fp, 0)) == true and G.shapeOf(k1) == 0 and record.RelativeLocation.X == 0)
+    assert(G.onRequest(mine, G.encode(fp, 0)) == true and G.shapeOf(k1) == 0 and record.RelativeLocation.X == 0 and bandRecord.RelativeLocation.X == 0)
     assert(not files[root .. 'base-glyph.txt']:find('glyph ' .. k1, 1, true), 'Off is not written')
     -- several bases match
     local a, b = W.addBase({A = 5, B = 6, C = 7, D = 8}), W.addBase({A = 6, B = 5, C = 7, D = 8})
@@ -531,30 +548,32 @@ do
     local k2, p2 = W.addBase(2, {A = 8, B = 8, C = 8, D = 8})
     local k3, p3 = W.addBase(3, nil, false)
     G.serve()
-    local r1, r2 = p1.components[1], p2.components[1]
+    local r1, r2, b1r, b2r = p1.components[1], p2.components[1], p1.components[2], p2.components[2]
     assert(r1 and r1.RelativeLocation.X == 0 and r1.RelativeLocation.Y == 1 and r1.RelativeLocation.Z == 13000003,
         'every base carries its record from the start: X = 0 (no pick), Y with bit 0 (the camp) set')
-    assert(r2 and r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1)
+    assert(b1r and b1r.RelativeLocation.X == 0 and b1r.RelativeLocation.Y == 1 and b1r.RelativeLocation.Z == 13100000, 'and its band record')
+    assert(r2 and r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1 and b2r.RelativeLocation.Y == 1)
     assert(#p3.components == 0, 'a Palbox that does not replicate is left alone')
-    assert(W.attached == 2)
+    assert(W.attached == 4)
     G.serve()
-    assert(W.attached == 2 and #p1.components == 1, 'the record is made once')
+    assert(W.attached == 4 and #p1.components == 2, 'the records are made once')
     -- a pick and a guild's mask
     G.set(k1, 2); G.unlock(GUILD, 2); G.unlock(GUILD, 12)
     G.serve()
-    assert(r1.RelativeLocation.X == 2 and r1.RelativeLocation.Y == (1 | 2 | (1 << 11)) and W.attached == 2, 'moved in place')
+    assert(r1.RelativeLocation.X == 2 and r1.RelativeLocation.Y == (1 | 2 | (1 << 11)) and W.attached == 4, 'moved in place')
+    assert(b1r.RelativeLocation.X == 2 and b1r.RelativeLocation.Y == (1 | 2 | (1 << 11)) and b1r.RelativeLocation.Z == 13100000)
     assert(r2.RelativeLocation.X == 0 and r2.RelativeLocation.Y == 1, 'another guild: its own mask')
-    -- a gone base loses its record
+    -- a gone base loses its records
     W.removeBase(b1, p1, k1)
     G.serve()
-    assert(not r1.alive and W.destroyed == 1 and r2.alive, 'a gone base loses its record')
+    assert(not r1.alive and not b1r.alive and W.destroyed == 2 and r2.alive and b2r.alive, 'a gone base loses its records')
     -- switched off: every record goes
     W.config.baseGlyphs = false
     G.serve()
-    assert(not r2.alive and W.destroyed == 2, 'switched off: no record stays')
+    assert(not r2.alive and not b2r.alive and W.destroyed == 4, 'switched off: no record stays')
     W.config.baseGlyphs = nil
     G.serve()
-    assert(W.attached == 3, 'and back on: a record again')
+    assert(W.attached == 6, 'and back on: the records again')
     -- a client owns no base: nothing happens
     files = {}
     local C = machine({server = false})
@@ -563,9 +582,9 @@ do
     assert(C.attached == 0 and C.G.chosen[k1] == nil, 'a machine that owns no base writes nothing')
     -- forget drops the boards
     G.forget()
-    assert(next(G.boards) == nil)
+    assert(next(G.boards) == nil and next(G.bandBoards) == nil)
     files = {}
-    print('PASS: serve: every base carries X = 0 and the camp bit from the start, picks and masks move the record in place, gone and off remove it')
+    print('PASS: serve: every base carries X = 0 and the camp bit from the start in both records, picks and masks move them in place, gone and off remove them')
 end
 
 -- 7. drawPass -----------------------------------------------------------------------------------------------------
@@ -1326,4 +1345,130 @@ do
     D.G.drawPass(); D.G.fadePass()
     assert(D.spawned == 0)
     print('PASS: the close-range fade: full at 2.5 widths, a quarter at 1, twentieths between; the alpha only, a write per step, kept by the 1 s pass, a glyph rebuilt close made at its fade, the quad too, stale handles, a new world, no camera, nothing drawn reads nothing')
+end
+
+-- 18. The band record for 39 shapes (PK, 13 Dec 2026): X = shape + 64 * look, Y = the mask's 24 low bits, Z = 13 100 000 + the
+-- rest; the 0.2.6 record beside it; older decoders refuse the band -------------------------------------------------------
+do
+    local W = machine()
+    local G, E = W.G, W.E
+    local TOP = (1 << 39) - 1
+    local masks = {0, 1, 5, 0xFFFF, 0x10000, (1 << 24) - 1, 1 << 24, (1 << 24) | 7, 1 << 38, TOP}
+    local function exact(n) return n == math.floor(n) and n >= 0 and n < 2 ^ 24 end
+    for shape = 0, 39 do
+        for _, mask in ipairs(masks) do
+            for _, look in ipairs({0, 1, G.lookCode({size = 20, height = 80, brightness = 60, face = false}), G.LOOKS - 1}) do
+                local at = G.bandRecord(shape, mask, look)
+                assert(exact(at.X) and exact(at.Y) and exact(at.Z) and at.Z >= 13100000 and at.Z <= 13165535, 'every number whole and under 2^24')
+                assert(at.X == shape + 64 * look and at.Y == mask & 0xFFFFFF and at.Z == 13100000 + (mask >> 24))
+                local s2, m2, l2 = G.readBand({X = at.X + 0.0, Y = at.Y + 0.0, Z = at.Z + 0.0}, 39)
+                assert(s2 == shape and m2 == mask and G.sameLook(l2, G.readLook(look)), 'round trip: ' .. shape .. ' ' .. mask .. ' ' .. look)
+                -- the 0.2.6 record beside it: a shape past 16 is no glyph, the mask its 16 low bits, the look kept
+                local old = G.record(shape, mask, look)
+                assert(old.Z == 13000003 and old.X == (shape <= 16 and shape or 0) + 32 * look and old.Y == mask & 0xFFFF and exact(old.X))
+                local s3, m3, l3 = G.readLegacy(old)
+                assert(s3 == (shape <= 16 and shape or 0) and m3 == mask & 0xFFFF and G.sameLook(l3, G.readLook(look)))
+                -- either one through readRecord; neither reader takes the other's
+                assert(G.readRecord(at, 39) == shape and G.readRecord(old) == s3)
+                assert(G.readLegacy(at) == nil and G.readBand(old, 39) == nil)
+            end
+        end
+    end
+    assert(G.bandRecord(39, TOP, G.LOOKS - 1).X == 39 + 64 * 1700 and G.bandRecord(39, TOP).Z == 13100000 + 32767)
+    -- strict: a shape past the list, a mask bit past it, a look out of range, Y of 2^24, a Z outside the band, fractions
+    local bad = {
+        {X = 40, Y = 0, Z = 13100000}, {X = 63, Y = 0, Z = 13100000}, {X = 64 * 1701, Y = 0, Z = 13100000}, {X = -1, Y = 0, Z = 13100000},
+        {X = 1, Y = 1 << 24, Z = 13100000}, {X = 1, Y = -1, Z = 13100000}, {X = 1, Y = 0, Z = 13100000 + (1 << 15)},
+        {X = 1, Y = 0, Z = 13099999}, {X = 1, Y = 0, Z = 13165536}, {X = 1, Y = 0, Z = 13000003}, {X = 1, Y = 0, Z = 13000001},
+        {X = 1.5, Y = 0, Z = 13100000}, {X = 1, Y = 0.5, Z = 13100000}, {X = 1, Y = 0, Z = 13100000.5}, {X = 0 / 0, Y = 0, Z = 13100000},
+        {X = '1', Y = 0, Z = 13100000}, {X = 1, Z = 13100000}, {}}
+    for i, at in ipairs(bad) do assert(G.readBand(at, 39) == nil, 'not a band record: ' .. i) end
+    assert(G.readBand(5, 39) == nil and G.readBand(nil, 39) == nil)
+    assert(G.readBand(setmetatable({}, {__index = function() error('unreadable') end}), 39) == nil)
+    -- the list's own length bounds the reader: a shape or a mask bit past it is refused
+    assert(G.readBand(G.bandRecord(#G.LIST, 1)) == #G.LIST and G.readBand(G.bandRecord(#G.LIST + 1, 1)) == nil)
+    assert(G.readBand(G.bandRecord(1, 1 << #G.LIST)) == nil and G.readBand(G.bandRecord(1, (1 << #G.LIST) - 1)) == 1)
+    -- every older decoder refuses every band record (and the 0.2.6 record stays theirs to refuse, section 2)
+    local C = dofile(root .. 'src/colors.lua')(withUtil(E))
+    local S = dofile(root .. 'src/dock_sphere.lua')(withUtil(E))
+    local Stand = dofile(root .. 'src/stand.lua')(withUtil({root = '/nonexistent/', fs = fs, config = {}, valid = valid, log = E.log,
+        guard = function(_, fn) return pcall(fn) end, objects = E.objects, preview = E.preview}))
+    local source = assert(io.open(root .. 'src/preview.lua')):read('a')
+    local patched = source:gsub('    return P\nend%s*$', '    P.decode, P.extraDecode = decode, extraDecode\n    return P\nend')
+    local Preview = assert(load(patched, '@src/preview.lua'))()(withUtil({range = dofile(root .. 'src/range.lua'), valid = valid, log = E.log,
+        runtime = {}, objects = E.objects}))
+    local Old = machine({module = 'tests/fixtures/glyph_0_2_6.lua'}).G
+    for shape = 0, 39 do
+        for _, mask in ipairs(masks) do
+            for _, look in ipairs({0, G.LOOKS - 1}) do
+                local at = G.bandRecord(shape, mask, look)
+                local what = shape .. ' ' .. mask .. ' ' .. look
+                assert(C.readRecord(at) == nil and S.readSphere(at) == nil and Stand.recordIndex(at) == nil, 'colours, dock, stand: ' .. what)
+                assert(Preview.decode(at) == nil and Preview.extraDecode(at) == nil, 'preview: ' .. what)
+                assert(Old.readRecord(at) == nil, 'the published 0.2.6 glyph reader: ' .. what)
+                -- and the 0.2.6 reader reads the record written beside it: glyphs 1..16 as they are, a later one as none
+                local s0, m0, l0 = Old.readRecord(G.record(shape, mask, look))
+                assert(s0 == (shape <= 16 and shape or 0) and m0 == mask & 0xFFFF and Old.sameLook(l0, Old.readLook(look)), '0.2.6 reads: ' .. what)
+            end
+        end
+    end
+    print('PASS: the band record: 39 shapes, masks up to 2^39 - 1, every number whole under 2^24, strict; the 0.2.6 record beside it; no older decoder reads the band, the published 0.2.6 reader reads the 0.2.6 record')
+end
+
+-- 19. Clients: the band record first, the 0.2.6 record from a 0.2.6 server; a 0.2.6 client reads its own ------------------
+do
+    files = {}
+    -- a newer server's Palbox: both records
+    local W = machine({server = false})
+    local G = W.G
+    local box = W.addBox('box1', {3, 7})
+    W.setBand(box, G.bandRecord(5, 7 | 16))
+    G.drawPass()
+    local a = W.actors[1]
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_desert.png', 'the band record is read first')
+    local shape, mask = G.of(box)
+    assert(shape == 5 and mask == 7 | 16, 'of: the band record')
+    -- the band record moves: the glyph follows it, the 0.2.6 one is not read
+    W.setBand(box, G.bandRecord(6, 7 | 32))
+    W.setRecord(box, 2, 1)
+    G.drawPass()
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_electric.png' and G.of(box) == 6)
+    -- a 0.2.6 server writes only the 0.2.6 record: read that one
+    files = {}
+    local O = machine({server = false})
+    local obox = O.addBox('box1', {4, 15})
+    O.G.drawPass()
+    assert(O.spawned == 1 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png' and O.G.of(obox) == 4,
+        'no band record: the 0.2.6 one')
+    -- the band record arrives later (the server updated): it is taken at the next search
+    O.now = O.now + 5
+    O.setBand(obox, O.G.bandRecord(7, 15 | 64))
+    O.G.drawPass()
+    assert(O.G.of(obox) == 7 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_snow.png')
+    -- the band record is taken away (a server back on 0.2.6): while its search waits (5 s from the last one) the glyph it
+    -- drew is kept; then the 0.2.6 record is read again
+    O.setBand(obox, nil)
+    O.now = O.now + 1
+    O.G.drawPass()
+    assert(O.actors[1].alive and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_snow.png', 'kept while the search waits')
+    O.now = O.now + 4
+    O.G.drawPass()
+    assert(O.G.of(obox) == 4 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png')
+    -- a 0.2.6 client on a newer server: its own record, glyphs 1..16; a later one is no glyph
+    files = {}
+    local P = machine({server = false, module = 'tests/fixtures/glyph_0_2_6.lua'})
+    local pbox = P.addBox('box1')
+    local NG = machine().G
+    local old = NG.record(3, (1 << 30) | 7)
+    P.setRecord(pbox, old.X, old.Y, old.Z)
+    P.setBand(pbox, NG.bandRecord(3, (1 << 30) | 7))
+    P.G.drawPass()
+    assert(P.spawned == 1 and P.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', '0.2.6 client: glyph 3 drawn')
+    assert(select(2, P.G.of(pbox)) == 7, '0.2.6 client: the 16 low bits of the mask')
+    old = NG.record(20, 7)
+    P.setRecord(pbox, old.X, old.Y, old.Z)
+    P.G.drawPass()
+    assert(not P.actors[1].alive and P.G.of(pbox) == 0, '0.2.6 client: a later glyph shows as none')
+    files = {}
+    print('PASS: clients read the band record first and the 0.2.6 record without it; a 0.2.6 client draws glyphs 1..16 from its own record and none for a later one')
 end

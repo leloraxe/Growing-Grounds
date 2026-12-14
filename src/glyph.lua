@@ -2,11 +2,15 @@
 -- colour. A guild earns glyphs by deeds (a second player, a tower boss, a solo arena rank); each base picks one in the colour
 -- card, or none. Seen in the test copy (12 Dec, "Way better"): a two-sided quad drawn with the engine's widget material.
 --  * Server: what each base shows, and what each guild has earned, in base-glyph.txt (never in the save). A player asks through
---    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on one hidden
---    replicated component of the base's Palbox: RelativeLocation {X = shape, Y = the guild's earned glyphs, Z = RECORD}.
---  * Every machine but a dedicated server: draws one actor per Palbox that carries a record with a shape above 0.
--- Its own record and its own file, so the colours' (13 000 001) and the dock sphere's (13 000 002) are not touched, and an
--- older build never reads this one (tests/test_glyph.lua).
+--    the game's RequestRepair_ToServer (op 0x22, routed by src/stand.lua's one hook); the server answers on two hidden
+--    replicated components of the base's Palbox (G.bandRecord, G.record): RelativeLocation {X = shape + 64 * look, Y = the
+--    earned mask's 24 low bits, Z = BAND + the mask's bits from 24 up}, room for 63 shapes; and beside it the 0.2.6 record
+--    {X = shape + 32 * look, Y = the mask's 16 low bits, Z = RECORD}, where a shape past 16 is sent as 0, so a 0.2.6
+--    client still draws glyphs 1..16.
+--  * Every machine but a dedicated server: draws one actor per Palbox that carries a record with a shape above 0, from the
+--    band record, or from the 0.2.6 record when there is none (a 0.2.6 server).
+-- Their own records and their own file, so the colours' (13 000 001) and the dock sphere's (13 000 002) are not touched, and
+-- an older build never reads the band (tests/test_glyph.lua).
 --  * The look of each glyph is the BASE's (PK, 2026-12-12: "those settings needs to be part of the palbox ... i want players to
 --    modify it and other players see their menacing base"): size, height, brightness and face-you, set in the colour card
 --    (src/color_ui.lua) by the base's guild and carried by the same record (X = shape + 32 * look, see G.lookCode), so every
@@ -22,7 +26,8 @@ return function(E)
     local G = {}
     local WIRE = E.preview.wire   -- every op and record Z of GG, in src/preview.lua
     local MARK, OP, LOOK_OP = WIRE.MARK, WIRE.glyph.op, WIRE.glyph.lookOp   -- 0x22 asks for a shape, 0x23 for the look
-    local RECORD = WIRE.glyph.z    -- no decoder of an older build reads this Z
+    local RECORD = WIRE.glyph.z    -- the 0.2.6 record: no decoder of an older build but 0.2.6's glyph reads this Z
+    local BAND, BAND_TOP = WIRE.glyph.band, WIRE.glyph.bandTop   -- the record for more shapes: no decoder of 0.2.6 reads these
     local STATE = (E.root or '') .. 'base-glyph.txt'
     local clock = E.clock or os.time
 
@@ -51,7 +56,7 @@ return function(E)
         SHAPE[s.id] = i
         if s.key then TOWER['boss_battle_name_' .. s.key:lower()] = i end
     end
-    G.LIST, G.RECORD, G.MARK, G.OP, G.LOOK_OP = LIST, RECORD, MARK, OP, LOOK_OP
+    G.LIST, G.RECORD, G.BAND, G.MARK, G.OP, G.LOOK_OP = LIST, RECORD, BAND, MARK, OP, LOOK_OP
 
     -- The drawing, as proven in the test copy (12 Dec).
     local SPIN, BRIGHT = 20, 1.6
@@ -101,7 +106,11 @@ return function(E)
     -- the default look, and a default that changes one day moves the bases that never chose.
     local RADIX = {size = #G.STEPS.size + 1, height = #G.STEPS.height + 1, brightness = #G.STEPS.brightness + 1}
     local LOOKS = RADIX.size * RADIX.height * RADIX.brightness * 3   -- 1701 looks
-    local SHAPE_BITS = 32                                            -- X = shape + 32 * look: the shape (0..16) fits under 32
+    -- The two records (PK, 13 Dec 2026). Every number stays under 2^24, so the engine's floats keep it whole.
+    local LEGACY_SHAPES, LEGACY_X, LEGACY_MASK = 16, 32, 0xFFFF   -- 0.2.6: X = shape + 32 * look, Y = the mask's 16 low bits
+    local BAND_X, LOW_BITS = 64, 24                               -- X = shape + 64 * look (shapes 0..63), Y = 24 low bits, Z = BAND + the rest
+    local LOW_MASK = (1 << LOW_BITS) - 1
+    assert(BAND_X * LOOKS < 2 ^ 24 and BAND + ((1 << 39) >> LOW_BITS) <= BAND_TOP and BAND_TOP < 2 ^ 24, 'the glyph band record fits a float')
     G.LOOKS = LOOKS
     -- The 0-based place of a value in its steps: the nearest step (a tie goes to the lower), the default's place for anything
     -- that is not a number.
@@ -157,16 +166,45 @@ return function(E)
 
     -- The record and the requests ---------------------------------------------------------------------
     -- look: the number of G.lookCode (0 or none: the default look).
-    function G.record(shape, mask, look) return {X = shape + SHAPE_BITS * (look or 0), Y = mask, Z = RECORD} end
-    -- shape, mask, look (a table, every field filled) from a location; nil for any other location (any other Z, a fraction, a
-    -- shape, mask or look out of range). X = shape alone, as the first glyph build wrote it, is the default look.
-    function G.readRecord(at)
+    -- The 0.2.6 record, still written beside the band one so a 0.2.6 client draws glyphs 1..16: a later shape is sent as no
+    -- glyph, the mask as its 16 low bits.
+    function G.record(shape, mask, look)
+        return {X = (shape <= LEGACY_SHAPES and shape or 0) + LEGACY_X * (look or 0), Y = mask & LEGACY_MASK, Z = RECORD}
+    end
+    -- The band record: any shape under 64 and a mask of up to 39 bits (the 24 low ones in Y, the rest in Z above BAND).
+    function G.bandRecord(shape, mask, look)
+        return {X = shape + BAND_X * (look or 0), Y = mask & LOW_MASK, Z = BAND + (mask >> LOW_BITS)}
+    end
+    local function whole(at)
         if type(at) ~= 'table' and type(at) ~= 'userdata' then return end
-        local x, y, z = int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
-        if z ~= RECORD or not x or not y or x < 0 or y < 0 or y >= (1 << COUNT) then return end
-        local shape, look = x % SHAPE_BITS, G.readLook(x // SHAPE_BITS)
-        if shape > COUNT or not look then return end
+        return int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
+    end
+    -- shape, mask, look (a table, every field filled) from a 0.2.6 record; nil for any other location (any other Z, a
+    -- fraction, a shape past 16, a mask of 16 bits or more, a look out of range). X = shape alone, as the first glyph build
+    -- wrote it, is the default look.
+    function G.readLegacy(at)
+        local x, y, z = whole(at)
+        if z ~= RECORD or not x or not y or x < 0 or y < 0 or y > LEGACY_MASK then return end
+        local shape, look = x % LEGACY_X, G.readLook(x // LEGACY_X)
+        if shape > LEGACY_SHAPES or not look then return end
         return shape, y, look
+    end
+    -- The same from a band record: nil for a Z outside the band, a fraction, Y of 2^24 or more, a shape past count (the
+    -- list's length unless given), a mask bit past it, a look out of range.
+    function G.readBand(at, count)
+        count = count or COUNT
+        local x, y, z = whole(at)
+        if not (x and y and z) or z < BAND or z > BAND_TOP or x < 0 or y < 0 or y > LOW_MASK then return end
+        local shape, look = x % BAND_X, G.readLook(x // BAND_X)
+        local mask = y | ((z - BAND) << LOW_BITS)
+        if shape > count or not look or mask >= (1 << count) then return end
+        return shape, mask, look
+    end
+    -- Either record, by its Z.
+    function G.readRecord(at, count)
+        local shape, mask, look = G.readBand(at, count)
+        if shape then return shape, mask, look end
+        return G.readLegacy(at)
     end
     -- Shape 0 (no glyph) is always free; shape n needs bit n - 1 of the mask.
     function G.unlocked(mask, shape)
@@ -403,24 +441,30 @@ return function(E)
     end
 
     -- Server: the bases this machine owns, their records ----------------------------------------------------
-    -- The record of each base this machine owns: one per Palbox, kept by the shared board (src/preview.lua).
-    local board = E.preview.board(RECORD)
-    local boards = board.boards   -- base key -> {record, palbox}
-    -- Make one base's record say {shape, mask, look}; created once, then moved in place.
+    -- The records of each base this machine owns: two per Palbox (the 0.2.6 one and the band), each kept by a shared board
+    -- (src/preview.lua).
+    local board, band = E.preview.board(RECORD), E.preview.board(BAND)
+    local boards = board.boards   -- base key -> {record, palbox}; the band's board has the same keys
+    -- Make one base's records say {shape, mask, look}; created once, then moved in place. The 0.2.6 one first.
     -- noCreate: from the request hook, where nothing is constructed (JEU.md); a missing record is left to the next serve.
-    local function show(key, palbox, shape, mask, noCreate) board.show(key, palbox, G.record(shape, mask, G.lookOf(key)), noCreate) end
-    local hide = board.hide
-    G.boards = boards
+    local function show(key, palbox, shape, mask, noCreate)
+        local look = G.lookOf(key)
+        board.show(key, palbox, G.record(shape, mask, look), noCreate)
+        band.show(key, palbox, G.bandRecord(shape, mask, look), noCreate)
+    end
+    local function hide(key) board.hide(key); band.hide(key) end
+    G.boards, G.bandBoards = boards, band.boards
     -- Every 5 s on the machine that owns bases (dedicated server, host, solo): the deeds are read and latched, then every base's
     -- record is what it shows (X = 0 until a pick, so a client has the component from load) and what its guild has earned; a
     -- base that is gone loses its record; switched off, no record stays.
     function G.serve()
         if not enabled() then
             for key in pairs(boards) do hide(key) end
+            for key in pairs(band.boards) do hide(key) end
             return
         end
         local own = E.preview.ownBases()
-        if next(own) == nil and next(boards) == nil then return end   -- a client owns no base
+        if next(own) == nil and next(boards) == nil and next(band.boards) == nil then return end   -- a client owns no base
         E.guard('base glyph deeds', G.readDeeds)
         local palboxes = E.preview.palboxes()
         local seen = {}
@@ -432,6 +476,7 @@ return function(E)
             end
         end
         for key in pairs(boards) do if not seen[key] then hide(key) end end
+        for key in pairs(band.boards) do if not seen[key] then hide(key) end end
     end
     -- A glyph request (op 0x22: the shape; op 0x23: the look). nil when the message is not one; true when a base took it; false
     -- when it was refused. Both are checked alike: the sender's guild must own the base. 0x22 keeps the base's look, 0x23 its shape.
@@ -522,7 +567,7 @@ return function(E)
         return textureOf(LIST[shape].id, context)
     end
 
-    local draws = {}   -- Palbox full name -> {record, recordPath, actor, actorName, mid, midName, shape, tint, at, look, color, alpha}
+    local draws = {}   -- Palbox full name -> {record, recordPath, band, actor, actorName, mid, midName, shape, tint, at, look, color, alpha}
     -- shape, mask, look of one Palbox as its record says now; nil without a record (or with glyphs off). The base screen reads this.
     function G.of(palbox)
         if not enabled() then return end
@@ -782,7 +827,14 @@ return function(E)
             draws[name] = draws[name] or {}
             local p = draws[name]
             E.guard('base glyph draw', function()
-                local component, skipped, path = E.preview.recordOf(box, RECORD)
+                -- the band record first; the 0.2.6 one on a Palbox that has none (a 0.2.6 server)
+                local component, skipped, path = E.preview.recordOf(box, BAND)
+                if component then p.band = true
+                elseif skipped and p.band and p.actor and on and not off then return   -- its band search was skipped: kept
+                else
+                    p.band = nil
+                    component, skipped, path = E.preview.recordOf(box, RECORD)
+                end
                 p.record, p.recordPath = component, path
                 local shape, _, look = nil, nil, nil
                 if component then shape, _, look = G.readRecord(read(function() return component.RelativeLocation end)) end
@@ -823,6 +875,7 @@ return function(E)
     -- went with it; none is destroyed from here.
     function G.forget()
         for key in pairs(boards) do boards[key] = nil end
+        for key in pairs(band.boards) do band.boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end
         for path in pairs(handles) do handles[path] = nil end
         E.preview.forgetRecords()   -- the records every client pass kept, shared

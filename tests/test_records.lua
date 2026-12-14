@@ -33,6 +33,7 @@ local W = P.wire
 do
     assert(W.MARK == 0x47475300 and W.color.op == 0x20 and W.glyph.op == 0x22 and W.glyph.lookOp == 0x23)
     assert(W.color.z == 13000001 and W.dock.z == 13000002 and W.glyph.z == 13000003)
+    assert(W.glyph.band == 13100000 and W.glyph.bandTop == 13165535 and W.glyph.bandTop < 2 ^ 24, 'the glyph band: 65 536 Zs, floats stay whole')
     assert(W.stand.records == 12000000 and W.stand.group == 4747000)
     local ops, n = {}, 0
     local function op(v) assert(v > 0 and v < 256, 'an op is the low byte of MARK + op'); assert(not ops[v], 'op ' .. v .. ' is shared'); ops[v] = true; n = n + 1 end
@@ -41,14 +42,21 @@ do
     assert(n == 8)
     -- the Zs as ranges: a stand writes 4 records of 128 revisions, a Pal's group marker is group + 1..6
     local ranges = {{W.stand.records, W.stand.records + 4 * 128 - 1}, {W.stand.group + 1, W.stand.group + 6},
-        {W.color.z, W.color.z}, {W.dock.z, W.dock.z}, {W.glyph.z, W.glyph.z}, {100000, 100127}, {400000, 999999}}   -- the preview's own, as its file says
+        {W.color.z, W.color.z}, {W.dock.z, W.dock.z}, {W.glyph.z, W.glyph.z}, {W.glyph.band, W.glyph.bandTop},
+        {100000, 100127}, {400000, 999999}}   -- the preview's own, as its file says
     for i = 1, #ranges do
         for j = i + 1, #ranges do
             assert(ranges[i][2] < ranges[j][1] or ranges[j][2] < ranges[i][1], 'two features share Z ' .. ranges[i][1] .. ' and ' .. ranges[j][1])
         end
     end
 end
-print('PASS: the wire constants keep their values and no two features share an op or a Z')
+-- a band's records are found under its first Z; any other Z is its own key
+do
+    assert(P.recordKey(W.glyph.band) == W.glyph.band and P.recordKey(W.glyph.band + 7) == W.glyph.band and P.recordKey(W.glyph.bandTop) == W.glyph.band)
+    assert(P.recordKey(W.glyph.band - 1) == W.glyph.band - 1 and P.recordKey(W.glyph.bandTop + 1) == W.glyph.bandTop + 1)
+    assert(P.recordKey(W.glyph.band + 0.5) == W.glyph.band + 0.5 and P.recordKey(W.glyph.z) == W.glyph.z and P.recordKey(nil) == nil)
+end
+print('PASS: the wire constants keep their values and no two features share an op or a Z; a band is one key')
 
 -- Kept handles
 do
@@ -194,5 +202,15 @@ do
     P.forgetRecords()
     walk = P.walk(111)
     assert(P.recordOf(walk[1], W.color.z) == color and scans == 2)
+    -- a band record is found under the band's first Z, whatever its Z in the band, and stays held when its Z moves
+    local band = component(p1, SCENE, 1, 0, W.glyph.band + 3)
+    walk = P.walk(120)
+    local b, bs = P.recordOf(walk[1], W.glyph.band)
+    assert(b == band and not bs, 'a band record found under the band\'s key')
+    band.RelativeLocation.Z = W.glyph.band + 9
+    walk = P.walk(121)
+    assert(P.recordOf(walk[1], W.glyph.band) == band, 'held when its Z moves in the band')
+    assert(select(1, P.findRecord(p1, W.glyph.band)) == band and P.findRecord(p1, W.glyph.band + 9) == nil, 'the board finds it by the key')
+    band.alive = false
 end
-print('PASS: the walk searches a Palbox once for the three records and waits 5 s for a missing one')
+print('PASS: the walk searches a Palbox once for all its records and waits 5 s for a missing one; a band record is found under its first Z')
