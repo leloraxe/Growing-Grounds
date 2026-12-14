@@ -1521,8 +1521,9 @@ do
         local W = machine()
         W.addBase(1)
         local guild = guildOf(W, {0})
-        guild.CharacterTeamMission = counted('mission', {GuildExpedtionCount = d.expeditions or 0})
-        guild.Lab = counted('lab', {ResearchRepInfoArray = {Items = d.lab or {}}})
+        local live = function() return true end
+        guild.CharacterTeamMission = counted('mission', {GuildExpedtionCount = d.expeditions or 0, IsValid = live})
+        guild.Lab = counted('lab', {ResearchRepInfoArray = {Items = d.lab or {}}, IsValid = live})
         local maps = {}
         for name, list in pairs(d.maps or {}) do maps[name] = mapOf(name, list) end
         local inventory = {CountItemNum = function(_, item)
@@ -1655,6 +1656,52 @@ do
         V.guilds[#V.guilds + 1] = g2
         V.G.serve()
         assert(reads['lab.ResearchRepInfoArray'] == 1 and reads['r256.ResearchId'] == 1 and reads['r257.ResearchId'] == nil, 'one walk, 256 at most')
+        -- (review, 13 Dec) a whole walk that found nothing rests the lab 60 s: the next passes read none of it
+        reads = {}
+        V.now = V.now + 5; V.G.serve()
+        V.now = V.now + 50; V.G.serve()
+        assert(reads['lab.ResearchRepInfoArray'] == nil and reads['r1.ResearchId'] == nil, 'nothing finished: the lab rests')
+        assert((reads['mission.GuildExpedtionCount'] or 0) >= 2, 'the expedition count is still read each pass')
+        V.now = V.now + 5; V.G.serve()
+        assert(reads['lab.ResearchRepInfoArray'] == 1, 'after 60 s it is walked again')
+        more[2] = counted('r2', {ResearchId = FName('Tech_2'), WorkAmount = 5, RequiredWorkAmount = 5})
+        V.now = V.now + 60; V.G.serve()
+        assert(V.G.unlocked(V.G.maskOf(GUILD), 35), 'a research finished meanwhile opens the bulb at the next walk')
+    end
+    -- (review, 13 Dec) a guild with no base on this machine is not read at all (a dedicated server keeps every player's solo
+    -- guild); a stale lab is not read further; a mission that is no object (a struct, no IsValid) is still read
+    do
+        local W = world({})
+        local items = {}
+        for i = 1, 185 do items[i] = counted('far' .. i, {ResearchId = FName('Tech_' .. i), WorkAmount = 0, RequiredWorkAmount = 5}) end
+        local far = guildOf(W, {0, 0}, {A = 8, B = 8, C = 8, D = 8})
+        far.Lab = counted('farLab', {ResearchRepInfoArray = {Items = items}, IsValid = function() return true end})
+        far.CharacterTeamMission = counted('farMission', {GuildExpedtionCount = 3, IsValid = function() return true end})
+        W.G.serve()
+        assert(reads['farLab.ResearchRepInfoArray'] == nil and reads['far1.ResearchId'] == nil and reads['farMission.GuildExpedtionCount'] == nil,
+            'a base-less guild: no lab, no mission read')
+        assert(W.G.maskOf('8:8:8:8') == FREE, 'and nothing earned for it')
+        assert(reads['lab.ResearchRepInfoArray'] == 1, 'the base\'s own guild is read')
+        local stale = W.guilds[1]
+        stale.Lab = counted('staleLab', {ResearchRepInfoArray = {Items = items}, IsValid = function() return false end})
+        stale.CharacterTeamMission = {GuildExpedtionCount = 1}
+        W.now = W.now + 200; W.G.serve()
+        assert(reads['staleLab.ResearchRepInfoArray'] == nil, 'a stale lab: its list is not read')
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 32), 'a mission read as a struct still opens the binoculars')
+    end
+    -- (review, 13 Dec) the map objects: one walk at most every 120 s while a guild still lacks the nest or the wheat
+    do
+        local W = world({buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {}})}})
+        W.G.serve()
+        assert(W.listed.PalMapObjectModel == 1, 'the first pass walks')
+        for _ = 1, 23 do W.now = W.now + 5; W.G.serve() end
+        assert(W.listed.PalMapObjectModel == 1, 'not again under 120 s')
+        W.lists.PalMapObjectModel[1] = building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}})
+        W.now = W.now + 5; W.G.serve()
+        assert(W.listed.PalMapObjectModel == 2 and W.G.unlocked(W.G.maskOf(GUILD), 26), 'after 120 s: walked again, the egg found')
+        W.G.forget()
+        W.now = W.now + 1; W.G.serve()
+        assert(W.listed.PalMapObjectModel == 3, 'a new world walks at its first pass')
     end
     -- the map objects: walked only while a guild of an own base lacks the nest or the wheat, and no further once none does
     do

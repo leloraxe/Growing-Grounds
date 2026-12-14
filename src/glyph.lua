@@ -123,6 +123,10 @@ return function(E)
     local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
     local KEY_LOG = 'base glyph: %s record key \'%s\' is true and names no glyph'
     local COLOR_PREFIX = 'GG_Color_'   -- GG's colour research (src/colors.lua C.id): not a deed of the lab
+    -- The costly deed reads (review, 13 Dec): a lab walked whole and finding nothing rests LAB_REST seconds; the map objects
+    -- are walked at most once every BUILDINGS_EVERY seconds.
+    local LAB_REST, BUILDINGS_EVERY = 60, 120
+    local labRest, buildingsAt = {}, nil   -- guild key -> clock time its lab may be walked again; the last map-object walk
 
     local util = E.util
     local read, int, u32, signed, guid = util.read, util.int, util.u32, util.signed, util.guid
@@ -509,10 +513,16 @@ return function(E)
         end
     end
     -- The lab's first research that is not one of GG's colours and is finished: one walk of the guild's list, stopped there.
-    local function researched(guild)
-        local arr = read(function() return guild.Lab.ResearchRepInfoArray.Items end)
+    -- A whole walk that finds none rests that guild's lab LAB_REST seconds (a research takes minutes; a guild that never
+    -- researches is not walked every pass, 185 entries each time).
+    local function researched(guild, key, now)
+        if labRest[key] and now >= labRest[key] - LAB_REST and now < labRest[key] then return false end
+        local lab = read(function() return guild.Lab end)
+        if not E.valid(lab) then return false end
+        local arr = read(function() return lab.ResearchRepInfoArray.Items end)
         local n = arr ~= nil and int(read(function() return #arr end))
-        for i = 1, math.min(n or 0, 256) do
+        if not n or n <= 0 then return false end
+        for i = 1, math.min(n, 256) do
             local e = read(function() return arr[i] end)
             local id = e ~= nil and keyText(read(function() return e.ResearchId end))
             if id and id:sub(1, #COLOR_PREFIX) ~= COLOR_PREFIX then
@@ -520,12 +530,15 @@ return function(E)
                 if type(work) == 'number' and type(cost) == 'number' and cost > 0 and work >= cost then return true end
             end
         end
+        labRest[key] = now + LAB_REST
         return false
     end
-    -- labs: the guilds whose lab this pass has read (once each, however often a guild is listed).
-    local function readGuild(guild, labs)
+    -- labs: the guilds whose lab this pass has read (once each, however often a guild is listed). mine: the guilds of the
+    -- bases this machine owns; any other guild is not read (its glyph shows on no base here; the latch catches up once it
+    -- has one).
+    local function readGuild(guild, labs, mine, now)
         local key = guildKey(guild)
-        if not key then return end
+        if not key or not mine[key] then return end
         if not has(key, SHAPE.guild) then
             local map = read(function() return guild.PlayerInfoRepInfoArray end)
             local arr = map ~= nil and read(function() return map.Items end)
@@ -539,12 +552,15 @@ return function(E)
             if members >= 2 then G.unlock(key, SHAPE.guild) end
         end
         if not has(key, SHAPE.binoculars) then
-            local n = int(read(function() return guild.CharacterTeamMission.GuildExpedtionCount end))   -- the game's spelling
+            -- a stale object is not read; its type was never read live, so one that has no IsValid (a struct) is read as it is
+            local mission = read(function() return guild.CharacterTeamMission end)
+            local live = mission ~= nil and read(function() return E.valid(mission) end)
+            local n = live ~= false and int(read(function() return mission.GuildExpedtionCount end))   -- the game's spelling
             if n and n >= 1 then G.unlock(key, SHAPE.binoculars) end
         end
         if not has(key, SHAPE.bulb) and not labs[key] then
             labs[key] = true
-            if researched(guild) then G.unlock(key, SHAPE.bulb) end
+            if researched(guild, key, now) then G.unlock(key, SHAPE.bulb) end
         end
     end
     -- The guilds of own bases that still lack a shape (guild key -> true).
@@ -573,8 +589,11 @@ return function(E)
         return text ~= nil and (text:sub(-6) == 'growup' or text:sub(-11) == 'harvestable')
     end
     -- An egg on a Breeding Farm, wheat grown in a field: one walk of the map objects, only while a guild of an own base still
-    -- lacks one of them, stopped once none does. An object is looked at further only for a guild that still needs it.
-    local function readBuildings(own)
+    -- lacks one of them, stopped once none does, and at most once every BUILDINGS_EVERY seconds: a guild that never breeds
+    -- keeps it wanted for the server's whole uptime, and a walk reads every wall and foundation (structure_health.lua keeps
+    -- its own full walk of them to one every 120 s for the same reason). An object is looked at further only for a guild that
+    -- still needs it.
+    local function readBuildings(own, now)
         local need, left = {}, 0
         for shape, s in ipairs(LIST) do
             if s.deed == 'building' then
@@ -583,6 +602,8 @@ return function(E)
             end
         end
         if left == 0 then return end
+        if buildingsAt and now >= buildingsAt and now - buildingsAt < BUILDINGS_EVERY then return end
+        buildingsAt = now
         for _, object in ipairs(E.objects.all('PalMapObjectModel')) do
             local want = E.valid(object) and need[keyText(read(function() return object.BuildObjectId end)) or '']
             local key = want and read(function() return guid(object.GroupIdBelongTo) end)
@@ -613,15 +634,19 @@ return function(E)
     -- deed a guild already has is not read again. own: E.preview.ownBases() of this pass.
     function G.readDeeds(own)
         own = own or E.preview.ownBases()
+        local now = clock()
         for _, state in ipairs(E.objects.all('PalPlayerState')) do
             if E.valid(state) then E.guard('base glyph player deeds', function() readPlayer(state) end) end
         end
-        local labs = {}
-        for _, guild in ipairs(E.objects.all('PalGroupGuild')) do
-            if E.valid(guild) then E.guard('base glyph guild deeds', function() readGuild(guild, labs) end) end
+        local labs, mine = {}, {}
+        for _, entry in pairs(own) do if entry.guild then mine[entry.guild] = true end end
+        if next(mine) ~= nil then
+            for _, guild in ipairs(E.objects.all('PalGroupGuild')) do
+                if E.valid(guild) then E.guard('base glyph guild deeds', function() readGuild(guild, labs, mine, now) end) end
+            end
         end
         E.guard('base glyph raid deeds', function() readRaids(own) end)
-        E.guard('base glyph building deeds', function() readBuildings(own) end)
+        E.guard('base glyph building deeds', function() readBuildings(own, now) end)
         if dirty and not G.save() then once('save', 'base glyph: base-glyph.txt could not be written; tried again at the next pass') end
     end
 
@@ -1061,6 +1086,8 @@ return function(E)
     -- A new world: the old one's objects may read valid again at other places (JEU.md), so nothing of them is kept. Its actors
     -- went with it; none is destroyed from here.
     function G.forget()
+        for key in pairs(labRest) do labRest[key] = nil end
+        buildingsAt = nil
         for key in pairs(boards) do boards[key] = nil end
         for key in pairs(band.boards) do band.boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end
