@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local order,mapHooks,watchError={},{},false
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
@@ -86,7 +86,11 @@ local function run()
             end
             if name=='lab_band' then
                 assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
-                return {install=count('labBand')}
+                return {install=count('labBand'),onApplied=function() end}
+            end
+            if name=='lab_colors' then
+                assert(env.labBand and counters.labBand==0,'the lab colours see the lab band, which is not installed yet')
+                return {install=function() assert(counters.labBand==1,'installed after the lab band');counters.labColors=counters.labColors+1 end}
             end
             if name=='color_ui' then
                 assert(env.colors and env.stand,'the picker reads the colours and the stand\'s base keys')
@@ -127,6 +131,7 @@ local function run()
     notified['/Game/stand screen']();assert(counters.standPanelHooks==1,'the stand screen class arrived: its hooks go in')
     assert(counters.modsSettings==1,'the Mod Settings tab is installed once at load')
     assert(counters.labBand==1,'the lab band label is installed once at load')
+    assert(counters.labColors==1,'the lab colours are installed once at load, after the lab band')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.

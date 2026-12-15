@@ -98,6 +98,9 @@ local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
 local ColorUI = dofile(root .. 'src/color_ui.lua')(env)
 -- The lab's colour band label (PK, 2026-12-12: "it misses the Lv. 8"): its hook goes in when the tree's class is announced.
 local LabBand = dofile(root .. 'src/lab_band.lua')(env)
+env.labBand = LabBand
+-- The research lab in each work's colour (moved from Palished, PK 2026-12-15): it joins the lab band's TreeConstruct hook.
+local LabColors = dofile(root .. 'src/lab_colors.lua')(env)
 -- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
 -- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map
 -- pre-hook asks again). Never on a dedicated server, which draws nothing.
@@ -206,6 +209,9 @@ end)
 guard('Mod Settings menu', ModsSettings.install)
 -- The research tree's eighth label, beside the colour researches: drawn on every machine but a dedicated server (no screens there).
 guard('lab band', LabBand.install)
+-- The research lab in each work's colour, from Palished (PK, 15 Dec 2026): its function rides lab band's TreeConstruct hook, and
+-- lab band tells it once the Lv.8 is set; screens only, so a dedicated server (no tree) never runs it.
+guard('lab colours', LabColors.install)
 -- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
 -- (probe, 12 Dec), and a world that loads WITHOUT a row drops its finished colour at the next save (seen in game). So:
 --  * Added (mod start, every map pre-hook, every second) while config.lua's baseColors is on and the best-known world's
