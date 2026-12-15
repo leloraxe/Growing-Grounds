@@ -623,14 +623,18 @@ return function(E)
     local BUILDS = {}                 -- build id -> shape, for the deeds read from buildings
     for shape, s in ipairs(LIST) do if s.deed == 'building' then BUILDS[s.build] = shape end end
     -- Called with each map object structure_health.lua visits: a farm that a guild here still needs is kept as a candidate.
+    -- Returns true for a model whose build id, or a needed farm whose guild, is not set yet (just built): structure_health.lua's
+    -- queued pass hands it over again at its next refreshes.
     function G.visitModel(object, name)
         if wanted and next(wanted) == nil then return end
         if farmNames[name] or not E.valid(object) then return end
         local build = keyText(read(function() return object.BuildObjectId end))
-        local shape = build and BUILDS[build]
+        if build == nil or build == '' or build == 'None' then return true end
+        local shape = BUILDS[build]
         if not shape or (wanted and not wanted[build]) then return end
         local key = read(function() return guid(object.GroupIdBelongTo) end)
-        if not key or (wanted and not wanted[build].guilds[key]) then return end
+        if not key or key == '0:0:0:0' then return true end
+        if wanted and not wanted[build].guilds[key] then return end
         farms[#farms + 1] = {object = object, name = name, shape = shape, build = build, key = key}
         farmNames[name] = true
     end

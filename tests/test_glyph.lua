@@ -1958,6 +1958,25 @@ do
         assert(reads['late.BuildObjectId'] == nil, 'the visit stopped once no guild needed anything')
         assert(not W.listed.PalMapObjectModel, 'both earned: no walk at all')
     end
+    -- a farm just built may not know its build id or its guild when structure_health.lua's queued pass first hands it over:
+    -- the visit asks for it again (returns true) and takes it as a candidate once both are set; any other model is not asked for
+    do
+        local W = world({})
+        W.G.serve()
+        local farm = obj('MapObject', {BuildObjectId = FName('None'), GroupIdBelongTo = {A = 0, B = 0, C = 0, D = 0},
+            GetConcreteModel = function() return obj('Concrete', {SpawnedEggInstanceIds = {1}}) end})
+        assert(W.G.visitModel(farm, 'new farm') == true, 'no build id yet: asked for again')
+        farm.BuildObjectId = FName('BreedFarm')
+        assert(W.G.visitModel(farm, 'new farm') == true, 'no guild yet: asked for again')
+        W.now = W.now + 5; W.G.serve()
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 26), 'not a candidate before its guild is known')
+        farm.GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}
+        assert(W.G.visitModel(farm, 'new farm') == nil, 'both set: taken, not asked for again')
+        W.now = W.now + 5; W.G.serve()
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 26), 'the egg found at the next pass')
+        local wall = obj('MapObject', {BuildObjectId = FName('WoodenWall'), GroupIdBelongTo = {A = 0, B = 0, C = 0, D = 0}})
+        assert(W.G.visitModel(wall, 'wall') == nil, 'a wall is never asked for again')
+    end
     -- a raid reaching a base this machine does not own opens nothing; the base's guild is the one that earns
     do
         local W = world({raids = {obj('Invader', {BaseCampId = {A = 7, B = 7, C = 7, D = 7}})}})
