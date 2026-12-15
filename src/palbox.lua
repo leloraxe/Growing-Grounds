@@ -271,9 +271,10 @@ return function(E)
         local state=held..':'..broken..':'..checked
         if state==said then return end
         said=state
+        local players=checked==1 and 'player' or 'players'
         E.log(held+broken==0
-            and string.format('Palbox reset complete: %d players online at the native %d boxes (a player offline is checked when they join)',checked,nativePages)
-            or string.format('Palbox reset waiting: %d of %d players online still have Pals past box %d, %d failed',held,checked,nativePages,broken))
+            and string.format('Palbox reset complete: %d %s online at the native %d boxes (a player offline is checked when they join)',checked,players,nativePages)
+            or string.format('Palbox reset waiting: %d of %d %s online still have Pals past box %d, %d failed',held,checked,players,nativePages,broken))
     end
     function P.refresh()
         -- Dedicated worlds have bases before players join. The join pre-hook

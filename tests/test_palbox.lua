@@ -212,6 +212,9 @@ do
     assert(said('Palbox reset')==2,'nothing said with the reset off')
     E.config.resetToVanilla=true;P.refresh();drain();P.refresh();drain()
     assert(said('Palbox reset complete')==2,'said again when the reset comes back')
+    -- one player online: "1 player", as in the game test of 15 Dec ("1 players" then)
+    players={a};P.refresh();drain();P.refresh();drain()
+    assert(said('Palbox reset complete: 1 player online at the native 32 boxes')==1,table.concat(logs,'\n'))
     E.config.resetToVanilla=false
 end
 assert(#errors==1,table.concat(errors,'\n'))
