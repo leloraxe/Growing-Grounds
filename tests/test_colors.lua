@@ -1363,6 +1363,24 @@ text Faces you]]
         local rows = 0
         for _, w in ipairs(made) do if w.kind == 'HorizontalBox' then rows = rows + 1 end end
         assert(rows == 3 + 6 + 5 + 1, 'three colour rows, six glyph rows, the five look lines and the faces pair: ' .. rows)
+        -- The perf lines (written only when the mod folder holds perf.txt, src/perf.lua): the game's OnSetup opens a new card,
+        -- 20 of the game's widgets in that call, the start and done lines around it; the grid's last tick says rows and ticks.
+        local perfLines = {}
+        ui.perf = {start = function(label) perfLines[#perfLines + 1] = label .. ' start'; return 0 end,
+            done = function(label, mark, detail) perfLines[#perfLines + 1] = label .. ' done (' .. tostring(detail) .. ')' end,
+            line = function(text) perfLines[#perfLines + 1] = text end}
+        made = {}
+        local U7 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        ui.perf = nil
+        U7.installHooks()
+        creates = 0
+        hooks['/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C:OnSetup']({get = function() return screen end})
+        assert(creates == 20 and swatchCount() == 20, 'the opening call makes the 20 colours only: ' .. creates)
+        assert(perfLines[1] == 'card open start' and perfLines[2] == 'card open done (colours 20)', table.concat(perfLines, ' | '))
+        drain()
+        assert(perfLines[3] == 'card glyph rows done (rows 6, ticks 7)' and #perfLines == 3, table.concat(perfLines, ' | '))
+        hooks['/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C:OnSetup']({get = function() return screen end})
+        assert(perfLines[5] == 'card open done (painted)', 'an opening on a card already made: ' .. tostring(perfLines[5]))
         glyphServer, glyphRecord = nil, nil
     end
     -- The record goes (glyphs off on the server): collapsed, the card back to today's height.

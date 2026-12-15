@@ -142,6 +142,9 @@ return function(E)
     local util = E.util
     local read, object = util.read, util.find
     local once = util.newOnce()
+    -- Timing lines, only when the mod folder holds perf.txt (src/perf.lua); none in a test that gives no E.perf.
+    local function none() end
+    local perf = E.perf or {start = none, done = none, line = none}
 
     local function fullName(w) return E.valid(w) and read(function() return w:GetFullName() end) end
     local function words()
@@ -337,6 +340,7 @@ return function(E)
             return item, box
         end
         for first = 1, #order, COLUMNS do gridRow(S, panel, order, first, colourCell) end
+        S.colourCount = #order
         -- The glyph section, its title and its place only: the 39 cells are made a row a tick once a paint sees the Palbox's
         -- glyph record (growGlyphs), never on a Palbox without one. Collapsed until its last row is in; shown when the Palbox
         -- carries a record.
@@ -466,6 +470,9 @@ return function(E)
                 return
             end
             if show then E.guard('base colour picker', function() U.paint(S) end) end
+            if show and S.glyphStage == 'ready' then
+                perf.line(string.format('card glyph rows done (rows %d, ticks %d)', S.glyphRows, S.glyphTicks))
+            end
         end)
     end
     local function set(S, key, value, apply)
@@ -758,10 +765,16 @@ return function(E)
     -- The screen's own calls (as src/ui.lua): OnSetup at every opening, Construct when its Slate is built.
     local function onScreen(context)
         local screen = context:get()
+        local mark = perf.start('card open')
+        local colours = nil   -- the colour cells, when this call made the card
         E.guard('base colour picker', function()
             local S = screenState(screen)
-            if S then U.paint(S) end
+            if not S then return end
+            local before = S.panelName
+            U.paint(S)
+            if S.panelName ~= nil and S.panelName ~= before then colours = S.colourCount end
         end)
+        if mark then perf.done('card open', mark, colours and ('colours ' .. colours) or 'painted') end
     end
     -- The game's paint menu uses the same swatch class: only this picker's swatches answer.
     local function onSwatch(context)
