@@ -208,3 +208,22 @@ do
     pass();pass();assert(scans==0 and c1.Hp.MaxValue==2500,'a client never scans and holds no queue')
 end
 print('PASS: a build is applied from its queued models without a world walk; full walks stay on the first pass, a changed key, a map load and the safety pass')
+
+-- A visitor (the base glyphs' deeds) sees every model the full walk visits, with or without a base bonus, and each queued
+-- model on its pass; a template is not visited. It costs no walk of its own.
+do
+    X=new();scans=0
+    local seen={}
+    X.onModel(function(model,name) seen[#seen+1]=name end)
+    local owner=base(7,20)
+    local inside=structure(owner,2500);local outsideOne=structure(nil,2500);local tmpl=structure(owner,2500);tmpl.template=true
+    lists.PalBaseCampModel={owner};lists.PalMapObjectModel={inside,outsideOne}
+    pass()
+    assert(#seen==2 and scans==1,'a full walk visits each model once, base or not: '..#seen)
+    seen={}
+    X.changed(tmpl);pass()
+    assert(#seen==0 and scans==1,'a template in the queue is not visited')
+    local fresh=structure(owner,2500);X.changed(fresh);pass()
+    assert(#seen==1 and seen[1]==fresh.name and scans==1,'a queued model is visited on its pass, without a walk')
+    print('PASS: a visitor sees the full walk and queued models, not templates, with no walk of its own')
+end

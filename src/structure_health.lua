@@ -42,6 +42,10 @@ return function(E)
     end
     -- Handles of the old world may read valid in the next one: forget them and walk everything once.
     function H.forget() queue = {}; dirty = true end
+    -- Other modules that need a look at the map objects (the base glyphs' deeds) ride this module's walks instead of
+    -- walking the world again: each is called with every model the full walk or the queued pass visits, bonus or not.
+    local visitors = {}
+    function H.onModel(fn) visitors[#visitors + 1] = fn end
     local function nativeOf(model, name)
         local record = written[name]
         if record then return record.native end
@@ -96,6 +100,7 @@ return function(E)
         if not full and #queue == 0 then return end
         local changed, count = 0, 0
         local function visit(model, name)
+            for _, fn in ipairs(visitors) do E.guard('structure health visitor', function() fn(model, name) end) end
             E.guard('structure health', function()
                 local key = baseKey(model.BaseCampIdBelongTo)
                 local bonus = key and bonuses[key]
