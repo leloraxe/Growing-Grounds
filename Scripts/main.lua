@@ -105,6 +105,8 @@ local warmed = false
 local function prewarm()
     if warmed or not Runtime.ready() or Runtime.dedicatedServer() ~= false then return end
     warmed = true
+    guard('base record lookups', env.preview.prewarm)
+    guard('dock sphere lookups', env.dockSphere.prewarm)
     guard('base glyph lookups', env.glyph.prewarm)
     guard('base colour lookups', env.colors.prewarm)
 end

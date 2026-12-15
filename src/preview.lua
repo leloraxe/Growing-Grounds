@@ -551,6 +551,9 @@ return function(E)
     end
     -- A new world: nothing of the old one is kept.
     function P.forgetRecords() index={} end
+    -- At 'base ready' (main.lua): the records' component class, looked up by name (src/objects.lua keeps it), so the first
+    -- search of a Palbox's records finds it in hand.
+    function P.prewarm() find(componentPath) end
     function P.finish()
         for id,state in pairs(marker) do
             if not state.live then

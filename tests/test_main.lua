@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,structureForget=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
@@ -46,7 +46,7 @@ local function run()
                 assert(env.texts==noop,'the rows are built after the language reader exists')
             end
             if name=='ui' then return {refresh=count('ui'),installHooks=noop} end
-            if name=='preview' then return {walk=function() walkCount=walkCount+1;return {live={},walkCount} end,
+            if name=='preview' then return {prewarm=count('recordWarm'),walk=function() walkCount=walkCount+1;return {live={},walkCount} end,
                 ownBases=function() counters.ownBases=counters.ownBases+1;return lastOwn end,
                 palboxes=function() counters.palboxes=counters.palboxes+1;return lastBoxes end} end
             if name=='chest_ui' then return {refresh=noop,check=noop} end
@@ -72,7 +72,7 @@ local function run()
             if name=='dock_sphere' then
                 assert(env.colors and env.preview and env.runtime,'the dock sphere reads the preview recipe and the runtime; the colours are built first')
                 return {serve=function(own,boxes) counters.dockServe=counters.dockServe+1;served.dock={own,boxes} end,tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
-                    dressPass=function(walk,budget) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('dock','P') and 'dress' or nil end,forget=count('dockForget'),
+                    dressPass=function(walk,budget) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('dock','P') and 'dress' or nil end,forget=count('dockForget'),prewarm=count('dockWarm'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
             end
             if name=='glyph' then
@@ -269,15 +269,15 @@ local function run()
         assert(counters.glyphWarm==0 and counters.colorWarm==0,'no base ready yet: nothing looked up')
         baseReady=true
         refreshNow()
-        assert(counters.glyphWarm==1 and counters.colorWarm==1,'base ready: the glyph and colour lookups')
+        assert(counters.glyphWarm==1 and counters.colorWarm==1 and counters.dockWarm==1 and counters.recordWarm==1,'base ready: the record, dock, glyph and colour lookups')
         refreshNow()
         assert(counters.glyphWarm==1 and counters.colorWarm==1,'once a world')
         mapLoad();refreshNow()
-        assert(counters.glyphWarm==2 and counters.colorWarm==2,'a new world: looked up again')
+        assert(counters.glyphWarm==2 and counters.colorWarm==2 and counters.dockWarm==2 and counters.recordWarm==2,'a new world: looked up again')
         mapLoad();baseReady=false;refreshNow()
         assert(counters.glyphWarm==2,'the new world has no base ready yet')
         dedicated=true;baseReady=true;refreshNow()
-        assert(counters.glyphWarm==2 and counters.colorWarm==2,'a dedicated server looks nothing up')
+        assert(counters.glyphWarm==2 and counters.colorWarm==2 and counters.dockWarm==2 and counters.recordWarm==2,'a dedicated server looks nothing up')
         dedicated=false
     end
     created('WBP_IngameMenu_Mission_C');assert(counters.colorHooks==1,'the base screen class arrived: the picker hooks go in')

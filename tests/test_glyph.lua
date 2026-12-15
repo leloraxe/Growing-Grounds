@@ -846,7 +846,7 @@ do
     for _, k in ipairs({'lib', 'actor', 'mesh', 'spinner', 'billboard', 'material'}) do fixed[PATHS[k]] = true end
     local function looked() local n = 0; for _, p in ipairs(finds) do if fixed[p] then n = n + 1 end end; return n end
     W.G.prewarm()
-    assert(looked() == 6 and #finds == 6 and #loads == 0, 'six lookups by name, no load')
+    assert(looked() == 6 and #finds == 7 and finds[7] == '/Script/Engine.Default__GameplayStatics' and #loads == 0, 'six lookups by name and the camera\'s library, no load')
     finds = {}
     W.addBox('boxA', {3 + SLOW, 7})
     W.G.drawPass()

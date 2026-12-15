@@ -424,6 +424,12 @@ return function(E)
             and not budget.take('dock', 'effect') then return end
         asset(NIAGARA, true); asset(EFFECTS[name])
     end
+    -- At 'base ready' (main.lua): the Niagara library, looked up by name (it is a script class's default object). The
+    -- effect's system is a load: it stays one of the first sight's steps (preload).
+    function S.prewarm()
+        if E.runtime.dedicatedServer() ~= false or not enabled() or effectName() == 'off' then return end
+        asset(NIAGARA, true)
+    end
     -- One effect at the dock sphere's place in the world. Never the swap's business: any failure is logged once and passes.
     local function play(palbox)
         local name = effectName()
