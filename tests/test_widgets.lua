@@ -88,6 +88,16 @@ do
     assert(K.hook(M,first)==false and #logs==logged+1,'a second refusal: no second line')
     assert(K.hook(M,first)==true and K.hooked(M) and #registered==before+1 and registered[#registered].path==M,'the next call goes in, once')
     assert(K.hook(M,second)==true and #registered==before+1,'and stays one RegisterHook for the path')
+    -- a lasting refusal: 30 tries once found, then none, and one line saying so
+    local N='/Game/N.N_C:OnSetup'
+    found[N]=true
+    logged=#logs
+    registerFails=100
+    for _=1,40 do assert(K.hook(N,first)==false) end
+    assert(registerFails==70,'30 tries, then none: '..(100-registerFails))
+    assert(#logs==logged+2 and logs[#logs]:find('given up',1,true) and logs[#logs]:find(N,1,true),'two lines: the first refusal, then given up')
+    registerFails=0
+    assert(K.hook(N,first)==false and not K.hooked(N),'given up stays given up')
 end
 
 

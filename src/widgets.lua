@@ -30,10 +30,11 @@ return function(E)
     -- is added from a timer or an object notification, never inside a Blueprint hook (JEU.md: no RegisterHook inside one).
     local entries = {}
     local failed = {}
+    local REFUSALS = 30   -- tries of a found function RegisterHook refuses, about 30 s of 1 s passes (the one seen lasted 0.3 s)
     local function entryOf(path)
         local e = entries[path]
         if e then return e end
-        e = {fns = {}, tries = 0}
+        e = {fns = {}, tries = 0, refused = 0}
         -- Made once per path: a RegisterHook that fails leaves the loader a reference to its callback, so a retry gives
         -- the same one.
         e.dispatch = function(...)
@@ -77,10 +78,16 @@ return function(E)
         -- Found is not always hookable: while its class is still loading, a Blueprint function can be found with no code bound
         -- yet ("UFunction::Func: 0x0"), and RegisterHook refuses it; 0.3 s later the same function goes in (PK's client on
         -- Palworld 1.1, 15 Dec 2026, WBP_IngameMenu_Mission_C:OnSetup). So it goes in under pcall like the other two ways, its
-        -- refusal logged once per path (a lasting one stays visible), and the caller's next call tries again.
+        -- refusal logged once per path, and the caller's next call tries again, REFUSALS times at most once found: each refused
+        -- try leaves the loader a reference (JEU.md), so a lasting refusal stops, and says so once.
+        if e.refused >= REFUSALS then return false, e.err end
         local ok, err = pcall(RegisterHook, path, e.dispatch)
         e.hooked, e.err = ok or nil, not ok and err or nil
-        if not ok and not e.logged then e.logged = true; E.log('hook not yet in, tried again later: ' .. path .. ': ' .. tostring(err)) end
+        if not ok then
+            e.refused = e.refused + 1
+            if e.refused == 1 then E.log('hook not yet in, tried again later: ' .. path .. ': ' .. tostring(err)) end
+            if e.refused == REFUSALS then E.log('hook given up after ' .. REFUSALS .. ' refusals: ' .. path) end
+        end
         return e.hooked == true, e.err
     end
     function K.hooked(path) return entries[path] ~= nil and entries[path].hooked == true end
