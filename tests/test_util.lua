@@ -145,6 +145,10 @@ do
     E.perf=nil
     P2.pass();assert(P2.take('dock','B'));P2.close()
     assert(#lines==2,'no perf: no line')
+    E.perf={start=function() return 1 end,done=function(_,_,detail) lines[#lines+1]=detail end}
+    P2.pass();assert(P2.take('dock effect'));P2.close()
+    assert(lines[3]=='dock effect','a step of no Palbox: its name alone')
+    E.perf=nil
 end
 
 print('util ok')

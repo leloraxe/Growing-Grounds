@@ -421,7 +421,7 @@ return function(E)
         local name = effectName()
         if name == 'off' then return end
         if budget and not (E.preview.held(handles[NIAGARA]) and E.preview.held(handles[EFFECTS[name]]))
-            and not budget.take('dock', 'effect') then return end
+            and not budget.take('dock effect') then return end
         asset(NIAGARA, true); asset(EFFECTS[name])
     end
     -- At 'base ready' (main.lua): the Niagara library, looked up by name (it is a script class's default object). The

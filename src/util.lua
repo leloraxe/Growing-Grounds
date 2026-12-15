@@ -36,7 +36,7 @@ return function(E)
     -- waits its turn: the one refused first goes first in a later pass, so a step that keeps failing (a look that will not
     -- load) never holds the others back. A turn not asked for in its pass is dropped (that Palbox is done or gone).
     -- With E.perf (perf.txt in the mod folder): 'perf first sight start' at the step, 'perf first sight done (what, palbox
-    -- id)' at the pass's end.
+    -- id)' at the pass's end (no id: the step is no Palbox's, the docking effect's load).
     function U.budget()
         local B, left, waiting, seq, turn, asked, mark, said = {}, 0, {}, 0, nil, false, nil, nil
         function B.pass()
@@ -54,7 +54,7 @@ return function(E)
                 return false
             end
             left, waiting[key] = 0, nil
-            if E.perf then mark, said = E.perf.start('first sight'), what .. ', palbox ' .. tostring(id):match('([^.]*)$') end
+            if E.perf then mark, said = E.perf.start('first sight'), what .. (id and (', palbox ' .. tostring(id):match('([^.]*)$')) or '') end
             return true
         end
         function B.close()
