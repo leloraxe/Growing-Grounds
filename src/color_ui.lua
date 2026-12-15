@@ -1,19 +1,23 @@
 -- Base colour picker (PK, 2026-12-12: "to switch color, it will be within the main UI on a corner somewhere"): a card
 -- at the top-left corner of the base screen's frame (WBP_IngameMenu_Mission, opened at the Palbox), just outside it.
 -- A title line, then the game's teal and the 19 colours as the game's own paint swatches
--- (WBP_IngameConstruction_Paint_ColorPreset, its paint menu's colour button) in a 7 x 3 grid (PK, 13 Dec: 7 columns, bigger
--- squares, the card filling its width): the teal, then the free Plum and Rose beside it in the top row (PK, 14 Dec), then
--- the 17 researched colours, the bottom-right cell left empty (PK, 13 Dec: "we will let one color off") (COLOR_ORDER). The base's colour has an orange frame; a colour its guild has not researched is
+-- (WBP_IngameConstruction_Paint_ColorPreset, its paint menu's colour button) in rows of 6 cells of 54, spaced evenly from the
+-- card's left edge to its right (PK, 15 Dec: bigger cells, "flush ... space out even from left to right, aligned left"; "we
+-- jump one line if needed"): the teal, then the free Plum and Rose beside it in the top row (PK, 14 Dec), then the 17
+-- researched colours, the last row of two on the first columns (COLOR_ORDER). The base's colour has an orange frame; a colour its guild has not researched is
 -- dimmed, and clicking it names the research on the title line.
 -- Values come from the base's Palbox record (src/colors.lua); a click asks the server (op 0x20) and shows the new
 -- colour at once, until the record agrees (5 s at most). Without a record (a server without colours, a Palbox out of
 -- reach) the corner stays empty. Drawn in the frame the game fills the screen (post-hooks on OnSetup and Construct): the
--- card and its 20 colours there, the glyph grid a row a tick after it and the look lines on one more tick (PK, 14 Dec: "lets
--- audit to increase the performance when i openup": the opening frame made 65 of the game's widgets, now 20). The swatch class is loaded by
+-- card and its 20 colours there, a glyph page a row a tick after it and the look lines on one more tick (PK, 14 Dec: "lets
+-- audit to increase the performance when i openup": the opening frame made 65 of the game's widgets, now 20; and 15 Dec, the
+-- glyphs in pages: 18 cells made at an opening instead of 39). The swatch class is loaded by
 -- the 1 s timer, never inside a hook. Mouse only: the gamepad keeps the game's own
 -- navigation.
--- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 38 shapes (39 cells, 7 x 6), each swatch
--- wearing the shape's picture in the base colour; a shape the guild has not earned is dimmed and names its deed when clicked.
+-- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 38 shapes (39 cells), each swatch wearing
+-- the shape's picture in the base colour; a shape the guild has not earned is dimmed and names its deed when clicked. In
+-- pages of three rows (PK, 15 Dec: "make it so its paginated on the UI"): a page line under them, previous and next buttons
+-- and the page's number; each opening shows the page with the base's glyph, and a page is made only once it is shown.
 -- Shown in this order (U.glyphOrder): Off, the free ones (camp, star, heart, leaf, bolt), the guild, the 7 towers, the 7
 -- arenas, then the 18 earned by the newer deeds in G.LIST order. Cells are placed in display order; every number on the wire
 -- stays the G.LIST / C.COLORS index. The section shows only when the Palbox carries a glyph record; without one the card
@@ -23,8 +27,8 @@
 -- control right. Size, Height, Brightness and Opacity (PK, 13 Dec: "Add a transparence slider") are the game's stepped slider
 -- (WBP_OptionSettings_ListContentSlider, as the stand panel makes it standalone: an integer slider over the steps' places, our
 -- text "12 m" on it), Faces you an On / Off pair in the game's selector style. A slider sends ONE request when let go (OnMouseCaptureEnd), a switch when clicked (op 0x23, the whole
--- look); the value asked shows at once until the record agrees (PENDING). The card grows wider and taller to hold them, and
--- keeps its colour-only or colour-and-glyph size without them. Mouse only; our sliders are told apart by full name.
+-- look); the value asked shows at once until the record agrees (PENDING). The card grows taller to hold them (its width is
+-- theirs already), and keeps its colour-only or colour-and-glyph height without them. Mouse only; our sliders are told apart by full name.
 -- A locked colour or glyph (PK, 12 Dec, on his server: "OHH THEY ARE LOCKED, okay add a greyer icon and even a lock on
 -- them, same for the colors") is greyed and wears the game's own lock (T_icon_pal_lock_0) in its lower right corner. A
 -- title too long for the card (a deed line in some languages) is shrunk to its width instead of being cut.
@@ -44,48 +48,61 @@ return function(E)
     -- A card of its own just left of the base screen's frame, its top on the frame's top: inside the frame the game's
     -- circuit lines run across the free corner and the task box sits under it (seen in game, 12 Dec). The card wears
     -- the frame's own background (its blur, its MI_UI_Menu_BGGrd_1 brush at 0.85, its four corner dots).
-    -- The game's paint swatch is 36; drawn 42 (each cell a fixed 46 box, the swatch filling it inside the frame) it fills the
-    -- card: 7 cells of 46 and 6 gaps of 4 make a 346 grid, a 382 card, near the 388 of the look lines. The tallest card (colours,
-    -- 39 glyph cells, look lines) must fit CampInfo's 772 (U.cardH). To make room for a fifth look line (PK, 13 Dec: opacity) and
-    -- keep the 42 squares: the look rows are 42, the slider box's own height (the slider rows already were; the faces row was 44),
-    -- a title sits 6 above its grid (was 8), the card's bottom padding is 10 (what the glyph card showed: its grids each ended
-    -- on a hidden 4, now gone, so the sums below are what is drawn).
-    local SWATCH, GAP, COLUMNS = 42, 4, 7
+    -- The game's paint swatch is 36. Bigger cells, fewer at a time (PK, 15 Dec: "raise the size again of both colors and glyph
+    -- so the load is lessen on pressing V", "flush ... space out even from left to right, aligned left", "we jump one line if
+    -- needed"): each cell a fixed 54 box (the swatch 50 inside the frame's 2; was 46), 6 to a row, the rows exactly as wide as
+    -- the look lines (352): the first cell on the left edge, the last on the right, the space between them even (5.6), and the
+    -- rows that far apart too. A short last row keeps the same columns from the left. The colours take four rows (6, 6, 6, 2);
+    -- the glyphs come a page of three rows at a time. The tallest card (colours, a glyph page with its page line, five look
+    -- lines) must fit CampInfo's 772 (U.cardH): 767.6. The look rows are 42, the slider box's own height; a title sits 6 above
+    -- its grid; the card's bottom padding is 10.
+    local SWATCH, COLUMNS = 50, 6
     -- The frame's tint reaches 40 past CampInfo and so does the card's (BLEED): 16 between the two tints.
     local PAD, PAD_BOTTOM, TITLE_GAP, BLEED = 18, 10, 6, 40
     local OUTSIDE = BLEED + 16 + BLEED
     local CELL = SWATCH + 4                   -- the orange frame is 2 wide on each side
-    local CARD_W = PAD * 2 + COLUMNS * CELL + (COLUMNS - 1) * GAP
     local TITLE_H = 22                        -- a title line
+    -- The look lines (src/glyph.lua G.STEPS): label | control, as the stand panel's rows (its slider box is 240 x 42 once its bar
+    -- is narrowed by 220); every row as tall as that box, the faces row's cells too.
+    local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = K.SLIDER_H, 4, 104, 8
+    local LOOK_W = LABEL_W + LABEL_GAP + K.SLIDER_W
+    local GRID_W = LOOK_W                     -- every grid row and title is as wide as a look line
+    local GAP = (GRID_W - COLUMNS * CELL) / (COLUMNS - 1)
+    local WIDE_W = PAD * 2 + LOOK_W
+    local CARD_W = WIDE_W                     -- one width, with or without the look lines
     -- A grid of `count` cells in rows of COLUMNS: the rows' height with the gaps between them.
     local function gridH(count)
         local rows = math.ceil(count / COLUMNS)
         return rows * CELL + (rows - 1) * GAP
     end
-    -- The look lines (src/glyph.lua G.STEPS): label | control, as the stand panel's rows (its slider box is 240 x 42 once its bar
-    -- is narrowed by 220); every row as tall as that box, the faces row's cells too.
-    local LINE_H, LINE_GAP, LABEL_W, LABEL_GAP = K.SLIDER_H, 4, 104, 8
-    local LOOK_W = LABEL_W + LABEL_GAP + K.SLIDER_W
-    local WIDE_W = PAD * 2 + LOOK_W
+    -- A glyph page: PAGE_ROWS rows; its place keeps their height on a shorter last page, so nothing under it moves. With more
+    -- than one page, a line under it: the previous and next buttons under the first and last columns, the page between them.
+    local PAGE_ROWS = 3
+    local PAGE = PAGE_ROWS * COLUMNS
+    local PAGER_H = 26
     local FIELDS = {'size', 'height', 'brightness', 'opacity'}
     local FIELD_WORDS = {size = 'lookSize', height = 'lookHeight', brightness = 'lookBrightness', opacity = 'lookOpacity'}
     local NEWER = {opacity = true}   -- a look field a 0.2.6 server cannot keep
-    -- The glyph section under the colours: a second title line and 39 cells (Off + 38 shapes) in the same grid.
+    -- The glyph section under the colours: a second title line and the cells (Off + the shapes) a page at a time.
     local SECTION_GAP = 10
+    local function pageCount() return math.max(1, math.ceil((#E.glyph.LIST + 1) / PAGE)) end
     -- The card's height, summed over what it shows: its padding and the colour section (title and grid), then the glyph
-    -- section, then the look lines (one per slider and the faces line).
+    -- section (title, a page's rows, the page line when there are pages), then the look lines (one per slider and the faces line).
     local function cardH(withGlyphs, withLook)
         local h = PAD + PAD_BOTTOM + TITLE_H + TITLE_GAP + gridH(#C.COLORS + 1)
-        if withGlyphs then h = h + SECTION_GAP + TITLE_H + TITLE_GAP + gridH(#E.glyph.LIST + 1) end
+        if withGlyphs then
+            h = h + SECTION_GAP + TITLE_H + TITLE_GAP + gridH(math.min(PAGE, #E.glyph.LIST + 1))
+            if pageCount() > 1 then h = h + GAP + PAGER_H end
+        end
         if withLook then h = h + SECTION_GAP + (#FIELDS + 1) * LINE_H + #FIELDS * LINE_GAP end
         return h
     end
     U.cardH, U.CAMP_INFO_H = cardH, 772   -- CampInfo, the base screen's centre canvas: 744 x 772
-    U.CARD_W, U.WIDE_W = CARD_W, WIDE_W
-    -- The colours in display order (PK, 14 Dec): rows of 7, the free ones side by side in the top row beside the teal ("your
-    -- freebies, put it at the top beside the base glyph"; before that the left-hand column under it), the researched ones
-    -- after them in their own order. The list ends after the third row's six, so the bottom-right cell is never made (no widget, no click; the row keeps its left-aligned gaps, as
-    -- the glyph grid's last row). A list that does not hold every colour once (C.COLORS changed) falls back to C.COLORS order.
+    U.CARD_W, U.WIDE_W, U.CELL, U.GAP, U.COLUMNS, U.PAGE = CARD_W, WIDE_W, CELL, GAP, COLUMNS, PAGE
+    -- The colours in display order (PK, 14 Dec): the free ones side by side in the top row beside the teal ("your freebies, put
+    -- it at the top beside the base glyph"; before that the left-hand column under it), the researched ones after them in their
+    -- own order. Twenty in rows of 6: the last row holds two, on the first two columns (no cell is made past them). A list that
+    -- does not hold every colour once (C.COLORS changed) falls back to C.COLORS order.
     local COLOR_ORDER = {0, 18, 19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}
     local function inOrder(order, count)
         if #order ~= count + 1 then return false end
@@ -132,9 +149,10 @@ return function(E)
     local PENDING, NOTE = 5, 6               -- seconds a clicked colour (or glyph, or look) and a locked note show
     local DRAG_STALE = 30                    -- seconds after which a slider that never reported its let-go is no longer "held"
     local ORANGE = K.ORANGE
-    local Visible, Collapsed, SelfHitTestInvisible = K.Visible, K.Collapsed, K.SelfHitTestInvisible
+    local Visible, Collapsed, SelfHitTestInvisible, HitTestInvisible = K.Visible, K.Collapsed, K.SelfHitTestInvisible, K.HitTestInvisible
     local Fill, Center = K.Fill, K.Center
     local screens, swatches = {}, {}
+    U.screens = screens   -- the tests read a card's state (its cells by glyph, its pages) here; nothing else writes it
     local controls = {}                  -- our sliders and cells by full name
     local m = K.maker('GG_Colors_')
     local native, have = m.native, K.have
@@ -230,7 +248,7 @@ return function(E)
     -- "Have a second player in your guild to unlock it" was cut at the card's edge), a short one keeps its size.
     local function titleBox(S, w, width)
         local size = native(S, 'SizeBox')
-        size:SetWidthOverride(width or COLUMNS * CELL + (COLUMNS - 1) * GAP)
+        size:SetWidthOverride(width or GRID_W)
         local scale = native(S, 'ScaleBox')
         scale:SetStretch(ScaleToFitX)
         scale:SetStretchDirection(DownOnly)
@@ -352,17 +370,32 @@ return function(E)
         end
         for first = 1, #order, COLUMNS do gridRow(S, panel, order, first, colourCell) end
         S.colourCount = #order
-        -- The glyph section, its title and its place only: the 39 cells are made a row a tick once a paint sees the Palbox's
-        -- glyph record (growGlyphs), never on a Palbox without one. Collapsed until its last row is in; shown when the Palbox
-        -- carries a record.
-        S.section, S.glyphTitle, S.glyphItems, S.glyphOrder, S.glyphNext, S.glyphStage = nil, nil, nil, nil, nil, nil
+        -- The glyph section, its title and its place only: a page's cells are made a row a tick once a paint sees the Palbox's
+        -- glyph record (growGlyphs), never on a Palbox without one, and a page only when it is shown (the one with the base's
+        -- glyph at each opening, then the ones the player turns to). Collapsed until a page is in; shown when the Palbox carries
+        -- a record.
+        S.section, S.glyphTitle, S.glyphItems, S.glyphOrder, S.glyphStage = nil, nil, nil, nil, nil
         S.glyphReady, S.glyphRows, S.glyphTicks = nil, 0, 0
+        S.pages, S.page, S.pageShown, S.pageStack, S.pagerLine, S.pager = nil, nil, nil, nil, nil, nil
         if E.glyph and E.glyph.LIST then
             local section = native(S, 'VerticalBox')
             panel:AddChildToVerticalBox(section):SetPadding({Left = 0, Top = SECTION_GAP, Right = 0, Bottom = 0})
             S.glyphTitle = newTitle(S, 'GlyphTitle')
             section:AddChildToVerticalBox(titleBox(S, S.glyphTitle)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
-            S.glyphItems, S.glyphOrder, S.glyphNext = {}, U.glyphOrder(), 1
+            S.glyphItems, S.glyphOrder, S.pages = {}, U.glyphOrder(), {}
+            for first = 1, #S.glyphOrder, PAGE do
+                local slice = {}
+                for at = first, math.min(first + PAGE - 1, #S.glyphOrder) do slice[#slice + 1] = S.glyphOrder[at] end
+                S.pages[#S.pages + 1] = {order = slice, next = 1}
+            end
+            -- the pages' place: one page's height whatever the page holds, each page in it, only the one shown visible
+            S.pageStack = native(S, 'Overlay')
+            section:AddChildToVerticalBox(m.sized(S, S.pageStack, GRID_W, gridH(math.min(PAGE, #S.glyphOrder))))
+            if #S.pages > 1 then
+                -- the page line, its buttons made with the first row
+                S.pagerLine = native(S, 'HorizontalBox')
+                section:AddChildToVerticalBox(S.pagerLine):SetPadding({Left = 0, Top = GAP, Right = 0, Bottom = 0})
+            end
             section:SetVisibility(Collapsed)
             S.section = section
         end
@@ -433,42 +466,87 @@ return function(E)
         S.panel, S.panelName, S.title, S.slot, S.shown = card, fullName(card), title, slot, {}
         return true
     end
-    -- The glyph grid a row a tick, then the look lines on the next (ExecuteInGameThreadWithDelay 0 runs at the start of a later
-    -- frame): the opening frame makes the 20 colour cells only. Started by the paint that first sees a glyph record on this card;
-    -- each tick checks the card is still this build's. A tick that finds the swatch class gone stops: the 1 s refresh loads
-    -- it again and its paint goes on from the next row. A piece that fails has the next paint build the card anew.
+    -- The page line: a previous and a next button (a glass swatch with an arrow, a cell wide, under the first and last columns)
+    -- and the page between them. Registered with the swatches as kind 'page': a click turns the page on this machine only.
+    local function buildPager(S, swatchClass)
+        local function button(dir, text)
+            local swatch = m.create(S, swatchClass)
+            assert(E.valid(swatch), 'Cannot create a swatch')
+            swatch:SetColor(GLASS)
+            local label = newTitle(S, dir < 0 and 'PagePrevious' or 'PageNext')
+            label:SetText(FText(text))
+            label:SetVisibility(HitTestInvisible)
+            local overlay = native(S, 'Overlay')
+            local o = overlay:AddChildToOverlay(swatch); o:SetHorizontalAlignment(Fill); o:SetVerticalAlignment(Fill)
+            local l = overlay:AddChildToOverlay(label); l:SetHorizontalAlignment(Center); l:SetVerticalAlignment(Center)
+            swatches[fullName(swatch)] = {screen = S.name, kind = 'page', dir = dir}
+            return {swatch = swatch, label = label}, m.sized(S, overlay, CELL, PAGER_H)
+        end
+        local previous, previousBox = button(-1, '<')
+        local count = newTitle(S, 'PageCount')
+        local countBox = m.sized(S, count, GRID_W - 2 * CELL, PAGER_H)
+        read(function() count.Slot:SetHorizontalAlignment(Center); count.Slot:SetVerticalAlignment(Center) end)
+        local next, nextBox = button(1, '>')
+        S.pagerLine:AddChildToHorizontalBox(previousBox)
+        S.pagerLine:AddChildToHorizontalBox(countBox)
+        S.pagerLine:AddChildToHorizontalBox(nextBox)
+        S.pager = {previous = previous, next = next, count = count}
+    end
+    -- What is left to make on this card: the page to show, then the look lines (once a page is in).
+    local function pending(S)
+        local page = S.pages and S.pages[S.page or 1]
+        if page and not page.ready then return true end
+        return (S.glyphReady and S.lookBox ~= nil and S.lookPanel == nil) and true or false
+    end
+    -- The page holding a glyph (by its place in the display order); the first for one not in it.
+    local function pageOf(S, index)
+        for at, i in ipairs(S.glyphOrder or {}) do
+            if i == index then return math.ceil(at / PAGE) end
+        end
+        return 1
+    end
+    -- The glyph page a row a tick, then the look lines on the next (ExecuteInGameThreadWithDelay 0 runs at the start of a later
+    -- frame): the opening frame makes the 20 colour cells only. Started by a paint that sees a glyph record on this card and
+    -- something left to make (pending); each tick checks the card is still this build's. A tick that finds the swatch class
+    -- gone stops: the 1 s refresh loads it again and its paint goes on from the next row. A piece that fails has the next paint
+    -- build the card anew. growStep: nil to stop, true when a page or the look lines came in, false otherwise.
     local growGlyphs
     local function growStep(S, panelName)
         if screens[S.name] ~= S or S.panelName ~= panelName or not E.valid(S.panel) or fullName(S.panel) ~= panelName then return end
-        local order = S.glyphOrder
         S.glyphTicks = S.glyphTicks + 1
-        if S.glyphNext <= #order then
+        local page = S.pages[S.page or 1]
+        if not page.ready then
             local swatchClass = class()
             if not swatchClass then S.glyphStage = nil; return end
-            gridRow(S, S.section, order, S.glyphNext, function(index)
+            if S.pagerLine and not S.pager then buildPager(S, swatchClass) end
+            if not page.box then
+                page.box = native(S, 'VerticalBox')
+                page.box:SetVisibility(Collapsed)
+                local slot = S.pageStack:AddChildToOverlay(page.box)
+                slot:SetHorizontalAlignment(Fill); slot:SetVerticalAlignment(Fill)   -- its rows start at the top
+            end
+            gridRow(S, page.box, page.order, page.next, function(index)
                 local item, box = cell(S, swatchClass, GLASS, index > 0, not freeGlyph(index) and index > 0)   -- Off and the free ones never lock
                 S.glyphItems[index] = item
                 swatches[fullName(item.swatch)] = {screen = S.name, index = index, kind = 'glyph'}
                 return item, box
             end)
-            S.glyphNext = S.glyphNext + COLUMNS
+            page.next = page.next + COLUMNS
             S.glyphRows = S.glyphRows + 1
-            if S.glyphNext <= #order or S.lookBox then growGlyphs(S) end
-            if S.glyphNext > #order then
-                S.glyphReady = true
-                if not S.lookBox then S.glyphStage = 'ready' end
-                return true   -- the section can show
+            if page.next > #page.order then
+                page.ready, S.glyphReady = true, true
+                return true   -- the page can show
             end
-            return
+            return false
         end
         if S.lookBox and not S.lookPanel then
             -- the reward row's text the titles are dressed as, read again: a handle is checked before each use
             if not E.valid(S.example) then S.example = read(function() return S.screen.WBP_IngameMenu_MissionLevelEffect_1.Text_Efefct end) end
             -- classes or text gone: no look lines, as a build without them
             if have(sliderPath) and have(cellPath) and E.valid(S.example) then buildLook(S) else S.lookBox = nil end
+            return true
         end
-        S.glyphStage = 'ready'
-        return true
+        return false
     end
     growGlyphs = function(S)
         S.glyphStage = 'growing'
@@ -480,6 +558,8 @@ return function(E)
                 if S.panelName == panelName then S.panelName = nil end
                 return
             end
+            if show == nil then return end   -- another card now, or the swatch class gone (its stage cleared)
+            if pending(S) then growGlyphs(S) else S.glyphStage = 'ready' end
             if show then E.guard('base colour picker', function() U.paint(S) end) end
             if show and S.glyphStage == 'ready' then
                 perf.line(string.format('card glyph rows done (rows %d, ticks %d)', S.glyphRows, S.glyphTicks))
@@ -518,7 +598,7 @@ return function(E)
         set(S, 'panel', SelfHitTestInvisible, function(v) S.panel:SetVisibility(v) end)
         -- An opening of the card: a server on another version says so on the title for a few seconds (NOTE), every opening.
         if S.opened then
-            S.opened = nil
+            S.opened, S.page = nil, nil   -- the page with the base's glyph, below
             local note = versionNote(palbox)
             if note then S.note = {key = S.key, at = now, text = note} end
         end
@@ -546,12 +626,17 @@ return function(E)
         -- The glyph section: with a record, the second title and the cells; without one, collapsed and the colour-only height.
         local shape, gmask, record, band = nil, nil, nil, nil
         if S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record, band = E.glyph.of(palbox) end
-        -- the first record seen on this card has its glyph grid made, a row a tick (growGlyphs); a card without one never does
-        if shape ~= nil and S.glyphStage == nil then growGlyphs(S) end
+        -- with a record, the page to show (at each opening the one holding the glyph shown) is made a row a tick (growGlyphs);
+        -- a card without one never makes any
+        local gshown = shape ~= nil and chosen(S, 'glyphWish', shape, now) or nil
+        if shape ~= nil and S.pages then
+            S.page = S.page or pageOf(S, gshown)
+            if S.glyphStage ~= 'growing' and pending(S) then growGlyphs(S) end
+        end
         -- the look lines come with a glyph: the card is wider and taller then, from the first paint that sees the record (its
         -- grid and look lines still on their way, so the card does not jump when they come in)
         local looks = shape ~= nil and shape > 0 and S.lookBox ~= nil
-        local width, height = looks and WIDE_W or CARD_W, cardH(shape ~= nil, looks)
+        local width, height = CARD_W, cardH(shape ~= nil, looks)
         set(S, 'size', width .. 'x' .. height, function()
             S.slot:SetSize({X = width, Y = height})
             S.slot:SetPosition({X = -OUTSIDE - width, Y = 0})   -- the card's right edge stays where it was
@@ -559,14 +644,27 @@ return function(E)
         if S.section then set(S, 'section', shape and S.glyphReady and Visible or Collapsed, function(v) S.section:SetVisibility(v) end) end
         if S.lookBox then set(S, 'look', looks and S.lookPanel and Visible or Collapsed, function(v) S.lookBox:SetVisibility(v) end) end
         if not (shape and S.glyphReady) then return end
-        local gshown = chosen(S, 'glyphWish', shape, now)
+        -- the page shown: the one asked for once it is in, else the one shown before; the page line names it, its ends dimmed
+        if S.pages[S.page] and S.pages[S.page].ready then S.pageShown = S.page end
+        for n, page in ipairs(S.pages) do
+            if page.box then set(S, 'page' .. n, n == S.pageShown, function(v) page.box:SetVisibility(v and SelfHitTestInvisible or Collapsed) end) end
+        end
+        if S.pager then
+            local count = #S.pages
+            set(S, 'pageCount', S.pageShown .. ' / ' .. count, function(v) S.pager.count:SetText(FText(v)) end)
+            for _, b in ipairs({{S.pager.previous, S.pageShown > 1, 'pagePrevious'}, {S.pager.next, S.pageShown < count, 'pageNext'}}) do
+                set(S, b[3], b[2], function(v)
+                    b[1].swatch:SetRenderOpacity(v and 1 or LOCKED_CELL)
+                    b[1].label:SetRenderOpacity(v and 1 or LOCKED_CELL)
+                end)
+            end
+        end
         local gline = string.format(t.glyphNamed, gshown == 0 and t.glyphOff or t.glyphs[gshown])
         if S.glyphNote and S.glyphNote.key == S.key and now - S.glyphNote.at <= NOTE then gline = S.glyphNote.text else S.glyphNote = nil end
         set(S, 'glyphTitle', gline, function(v) S.glyphTitle:SetText(FText(v)) end)
         -- The pictures wear the colour shown on the card; a locked one is grey. The picture sits over the swatch (a sibling
         -- in its overlay), so it is dimmed with it: a locked glyph read as earned (PK, 12 Dec: "all my glyph are unlocked").
-        for i = 0, #S.glyphItems do
-            local item = S.glyphItems[i]
+        for i, item in pairs(S.glyphItems) do
             -- past 16 on a 0.2.6 server (its record only): greyed without the lock, whatever the guild did
             local old = band == false and newGlyph(i)
             local free = (E.glyph.unlocked(gmask, i) and not old) and true or false
@@ -738,12 +836,21 @@ return function(E)
         U.paint(S, now)
         return true
     end
+    -- A page button: the page before or after, on this card only (nothing asked of the server); none past either end.
+    local function clickPage(S, info, now)
+        local to = (S.page or 1) + info.dir
+        if not S.pages or to < 1 or to > #S.pages then return false end
+        S.page = to
+        U.paint(S, now)
+        return false
+    end
     -- A swatch let go: ask the server, or name the research when the guild has not done it.
     function U.click(swatch, now)
         local info = swatches[fullName(swatch)]
         local S = info and screens[info.screen]
         if not S or not E.valid(S.screen) or fullName(S.screen) ~= S.name then return false end
         now = now or clock()
+        if info.kind == 'page' then return clickPage(S, info, now) end
         if info.kind == 'glyph' then return clickGlyph(S, info, now) end
         local palbox = baseOf(S)
         local index, mask = nil, nil

@@ -831,7 +831,7 @@ do
         for j, w in ipairs(made) do if w == swatch then from = j; break end end
         for k = from + 1, #made do
             local x = made[k]
-            if x.kind == 'SizeBox' and x.state.WidthOverride == 46 then break end
+            if x.kind == 'SizeBox' and x.state.WidthOverride == 54 then break end
             if x.kind == 'Image' then parts[#parts + 1] = x end
         end
         return parts
@@ -861,56 +861,77 @@ do
     assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
     local base = slotOf()
     local plain = base.state.Size.Y
-    assert(plain == 202 and base.state.Size.X == 382, 'the colour-only card: 202 x 382 (padding 18 and 10, title, its gap of 6, three rows of 46 cells)')
+    -- (15 Dec, PK: bigger cells, spaced evenly edge to edge) cells of 54, 6 to a row, the rows exactly as wide as a look line
+    -- (352): 5.6 between two cells and between two rows; the card 388 wide with or without the look lines
+    local function near(a, b) return math.abs(a - b) < 1e-6 end
+    local GAP = (352 - 6 * 54) / 5
+    assert(near(GAP, 5.6) and U.GAP == GAP and U.CELL == 54 and U.COLUMNS == 6 and U.PAGE == 18 and 6 * 54 + 5 * GAP == 352)
+    assert(near(plain, 18 + 10 + 22 + 6 + 4 * 54 + 3 * GAP) and base.state.Size.X == 388,
+        'the colour-only card: 288.8 x 388 (padding 18 and 10, title, its gap of 6, four rows of 54 cells): ' .. plain)
     assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
     U.refresh(100.5)
     assert(count('Swatch') == 20 and #queue == 0, 'still none a second later')
-    -- A record comes: the frame that first sees it makes no glyph cell. The card takes its height at once (no jump later), the
-    -- section stays collapsed; the 39 cells come a row a tick, at most 7 Creates a tick, the section shows with the last row, and
-    -- the look lines (4 sliders, 2 cells) come on one more tick.
+    -- A record comes: the frame that first sees it makes no glyph cell. The card takes its height at once (no jump later: a
+    -- page's three rows and the page line under them), the section stays collapsed; the first page's 18 cells come a row a
+    -- tick (the page line's two buttons with the first row), the section shows with the page's last row, and the look lines
+    -- (4 sliders, 2 cells) come on one more tick. The other pages are not made.
+    local PAGE_H = 3 * 54 + 2 * GAP
+    local GLYPHS_H = 10 + 22 + 6 + PAGE_H + GAP + 26
     glyphRecord = {shape = 0, mask = 1}
     creates = 0
     U.refresh(101)
     assert(creates == 0 and count('Swatch') == 20, 'no glyph cell in the frame that first sees the record')
-    assert(section.state.Visibility == 1 and base.state.Size.Y == plain + 334, 'the glyph height at once, the section collapsed')
+    assert(section.state.Visibility == 1 and near(base.state.Size.Y, plain + GLYPHS_H), 'the glyph height at once, the section collapsed')
     local perTick, shownAt = {}, nil
     local ticks = drain(function(tick)
         perTick[tick], creates = creates, 0
         if not shownAt and section.state.Visibility == 0 then shownAt = tick end
     end)
-    assert(ticks == 7, 'six rows and the look lines: ' .. ticks .. ' ticks')
-    for tick, n in ipairs(perTick) do assert(n <= 7, 'tick ' .. tick .. ' made ' .. n .. ' widgets of the game') end
-    assert(perTick[7] == 4 + 2, 'the look lines\' tick: 4 sliders and 2 cells')
-    assert(shownAt == 6, 'the section shows with its last row, not before: tick ' .. tostring(shownAt))
-    assert(count('Swatch') == 59 and count('Slider') == 4 and count('Cell') == 2, 'all the cells and the look lines made')
-    assert(base.state.Size.Y == plain + 334, 'the card did not move')
-    writtenOnce(21, 59)
+    assert(ticks == 4, 'the first page\'s three rows and the look lines: ' .. ticks .. ' ticks')
+    assert(perTick[1] == 2 + 6, 'the first tick: the page line\'s two buttons and a row, not ' .. perTick[1])
+    for tick, n in ipairs(perTick) do assert(n <= 8, 'tick ' .. tick .. ' made ' .. n .. ' widgets of the game') end
+    assert(perTick[4] == 4 + 2, 'the look lines\' tick: 4 sliders and 2 cells')
+    assert(shownAt == 3, 'the section shows with the page\'s last row, not before: tick ' .. tostring(shownAt))
+    assert(count('Swatch') == 20 + 2 + 18 and count('Slider') == 4 and count('Cell') == 2,
+        'the colours, the page buttons, the first page and the look lines made; nothing of the other pages: ' .. count('Swatch'))
+    assert(near(base.state.Size.Y, plain + GLYPHS_H), 'the card did not move')
+    writtenOnce(21, 40)
     -- the next 1 s pass puts the game's lock on the new glyph cells (as it does for every new cell); after it, a paint with
     -- nothing changed writes nothing
     U.refresh(101.5)
     writes = 0
     U.refresh(101.7)
     assert(writes == 0, 'a paint with nothing new wrote ' .. writes .. ' values')
+    local _, S = next(U.screens)
+    local function G(i) return S.glyphItems[i] end
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
-    assert(#sw == 20 + 39, 'the 20 colour cells and the 39 glyph cells')
-    -- (review, 13 Dec) every cell is a fixed 46 x 46 box, whatever the swatch's own 36 and whether a picture is in, and the
-    -- swatch fills it inside the frame: the grid is 346 wide, as CARD_W and cardH count it
+    -- every cell is a fixed 54 x 54 box, whatever the swatch's own 36 and whether a picture is in, and the swatch fills it
+    -- inside the frame
     local boxed, filled, looks = 0, 0, #made
     for j, w in ipairs(made) do if w.kind == 'Slider' then looks = j; break end end   -- the look lines come after the grids
     for j, w in ipairs(made) do
-        if w.kind == 'SizeBox' and w.state.WidthOverride == 46 and w.state.HeightOverride == 46 then boxed = boxed + 1 end
+        if w.kind == 'SizeBox' and w.state.WidthOverride == 54 and w.state.HeightOverride == 54 then boxed = boxed + 1 end
         local p = j < looks and w.kind == 'Slot' and w.state.Padding
         if p and p.Left == 2 and p.Top == 2 and w.state.HorizontalAlignment == 0 and w.state.VerticalAlignment == 0 then filled = filled + 1 end
     end
-    assert(boxed == 59, 'each of the 59 cells in a 46 x 46 box, not ' .. boxed)
-    assert(filled == 59 + 38, 'the 59 swatches and the 38 pictures fill their cell inside the frame, not ' .. filled)
-    -- Display order (PK, 14 Dec): colours in rows of 7, the teal, Plum and Rose side by side in the top row, the researched ones
-    -- after them in their own order, the bottom-right cell empty (13 Dec: "we will let one color off"); the glyphs Off, the free ones, the guild, the towers, the arenas, then the
-    -- newer deeds in LIST order. The wire numbers stay the list indices.
+    assert(boxed == 20 + 18, 'each of the 38 cells in a 54 x 54 box, not ' .. boxed)
+    assert(filled == 38 + 17, 'the 38 swatches and the page\'s 17 pictures fill their cell inside the frame, not ' .. filled)
+    -- the page place keeps a page's height; the page line: two buttons a cell wide (under the first and last columns), the page
+    -- between them over the rest of the width
+    local stackBox, buttons, between = nil, 0, nil
+    for _, w in ipairs(made) do
+        if w.kind == 'SizeBox' and w.state.WidthOverride == 352 and w.state.HeightOverride and near(w.state.HeightOverride, PAGE_H) then stackBox = w end
+        if w.kind == 'SizeBox' and w.state.WidthOverride == 54 and w.state.HeightOverride == 26 then buttons = buttons + 1 end
+        if w.kind == 'SizeBox' and w.state.WidthOverride == 352 - 2 * 54 and w.state.HeightOverride == 26 then between = w end
+    end
+    assert(stackBox and buttons == 2 and between, 'the page place, the two buttons and the page number between them')
+    -- Display order (PK, 14 Dec): the teal, Plum and Rose side by side in the top row, the researched ones after them in their
+    -- own order; the glyphs Off, the free ones, the guild, the towers, the arenas, then the newer deeds in LIST order. The wire
+    -- numbers stay the list indices.
     local COLOR_ORDER = {0, 18, 19, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}
     local colorAt = {}
-    assert(#U.colorOrder() == 20 and U.colorOrder()[21] == nil, 'the teal and 19 colours: 20 places, the 21st (bottom right) none')
+    assert(#U.colorOrder() == 20 and U.colorOrder()[21] == nil, 'the teal and 19 colours: 20 places')
     for at, i in ipairs(U.colorOrder()) do
         assert(i == COLOR_ORDER[at], 'colour place ' .. at)
         colorAt[i] = at
@@ -922,25 +943,25 @@ do
         'tower_snow', 'tower_sakurajima', 'tower_viking', 'arena_bronze', 'arena_silver', 'arena_gold', 'arena_platinum', 'arena_diamond',
         'arena_master', 'arena_legend', 'swords', 'wreath', 'skull', 'shield', 'claws', 'strike', 'swirl', 'chest', 'keyhole', 'nest', 'wheat',
         'revive', 'handshake', 'moon_eye', 'beam_star', 'snowflake', 'bulb', 'feather'}
-    local glyphOrder, glyphAt = U.glyphOrder(), {}
+    local glyphOrder = U.glyphOrder()
     assert(#glyphOrder == 39 and glyphOrder[1] == 0, 'Off first, 39 cells')
     for at, i in ipairs(glyphOrder) do
         if at > 1 then assert(LIST[i].id == wantGlyphs[at - 1], 'glyph place ' .. at .. ': ' .. LIST[i].id) end
-        glyphAt[i] = at
+        if at <= 18 then assert(G(i), 'place ' .. at .. ' is on the first page, made') else assert(not G(i), 'place ' .. at .. ' is not made yet') end
     end
-    -- rows of 7: the colour grid makes 3 rows, the glyph grid 6 (the HorizontalBoxes before the look lines' own)
+    -- rows of 6: the colour grid makes 4 rows (6, 6, 6, 2: PK, "we jump one line if needed"), the page 3; the HorizontalBoxes
+    -- before the look lines' own are these rows and the page line
     local rows, lastColour = 0, sw[20].at
     local colourRows = {}
     for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j < lastColour then rows = rows + 1; colourRows[rows] = j end end
-    assert(rows == 3, 'three rows of colours, not ' .. rows)
-    -- the bottom-right colour cell is empty: the third row holds six cells, no widget in the seventh place, so nothing there
-    -- takes a click (every swatch of the card is a colour or a glyph, and a widget the card did not make asks nothing)
-    local perRow = {0, 0, 0}
+    assert(rows == 4, 'four rows of colours, not ' .. rows)
+    local perRow = {0, 0, 0, 0}
     for k = 1, 20 do
-        local r = sw[k].at > colourRows[3] and 3 or sw[k].at > colourRows[2] and 2 or 1
+        local r = 1
+        for n = 2, 4 do if sw[k].at > colourRows[n] then r = n end end
         perRow[r] = perRow[r] + 1
     end
-    assert(perRow[1] == 7 and perRow[2] == 7 and perRow[3] == 6, 'rows of 7, 7 and 6 colour cells: ' .. table.concat(perRow, ', '))
+    assert(perRow[1] == 6 and perRow[2] == 6 and perRow[3] == 6 and perRow[4] == 2, 'rows of 6, 6, 6 and 2 colour cells: ' .. table.concat(perRow, ', '))
     -- the top row starts with the teal, Plum, Rose (the free ones, PK 14 Dec: "put it at the top beside the base glyph"), then
     -- the researched in order
     assert(U.colorOrder()[1] == 0 and U.colorOrder()[2] == 18 and U.colorOrder()[3] == 19, 'the teal, Plum and Rose side by side in the top row')
@@ -948,56 +969,65 @@ do
     for at, i in ipairs(U.colorOrder()) do
         if at > 3 then assert(not C.COLORS[i].free, 'place ' .. at .. ': a researched colour') end
     end
-    for k = 1, 3 do
-        local r = sw[k].at > colourRows[3] and 3 or sw[k].at > colourRows[2] and 2 or 1
-        assert(r == 1, 'place ' .. k .. ' is in the top row')
-    end
-    assert(sw[20].w.state.Color.R == C.linear(17)[1], 'the last colour cell is the Prism, under the sixth column')
+    for k = 1, 3 do assert(sw[k].at < colourRows[2], 'place ' .. k .. ' is in the top row') end
+    assert(sw[20].w.state.Color.R == C.linear(17)[1], 'the last colour cell is the Prism, under the second column')
     rows = 0
-    for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < sw[#sw].at then rows = rows + 1 end end
-    assert(rows == 6, 'six rows of glyphs, not ' .. rows)
-    -- the rows' slots: the gap above every row but a grid's first, none under the last (what gridH counts)
-    local firsts, between = 0, 0
+    for j, w in ipairs(made) do if w.kind == 'HorizontalBox' and j > lastColour and j < looks then rows = rows + 1 end end
+    assert(rows == 1 + 3, 'the page line and three rows of glyphs, not ' .. rows)
+    -- the cells' slots: the space after every cell of a row but the last place of a row, 5.6; a short row keeps the columns
+    -- (its cells padded as in a full row), so it starts on the left
+    -- a cell box's slot in its row: the first slot with a padding after the box (the box's own slot for its overlay has none)
+    local function rowSlot(j)
+        for k = j + 1, #made do if made[k].kind == 'Slot' and made[k].state.Padding then return made[k] end end
+    end
+    local rights = {}
     for j, w in ipairs(made) do
-        if w.kind == 'HorizontalBox' and j < sw[#sw].at then
-            local slot = made[j + 1]
-            assert(slot and slot.kind == 'Slot' and slot.state.Padding.Bottom == 0, 'no gap under a row')
-            if slot.state.Padding.Top == 0 then firsts = firsts + 1 elseif slot.state.Padding.Top == 4 then between = between + 1 end
+        if w.kind == 'SizeBox' and w.state.WidthOverride == 54 and w.state.HeightOverride == 54 then
+            local slot = rowSlot(j)
+            assert(slot and slot.state.Padding.Left == 0, 'a cell\'s slot, nothing on its left')
+            rights[#rights + 1] = slot.state.Padding.Right
         end
     end
-    assert(firsts == 2 and between == 2 + 5, 'the two grids\' first rows and the gaps between rows: ' .. firsts .. ', ' .. between)
+    for k = 1, 20 do assert(rights[k] == ((k % 6 == 0) and 0 or GAP), 'colour place ' .. k .. ': ' .. tostring(rights[k])) end
+    for k = 1, 18 do assert(rights[20 + k] == ((k % 6 == 0) and 0 or GAP), 'glyph place ' .. k) end
+    -- the rows' slots: the gap above every row but a grid's first, none under the last (what gridH counts); the page line
+    -- the same gap under the page place
+    local firsts, betweenRows = 0, 0
+    for j, w in ipairs(made) do
+        if w.kind == 'HorizontalBox' and j < looks then
+            local slot = made[j + 1]
+            assert(slot and slot.kind == 'Slot' and slot.state.Padding.Bottom == 0, 'no gap under a row')
+            if slot.state.Padding.Top == 0 then firsts = firsts + 1 elseif slot.state.Padding.Top == GAP then betweenRows = betweenRows + 1 end
+        end
+    end
+    assert(firsts == 2 and betweenRows == 3 + 2 + 1, 'the two grids\' first rows, the gaps between rows, the page line: ' .. firsts .. ', ' .. betweenRows)
 
     -- A record: shown, the card taller, the second title names the glyph.
     assert(texts()[2].state.Text.text == 'Glyph: Off')
-    assert(texts()[2].state.Text.text == 'Glyph: Off')
-    local function cellOf(i) return sw[20 + glyphAt[i]] end
-    local function frameOf(i) return made[cellOf(i).at + 1] end
-    local function iconOf(i)    -- the Image made after the cell's frame Image
-        for j = cellOf(i).at + 2, #made do if made[j].kind == 'Image' then return made[j] end end
-    end
-    local function lockOf(i)    -- the glyph cell's lock: the Image made after its picture
-        local seen = 0
-        for j = cellOf(i).at + 2, #made do if made[j].kind == 'Image' then seen = seen + 1; if seen == 2 then return made[j] end end end
-    end
+    local function cellOf(i) local item = G(i); for j, w in ipairs(made) do if w == item.swatch then return {w = w, at = j} end end end
+    local function frameOf(i) return G(i).frame end
+    local function iconOf(i) return G(i).image end
+    local function lockOf(i) return G(i).lock end
     assert(frameOf(0).state.Visibility == 4 and frameOf(1).state.Visibility == 1, 'the orange frame is on Off')
     assert(cellOf(0).w.state.RenderOpacity == 1 and cellOf(1).w.state.RenderOpacity == 1, 'Off and the camp are free')
-    assert(cellOf(2).w.state.RenderOpacity == 0.3 and cellOf(16).w.state.RenderOpacity == 0.3, 'unearned shapes are dimmed')
+    assert(cellOf(2).w.state.RenderOpacity == 0.3 and cellOf(13).w.state.RenderOpacity == 0.3, 'unearned shapes are dimmed')
     assert(iconOf(1).state.Visibility == 1, 'no picture yet: the image stays collapsed')
     assert(cellOf(0).w.state.Color.R == 0.02 and cellOf(5).w.state.Color.B == 0.03, 'dark glass')
+    assert(S.pager.count.state.Text.text == '1 / 3', 'the page line: the first of three')
 
     -- The pictures come from the 1 s refresh, with the base colour's tint.
     icons[1] = {GetFullName = function() return 'Texture camp' end}
     iconCalls = 0
     U.refresh(102)
-    assert(iconCalls == 38, 'the refresh asks for each of the 38 pictures')
-    -- the card's 128 px pictures all come in one pass (38 imports), and a cell that has its brush is not asked again
+    assert(iconCalls == 17, 'the refresh asks for each of the page\'s 17 pictures, not ' .. iconCalls)
+    -- the card's 128 px pictures all come in one pass, and a cell that has its brush is not asked again
     importing = 0
     U.refresh(102.5)
-    assert(importing == 37, 'the 37 pictures not set yet imported in one pass, not ' .. importing)
+    assert(importing == 16, 'the 16 pictures not set yet imported in one pass, not ' .. importing)
     importing = nil
     iconCalls = 0
     U.refresh(102.6)
-    assert(iconCalls == 37, 'the picture already set is not asked again: 37 asks, not ' .. iconCalls)
+    assert(iconCalls == 16, 'the picture already set is not asked again: 16 asks, not ' .. iconCalls)
     assert(iconOf(1).state.BrushFromTexture == icons[1] and iconOf(1).state.Visibility == 4, 'the camp picture is set and shown')
     assert(iconOf(2).state.Visibility == 1, 'a picture not imported yet stays collapsed')
     local l = C.linear(2)
@@ -1034,7 +1064,7 @@ do
     assert(iconOf(3).state.ColorAndOpacity.R == 0.6 and iconOf(3).state.ColorAndOpacity.G == 0.6, 'and grey')
     assert(iconOf(2).state.ColorAndOpacity.R ~= 0.6, 'an earned one wears the base colour')
     assert(lockOf(3).state.Visibility == 4 and lockOf(3).state.BrushFromTexture, 'a locked glyph wears the game\'s lock')
-    assert(lockOf(2).state.Visibility == 1 and lockOf(16).state.Visibility == 4, 'an earned glyph has none')
+    assert(lockOf(2).state.Visibility == 1 and lockOf(13).state.Visibility == 4, 'an earned glyph has none')
     -- A colour click still goes as before, and Off is a request too.
     assert(U.click(colourCell(3).w, 301) == true and net.sent[#net.sent].C == 3, 'a colour cell still asks for its colour')
     assert(U.click(cellOf(0).w, 302) == true and net.sent[#net.sent].C == 0 and net.sent[#net.sent].A == 0x47475322, 'Off is asked for')
@@ -1075,18 +1105,82 @@ do
     assert(U.click(widget('Swatch'), 354) == false, 'a swatch the card did not make (the empty corner has none) asks nothing')
     ui.colors.of = function() return paletteIndex, 0x3FFFF end
     U.refresh(360)
+    -- (15 Dec) The pages: the first was made at the opening (the base's glyph is on it). The next button makes the second a row
+    -- a tick and shows it once its last row is in, the first hidden then, the page line saying 2 / 3; the last page's three
+    -- cells sit in the same place. The buttons do nothing past either end, dimmed there, and ask nothing of the server. A
+    -- page made before shows at once. Each opening shows the page with the base's glyph. A later page's pictures and locks
+    -- come with the next 1 s pass, as the first page's did.
+    do
+        local pageText = S.pager.count
+        local function shownPage()
+            local n
+            for k, page in ipairs(S.pages) do
+                if page.box and page.box.state.Visibility == 4 then assert(not n, 'one page shown'); n = k end
+            end
+            return n
+        end
+        assert(#S.pages == 3 and #S.pages[1].order == 18 and #S.pages[2].order == 18 and #S.pages[3].order == 3, 'pages of 18, 18 and 3')
+        assert(S.pages[2].box == nil and S.pages[3].box == nil, 'the other pages not made')
+        assert(pageText.state.Text.text == '1 / 3' and shownPage() == 1)
+        assert(S.pager.previous.swatch.state.RenderOpacity == 0.3 and S.pager.next.swatch.state.RenderOpacity == 1, 'no page before the first: dimmed')
+        sent, creates = #net.sent, 0
+        assert(U.click(S.pager.previous.swatch, 361) == false and shownPage() == 1 and #queue == 0, 'nothing before the first page')
+        assert(U.click(S.pager.next.swatch, 362) == false and #net.sent == sent, 'the next page: nothing asked of the server')
+        assert(shownPage() == 1 and pageText.state.Text.text == '1 / 3', 'the first page stays until the second is in')
+        local t2 = drain()
+        assert(t2 == 3 and creates == 18, 'the second page: three rows in three ticks, its 18 cells: ' .. t2 .. ', ' .. creates)
+        assert(shownPage() == 2 and pageText.state.Text.text == '2 / 3', 'then shown: ' .. tostring(shownPage()))
+        assert(G(16) and G(17) and not G(35) and S.pages[3].box == nil, 'the legend arena and swords are on the second page, the feather on the third')
+        assert(S.pager.previous.swatch.state.RenderOpacity == 1 and S.pager.next.swatch.state.RenderOpacity == 1)
+        creates = 0
+        U.click(S.pager.next.swatch, 363)
+        local t3 = drain()
+        assert(t3 == 1 and creates == 3 and shownPage() == 3 and pageText.state.Text.text == '3 / 3', 'the last page: one row of three')
+        assert(S.pager.next.swatch.state.RenderOpacity == 0.3 and S.pager.next.label.state.RenderOpacity == 0.3, 'no page after the last: dimmed')
+        assert(U.click(S.pager.next.swatch, 364) == false and #queue == 0 and shownPage() == 3, 'nothing after the last page')
+        -- the last row of the last page on the first columns, as a short colour row
+        local placed = {}
+        for j, w in ipairs(made) do
+            if w.kind == 'SizeBox' and w.state.WidthOverride == 54 and w.state.HeightOverride == 54 then placed[#placed + 1] = rowSlot(j).state.Padding.Right end
+        end
+        assert(#placed == 20 + 39 and placed[59] == GAP and placed[58] == GAP and placed[57] == GAP, 'the three cells keep the columns\' spacing')
+        creates = 0
+        U.click(S.pager.previous.swatch, 365)
+        assert(#queue == 0 and creates == 0 and shownPage() == 2, 'a page made before: shown at once, nothing made')
+        assert(near(base.state.Size.Y, U.cardH(true, true)) and base.state.Size.X == 388, 'the card never moved')
+        -- the next 1 s pass: the new pages' pictures asked for, their locks set
+        icons[17] = {GetFullName = function() return 'Texture swords' end}
+        iconCalls = 0
+        U.refresh(366)
+        assert(iconCalls == 21 + 16, 'the 21 new cells\' pictures asked, and the first page\'s still missing: ' .. iconCalls)
+        assert(iconOf(17).state.BrushFromTexture == icons[17] and lockOf(17).state.BrushFromTexture, 'a later page: its picture and lock set')
+        -- a new opening: the page with the base's glyph (the guild, on the first)
+        screen.IsActivated = function() return false end
+        U.refresh(367)
+        screen.IsActivated = function() return true end
+        U.refresh(368)
+        assert(shownPage() == 1 and pageText.state.Text.text == '1 / 3', 'a new opening: the page with the base\'s glyph')
+        -- a base whose glyph is on the third page opens there
+        local was = glyphRecord
+        glyphRecord = {shape = 35, mask = 0x3FFFFFFFFF}
+        screen.IsActivated = function() return false end
+        U.refresh(369)
+        screen.IsActivated = function() return true end
+        U.refresh(370)
+        assert(shownPage() == 3 and frameOf(35).state.Visibility == 4, 'the feather\'s page, framed')
+        glyphRecord = was
+        U.refresh(371)
+        assert(shownPage() == 3, 'the page stays while the card stays open')
+        screen.IsActivated = function() return false end
+        U.refresh(372)
+        screen.IsActivated = function() return true end
+        U.refresh(373)
+        assert(shownPage() == 1)
+    end
     -- (review, 13 Dec) A 0.2.6 server: the Palbox carries only its 0.2.6 glyph record. The free colours and the glyphs past
     -- 16 are greyed without the lock, and a click says the server needs a newer Growing Grounds, nothing sent; the old
     -- glyphs keep their lock and their deed line.
-    local function glyphLocks(i)   -- lock-tinted Images between a glyph cell's swatch and the next one
-        local n, last = 0, sw[20 + glyphAt[i] + 1] and sw[20 + glyphAt[i] + 1].at or #made
-        for j = cellOf(i).at + 1, last - 1 do
-            local c = made[j].kind == 'Image' and made[j].state.ColorAndOpacity
-            if c and c.G == 0.887069 then n = n + 1 end
-        end
-        return n
-    end
-    assert(glyphLocks(33) == 0 and glyphLocks(1) == 0 and glyphLocks(2) == 1 and glyphLocks(17) == 1, 'no lock is made for the free glyphs')
+    assert(lockOf(33) == nil and lockOf(1) == nil and lockOf(2) and lockOf(17), 'no lock is made for the free glyphs')
     glyphServer, glyphRecord = 'legacy', {shape = 0, mask = 1, band = false}
     U.refresh(370)
     assert(colourCell(18).w.state.RenderOpacity == 0.5 and colourCell(0).w.state.RenderOpacity == 1, 'Plum greyed on a 0.2.6 server, the teal not')
@@ -1150,24 +1244,26 @@ do
     -- the orange frames: the last two of the card belong to the cells (On first, then Off)
     local orange = {}
     for _, w in ipairs(made) do if w.kind == 'Image' and w.state.ColorAndOpacity and w.state.ColorAndOpacity.G == 0.486 then orange[#orange + 1] = w end end
-    local faceOn, faceOff = orange[#orange - 1], orange[#orange]
+    local faceOn, faceOff = S.lookItems.face[true].frame, S.lookItems.face[false].frame
+    assert(faceOn == orange[#orange - 21 - 1] and faceOff == orange[#orange - 21], 'the two frames made before the later pages\' 21 cells')
     local function valueText(w) return w.BP_PalTextBlock_Value.state.Text.text end
     local function lastRequest() return net.sent[#net.sent] end
 
     glyphRecord = {shape = 0, mask = 1}
     U.refresh(500)
-    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain + 334 and slotState().Size.X == 382, 'shape 0 (Off): the glyph grid (gap, title and six rows), no look lines, the card as wide')
+    assert(lookBox.state.Visibility == 1 and near(slotState().Size.Y, plain + GLYPHS_H) and slotState().Size.X == 388, 'shape 0 (Off): the glyph page (gap, title, three rows, the page line), no look lines, the card as wide')
     glyphRecord = nil
     U.refresh(501)
-    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain and slotState().Size.X == 382 and slotState().Position.X == -OUTSIDE - 382, 'no record: the colour card, its height and width')
+    assert(lookBox.state.Visibility == 1 and slotState().Size.Y == plain and slotState().Size.X == 388 and slotState().Position.X == -OUTSIDE - 388, 'no record: the colour card, its height and width')
     glyphRecord = {shape = 2, mask = 0x3}                          -- no look in the record: the default look
     U.refresh(502)
     local size = slotState().Size
     assert(lookBox.state.Visibility == 0, 'a glyph: the look lines are shown')
-    assert(size.X == 388 and size.Y == plain + 334 + 236, 'wider (388) and taller (+236: five lines of 42, four gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
-    -- The tallest card fits CampInfo (744 x 772): 18 + 10 + 22 + 6 + (3*46 + 2*4) + 10 + 22 + 6 + (6*46 + 5*4) + 236 = 772.
-    assert(size.Y == 772 and size.Y <= 772 and U.cardH(true, true) == 772 and U.CAMP_INFO_H == 772, 'the tallest card, with five look lines, is 772: CampInfo\'s height')
-    assert(U.CARD_W == 382 and U.WIDE_W == 388, 'the grid (346) fills the card: 382 wide, 388 with the look lines')
+    assert(size.X == 388 and near(size.Y, plain + GLYPHS_H + 236), 'as wide (388) and taller (+236: five lines of 42, four gaps, the section gap): ' .. size.X .. ' x ' .. size.Y)
+    -- The tallest card fits CampInfo (744 x 772): 18 + 10 + 22 + 6 + (4*54 + 3*5.6) + 10 + 22 + 6 + (3*54 + 2*5.6) + 5.6 + 26
+    -- + 236 = 767.6.
+    assert(near(size.Y, 767.6) and size.Y <= 772 and near(U.cardH(true, true), 767.6) and U.CAMP_INFO_H == 772, 'the tallest card, with five look lines, fits CampInfo\'s 772: ' .. size.Y)
+    assert(U.CARD_W == 388 and U.WIDE_W == 388, 'the grids (352) are as wide as the look lines: the card 388 wide')
     assert(slotState().Position.X == -OUTSIDE - 388, 'the right edge stays where it was')
     local seen = {}
     for _, w in ipairs(texts()) do seen[w.state.Text.text] = true end
@@ -1330,7 +1426,7 @@ do
                 local parts = {}
                 for k = j + 1, #made do
                     local x = made[k]
-                    if x.kind == 'SizeBox' and x.state.WidthOverride == 46 then break end
+                    if x.kind == 'SizeBox' and x.state.WidthOverride == 54 then break end
                     if x.kind == 'Image' then parts[#parts + 1] = x end
                 end
                 local line = {tint(w.state.Color), v(w.state.RenderOpacity)}
@@ -1377,6 +1473,8 @@ do
 1/0.1946/0.4793 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
 1/1/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
 0.6867/0.5776/1 1 1:-:1/0.486/0:- 1:-:0.8906/0.8871/0.8813:b
+0.02/0.025/0.03 0.3
+0.02/0.025/0.03 1
 0.02/0.025/0.03 1 1:-:1/0.486/0:-
 0.02/0.025/0.03 1 1:-:1/0.486/0:- 4:1:0.04231/1/0.4342:b
 0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:-
@@ -1395,28 +1493,7 @@ do
 0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
 0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
 0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 1 1:-:1/0.486/0:- 1:1:0.04231/1/0.4342:- 1:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-0.02/0.025/0.03 0.3 1:-:1/0.486/0:- 1:0.5:0.6/0.6/0.6:- 4:-:0.8906/0.8871/0.8813:b
-card 388x772 at -484
+card 388x767.6 at -484
 slider 7 30 m
 slider 7 80 m
 slider 0 20 %
@@ -1425,7 +1502,7 @@ CanvasPanel 4 -
 VerticalBox - -
 VerticalBox 0 -
 VerticalBox 0 -
-HorizontalBox - -
+VerticalBox 4 -
 HorizontalBox - -
 HorizontalBox - -
 HorizontalBox - -
@@ -1446,6 +1523,9 @@ look image 4 1/0.486/0
 look image 3 0.196/0.231/0.239
 text Base Color: Mint
 text Glyph: Guild
+text <
+text 1 / 3
+text >
 text 30 m
 text Size
 text 80 m
@@ -1463,6 +1543,7 @@ text Faces you]]
     end
     -- (perf audit, 14 Dec) A card with every picture set asks for none: the 1 s pass leaves a cell that has its brush alone,
     -- no picture asked and no texture name read (it asked all 38 and read 38 names every second while the menu was open).
+    -- The first page's 17 pictures (Off has none) are the card's until another page is turned to.
     do
         made = {}
         local U8 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
@@ -1475,7 +1556,7 @@ text Faces you]]
         local mine, set = {}, 0
         for i = 1, 38 do mine[icons[i]] = true end
         for _, w in ipairs(made) do if w.kind == 'Image' and mine[w.state.BrushFromTexture] then set = set + 1 end end
-        assert(set == 38, 'every picture set: ' .. set)
+        assert(set == 17, 'every picture of the page set: ' .. set)
         iconCalls, names = 0, 0
         U8.refresh(2502); drain()
         assert(iconCalls == 0 and names == 0, 'a full card asks nothing: ' .. iconCalls .. ' asks, ' .. names .. ' names')
@@ -1492,11 +1573,11 @@ text Faces you]]
         local U4 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
         U4.refresh(3000)
         drain(nil, 2)
-        assert(swatchCount() == 20 + 14, 'two rows in two ticks: ' .. swatchCount())
+        assert(swatchCount() == 20 + 2 + 12, 'the page buttons and two rows in two ticks: ' .. swatchCount())
         U4.refresh(3001)                      -- the 1 s pass while the rows come
         assert(#queue == 1, 'one chain, not a second: ' .. #queue)
         drain()
-        assert(swatchCount() == 59, 'every glyph cell once: ' .. swatchCount())
+        assert(swatchCount() == 40, 'every cell of the page once: ' .. swatchCount())
         -- a card made anew while its rows come
         made = {}
         local U5 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
@@ -1505,26 +1586,26 @@ text Faces you]]
         local old = panelOf()
         old.alive = false                     -- the card is gone (a new screen, a reload)
         drain()
-        assert(swatchCount() == 20 + 7, 'the old card grows no further: ' .. swatchCount())
+        assert(swatchCount() == 20 + 8, 'the old card grows no further: ' .. swatchCount())
         U5.refresh(3101)                      -- the next paint makes the card anew, and its grid
         drain()
-        assert(panelOf() ~= old and swatchCount() == 27 + 20 + 39, 'the new card in full: ' .. swatchCount())
+        assert(panelOf() ~= old and swatchCount() == 28 + 40, 'the new card in full: ' .. swatchCount())
         -- the swatch class gone on a tick
         made = {}
         local U6 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
         U6.refresh(3200)
-        drain(nil, 3)
+        drain(nil, 2)
         local swatchClass = ui.widgets.have('/Game/Pal/Blueprint/UI/UserInterface/InGame/Construction/WBP_IngameConstruction_Paint_ColorPreset.WBP_IngameConstruction_Paint_ColorPreset_C')
         assert(swatchClass, 'the swatch class is kept')
         swatchClass.alive = false
         drain()
-        assert(swatchCount() == 20 + 21 and #queue == 0, 'three rows, then held: ' .. swatchCount())
-        U6.refresh(3201)                      -- loads the class again; its paint goes on from the fourth row
+        assert(swatchCount() == 20 + 2 + 12 and #queue == 0, 'two rows, then held: ' .. swatchCount())
+        U6.refresh(3201)                      -- loads the class again; its paint goes on from the third row
         drain()
-        assert(swatchCount() == 59, 'the rest, none twice: ' .. swatchCount())
+        assert(swatchCount() == 40, 'the rest, none twice: ' .. swatchCount())
         local rows = 0
         for _, w in ipairs(made) do if w.kind == 'HorizontalBox' then rows = rows + 1 end end
-        assert(rows == 3 + 6 + 5 + 1, 'three colour rows, six glyph rows, the five look lines and the faces pair: ' .. rows)
+        assert(rows == 4 + 1 + 3 + 5 + 1, 'four colour rows, the page line, three glyph rows, the five look lines and the faces pair: ' .. rows)
         -- The perf lines (written only when the mod folder holds perf.txt, src/perf.lua): the game's OnSetup opens a new card,
         -- 20 of the game's widgets in that call, the start and done lines around it; the grid's last tick says rows and ticks.
         local perfLines = {}
@@ -1540,7 +1621,7 @@ text Faces you]]
         assert(creates == 20 and swatchCount() == 20, 'the opening call makes the 20 colours only: ' .. creates)
         assert(perfLines[1] == 'card open start' and perfLines[2] == 'card open done (colours 20)', table.concat(perfLines, ' | '))
         drain()
-        assert(perfLines[3] == 'card glyph rows done (rows 6, ticks 7)' and #perfLines == 3, table.concat(perfLines, ' | '))
+        assert(perfLines[3] == 'card glyph rows done (rows 3, ticks 4)' and #perfLines == 3, table.concat(perfLines, ' | '))
         hooks['/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C:OnSetup']({get = function() return screen end})
         assert(perfLines[5] == 'card open done (painted)', 'an opening on a card already made: ' .. tostring(perfLines[5]))
         glyphServer, glyphRecord = nil, nil
@@ -1604,4 +1685,4 @@ text Faces you]]
     for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end
     assert(n == 20, 'without E.glyph only the 20 colour cells')
 end
-print('PASS: the card in 7 columns (colours with the teal, Plum and Rose first in the top row, the bottom-right cell empty, 39 glyph cells in display order, 772 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')
+print('PASS: the card in 6 columns of 54, spaced evenly edge to edge (colours in rows of 6, 6, 6 and 2, the teal, Plum and Rose first; 39 glyph cells in display order, a page of 18 at a time with its page line, only the pages shown made; 767.6 at its tallest with five look lines); the glyph section follows the Palbox record: dimmed and framed, locked note, request, pictures from the refresh; Opacity asked whole, greyed on a 0.2.6 server')
