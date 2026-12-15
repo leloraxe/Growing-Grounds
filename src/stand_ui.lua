@@ -378,12 +378,20 @@ return function(E)
         local cell = context:get()
         E.guard('Monitoring Stand group click', function() if cells[cell:GetFullName()] then U.click(cell) end end)
     end
+    -- One lookup per class (the menu, the row, the cell), kept by the object cache once found; a class in memory has its
+    -- functions, so each hook goes in without its own lookup (src/widgets.lua). The cell's click may be in already: the
+    -- colour card hooks the same class, and our function is then only added to its list.
     function U.installHooks()
-        K.hook(menuPath .. ':SetTargetContainer', onTarget)
-        local header = K.hook(menuPath .. ':SetupSuitabilityIcon', onHeader)
-        K.hook(rowPath .. ':SetupCheckBox', onCheckBox)
-        local bind = K.hook(rowPath .. ':BindFromSlot', onBind)
-        local click = K.hook(cellPath .. clicked, onClick)
+        local function present(path) return E.valid(object(path)) end
+        if not present(menuPath) then return end
+        K.hook(menuPath .. ':SetTargetContainer', onTarget, nil, true)
+        local header = K.hook(menuPath .. ':SetupSuitabilityIcon', onHeader, nil, true)
+        local bind = false
+        if present(rowPath) then
+            K.hook(rowPath .. ':SetupCheckBox', onCheckBox, nil, true)
+            bind = K.hook(rowPath .. ':BindFromSlot', onBind, nil, true)
+        end
+        local click = (K.hooked(cellPath .. clicked) or present(cellPath)) and K.hook(cellPath .. clicked, onClick, nil, true)
         if not ready and header and bind and click then
             ready = true
             E.log('Monitoring Stand menu: hooks ready')

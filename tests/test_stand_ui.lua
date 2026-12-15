@@ -102,6 +102,8 @@ local sceneClass=obj('SceneComponent')
 local classes={}
 local function class(path,kind)classes[path]=obj('class',{path=path,kind=kind});return classes[path] end
 for _,p in ipairs({cellPath,iconPath,
+    folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C',
+    folder..'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C',
     folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C:SetupSuitabilityIcon',
     folder..'WBP_WorkSuitabilityPreferenceMenu.WBP_WorkSuitabilityPreferenceMenu_C:SetTargetContainer',
     folder..'WBP_WorlSuitabilityPreference_PalList.WBP_WorlSuitabilityPreference_PalList_C:SetupCheckBox',
@@ -187,9 +189,9 @@ local clickPath=cellPath..':BndEvt__WBP_WorkSuitabilityPreference_CheckBox_0_WBP
 loaded=false;U.installHooks();assert(next(hooks)==nil,'no class yet, no hook')
 loaded=true
 -- The cell's class comes later: the menu opens (a hook) before the timer sees it, and registers nothing then.
-local clickFn=classes[clickPath];classes[clickPath]=nil
+local cellClass=classes[cellPath];classes[cellPath]=nil
 U.installHooks();assert(hooks[menuPath..':SetTargetContainer'] and not hooks[clickPath])
-classes[clickPath]=clickFn
+classes[cellPath]=cellClass
 call(menuPath..':SetTargetContainer',obj('early menu',{}))
 assert(not hooks[clickPath],'no hook goes in from inside the menu\'s opening')
 U.refresh();U.installHooks()
@@ -206,28 +208,55 @@ do
     RegisterHook=register;onServer=false;E.objects.find=find;E.widgets,E.hook=kept,kept.hook
 end
 
--- Until the game announces the menu's class, the 1 s timer looks its paths up only every 30 s (a miss is a full search each
--- time): 120 ticks make 4 tries of the 5 hooks, not 600. The announcement installs the hooks at once, and then nothing looks.
+-- Until the game announces the menu's class, the 1 s timer looks it up only every 30 s (a miss is a full search each time):
+-- 120 ticks make 4 lookups of the menu's class alone, no function path, not 600. The announcement installs the hooks at once
+-- with one lookup per class and none per function: each RegisterHook looks its function up itself, once. Then nothing looks.
+local function standHooks() return {menuPath..':SetTargetContainer',menuPath..':SetupSuitabilityIcon',rowPath..':SetupCheckBox',
+    rowPath..':BindFromSlot'} end
 do
-    local finds,find=0,E.objects.find
-    E.objects.find=function(p) finds=finds+1;return find(p) end
+    local looked,finds,find={},0,E.objects.find
+    E.objects.find=function(p) finds=finds+1;looked[p]=(looked[p] or 0)+1;return find(p) end
     local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))
     local fresh=dofile(root..'src/stand_ui.lua')(withUtil(E))
     onServer=false;loaded=false
     local register,regs=RegisterHook,{}
-    RegisterHook=function(p) regs[#regs+1]=p end
+    RegisterHook=function(p) regs[p]=(regs[p] or 0)+1 end
     for t=1,120 do fresh.refresh(t) end
-    assert(finds<=20,'a class not yet announced: a look every 30 s only, not every second; looked up '..finds..' times')
-    loaded=true;local before=finds
+    assert(finds<=4 and looked[menuPath]==finds,'a class not yet announced: the menu\'s class every 30 s only; looked up '..finds..' times')
+    assert(next(regs)==nil,'nothing hooked before the class exists')
+    loaded=true;looked={};local said=#logs
     fresh.announced()
-    local function registered(p) for _,q in ipairs(regs) do if q==p then return true end end end
-    assert(registered(menuPath..':SetTargetContainer') and registered(clickPath),'the announcement installs the hooks at once')
+    for _,p in ipairs(standHooks()) do
+        assert(regs[p]==1,'the announcement hooks '..p..' once')
+        assert(looked[p]==nil,'no lookup of the function path '..p)
+    end
+    assert(regs[clickPath]==1 and looked[clickPath]==nil,'the cell\'s click: hooked once, without its own lookup')
+    assert(looked[menuPath]==1 and looked[rowPath]==1 and looked[cellPath]==1,'one lookup per class')
+    local ready=0 for i=said+1,#logs do if logs[i]=='Monitoring Stand menu: hooks ready' then ready=ready+1 end end
+    assert(ready==1,'hooks ready is said once: '..ready)
     local hooked=finds
     fresh.refresh(121);fresh.refresh(122)
     assert(finds==hooked,'once ready, the timer looks nothing up')
-    assert(before<=20 and hooked>before,'the announcement made its lookups')
     RegisterHook=register
     E.objects.find=find;E.widgets,E.hook=kept,kept.hook
+end
+-- The announcement never comes (a notification UE4SS could not register): once the class is in memory, the 30 s look still
+-- installs the hooks.
+do
+    local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))
+    local fresh=dofile(root..'src/stand_ui.lua')(withUtil(E))
+    onServer=false;loaded=false
+    local register,regs=RegisterHook,{}
+    RegisterHook=function(p) regs[p]=(regs[p] or 0)+1 end
+    for t=1,40 do fresh.refresh(t) end
+    loaded=true
+    for t=41,60 do fresh.refresh(t) end
+    assert(next(regs)==nil,'between two looks nothing is tried')
+    fresh.refresh(61)
+    for _,p in ipairs(standHooks()) do assert(regs[p]==1,'the fallback look hooks '..p) end
+    assert(regs[clickPath]==1,'and the cell\'s click')
+    RegisterHook=register
+    E.widgets,E.hook=kept,kept.hook
 end
 
 -- The header icon and the cells go after the game's own, at once (no tick), collapsed at first.
