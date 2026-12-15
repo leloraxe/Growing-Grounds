@@ -448,6 +448,28 @@ do
         C.serve()
         assert(records[1].RelativeLocation.Y == 1, 'without a list the mask is read from the lab as before')
     end
+    -- (14 Dec, perf audit) the golden check, with the real costs pass: a cost raised in this pass (Red's work written up to
+    -- its new cost) and the others as the lab holds them; one walk of the lab per serve, and the mask the old second walk
+    -- reads from the lab afterwards.
+    do
+        local lab = guild.Lab.ResearchRepInfoArray
+        local oldItems = lab.Items
+        local red = entry('GG_Color_Red', 10000000, 20000000)   -- finished at the old cost: raised to the new one
+        lab.Items = items({red, entry('GG_Color_Blue', 1, 10), entry('GG_Color_Sky', 600000, 600000),
+            entry('GG_Color_Orange', 5, 20000000), entry('Tech_Other', 3, 3)})
+        local walks, forEach = 0, lab.Items.ForEach
+        lab.Items.ForEach = function(self, fn) walks = walks + 1; return forEach(self, fn) end
+        E.colorCosts = dofile(root .. 'src/color_costs.lua')(withUtil({root = '/golden/', fs = fs, valid = valid, log = function() end}))
+        C.serve()
+        assert(walks == 1, 'one walk of the lab in a serve with the costs pass: ' .. walks)
+        assert(red.WorkAmount == 20000000, 'fixture: the pass raised Red\'s work')
+        local mask = C.guildMask(guild)
+        assert(mask ~= 0 and records[1].RelativeLocation.Y == mask, 'the mask equals the lab read again after the writes: ' .. mask .. ' ' .. records[1].RelativeLocation.Y)
+        local function bit(name) for i = 1, #C.COLORS do if C.id(i) == 'GG_Color_' .. name then return 1 << (i - 1) end end end
+        assert(mask & bit('Red') ~= 0 and mask & bit('Sky') ~= 0 and mask & bit('Blue') == 0 and mask & bit('Orange') == 0,
+            'Red (raised, finished) and Sky in; Blue and Orange out')
+        lab.Items = oldItems
+    end
     E.colorCosts = nil
     config.resetToVanilla = true
     assert(C.onRequest({}, C.encode(fp, 0)) == false and C.colorOf('1:2:3:4') == 1, 'reset to vanilla: refused')
