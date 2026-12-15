@@ -62,7 +62,7 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 
 ## Base colours
 
-Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal is always free.
+Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal, Plum and Rose are always free. The lab itself takes each work's colour too, its Lv.8 band included.
 
 ![In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.](../../assets/showcase/glance/base-look-card.jpg)
 
@@ -74,7 +74,7 @@ Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in th
 
 ## Base glyphs
 
-A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp is free, the guild knot comes with a second member, each tower boss you beat gives its crest, and each solo arena rank its own. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
+A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp, star, leaf, heart and bolt are free, the guild knot comes with a second member or a second base, each tower boss you beat gives its crest, each solo arena rank its own, and many more deeds open one each, from finding a cave to beating an alpha at night. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
 ![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](../../assets/showcase/glance/glyph-fly.gif)
 
