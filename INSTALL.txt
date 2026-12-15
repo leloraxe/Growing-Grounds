@@ -4,7 +4,8 @@ Install or update
 1. Save and close the game/server, and back up your world.
 2. Install a compatible Palworld UE4SS loader once on host/server and clients.
    It must support ExecuteInGameThreadWithDelay and LoopInGameThreadWithDelay
-   (available in the tested Palworld fork 2281fa31).
+   (available in UE4SS Palworld 4.0.0, Okaetsu/RE-UE4SS, the loader tested with
+   Palworld 1.1; the earlier fork 2281fa31 has them too).
 3. Copy BaseRangeGrowth into the existing UE4SS Mods folder on both sides:
    Manual: Pal/Binaries/Win64/ue4ss/Mods/BaseRangeGrowth
    Existing Workshop loader: Mods/NativeMods/UE4SS/Mods/BaseRangeGrowth
@@ -321,8 +322,10 @@ Smaller starting sizes and their save/reload are
 NOT VERIFIED yet; test those configurations on a world copy. The previous 0.2.0-beta expansion was checked in
 solo and dedicated-server sessions. Update server and clients together; an older
 client cannot display the new total-cap preview.
-Inspected Palworld v1.0.5.102999; client Steam build 25246127, server 25247047;
-UE4SS Palworld fork 2281fa31. Windows executables were tested through Proton/Wine.
+Inspected Palworld v1.1.0.106683 (client Steam build 27199634, server 27199143)
+with UE4SS Palworld 4.0.0 (Okaetsu/RE-UE4SS, 30afe5ff); before it Palworld
+v1.0.5.102999 (client 25246127, server 25247047) with the UE4SS Palworld fork
+2281fa31. Windows executables were tested through Proton/Wine.
 Native Windows OS execution and Workshop deployment are not verified.
 The UI and radius replication were observed in game. Standalone checks cover
 settings, spacing, authority, preview, UI layout and animation lifecycle.

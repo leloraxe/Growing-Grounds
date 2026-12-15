@@ -1,4 +1,4 @@
--- UE4SS 2281fa31 wrappers are checked against its live-object map by IsValid.
+-- UE4SS wrappers (2281fa31, and 4.0.0 since Palworld 1.1) are checked against its live-object map by IsValid.
 -- Cache them to avoid full-name searches each frame; also reject address reuse.
 return function(E,Motion)
     local B,states,queued={},{},false

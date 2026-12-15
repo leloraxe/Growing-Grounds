@@ -220,7 +220,7 @@ return function(E)
         if E.valid(class) then
             for _,box in ipairs(boxes) do
                 if E.valid(box) then
-                    -- UE4SS 2281fa31 returns a Lua array of RemoteUnrealParam here,
+                    -- UE4SS (2281fa31 and 4.0.0) returns a Lua array of RemoteUnrealParam here,
                     -- unlike a reflected TArray property with a ForEach method.
                     for _,item in ipairs(box:K2_GetComponentsByClass(class)) do
                         local component=item:get()

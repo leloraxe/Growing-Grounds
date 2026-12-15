@@ -2,7 +2,7 @@
 local script = debug.getinfo(1, 'S').source:gsub('^@', '')
 local root = assert(script:match('^(.*[/\\])Scripts[/\\]main%.lua$'), 'Cannot resolve mod folder')
 assert(type(ExecuteInGameThreadWithDelay)=='function' and type(LoopInGameThreadWithDelay)=='function',
-    'Growing Grounds requires UE4SS game-thread timers (tested Palworld fork 2281fa31)')
+    'Growing Grounds requires UE4SS game-thread timers (UE4SS Palworld 4.0.0 has them)')
 local Range = dofile(root .. 'src/range.lua')
 local Config = dofile(root .. 'config.lua')
 local logOnce = {}
