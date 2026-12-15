@@ -213,6 +213,8 @@ print('PASS: a build is applied from its queued models without a world walk; ful
 -- model on its pass; a template is not visited. It costs no walk of its own.
 do
     X=new();scans=0
+    local perfLines={}
+    E.perf={start=function(label) return {label=label} end,done=function(label,mark,detail) perfLines[#perfLines+1]=label..' '..detail end}
     local seen={}
     X.onModel(function(model,name) seen[#seen+1]=name end)
     local owner=base(7,20)
@@ -225,5 +227,9 @@ do
     assert(#seen==0 and scans==1,'a template in the queue is not visited')
     local fresh=structure(owner,2500);X.changed(fresh);pass()
     assert(#seen==1 and seen[1]==fresh.name and scans==1,'a queued model is visited on its pass, without a walk')
+    -- a full walk writes its timing line (perf.txt only; the mark is nil without it)
+    perfLines={};X.forget();pass()
+    assert(perfLines[1]=='structure walk models 2' and #perfLines==1,'one timing line per full walk: '..table.concat(perfLines,'|'))
+    E.perf=nil
     print('PASS: a visitor sees the full walk and queued models, not templates, with no walk of its own')
 end

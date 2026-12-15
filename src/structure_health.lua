@@ -115,8 +115,10 @@ return function(E)
         if full then
             -- Every model is looked at: whatever waited in the queue is covered.
             dirty, queue = false, {}
+            local mark = E.perf and E.perf.start('structure walk')   -- perf.txt only (src/perf.lua)
             local models, names = E.objects.all(MODEL)
             for i, model in ipairs(models) do visit(model, names and names[i] or model:GetFullName()) end
+            if mark then E.perf.done('structure walk', mark, 'models ' .. #models) end
         else
             local waiting = queue
             queue = {}
