@@ -854,11 +854,14 @@ do
     iconCalls = 0
     U.refresh(102)
     assert(iconCalls == 38, 'the refresh asks for each of the 38 pictures')
-    -- at most 8 imports a pass: the others wait for the next second
+    -- the card's 128 px pictures all come in one pass (38 imports), and a cell that has its brush is not asked again
     importing = 0
     U.refresh(102.5)
-    assert(importing == 8, 'eight pictures imported in one pass, not ' .. importing)
+    assert(importing == 37, 'the 37 pictures not set yet imported in one pass, not ' .. importing)
     importing = nil
+    iconCalls = 0
+    U.refresh(102.6)
+    assert(iconCalls == 37, 'the picture already set is not asked again: 37 asks, not ' .. iconCalls)
     assert(iconOf(1).state.BrushFromTexture == icons[1] and iconOf(1).state.Visibility == 4, 'the camp picture is set and shown')
     assert(iconOf(2).state.Visibility == 1, 'a picture not imported yet stays collapsed')
     local l = C.linear(2)

@@ -39,6 +39,16 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn(name, release.RUNTIME)
 
+    def test_card_pictures_are_128_px_and_ship(self):
+        # the colour card's copies (tools/make_card_glyphs.sh): one per glyph, 128 x 128, shipped
+        cards = sorted(p.relative_to(release.ROOT).as_posix() for p in (release.ROOT/'assets/glyphs/card').glob('*.png'))
+        self.assertEqual(len(cards), 38)
+        for name in cards:
+            with self.subTest(name=name):
+                self.assertIn(name, release.RUNTIME)
+                head = (release.ROOT/name).read_bytes()[16:24]
+                self.assertEqual(head, (128).to_bytes(4, 'big') + (128).to_bytes(4, 'big'))
+
     def test_allowlist_and_both_archive_formats_are_reproducible(self):
         with tempfile.TemporaryDirectory() as folder:
             build = Path(folder)

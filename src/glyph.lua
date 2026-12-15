@@ -143,6 +143,8 @@ return function(E)
     end
     G.enabled = enabled
     function G.path(id) return E.root .. 'assets/glyphs/' .. id .. '.png' end
+    -- The small copy the base colour card shows (tools/make_card_glyphs.sh): 128 px, the same picture.
+    function G.cardPath(id) return E.root .. 'assets/glyphs/card/' .. id .. '.png' end
 
     -- The look of a base's glyph: metres across, metres from the Palbox to its centre, percent of the approved brightness, and
     -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12). Size: bigger by
@@ -788,14 +790,14 @@ return function(E)
     -- The picture of one glyph, imported once from its file and kept with its full name (a texture nothing holds any more
     -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s. noImport:
     -- only one already in. Returns the texture and whether an import was tried now.
-    local function textureOf(id, context, noImport)
-        local name = 'texture ' .. id
+    local function textureOf(id, context, noImport, card)
+        local name = (card and 'card ' or 'texture ') .. id
         local texture = have(name)
         if texture then return texture, false end
         if noImport or (failedAt[id] and clock() - failedAt[id] < 30) then return nil, false end
         local lib = asset(RENDER)
         if not (lib and E.valid(context)) then return nil, false end
-        texture = read(function() return lib:ImportFileAsTexture2D(context, G.path(id)) end)
+        texture = read(function() return lib:ImportFileAsTexture2D(context, card and G.cardPath(id) or G.path(id)) end)
         if not E.valid(texture) then
             failedAt[id] = clock()
             once('import ' .. id, 'base glyph: ' .. id .. '.png did not import (missing from assets/glyphs?)')
@@ -807,7 +809,7 @@ return function(E)
     -- import was tried now (the card spreads them over its passes). noImport: only a picture already in.
     function G.icon(shape, context, noImport)
         if not (int(shape) and LIST[shape]) then return end
-        return textureOf(LIST[shape].id, context, noImport)
+        return textureOf(LIST[shape].id, context, noImport, true)
     end
 
     local draws = {}   -- Palbox full name -> {record, recordPath, band, actor, actorName, mid, midName, shape, tint, at, look, color, fade, opacity}

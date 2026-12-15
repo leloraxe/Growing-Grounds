@@ -843,10 +843,10 @@ do
     assert(W.G.icon(0, time) == nil and W.G.icon(39, time) == nil and W.G.icon(nil, time) == nil)
     assert(W.G.icon(5, time, true) == nil and #W.imports == 0, 'noImport: none imported')
     local t, tried = W.G.icon(5, time)
-    assert(t and tried == true and t.path == root .. 'assets/glyphs/tower_desert.png' and #W.imports == 1, 'imported, and said so')
+    assert(t and tried == true and t.path == root .. 'assets/glyphs/card/tower_desert.png' and #W.imports == 1, 'the card\'s 128 px copy imported, and said so')
     local t2, tried2 = W.G.icon(5, time)
     assert(t2 == t and tried2 == false and W.G.icon(5, time, true) == t and #W.imports == 1, 'imported once, kept')
-    assert(select(1, W.G.icon(38, time)).path == root .. 'assets/glyphs/bolt.png', 'a new glyph\'s picture')
+    assert(select(1, W.G.icon(38, time)).path == root .. 'assets/glyphs/card/bolt.png', 'a new glyph\'s card picture')
     t.alive = false
     assert(W.G.icon(5, time) ~= t and #W.imports == 3, 'a collected texture is imported again')
     W.importFails = true

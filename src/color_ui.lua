@@ -807,30 +807,39 @@ return function(E)
         if have(cellPath) then K.hook(cellPath .. K.CLICKED, onFace) end
     end
     -- The glyph pictures, from the 1 s timer only (an import is never done inside a hook): each cell's brush is set once
-    -- its texture exists, and again if the texture's full name changes (it was imported anew). At most ICON_IMPORTS
-    -- pictures are imported a pass (40 at once was never tried in game): the others come in the next seconds, first rows
-    -- first (display order).
-    local ICON_IMPORTS = 8
+    -- its texture exists. The picture is the 128 px card copy (E.glyph.icon), so all of them come in one pass: the
+    -- pass imports at most one per glyph (#S.glyphOrder). A cell that has its brush is left alone: the brush holds its
+    -- texture, and a rebuilt card starts with no iconName, so it is filled again.
     local function setIcons(S, context)
         if not (S.glyphItems and E.glyph and E.glyph.icon and E.valid(S.screen)) then return end
         -- only once the section shows: a client with glyphs off, or on a server without them, never imports the pictures
         if not (S.shown and S.shown.section == Visible) then return end
-        local budget = ICON_IMPORTS
+        local budget = #(S.glyphOrder or {})
+        -- the timing lines are written only while a picture is still to come, not on every second after
+        local pending = false
         for _, i in ipairs(S.glyphOrder or {}) do
             local item = i > 0 and S.glyphItems[i]
-            local texture, tried
-            if item then read(function() texture, tried = E.glyph.icon(i, context, budget <= 0) end) end
-            if tried then budget = budget - 1 end
-            local name = fullName(texture)
-            if name and item.iconName ~= name and E.valid(item.image) then
-                -- the name is kept only once the brush is set: a failed call is tried again next second, and the
-                -- Image stays collapsed meanwhile (one without a brush draws a white box)
-                if read(function() item.image:SetBrushFromTexture(texture, false); return true end) then
-                    item.iconName = name
-                    read(function() item.image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)   -- the slot sizes it anyway
+            if item and not (item.iconName and E.valid(item.image)) then pending = true end
+        end
+        local mark, imports = pending and perf.start('icons'), 0
+        for _, i in ipairs(S.glyphOrder or {}) do
+            local item = i > 0 and S.glyphItems[i]
+            if item and not (item.iconName and E.valid(item.image)) then
+                local texture, tried
+                read(function() texture, tried = E.glyph.icon(i, context, budget <= 0) end)
+                if tried then budget = budget - 1; imports = imports + 1 end
+                local name = fullName(texture)
+                if name and E.valid(item.image) then
+                    -- the name is kept only once the brush is set: a failed call is tried again next second, and the
+                    -- Image stays collapsed meanwhile (one without a brush draws a white box)
+                    if read(function() item.image:SetBrushFromTexture(texture, false); return true end) then
+                        item.iconName = name
+                        read(function() item.image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)   -- the slot sizes it anyway
+                    end
                 end
             end
         end
+        if imports > 0 then perf.done('icons', mark, 'imports ' .. imports) end
     end
     -- The game's lock on every lockable cell, from the 1 s timer: set once the texture is in, again if it was loaded anew.
     local function setLocks(S)
