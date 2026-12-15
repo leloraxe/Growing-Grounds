@@ -131,8 +131,19 @@ def build(asset_base=None, sync_readme=False):
     web.append("<p>" + " · ".join(f'<a href="{html.escape(item["url"],quote=True)}">{html.escape(item["label"])}</a>' for item in links) + "</p>")
     bb.append(" · ".join(f'[url={item["url"]}]{item["label"]}[/url]' for item in links))
     plain.append("\n".join(f'{item["label"]}: {item["url"]}' for item in links))
+    more = data.get("more_from")
+    if more:
+        # PK, 2026-12-14: the other mods, linked on each site's own pages (VISIBILITE.md, fix 2).
+        heading(more["title"])
+        rows = more["items"]
+        md.append("\n".join(f'- [{i["name"]} · {i["what"]}]({i["curseforge"]}): {i["text"]}' for i in rows))
+        web.append("<ul>" + "".join(f'<li><a href="{html.escape(i["curseforge"],quote=True)}">{html.escape(i["name"]+" · "+i["what"])}</a>: {html.escape(i["text"])}</li>' for i in rows) + "</ul>")
+        bb.append("[list]\n" + "\n".join(f'[*][url={i["nexus"]}]{i["name"]} - {i["what"]}[/url]: {i["text"]}[/*]' for i in rows) + "\n[/list]")
+        plain.append("\n".join(f'- {i["name"]} - {i["what"]}: {i["nexus"]}' for i in rows))
     heading("Share your experience")
     before, after = data["feedback"].split("report a bug", 1)
+    # The endorsement line is Nexus's only: CurseForge has no endorsements.
+    endorse = (" " + data["endorse"]) if data.get("endorse") else ""
     url=data["issues"]
     github=data.get("github_issues")
     # "GitHub" in the feedback line links the project's issues, beside the site's own comments.
@@ -142,7 +153,7 @@ def build(asset_base=None, sync_readme=False):
     # The Markdown description is CurseForge's: its readers comment on that page.
     md.append(before+f'[report a bug]({data.get("issues_curseforge",url)})'+gh_md)
     web.append("<p>"+html.escape(before)+f'<a href="{url}">report a bug</a>'+gh_web+"</p>")
-    bb.append(before+f"[url={url}]report a bug[/url]"+gh_bb)
+    bb.append(before+f"[url={url}]report a bug[/url]"+gh_bb+endorse)
     plain.append(data["feedback"]+"\n"+url+("\n"+github if github else ""))
     paragraph(data["credits"])
     for extension, blocks in [("md",md),("html",web),("bbcode",bb),("txt",plain)]:

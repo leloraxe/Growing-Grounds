@@ -94,6 +94,12 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 
 [Installation](https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt) · [Known issues](https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits)
 
+## More from LeLorax
+
+- [Palished · QoL Fixes (Missed Spheres Return and Ammo Slot)](https://www.curseforge.com/palworld/lua-code-mods/palished): small fixes Palworld should have shipped with.
+- [Beryl · LOD Optimization for Performance](https://www.curseforge.com/palworld/lua-code-mods/beryl-lod-optimisation): lighter trees, cliffs and mountains in the distance.
+- [Reprisal · Boss Raids](https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids): raids on your base can bring a boss.
+
 ## Share your experience
 
 We'd love to see what you build! Share your base, leave a comment, or [report a bug](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds) here or on [GitHub](https://github.com/leloraxe/Growing-Grounds/issues) so we can look into it and patch it.
