@@ -233,3 +233,26 @@ do
     E.perf=nil
     print('PASS: a visitor sees the full walk and queued models, not templates, with no walk of its own')
 end
+
+-- A visitor that could not read a queued model yet (the glyphs: a farm whose build id or guild is not set) asks for it again by
+-- returning true: the queued pass keeps it for its next refreshes, a few times like a model with no base, and walks nothing.
+do
+    X=new();scans=0
+    local owner=base(8,20)
+    lists.PalBaseCampModel={owner};lists.PalMapObjectModel={}
+    pass();scans=0
+    local ready=false
+    local seen=0
+    X.onModel(function(model) if model.farm then seen=seen+1;return not ready end end)
+    local farm=structure(owner,2500);farm.farm=true
+    X.changed(farm);pass()
+    assert(seen==1,'visited on its pass')
+    pass();assert(seen==2 and scans==0,'not ready: visited again at the next refresh, no walk')
+    ready=true;pass();assert(seen==3,'visited a third time')
+    pass();assert(seen==3,'ready: not visited again')
+    ready=false
+    local never=structure(owner,2500);never.farm=true
+    X.changed(never);for _=1,5 do pass() end
+    assert(seen==6 and scans==0,'a model asked for again stops after a few refreshes: '..seen)
+    print('PASS: a visitor asks for a queued model again; the queued pass retries it a few times, with no walk')
+end

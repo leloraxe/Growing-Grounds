@@ -43,7 +43,8 @@ return function(E)
     -- Handles of the old world may read valid in the next one: forget them and walk everything once.
     function H.forget() queue = {}; dirty = true end
     -- Other modules that need a look at the map objects (the base glyphs' deeds) ride this module's walks instead of
-    -- walking the world again: each is called with every model the full walk or the queued pass visits, bonus or not.
+    -- walking the world again: each is called with every model the full walk or the queued pass visits, bonus or not. A visitor
+    -- that returns true could not read a queued model yet: the queued pass looks at it again, like a model with no base.
     local visitors = {}
     function H.onModel(fn) visitors[#visitors + 1] = fn end
     local function nativeOf(model, name)
@@ -100,7 +101,10 @@ return function(E)
         if not full and #queue == 0 then return end
         local changed, count = 0, 0
         local function visit(model, name)
-            for _, fn in ipairs(visitors) do E.guard('structure health visitor', function() fn(model, name) end) end
+            local again = false
+            for _, fn in ipairs(visitors) do
+                E.guard('structure health visitor', function() if fn(model, name) == true then again = true end end)
+            end
             E.guard('structure health', function()
                 local key = baseKey(model.BaseCampIdBelongTo)
                 local bonus = key and bonuses[key]
@@ -111,6 +115,7 @@ return function(E)
                     if apply(model, name, bonus) then changed = changed + 1 end
                 end
             end)
+            return again
         end
         if full then
             -- Every model is looked at: whatever waited in the queue is covered.
@@ -127,9 +132,9 @@ return function(E)
                 -- The game announces class defaults and templates too (a Blueprint class loading in play): like the full
                 -- walk (src/objects.lua), only real models are read; a template has no base id (seen in game, 13 Dec).
                 if E.valid(model) and not read(function() return model:HasAnyFlags(0x30) end) then
-                    -- No base yet: look again at the next refresh, a few times.
+                    -- No base yet, or a visitor could not read it yet: look again at the next refresh, a few times.
                     local unset = not read(function() return baseKey(model.BaseCampIdBelongTo) end)
-                    visit(model, model:GetFullName())
+                    if visit(model, model:GetFullName()) then unset = true end
                     entry.tries = entry.tries + 1
                     if unset and entry.tries < TRIES then queue[#queue + 1] = entry end
                 end
