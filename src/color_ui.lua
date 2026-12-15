@@ -616,11 +616,13 @@ return function(E)
             set(S, 'ff' .. tostring(value), look.face == value, function(v) cell.frame:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
         end
     end
-    -- A look asked of the server: the whole look in one message, shown at once until the record agrees. band false (a 0.2.6
-    -- server, whose op 0x23 refuses a number with an opacity): the same look without its opacity.
-    local function askLook(S, look, now, band)
+    -- A look asked of the server: the whole look in one message, shown at once until the record agrees. Only an Opacity change
+    -- carries the opacity: any other change goes without it and the server keeps the base's own (src/glyph.lua, op 0x23), so a
+    -- base that never chose one keeps following the default (60 %, PK, 15 Dec 2026) instead of being pinned at the value the
+    -- card shows. band false (a 0.2.6 server, whose op 0x23 refuses a number with an opacity): every look without it.
+    local function askLook(S, look, now, band, field)
         local code = E.glyph.lookCode(look)
-        if band == false and E.glyph.legacyCode then code = E.glyph.legacyCode(code) end
+        if (band == false or field ~= 'opacity') and E.glyph.legacyCode then code = E.glyph.legacyCode(code) end
         local net = S.screen:GetOwningPlayer().Transmitter:GetMapObject()
         net:RequestRepair_ToServer(E.glyph.encodeLook(S.fingerprint, code))
         S.lookWish = {key = S.key, look = look, at = now}
@@ -679,7 +681,7 @@ return function(E)
         end
         local ask = copyLook(look)
         ask[info.field] = value
-        return askLook(S, ask, now, band)
+        return askLook(S, ask, now, band, info.field)
     end
     -- On or Off clicked.
     function U.clickFace(cell, now)
@@ -690,7 +692,7 @@ return function(E)
         if not look or look.face == info.value then return false end
         local ask = copyLook(look)
         ask.face = info.value
-        return askLook(S, ask, now, band)
+        return askLook(S, ask, now, band, 'face')
     end
     -- A glyph cell let go: name the deed when it is not earned, else ask the server for it.
     local function clickGlyph(S, info, now)

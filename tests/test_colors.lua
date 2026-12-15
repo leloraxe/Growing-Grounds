@@ -1207,8 +1207,8 @@ do
     assert(U.release(sliders[1], 520) == true and #net.sent == sent + 1, 'let go: one request')
     local r = lastRequest()
     assert(r.A == 0x47475323 and r.B == 7 and r.D == 0, 'op 0x23 with the base\'s fingerprint')
-    local asked = ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 60})
-    assert(r.C == asked, 'the whole look in C: 20 m, the rest as shown')
+    local asked = ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true})
+    assert(r.C == asked and r.C < 1701, 'the whole look in C: 20 m, the rest as shown, without the opacity (the server keeps the base\'s own)')
     assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '20 m', 'put on its step')
     -- the wish shows until the record agrees, then goes
     U.refresh(521)
@@ -1233,14 +1233,14 @@ do
     -- a request for the brightness keeps the other fields of what the card shows (two asks in a row compose)
     drag(sliders[3], 1); U.grab(sliders[3]); assert(U.release(sliders[3], 710) == true)
     drag(sliders[2], 0); U.grab(sliders[2]); assert(U.release(sliders[2], 711) == true)
-    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true, opacity = 60})
+    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true})
     assert(lastRequest().C == both, 'the second ask carries the first one\'s value too')
     U.refresh(790)
 
     -- Faces you: a click on the other cell asks at once, a click on the shown one asks nothing
     sent = #net.sent
     assert(U.clickFace(cells[2], 800) == true and #net.sent == sent + 1, 'Off clicked')
-    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = false, opacity = 60}), 'the look with face off')
+    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = false}), 'the look with face off, without the opacity')
     assert(faceOff.state.Visibility == 4 and faceOn.state.Visibility == 1, 'the card shows it at once')
     assert(U.clickFace(cells[2], 801) == false and #net.sent == sent + 1, 'the shown one again: nothing')
     assert(U.clickFace(cells[1], 802) == true and #net.sent == sent + 2 and faceOn.state.Visibility == 4, 'On again')
@@ -1262,7 +1262,8 @@ do
     glyphRecord.look = {size = 16, height = 35, brightness = 100, face = true, opacity = 40}
     U.refresh(822)
     drag(sliders[1], 5); U.grab(sliders[1]); assert(U.release(sliders[1], 823) == true)
-    assert(lastRequest().C == ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 40}), 'a size change keeps the opacity')
+    assert(lastRequest().C == ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true}) and lastRequest().C < 1701,
+        'a size change goes without the opacity: the server keeps the base\'s 40 %')
     glyphRecord.look = ui.glyph.defaultLook()
     U.refresh(840)
     -- a 0.2.6 server (its record only): the Opacity line greyed; a let-go asks nothing, says the server needs a newer GG and goes

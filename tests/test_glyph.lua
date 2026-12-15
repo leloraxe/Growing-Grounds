@@ -1411,6 +1411,15 @@ do
     assert(G.onRequest(mine, G.encodeLook(fp, 0)) == true and G.lookOf(k1) == 3 * G.LEGACY_LOOKS, 'the old default look keeps it too')
     assert(G.onRequest(mine, G.encodeLook(fp, G.lookCode({size = 10, height = 45, brightness = 120, face = true, opacity = 100}))) == true
         and G.readLook(G.lookOf(k1)).opacity == 100, 'a new client choosing solid gets solid')
+    -- a base that never chose an opacity: a change without one (the card sends every change but an Opacity one without it)
+    -- leaves it unchosen, so the file keeps four values and a default that changes still moves it (PK, 15 Dec 2026)
+    G.setLook(k1, G.lookCode({size = 12}))
+    assert(G.onRequest(mine, G.encodeLook(fp, G.legacyCode(G.lookCode({size = 20, opacity = 60})))) == true)
+    local unchosen = G.readLook(G.lookOf(k1))
+    assert(G.lookOf(k1) < G.LEGACY_LOOKS and unchosen.size == 20 and unchosen.opacity == 60, 'still unchosen, drawn at the default')
+    assert(G.save())
+    local four = files[root .. 'base-glyph.txt']:match('glyph ' .. (k1:gsub('%-', '%%-')) .. ' [%w_]+ ([%d%.]+)\n')
+    assert(four == '20.35.100.1', 'four values in the file: ' .. tostring(four))
     files = {}
     print('PASS: op 0x23: validated like 0x22, keeps the shape, the record carries it, 0x22 keeps the look, it lasts; the player\'s switches never stop serving; a look with no opacity digit keeps the base\'s opacity')
 end
