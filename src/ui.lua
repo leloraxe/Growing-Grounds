@@ -577,8 +577,29 @@ return function(E, Runtime)
             if not screenHooks[path] and K.hook(path, fn, nil, true) then screenHooks[path] = true end
         end
     end
-    function UI.refresh()
-        if E.runtime.dedicatedServer() ~= true then UI.installHooks() end   -- a server never loads the screen
+    -- The game announces the screen's class when it builds one (main.lua, the object notification): the hooks go in then.
+    -- Until then the refresh looks the class up at its first call and every 30 s after (a miss is not cached, so each look
+    -- is a full search of the game's objects): the fallback covers an announcement that never comes. Once announced, each
+    -- refresh tries again until the four hooks are in; then it looks nothing up.
+    local clock = E.clock or os.time
+    local announced, nextLook = false, nil
+    local function hooksIn()
+        for event in pairs(onScreen) do if not screenHooks[screenPath .. ':' .. event] then return false end end
+        return true
+    end
+    function UI.announced()
+        announced = true
+        UI.installHooks()
+    end
+    function UI.refresh(now)
+        -- a server never loads the screen
+        if E.runtime.dedicatedServer() ~= true and not hooksIn() then
+            now = now or clock()
+            if announced or not nextLook or now >= nextLook then
+                nextLook = now + 30
+                UI.installHooks()
+            end
+        end
         local live = {}
         local screens=E.objects.all('WBP_IngameMenu_Mission_C')
         for _, screen in ipairs(screens) do

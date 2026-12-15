@@ -300,6 +300,46 @@ do
     end
     RegisterHook=register;FindAllOf=scan;E.objects.find=find;E.widgets,E.hook=kept,kept.hook
 end
+-- Until the game announces the screen's class, the refresh looks it up at its first call and every 30 s after (a miss is a
+-- full search each time): 120 refreshes a second apart make 4 lookups, not 120. The announcement installs the four hooks at
+-- once; once they are in, the refresh looks nothing up. Without an announcement the 30 s look still installs them.
+do
+    local screenPath='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C'
+    local events={'OnSetup','Construct','UpdateCampInfo','OnUpdateCampStatus'}
+    local absent,finds,find=true,0,E.objects.find
+    E.objects.find=function(p)
+        if p==screenPath then finds=finds+1;if absent then return nil end end
+        return find(p)
+    end
+    local scan=FindAllOf;FindAllOf=function() return {} end
+    local register,regs=RegisterHook,{}
+    RegisterHook=function(p) regs[p]=(regs[p] or 0)+1 end
+    local function fresh()
+        local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))
+        local made=dofile(root..'src/ui.lua')(withUtil(E),Runtime)
+        E.widgets,E.hook=kept,kept.hook
+        return made
+    end
+    local announced=fresh()
+    for t=1,120 do announced.refresh(t) end
+    assert(finds==4,'a class not yet announced: a look every 30 s only; looked up '..finds..' times')
+    assert(next(regs)==nil,'nothing hooked before the class exists')
+    absent=false;announced.announced()
+    for _,e in ipairs(events) do assert(regs[screenPath..':'..e]==1,'the announcement hooks '..e) end
+    local hooked=finds
+    for t=121,130 do announced.refresh(t) end
+    assert(finds==hooked,'once the four hooks are in, the refresh looks nothing up')
+    -- no announcement: the class is in memory at 40 s, the look at 61 s hooks it
+    regs={};absent=true;finds=0
+    local silent=fresh()
+    for t=1,40 do silent.refresh(t) end
+    absent=false
+    for t=41,60 do silent.refresh(t) end
+    assert(next(regs)==nil and finds==2,'between two looks nothing is tried: '..finds)
+    silent.refresh(61)
+    for _,e in ipairs(events) do assert(regs[screenPath..':'..e]==1,'the fallback look hooks '..e) end
+    RegisterHook=register;FindAllOf=scan;E.objects.find=find
+end
 UI.refresh()
 assert(created==1 and #gridRows()==3 and constructed==4, 'exactly one row and two number/percent groups')
 assert(#parent.children==4 and grids==4 and stacks==3,'four grid boxes in the game box; native and range rows restyled once each')
