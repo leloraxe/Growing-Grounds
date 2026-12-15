@@ -788,19 +788,21 @@ return function(E)
     end
     local failedAt = {}
     -- The picture of one glyph, imported once from its file and kept with its full name (a texture nothing holds any more
-    -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s. noImport:
-    -- only one already in. Returns the texture and whether an import was tried now.
+    -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s, the card
+    -- copy and the world picture each on their own. noImport: only one already in. Returns the texture and whether an
+    -- import was tried now.
     local function textureOf(id, context, noImport, card)
         local name = (card and 'card ' or 'texture ') .. id
         local texture = have(name)
         if texture then return texture, false end
-        if noImport or (failedAt[id] and clock() - failedAt[id] < 30) then return nil, false end
+        if noImport or (failedAt[name] and clock() - failedAt[name] < 30) then return nil, false end
         local lib = asset(RENDER)
         if not (lib and E.valid(context)) then return nil, false end
         texture = read(function() return lib:ImportFileAsTexture2D(context, card and G.cardPath(id) or G.path(id)) end)
         if not E.valid(texture) then
-            failedAt[id] = clock()
-            once('import ' .. id, 'base glyph: ' .. id .. '.png did not import (missing from assets/glyphs?)')
+            failedAt[name] = clock()
+            local file = (card and 'card/' or '') .. id .. '.png'
+            once('import ' .. file, 'base glyph: ' .. file .. ' did not import (missing from assets/glyphs?)')
             return nil, true
         end
         return keep(name, texture), true

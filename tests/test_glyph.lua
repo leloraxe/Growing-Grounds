@@ -53,7 +53,7 @@ local function machine(opts)
     W.assets[PATHS.lib].ImportFileAsTexture2D = function(_, context, path)
         assert(context == time, 'the import runs on the game time manager')
         W.imports[#W.imports + 1] = path
-        if W.importFails then return nil end
+        if W.importFails == true or (type(W.importFails) == 'string' and path:find(W.importFails, 1, true)) then return nil end
         return obj('Texture ' .. path:match('([^/]+)%.png$'), {path = path})
     end
     W.E = {root = root, fs = fs, config = W.config, valid = valid, clock = function() return W.now end,
@@ -852,6 +852,23 @@ do
     W.importFails = true
     assert(W.G.icon(6, time) == nil, 'nil until imported')
     print('PASS: icon: nil for Off and outside the list, imported once, kept by name, imported again when collected')
+end
+
+-- The card copy and the world picture fail apart: a missing card copy neither holds the world glyph back 30 s nor takes
+-- its log line, and the line names the file that is missing.
+do
+    local W = machine({server = false})
+    local box = W.addBox('box1', {2 + SLOW, 3})
+    local time = W.E.objects.tracked('PalTimeManager')[1]
+    W.importFails = '/card/'
+    assert(W.G.icon(2, time) == nil and count(W, 'card/guild.png did not import') == 1, 'the card copy failed, by its name')
+    W.G.drawPass()
+    assert(W.spawned == 1 and W.imports[#W.imports] == root .. 'assets/glyphs/guild.png', 'the world glyph drawn at once')
+    W.importFails = true
+    W.G.forget()
+    W.G.drawPass()
+    assert(count(W, 'base glyph: guild.png did not import') == 1, 'the world picture\'s own line')
+    print('PASS: icon: a missing card copy and a missing world picture fail apart')
 end
 
 -- 10. The base's look: steps, the packing in the record, old records, the tint cap, the height floor ------------------------------
