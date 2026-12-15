@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
+    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
     local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
     -- A preserved old config must not bring back the archived companion.
@@ -49,7 +49,7 @@ local function run()
             if name=='storage' then return {refresh=count('storage'),changed=count('changed')} end
             if name=='torch' then return {refresh=count('torch')} end
             if name=='pal_exp' then return {refresh=count('pal_exp')} end
-            if name=='structure_health' then return {refresh=count('structure'),forget=count('structureForget'),changed=function(object) counters.structureChanged=counters.structureChanged+1;counters.structureObject=object end} end
+            if name=='structure_health' then return {refresh=count('structure'),forget=count('structureForget'),onModel=count('structureOnModel'),changed=function(object) counters.structureChanged=counters.structureChanged+1;counters.structureObject=object end} end
             if name=='changes' then return {install=noop} end
             if name=='stand' then
                 assert(env.colors and env.colors.onRequest and env.glyph and env.glyph.onRequest,'the stand hook routes colour and glyph requests: both exist first')
@@ -72,7 +72,7 @@ local function run()
             if name=='glyph' then
                 assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
                 return {serve=function() counters.glyphServe=counters.glyphServe+1 end,
-                    drawPass=function(walk) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk end,forget=count('glyphForget'),onRequest=noop}
+                    drawPass=function(walk) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk end,forget=count('glyphForget'),onRequest=noop,visitModel=noop}
             end
             if name=='lab_band' then
                 assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
@@ -143,6 +143,7 @@ local function run()
     do local real=print;print=function() end;local ok,err=pcall(function() for _,callback in ipairs(mapHooks) do callback() end end);print=real;assert(ok,err) end
     assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
+    assert(counters.structureOnModel==1,'the glyphs are handed the structure walk (Structure.onModel), once at load')
     -- The lab's colour rows (PK, 13 Dec: a "Colour research" switch in World Settings that also takes the researches out of the lab).
     -- Added at start, in every map pre-hook and each second while config.lua's baseColors is on and the best-known world's research is
     -- On or not known; taken out ONLY by the map pre-hook, for a world known (read fresh) to have it Off, never on a known guest.

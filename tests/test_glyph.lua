@@ -1669,6 +1669,12 @@ do
         W.states[#W.states + 1] = obj('PlayerState', {GuildBelongTo = guild, RecordData = counted('record', maps), InventoryData = inventory})
         W.lists.PalInvaderInfo = d.raids or {}
         W.lists.PalMapObjectModel = d.buildings or {}
+        -- structure_health.lua's walk of the map objects (its own 120 s pass in game) hands each one to the glyphs before a serve
+        local serve = W.G.serve
+        W.G.serve = function()
+            for i, object in ipairs(W.lists.PalMapObjectModel) do W.G.visitModel(object, 'map object ' .. i) end
+            return serve()
+        end
         return W, guild
     end
     local function building(id, guild, concrete)
@@ -1827,29 +1833,28 @@ do
         W.now = W.now + 200; W.G.serve()
         assert(reads['staleLab.ResearchRepInfoArray'] == nil, 'a stale lab: its list is not read')
     end
-    -- (review, 13 Dec) the map objects: one walk at most every 120 s while a guild still lacks the nest or the wheat
+    -- (review, 13 Dec, 14 Dec) the map objects are not walked by the glyphs: structure_health.lua hands each farm over (every
+    -- 120 s in game), and the 5 s pass reads only those candidates until an egg or a crop is grown
     do
-        local W = world({buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {}})}})
+        local farm = building('BreedFarm', nil, {SpawnedEggInstanceIds = {}})
+        local W = world({buildings = {farm}})
         W.G.serve()
-        assert(W.listed.PalMapObjectModel == 1, 'the first pass walks')
+        assert(W.listed.PalMapObjectModel == nil, 'the glyphs never list the map objects')
         for _ = 1, 23 do W.now = W.now + 5; W.G.serve() end
-        assert(W.listed.PalMapObjectModel == 1, 'not again under 120 s')
-        W.lists.PalMapObjectModel[1] = building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}})
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 26) and W.listed.PalMapObjectModel == nil, 'no egg yet: nothing found, no walk')
+        farm.GetConcreteModel = function() return obj('Concrete', {SpawnedEggInstanceIds = {1}}) end
         W.now = W.now + 5; W.G.serve()
-        assert(W.listed.PalMapObjectModel == 2 and W.G.unlocked(W.G.maskOf(GUILD), 26), 'after 120 s: walked again, the egg found')
-        W.G.forget()
-        W.now = W.now + 1; W.G.serve()
-        assert(W.listed.PalMapObjectModel == 3, 'a new world walks at its first pass')
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 26) and W.listed.PalMapObjectModel == nil, 'the egg found at the next 5 s pass, still no walk')
     end
-    -- the map objects: walked only while a guild of an own base lacks the nest or the wheat, and no further once none does
+    -- the map objects: visited only while a guild of an own base lacks the nest or the wheat, and no further once none does
     do
         local W = world({buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}}), building('FarmBlockV2_wheet', nil, {CurrentState = 3}),
-            counted('late', {BuildObjectId = FName('BreedFarm')})}})
+            counted('late', {BuildObjectId = FName('BreedFarm'), IsValid = function() return true end})}})
         W.G.serve()
         assert(W.G.unlocked(W.G.maskOf(GUILD), 26) and W.G.unlocked(W.G.maskOf(GUILD), 27))
-        assert(reads['late.BuildObjectId'] == nil, 'the walk stopped once no guild needed anything')
-        W.listed = {}
+        reads, W.listed = {}, {}
         W.G.serve()
+        assert(reads['late.BuildObjectId'] == nil, 'the visit stopped once no guild needed anything')
         assert(not W.listed.PalMapObjectModel, 'both earned: no walk at all')
     end
     -- a raid reaching a base this machine does not own opens nothing; the base's guild is the one that earns

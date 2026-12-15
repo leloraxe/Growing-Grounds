@@ -125,10 +125,10 @@ return function(E)
     local ARENA_LOG = 'base glyph: arena record key \'%s\' = %s'
     local KEY_LOG = 'base glyph: %s record key \'%s\' is true and names no glyph (the first such key; the others are not logged)'
     local COLOR_PREFIX = 'GG_Color_'   -- GG's colour research (src/colors.lua C.id): not a deed of the lab
-    -- The costly deed reads (review, 13 Dec): a lab walked whole and finding nothing rests LAB_REST seconds; the map objects
-    -- are walked at most once every BUILDINGS_EVERY seconds.
-    local LAB_REST, BUILDINGS_EVERY = 60, 120
-    local labRest, buildingsAt = {}, nil   -- guild key -> clock time its lab may be walked again; the last map-object walk
+    -- The costly deed reads (review, 13 Dec): a lab walked whole and finding nothing rests LAB_REST seconds. The map objects are
+    -- not walked here: structure_health.lua hands them over (G.visitModel).
+    local LAB_REST = 60
+    local labRest = {}   -- guild key -> clock time its lab may be walked again
 
     local util = E.util
     local read, int, u32, signed, guid = util.read, util.int, util.u32, util.signed, util.guid
@@ -612,30 +612,42 @@ return function(E)
         text = text and text:lower()
         return text ~= nil and (text:sub(-6) == 'growup' or text:sub(-11) == 'harvestable')
     end
-    -- An egg on a Breeding Farm, wheat grown in a field: one walk of the map objects, only while a guild of an own base still
-    -- lacks one of them, stopped once none does, and at most once every BUILDINGS_EVERY seconds: a guild that never breeds
-    -- keeps it wanted for the server's whole uptime, and a walk reads every wall and foundation (structure_health.lua keeps
-    -- its own full walk of them to one every 120 s for the same reason). An object is looked at further only for a guild that
-    -- still needs it.
-    local function readBuildings(own, now)
-        local need, left = {}, 0
+    -- An egg on a Breeding Farm, wheat grown in a field. structure_health.lua walks every map object every 120 s and hands each
+    -- one to G.visitModel: a farm of a deed that a guild of an own base still lacks becomes a candidate, and the 5 s pass reads
+    -- only the candidates, for as long as a guild needs one. No walk of the world happens here.
+    local farms, farmNames = {}, {}   -- candidates {object, name, shape, build, key}; farmNames: full name -> true
+    local wanted = nil                -- build id -> {shape, guilds}: the last pass's needs; nil before the first pass
+    local BUILDS = {}                 -- build id -> shape, for the deeds read from buildings
+    for shape, s in ipairs(LIST) do if s.deed == 'building' then BUILDS[s.build] = shape end end
+    -- Called with each map object structure_health.lua visits: a farm that a guild here still needs is kept as a candidate.
+    function G.visitModel(object, name)
+        if wanted and next(wanted) == nil then return end
+        if farmNames[name] or not E.valid(object) then return end
+        local build = keyText(read(function() return object.BuildObjectId end))
+        local shape = build and BUILDS[build]
+        if not shape or (wanted and not wanted[build]) then return end
+        local key = read(function() return guid(object.GroupIdBelongTo) end)
+        if not key or (wanted and not wanted[build].guilds[key]) then return end
+        farms[#farms + 1] = {object = object, name = name, shape = shape, build = build, key = key}
+        farmNames[name] = true
+    end
+    local function readBuildings(own)
+        local need = {}
         for shape, s in ipairs(LIST) do
             if s.deed == 'building' then
                 local guilds = lacking(own, shape)
-                if next(guilds) ~= nil then need[s.build] = {shape = shape, guilds = guilds}; left = left + 1 end
+                if next(guilds) ~= nil then need[s.build] = {shape = shape, guilds = guilds} end
             end
         end
-        if left == 0 then return end
-        if buildingsAt and now >= buildingsAt and now - buildingsAt < BUILDINGS_EVERY then return end
-        buildingsAt = now
-        for _, object in ipairs(E.objects.all('PalMapObjectModel')) do
-            local want = E.valid(object) and need[keyText(read(function() return object.BuildObjectId end)) or '']
-            local key = want and read(function() return guid(object.GroupIdBelongTo) end)
-            if key and want.guilds[key] then
-                local concrete = read(function() return object:GetConcreteModel(false) end)
+        wanted = need
+        local kept, names = {}, {}
+        for _, farm in ipairs(farms) do
+            local want = E.valid(farm.object) and need[farm.build]
+            if want and want.guilds[farm.key] then
+                local concrete = read(function() return farm.object:GetConcreteModel(false) end)
                 local done = false
                 if E.valid(concrete) then
-                    if want.shape == SHAPE.nest then
+                    if farm.shape == SHAPE.nest then
                         local n = int(read(function() return #concrete.SpawnedEggInstanceIds end))
                         done = n ~= nil and n >= 1
                     else
@@ -643,16 +655,16 @@ return function(E)
                     end
                 end
                 if done then
-                    G.unlock(key, want.shape)
-                    want.guilds[key] = nil
-                    if next(want.guilds) == nil then
-                        need[LIST[want.shape].build] = nil
-                        left = left - 1
-                        if left == 0 then return end
-                    end
+                    G.unlock(farm.key, farm.shape)
+                    want.guilds[farm.key] = nil
+                    if next(want.guilds) == nil then need[farm.build] = nil end
+                else
+                    kept[#kept + 1] = farm
+                    names[farm.name] = true
                 end
             end
         end
+        farms, farmNames = kept, names
     end
     -- Every 5 s on the machine that owns bases: what the players of each guild have done. Never removes an unlock, and a
     -- deed a guild already has is not read again. own: E.preview.ownBases() of this pass.
@@ -675,7 +687,7 @@ return function(E)
             end
         end
         E.guard('base glyph raid deeds', function() readRaids(own) end)
-        E.guard('base glyph building deeds', function() readBuildings(own, now) end)
+        E.guard('base glyph building deeds', function() readBuildings(own) end)
         if dirty and not G.save() then once('save', 'base glyph: base-glyph.txt could not be written; tried again at the next pass') end
     end
 
@@ -1143,7 +1155,7 @@ return function(E)
     -- went with it; none is destroyed from here.
     function G.forget()
         for key in pairs(labRest) do labRest[key] = nil end
-        buildingsAt = nil
+        farms, farmNames, wanted = {}, {}, nil
         for key in pairs(boards) do boards[key] = nil end
         for key in pairs(band.boards) do band.boards[key] = nil end
         for name in pairs(draws) do draws[name] = nil end

@@ -88,6 +88,8 @@ env.colors = dofile(root .. 'src/colors.lua')(env)
 env.dockSphere = dofile(root .. 'src/dock_sphere.lua')(env)
 -- Base glyph (PK, 2026-12-12): a picture turning over a base's Palbox, earned by deeds, tinted with the base colour.
 env.glyph = dofile(root .. 'src/glyph.lua')(env)
+-- The map objects the structure walk visits (every 120 s) reach the base glyphs' deeds: no walk of their own.
+Structure.onModel(env.glyph.visitModel)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
