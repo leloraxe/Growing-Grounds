@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local order,mapHooks,watchError={},{},false
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
@@ -34,7 +34,11 @@ local function run()
         if name=='config' then return config end
         if name=='range' or name=='motion' or name=='texts' then return {} end
         if name=='color_texts' then return {get=noop} end
-        if name=='perf' then return {new=function() return {on=false,start=noop,done=noop,line=noop} end} end
+        if name=='perf' then return {new=function() return {on=false,start=noop,done=noop,line=noop,peak=function(label,passes,seconds)
+            assert(label=='refresh' and passes==12 and seconds==60,'the refresh peak: 12 passes, once a minute at most')
+            return {start=function() counters.peakStart=counters.peakStart+1;return 'mark' end,
+                done=function(mark) assert(mark=='mark');counters.peakDone=counters.peakDone+1 end}
+        end} end} end
         if name=='util' then return realDofile(path) end   -- the shared helpers are real
         return function(env)
             if name=='objects' then assert(env.util and env.util.read and env.util.newOnce,'the shared helpers exist before any module');return objects end
@@ -259,6 +263,7 @@ local function run()
     assert(counters.ownBases==counters.colorServe and counters.palboxes==counters.colorServe and counters.colorServe>0,'one read of the bases and of the Palboxes per refresh: '..counters.ownBases..' '..counters.palboxes..' '..counters.colorServe)
     assert(served.color[1]==lastOwn and served.dock[1]==lastOwn and served.glyph[1]==lastOwn and served.color[2]==lastBoxes and served.dock[2]==lastBoxes and served.glyph[2]==lastBoxes,'the three serves get the refresh\'s own lists')
     assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
+    assert(counters.peakStart==2 and counters.peakDone==2,'each refresh is timed once for the perf peak line: '..counters.peakStart..' '..counters.peakDone)
     assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
     assert(counters.glyphServe==2,'the refresh also serves the base glyph records, after the dock sphere')
     -- (14 Dec, perf audit) 'base ready': the fixed lookups of a Palbox's first sight, in that refresh, once a world, never on

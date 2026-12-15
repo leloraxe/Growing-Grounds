@@ -42,6 +42,27 @@ on.done('no start',nil)
 assert(#lines==3,'a missing start writes nothing')
 on.line('card glyph rows done (rows 6, ticks 7)')
 assert(lines[4]=='perf card glyph rows done (rows 6, ticks 7)','plain line: '..tostring(lines[4]))
+-- (14 Dec, perf audit) the 5 s refresh: one line with the longest of at least 12 passes, at most once a minute.
+do
+    local now=1000
+    touch('perf.txt')
+    local timed=P.new(folder..'/',log,fakeClock,function() return now end)
+    local peak=timed.peak('refresh',12,60)
+    local before=#lines
+    local function pass(ms) local m=peak.start(); clock=clock+ms/1000; peak.done(m); now=now+5 end
+    for i=1,11 do pass(i==4 and 3.5 or 1) end
+    assert(#lines==before,'no line before 12 passes')
+    pass(2)
+    assert(#lines==before+1 and lines[#lines]=='perf refresh max 3.5 ms over 12 passes','the longest of 12: '..tostring(lines[#lines]))
+    for _=1,12 do now=now-4; pass(1) end   -- 12 more passes inside 12 s: notifications run it more often than every 5 s
+    assert(#lines==before+1,'at most one line a minute')
+    now=now+60; pass(1)
+    assert(#lines==before+2 and lines[#lines]=='perf refresh max 1.0 ms over 13 passes','the next minute: '..tostring(lines[#lines]))
+    local quiet=off.peak('refresh',12,60)
+    assert(quiet.start()==nil,'off: no clock read')
+    for _=1,30 do quiet.done(quiet.start()) end
+    assert(#lines==before+2,'off: no line')
+end
 clean()
 
 -- The switch must be the file named perf.txt, not a similar name.

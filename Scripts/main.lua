@@ -111,10 +111,13 @@ local function prewarm()
     guard('base colour lookups', env.colors.prewarm)
 end
 local pending = false
+-- perf.txt only (src/perf.lua): 'perf refresh max X ms over N passes', at most once a minute, not a line per pass.
+local refreshPeak = env.perf.peak('refresh',12,60)
 local function refresh()
     if pending then return end
     pending = true
     ExecuteInGameThreadWithDelay(0,function()
+        local mark = refreshPeak.start()
         guard('runtime refresh', Runtime.refresh)
         guard('first sight lookups', prewarm)
         guard('storage refresh', Storage.refresh)
@@ -132,6 +135,7 @@ local function refresh()
         guard('dock sphere records', function() env.dockSphere.serve(own, boxes) end)
         guard('base glyph records', function() env.glyph.serve(own, boxes) end)
         guard('base colour texts', env.colors.writeTexts)
+        refreshPeak.done(mark)
         pending = false
     end)
 end
