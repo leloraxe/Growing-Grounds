@@ -136,7 +136,7 @@ E.valid=function(o)return type(o)=='table' and o:IsValid()end
 E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok,err end
 E.log=function(m)logs[#logs+1]=m end
 E.runtime={isAuthority=function()return false end,dedicatedServer=function()return false end}
-E.texts=function()return {standPanelTitle='This base',standFightLevel='Fight level',standFightLucky='Fight Lucky',standRestSanity='Rest SAN',
+E.texts=function()return {standPanelTitle='This base',standFightLevel='Fight level',standFightLucky='Fight Lucky',standRestSanity='Rest SAN',standEatFill='Eat until',
     standWorkHours='Work hours',standGroupAll='All',standLegend='legend %s'} end
 E.objects={all=function()return {} end,first=function()end,find=function(path)
     if path=='/Script/UMG.Default__WidgetBlueprintLibrary' then return library end
@@ -264,7 +264,7 @@ tick()
 assert(#loadCalls==2,'the next tick loads the slider and the cell')
 assert(hooks[cellPath..clicked] and hooks[sliderPath..released],'the control hooks go in from the timer')
 local function slider(i)return created.sliders[i]end
-assert(#created.sliders==2 and slider(1).value==12 and slider(2).value==40,'values come from the records')
+assert(#created.sliders==3 and slider(1).value==12 and slider(2).value==40 and slider(3).value==0,'values come from the records')
 assert(slider(1).Slider.Slot.v.Size.X==408-220 and slider(1).ProgressBar.Slot.v.Size.X==380-220 and slider(1).Slider.parent.Slot.v.Size.X==380-220,'the bars are narrowed to the column')
 -- No step size: the game's SetValueInt puts it back to 1 at every paint, and a mouse drag ignores it.
 assert(slider(2).Slider.v.StepSize==nil,'no step size of ours')
@@ -336,7 +336,7 @@ b[2].selected=nil
 fire(screenPath..':OnSetup',context(screen))
 assert(b[3].parent==row2 and b[4].parent==row2 and #screen.window.children==children,'the row is moved again into the same second row')
 assert(b[2].selected==true,'and the selection with it')
-assert(#created.cells==32 and #created.sliders==2,'no control is built twice')
+assert(#created.cells==32 and #created.sliders==3,'no control is built twice')
 print('PASS: layout applied once and again on a pooled reopening')
 
 -- Sending: one message per setting, shown at once.
@@ -364,7 +364,10 @@ slider(1).CurrentValue=37;fire(sliderPath..released,context(slider(1)));d=decode
 slider(2).CurrentValue=65
 fire(sliderPath..released,context(slider(2)))
 d=decoded();assert(d.field=='restSanity' and d.value==65,'SAN')
-assert(#sent==n+4)
+slider(3).CurrentValue=90
+fire(sliderPath..released,context(slider(3)))
+d=decoded();assert(d.field=='eatFill' and d.value==90,'eat their fill')
+assert(#sent==n+5)
 -- The server's records agree: the wish is gone; before that it was shown.
 now=101
 serve(setting({minFightLevel=37,restSanity=65,breakHours=hourSet(24,1,13),ignoreLucky=false}),2,6)
@@ -478,7 +481,7 @@ local screen1=reopen(1)
 assert(#created.cells==cellsBefore+32,'a second screen gets its own controls')
 local g=created.cells
 local base=cellsBefore
-local sans=created.sliders[4]
+local sans=created.sliders[5]
 local line=sans.parent.parent
 assert(line.v.Visibility==1,'tier 1 has no SAN line')
 local gbox=function(i)return g[base+2+i].parent.parent end   -- group cell i (0 = All)
@@ -486,7 +489,7 @@ assert(gbox(3).v.Visibility==0 and gbox(4).v.Visibility==1 and gbox(6).v.Visibil
 local legend1=find(screen1.window,function(c)return c.v.Text and c.v.Text:find('legend',1,true)end)[1]
 assert(legend1.v.Text=='legend A-C')
 local screen3=reopen(3)
-local sans3=created.sliders[6]
+local sans3=created.sliders[8]
 assert(sans3.parent.parent.v.Visibility==0,'tier 3 has the SAN line')
 assert(g[#g-24].parent.parent.v.Visibility==0,'tier 3: all six letters')
 local legend3=find(screen3.window,function(c)return c.v.Text and c.v.Text:find('legend',1,true)end)[1]

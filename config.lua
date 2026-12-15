@@ -70,6 +70,9 @@ return {
     -- Iron stand and up: a Pal under this SAN stops working until it is back to this + 30
     -- (0..95; default 30, the game's own SAN warning; 0 = off).
     standRestSanity = 30,
+    -- Every stand: a hungry Pal eats until this share of its stomach is full, then goes back to work
+    -- (0..95; default 0 = the game's own rule, which ends a meal at about half full or after 10 items).
+    standEatFill = 0,
     -- Break hours per group, so the base never stops all at once. Groups by stand: A to C at the
     -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal
     -- in a group in the stand's menu (last column); a new Pal is in group A. Example: A = {3}, B = {4}.

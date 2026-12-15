@@ -95,7 +95,7 @@ E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=er
 E.log=function(m)logs[#logs+1]=m end
 E.runtime={isAuthority=function(b)return b.authority~=false end}
 E.preview={wire=dofile(root..'src/preview.lua')(withUtil({range=dofile(root..'src/range.lua')})).wire,palboxes=function() return {} end}   -- the constants the stand reads
-E.objects={all=function(name)return lists[name] or {} end,first=function(name)return (lists[name] or {})[1] end,
+E.objects={all=function(name)return lists[name] or {} end,tracked=function(name)return lists[name] or {} end,first=function(name)return (lists[name] or {})[1] end,
     find=function()return utility end}
 local function new()return dofile(root..'src/stand.lua')(withUtil(E))end
 local X=new()
@@ -690,7 +690,7 @@ do
         local d,why=X.decodeSetting(bad)
         assert(d==nil and why,'out of range: op '..(bad.A&0xFF)..' value '..bad.C)
     end
-    assert(X.decodeSetting(raw(0x15,1))==nil and select(2,X.decodeSetting(raw(0x15,1)))==nil and X.decodeSetting({A=0x47475354,B=1,C=2,D=3})==nil
+    assert(X.decodeSetting(raw(0x16,1))==nil and select(2,X.decodeSetting(raw(0x16,1)))==nil and X.decodeSetting({A=0x47475354,B=1,C=2,D=3})==nil
         and X.decodeSetting({A=0x47475301,B=1,C=2,D=3})==nil and X.decodeSetting({A=12,B=1,C=2,D=3})==nil,'not ours, or a later op: ignored without a reason')
     assert(X.mask({[1]=true,[24]=true})==0x800001 and X.mask({})==0 and X.mask(nil)==0,'hour mask')
     local back=X.hourSet(0x800005)
@@ -858,11 +858,11 @@ do
     pass()
     assert(offs(pa1)=='' and offs(pa3)=='1,2,3,4,5,6,7,8,9,10,11,12,13,14','a1 works, a2 breaks')
 
-    -- The four records on each Palbox.
+    -- The five records on each Palbox.
     local function read(box)return X.readRecords(locations(box)) end
     local r1=read(box1)
     local want=X.current(ka1)
-    assert(#box1.components==4 and box1.created==4 and #box2.components==4 and #box3.components==4,'four records per base, made once')
+    assert(#box1.components==5 and box1.created==5 and #box2.components==5 and #box3.components==5,'five records per base, made once')
     assert(r1 and r1.tier==3 and read(box2).tier==1 and read(box3).tier==2,'each base\'s tier')
     assert(r1.minFightLevel==want.minFightLevel and r1.ignoreLucky==want.ignoreLucky and r1.restSanity==want.restSanity
         and X.mask(r1.breakHours)==X.mask(want.breakHours),'the head says what the server uses')
@@ -870,7 +870,7 @@ do
     assert(read(box2).minFightLevel==16 and X.mask(read(box2).breakHours)==X.mask(hours(13)),'a2 shows its own')
     for _,box in ipairs({box1,box2,box3}) do
         for _,at in ipairs(locations(box)) do
-            assert(at.Z>=12000000 and at.Z<12000512 and at.X<2^24 and at.Y<2^24 and at.X%1==0 and at.Y%1==0,'exact integers, Z in the stand range')
+            assert(at.Z>=12000000 and at.Z<12000640 and at.X<2^24 and at.Y<2^24 and at.X%1==0 and at.Y%1==0,'exact integers, Z in the stand range')
         end
     end
     -- In place: an idle pass writes nothing; a change bumps the revision on the same components.
@@ -915,32 +915,32 @@ do
     local boxes={box1,box2,box3};local count=0;for _,b in ipairs(boxes) do count=count+b.created end
     X=new();pass()
     local after=0;for _,b in ipairs(boxes) do after=after+b.created end
-    assert(after==count and #box1.components==4,'a new instance finds its records again')
+    assert(after==count and #box1.components==5,'a new instance finds its records again')
     -- A lost stand, a reset and a base that went take the records off.
     standing({a2},{b1,'BaseCampWorkHard02'});pass()
-    assert(#box1.components==0 and #box2.components==4 and #box3.components==4,'no stand, no records, and the others stay')
+    assert(#box1.components==0 and #box2.components==5 and #box3.components==5,'no stand, no records, and the others stay')
     assert(set(sender(guildA),a1,'minFightLevel',9)==false,'no stand, no request')
     standing(table.unpack(ALL3));pass()
-    assert(#box1.components==4 and read(box1).minFightLevel==X.current(ka1).minFightLevel,'the stand back: the records back, from the kept values')
+    assert(#box1.components==5 and read(box1).minFightLevel==X.current(ka1).minFightLevel,'the stand back: the records back, from the kept values')
     E.config.resetToVanilla=true;pass()
     assert(#box1.components==0 and #box2.components==0 and #box3.components==0,'reset: every record off')
     E.config.resetToVanilla=false;pass()
-    assert(#box1.components==4,'and back')
+    assert(#box1.components==5,'and back')
     lists.PalBaseCampModel={a2,b1};pass()
-    assert(#box1.components==0 and #box2.components==4,'a base that went')
+    assert(#box1.components==0 and #box2.components==5,'a base that went')
     lists.PalBaseCampModel={a1,a2,b1};pass()
     -- A Palbox that is not replicated costs the log one line, not the passes.
     box1.bReplicates=false;for i=#box1.components,1,-1 do box1.components[i]:K2_DestroyComponent(box1) end
     local errs=#errors;pass();assert(#errors==errs+1,'one guarded failure, the passes go on')
     errors={}
-    box1.bReplicates=true;pass();assert(#box1.components==4)
+    box1.bReplicates=true;pass();assert(#box1.components==5)
     -- A reload with resetToVanilla set, or after a stand was lost: the new instance takes off what the last one left.
     E.config.resetToVanilla=true;X=new();pass()
     assert(#box1.components==0 and #box2.components==0 and #box3.components==0,'reset set before a reload: every record off')
-    E.config.resetToVanilla=false;pass();assert(#box1.components==4,'and back')
+    E.config.resetToVanilla=false;pass();assert(#box1.components==5,'and back')
     standing({a2},{b1,'BaseCampWorkHard02'});X=new();pass()
-    assert(#box1.components==0 and #box2.components==4 and #box3.components==4,'a stand lost before a reload: its records off, the others kept')
-    standing(table.unpack(ALL3));pass();assert(#box1.components==4)
+    assert(#box1.components==0 and #box2.components==5 and #box3.components==5,'a stand lost before a reload: its records off, the others kept')
+    standing(table.unpack(ALL3));pass();assert(#box1.components==5)
     -- Group markers and the group wire stay as they were.
     assert(X.decode(X.encode({A=1,B=2,C=3,D=4},2))==2,'group wire unchanged')
     assert(#errors==0,table.concat(errors,' | '))
@@ -966,3 +966,84 @@ do
     assert(ok,'no glyph module: no error')
 end
 print('PASS: the stand hook routes glyph requests after the colours')
+
+-- Eat their fill: a base's share raises the meals of its own Pals only, never below the game's, and nothing else.
+do
+    local s0=X.settings({})
+    assert(s0.eatFill==0,'default: the game\'s rule')
+    assert(X.settings({standEatFill=120}).eatFill==95 and X.settings({standEatFill=-3}).eatFill==0 and X.settings({standEatFill='x'}).eatFill==0,'eat fill 0..95')
+    assert(X.eatTarget(0,380,80)==nil and X.eatTarget(90,380,80)==342,'off: nothing; 90 % of 380: 342 points')
+    assert(X.eatTarget(90,380,400)==nil and X.eatTarget(30,100,80)==nil,'never lower than the meal\'s own value')
+    assert(X.eatTarget(100,100,80)==95 and X.eatTarget(90,nil,80)==nil and X.eatTarget(90,0,80)==nil and X.eatTarget(90,0/0,80)==nil,'capped at 95 %; a stomach unread: nothing')
+    -- The wire and the records.
+    local g=X.encodeSetting('eatFill',12345,90)
+    local d=X.decodeSetting(g)
+    assert(g.A==0x47475315 and d.field=='eatFill' and d.value==90,'op 0x15')
+    assert(not pcall(X.encodeSetting,'eatFill',12345,96) and X.decodeSetting({A=0x47475315,B=1,C=96,D=0})==nil,'96 refused')
+    local s90=X.settings({standEatFill=90})
+    local recs=X.records(s90,1,5)
+    assert(#recs==5 and recs[5].X==90 and recs[5].Y==0 and recs[5].Z==12000000+4*128+5,'the meals record')
+    assert(X.readRecords(recs).eatFill==90,'read back')
+    local old={recs[1],recs[2],recs[3],recs[4]}
+    assert(X.readRecords(old).eatFill==0,'a 0.2.7 server (four records): the game\'s rule')
+    local torn={recs[1],recs[2],recs[3],recs[4],{X=90,Y=0,Z=recs[5].Z+1}}
+    local r,why=X.readRecords(torn);assert(r==nil and why=='revisions','the meals record at another revision: wait')
+    r,why=X.readRecords({recs[1],recs[2],recs[3],recs[4],{X=96,Y=0,Z=recs[5].Z}});assert(r==nil and why=='meals','a share past 95: refused')
+    assert(X.recordIndex({X=90,Y=0,Z=12000000+4*128})==4 and X.recordIndex({X=0,Y=0,Z=12000000+5*128})==nil,'k 4 read, past it not')
+    -- A base with two Pals at a wooden stand, and a Pal of no base; each with a meal under way.
+    local Xe=new()
+    E.config={resetToVanilla=false}
+    local function eater(maxStomach,name)
+        local slot,param=worker(true)
+        function param:GetMaxFullStomach()return maxStomach end
+        param.SaveParameter.CharacterID={ToString=function()return name end}
+        local comp=obj('component');function comp:GetIndividualParameter()return param end
+        local pawn=obj('pawn',{CharacterParameterComponent=comp})
+        local controller=obj('controller');function controller:K2_GetPawn()return pawn end
+        local actions=obj('actions');function actions:GetOuter()return controller end
+        local meal=obj('meal',{HungeryParameter={RecoverSatietyTo=80,EatMaxNum=10}})
+        function meal:GetOuter()return actions end
+        return slot,param,meal
+    end
+    local sa,pa,ma=eater(380,'Ronin_Dark')
+    local sb,pb,mb=eater(150,'KendoFrog_Dark')
+    local _,_,mx=eater(400,'GrassMammoth')
+    local b=base({sa,sb})
+    local key=X.key(b.key)
+    lists.PalBaseCampModel={b};lists.PalMapObjectBaseCampPassiveWorkHardModel={stand(b)};lists.PalCharacter={};lists.PalInvaderIncidentBase={}
+    lists.PalAIActionBaseCampRecoverHungry={ma,mb,mx}
+    local function epass()clock=clock+5;Xe.refresh(clock)end
+    epass()
+    assert(ma.HungeryParameter.RecoverSatietyTo==80 and ma.HungeryParameter.EatMaxNum==10 and mb.HungeryParameter.RecoverSatietyTo==80,'off: the game\'s meals')
+    assert(Xe.setBase(key,'eatFill',90)==true,'a player sets 90 % at the base')
+    clock=clock+60;epass()   -- a base's line goes to the log at most once a minute
+    assert(ma.HungeryParameter.RecoverSatietyTo==342 and ma.HungeryParameter.EatMaxNum==99,'Ronin eats to 342 of 380')
+    assert(mb.HungeryParameter.RecoverSatietyTo==135 and mb.HungeryParameter.EatMaxNum==99,'the frog to 135 of 150')
+    assert(mx.HungeryParameter.RecoverSatietyTo==80 and mx.HungeryParameter.EatMaxNum==10,'a Pal of no stand base: the game\'s meal')
+    local seenLog=false
+    for _,l in ipairs(logs) do if l:find('Pals eat until 90% full',1,true) then seenLog=true end end
+    assert(seenLog,'the base\'s rule in the log')
+    -- The game starts the next meal from its own values: raised again; a meal already higher is left.
+    ma.HungeryParameter.RecoverSatietyTo,ma.HungeryParameter.EatMaxNum=80,10
+    mb.HungeryParameter.RecoverSatietyTo=149
+    clock=clock+1;Xe.refresh(clock)
+    assert(ma.HungeryParameter.RecoverSatietyTo==342 and mb.HungeryParameter.RecoverSatietyTo==149,'the next meal raised within a second; never lowered')
+    -- Kept on disk and read back.
+    assert(files['MEM/stand-state.txt']:find('eat '..key..' 90',1,true),'eat line on disk')
+    assert(new().current(key).eatFill==90,'a restart keeps it')
+    assert(X.readRecords(X.records(Xe.current(key),1,0)).eatFill==90,'the records say 90')
+    -- resetToVanilla: no meal is raised any more.
+    E.config.resetToVanilla=true
+    epass()
+    ma.HungeryParameter.RecoverSatietyTo,ma.HungeryParameter.EatMaxNum=80,10
+    clock=clock+1;Xe.refresh(clock)
+    assert(ma.HungeryParameter.RecoverSatietyTo==80 and ma.HungeryParameter.EatMaxNum==10,'reset: the game\'s meals')
+    E.config.resetToVanilla=false
+    -- 0 at the base: off again.
+    assert(Xe.setBase(key,'eatFill',0)==true)
+    epass()
+    assert(ma.HungeryParameter.RecoverSatietyTo==80,'0: the game\'s rule')
+    lists.PalAIActionBaseCampRecoverHungry=nil
+    assert(#errors==0,table.concat(errors,' | '))
+end
+print('PASS: eat their fill: setting, wire 0x15, meals record (0.2.7 servers read as off), raises only its base\'s meals, never lower, kept, reset')

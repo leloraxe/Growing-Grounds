@@ -25,6 +25,8 @@ return function(E)
         -- Base glyphs: a raid's info names the base it reaches (the shield's deed, src/glyph.lua).
         PalInvaderInfo='/Script/Pal.PalInvaderInfo',
         PalTimeManager='/Script/Pal.PalTimeManager',
+        -- Eat their fill: a base Pal's meal under way (src/stand.lua X.eatPass).
+        PalAIActionBaseCampRecoverHungry='/Script/Pal.PalAIActionBaseCampRecoverHungry',
     }
     local sets,paths={},{}
     local function current(record)

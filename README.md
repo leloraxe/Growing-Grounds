@@ -12,7 +12,7 @@
 - **Torches that last:** torches in your base burn up to 4.5 times longer.
 - **Walls that hold:** what you build in your base gets up to 4.5 times its HP.
 - **Pals that learn on the job:** base Pals earn up to +150% EXP.
-- **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, and which wild Pals to fight.
+- **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
@@ -57,7 +57,7 @@ From base level 11, the Pals working at your base earn more EXP, up to +150%. On
 
 ## A Monitoring Stand with rules
 
-At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights; raids are always fought.
+At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. Pals can eat their fill: a hungry Pal stays at the feed box until its stomach reaches the share you set, instead of going back half fed and returning soon after. You also choose which wild Pals your base fights; raids are always fought.
 
 ![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](assets/showcase/refresh/growing-grounds-stand-panel.png)
 
@@ -241,7 +241,7 @@ Gameplay options: `growthPercentPerLevel`, `maxRangeBonusPercent`, `maxChestBonu
 `maxTorchBonusPercent`, `torchStartLevel`, `maxPalExpBonusPercent`, `palExpStartLevel`,
 `maxStructureHealthBonusPercent`, `structureStartLevel`, `resetToVanilla`.
 Monitoring Stand (server): `standMinFightLevel`, `standIgnoreLuckyPals`, `standBreakHours`,
-`standRestSanity`, `standGroupBreakHours`.
+`standRestSanity`, `standEatFill`, `standGroupBreakHours`.
 Base look: `baseColors`, `dockSpheres`, `dockEffect` (your own display choice).
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,
 `upgradeEffectHeight` (centimetres), `placementPulse`.

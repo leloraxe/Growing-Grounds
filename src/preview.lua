@@ -413,8 +413,8 @@ return function(E)
     -- feature sees what is taken (tests/test_records.lua checks that no two share an op or a Z). Saved and sent as they are.
     P.wire={
         MARK=0x47475300,
-        stand={ops={minFightLevel=0x10,ignoreLucky=0x11,restSanity=0x12,breakHours=0x13,groupHours=0x14},
-            records=12000000,group=4747000},   -- records..+511 on the Palbox; group+1..+6 on a Pal
+        stand={ops={minFightLevel=0x10,ignoreLucky=0x11,restSanity=0x12,breakHours=0x13,groupHours=0x14,eatFill=0x15},
+            records=12000000,group=4747000},   -- records..+639 on the Palbox (five records); group+1..+6 on a Pal
         color={op=0x20,z=13000001},
         dock={z=13000002},
         -- z: the 0.2.6 glyph record (shapes 1..16); band..bandTop: the record for more shapes, whose Z carries the mask's

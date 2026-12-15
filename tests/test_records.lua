@@ -39,9 +39,9 @@ do
     local function op(v) assert(v > 0 and v < 256, 'an op is the low byte of MARK + op'); assert(not ops[v], 'op ' .. v .. ' is shared'); ops[v] = true; n = n + 1 end
     for _, v in pairs(W.stand.ops) do op(v) end
     op(W.color.op); op(W.glyph.op); op(W.glyph.lookOp)
-    assert(n == 8)
-    -- the Zs as ranges: a stand writes 4 records of 128 revisions, a Pal's group marker is group + 1..6
-    local ranges = {{W.stand.records, W.stand.records + 4 * 128 - 1}, {W.stand.group + 1, W.stand.group + 6},
+    assert(n == 9)
+    -- the Zs as ranges: a stand writes 5 records of 128 revisions, a Pal's group marker is group + 1..6
+    local ranges = {{W.stand.records, W.stand.records + 5 * 128 - 1}, {W.stand.group + 1, W.stand.group + 6},
         {W.color.z, W.color.z}, {W.dock.z, W.dock.z}, {W.glyph.z, W.glyph.z}, {W.version.z, W.version.z}, {W.glyph.band, W.glyph.bandTop},
         {100000, 100127}, {400000, 999999}}   -- the preview's own, as its file says
     for i = 1, #ranges do

@@ -713,8 +713,8 @@ do
     server=true;boxes={standHost}
     local pub=make(withUtil(E));local before=created
     pub.refresh();pub.publish(standHost,base,145);pub.finish()
-    assert(created==before+1 and #standHost.components==5,'the preview adds its one record beside the four')
-    local preview=standHost.components[5]
+    assert(created==before+1 and #standHost.components==6,'the preview adds its one record beside the five')
+    local preview=standHost.components[6]
     assert(preview.RelativeLocation.X==14000 and preview.RelativeLocation.Y==14500 and preview.RelativeLocation.Z==-(1+9+1001*41),'its record is the version 4 stamp')
     for i,at in ipairs(records) do
         local c=standHost.components[i]
@@ -725,7 +725,7 @@ do
     pub.refresh();pub.finish()
     assert(not preview.alive,'removing the preview removes the preview')
     for i,at in ipairs(records) do assert(standHost.components[i].alive and standHost.components[i].RelativeLocation.Z==at.Z) end
-    -- A client with the four records and no preview reads no preview; with both it reads the preview.
+    -- A client with the five records and no preview reads no preview; with both it reads the preview.
     local remote2=box('clientWithStand')
     trapped(remote2,records)
     server=false;boxes={remote2}
@@ -743,9 +743,9 @@ do
         boxes={remote2}
     end
     -- The decoders refuse the whole range, whatever X and Y say.
-    for k=0,3 do for rev=0,127 do
+    for k=0,4 do for rev=0,127 do
         local z=12000000+k*128+rev
-        remote2.components[5].RelativeLocation={X=14000,Y=14500,Z=z}
+        remote2.components[6].RelativeLocation={X=14000,Y=14500,Z=z}
         reader.refresh()
         assert(reader.read(base,3500,9,4900)==nil,'Z '..z..' is no preview record')
     end end

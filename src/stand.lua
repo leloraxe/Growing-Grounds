@@ -23,6 +23,15 @@
 --    (OffWorkSuitabilityList, the game's per-Pal work switches); they idle, eat and rest on their own.
 --  * SAN rest, iron stand (tier 2) and up: a Pal under the SAN threshold stops working until it is
 --    back to the threshold + 30 (100 at most).
+--  * Eat their fill, every stand (PK, 2026-12-15: "its a good feature"; Palished's idea): a hungry Pal that goes to
+--    the feed box eats until the chosen share of its stomach, then goes back to work. The game ends a base Pal's meal at
+--    80 points and half its stomach, or after 10 items (BaseCampWorkerFinishEatingFullStomach, BaseCampWorkerFinishEatCount
+--    and FullStomachPalStartEatFood; a 380 Pal stops at 203), so it comes back soon. Each meal is a
+--    PalAIActionBaseCampRecoverHungry whose HungeryParameter copies those values; every second the rule raises the
+--    meal of a Pal at a base whose stand has it on: RecoverSatietyTo to the share of its stomach (points, never lower than
+--    the game's) and EatMaxNum to 99. Proved in the test copy, 2026-12-15 (Growing Grounds/.local/eat-fill-20261215):
+--    raised to 90 %, five Pals stopped at 91..99 %, the others at the game's 88/150; raised mid-meal, it holds. Nothing is
+--    saved: the next meal starts from the game's values again, so 0, resetToVanilla or removing the mod is the game's rule.
 --  * Groups, every stand, more with a better one (PK, 2026-12-10: "A B C only on the first one, A B C D on
 --    the metal one and the last has them all"): A-C, A-D, A-F. Each group has its own break hours. Players
 --    choose a Pal's group in the stand's menu (src/stand_ui.lua); a client asks through the game's
@@ -42,6 +51,7 @@ return function(E)
     local FIGHT_PERIOD, WORK_PERIOD = 1, 5      -- seconds between passes
     local WORK_TYPES = 14                       -- EPalWorkSuitability 1..14: every work type
     local REST_MARGIN = 30                      -- a resting Pal works again at threshold + 30
+    local EAT_TOP, EAT_ITEMS = 95, 99           -- eat their fill: the highest share; the item limit of a raised meal
     local GROUPS = {'A', 'B', 'C', 'D', 'E', 'F'}
     local STATE = (E.root or '') .. 'stand-state.txt'
 
@@ -70,6 +80,8 @@ return function(E)
         s.breakHours = hours(config.standBreakHours)
         local san = config.standRestSanity
         s.restSanity = (type(san) == 'number' and san == san) and math.max(0, math.min(95, math.floor(san))) or 30
+        local fill = config.standEatFill
+        s.eatFill = (type(fill) == 'number' and fill == fill) and math.max(0, math.min(EAT_TOP, math.floor(fill))) or 0
         s.groupHours = {}
         local groups = type(config.standGroupBreakHours) == 'table' and config.standGroupBreakHours or {}
         for _, g in ipairs(GROUPS) do s.groupHours[g] = hours(groups[g]) end
@@ -225,6 +237,17 @@ return function(E)
         end
         local brk = s.breakHours[slot] or (s.groupHours[group or 'A'] or {})[slot] or false
         return (brk or rest) and true or false, rest
+    end
+
+    -- Eat their fill: the points a meal should end at, for a Pal of `max` stomach at a base whose share is `fill`
+    -- (percent); nil while the game's own value stands (the rule off, a stomach unread, or `own`, the meal's
+    -- RecoverSatietyTo now, already as high).
+    function X.eatTarget(fill, max, own)
+        fill, max = int(fill), tonumber(max)
+        if not fill or fill <= 0 or not max or max ~= max or max <= 0 then return nil end
+        local target = max * math.min(fill, EAT_TOP) / 100
+        if type(own) == 'number' and own >= target then return nil end
+        return target
     end
 
     -- Own values, on disk -------------------------------------------------------------------------
@@ -553,21 +576,24 @@ return function(E)
     -- own (X.settings). A client asks with the same RequestRepair_ToServer FGuid, one setting's whole value
     -- per message (a repeat or a reordering does no harm):
     --   A = MARK + op   0x10 minFightLevel 1..99, 0x11 ignoreLucky 0/1, 0x12 restSanity 0..95 (stand tier 2
-    --                   and up), 0x13 break hours of the base, 0x14 break hours of the group named in D
+    --                   and up), 0x13 break hours of the base, 0x14 break hours of the group named in D,
+    --                   0x15 eatFill 0..95
     --   B = the base's fingerprint, u32(A) ~ u32(B) ~ u32(C) ~ u32(D) of its id
     --   C = the value; hours are a 24-bit mask, bit H-1 for hour H
     --   D = the group index 1..6 for 0x14, else 0
-    -- Today's X.decode reads none of these. The server shows the base's values on four hidden components of
+    -- Today's X.decode reads none of these. The server shows the base's values on five hidden components of
     -- its Palbox, one RelativeLocation each (X.records): Z = RECORDS + k*128 + revision (k 0 = head, 1 = groups
-    -- A/B, 2 = C/D, 3 = E/F); X and Y are exact integers below 2^24. The head's X packs the level (7 bits),
+    -- A/B, 2 = C/D, 3 = E/F, 4 = meals); X and Y are exact integers below 2^24. The head's X packs the level (7 bits),
     -- Lucky (1), SAN rest (7) and the stand tier (2), its Y is the base break hours; a group record's X and Y
-    -- are two groups' hours. The revision is bumped on any change, and a reader waits until all four agree.
+    -- are two groups' hours; the meals record's X is the eat-fill share, its Y 0. The revision is bumped on any
+    -- change, and a reader waits until the records agree. The meals record came in 0.2.8: a 0.2.7 reader does not
+    -- see it (its range stops at k 3), and a reader treats a server without it as the game's rule (0).
     -- RECORDS is out of every older decoder's range: the preview's Palbox records stop at a Z whose
     -- Palbox cap passes 64 (Z over 9,328,320), and its other records sit at 100000..100127 and 4747001..4747006.
     local OPS = WIRE.stand.ops
     local FIELDS = {}
     for field, op in pairs(OPS) do FIELDS[op] = field end
-    local RECORDS, REVISIONS, MASK24 = WIRE.stand.records, 128, 0xFFFFFF
+    local RECORDS, REVISIONS, MASK24, RECORD_COUNT = WIRE.stand.records, 128, 0xFFFFFF, 5
     X.OPS = OPS
     -- The base id (A, B, C, D) as a 32-bit fingerprint; nil if a part is unreadable.
     function X.fingerprint(id)
@@ -595,6 +621,7 @@ return function(E)
         if field == 'minFightLevel' then return value >= 1 and value <= 99 end
         if field == 'ignoreLucky' then return value == 0 or value == 1 end
         if field == 'restSanity' then return value >= 0 and value <= 95 end
+        if field == 'eatFill' then return value >= 0 and value <= EAT_TOP end
         return value >= 0 and value <= MASK24
     end
     -- The FGuid of one setting. value: a number, or for ignoreLucky a boolean, for the hours a set or a mask;
@@ -661,6 +688,7 @@ return function(E)
             if b.minFightLevel ~= nil then s.minFightLevel = b.minFightLevel end
             if b.ignoreLucky ~= nil then s.ignoreLucky = b.ignoreLucky end
             if b.restSanity ~= nil then s.restSanity = b.restSanity end
+            if b.eatFill ~= nil then s.eatFill = b.eatFill end
             if b.breakHours ~= nil then s.breakHours = X.hourSet(X.mask(b.breakHours)) end
             for _, g in ipairs(GROUPS) do
                 if b.groupHours[g] ~= nil then s.groupHours[g] = X.hourSet(X.mask(b.groupHours[g])) end
@@ -668,7 +696,7 @@ return function(E)
         end
         return s
     end
-    -- On disk, one line per value after the Pals' lines, as `kind base value`: level, lucky (0/1), rest, hours
+    -- On disk, one line per value after the Pals' lines, as `kind base value`: level, lucky (0/1), rest, eat, hours
     -- and hoursA..hoursF (hour numbers, comma separated; - is a set that is empty on purpose, a line that is
     -- absent is a value never set). An older build skips these lines.
     function loadBase(kind, key, value)
@@ -685,6 +713,8 @@ return function(E)
             entry().ignoreLucky = value == '1'
         elseif kind == 'rest' and value:match('^%d+$') and inRange('restSanity', tonumber(value)) then
             entry().restSanity = tonumber(value)
+        elseif kind == 'eat' and value:match('^%d+$') and inRange('eatFill', tonumber(value)) then
+            entry().eatFill = tonumber(value)
         elseif (kind == 'hours' or group) and (value == '-' or value:match('^[%d,]+$')) then
             local set, any = {}, false
             for text in value:gmatch('%d+') do
@@ -711,13 +741,14 @@ return function(E)
             if b.minFightLevel ~= nil then lines[#lines + 1] = 'level ' .. key .. ' ' .. b.minFightLevel end
             if b.ignoreLucky ~= nil then lines[#lines + 1] = 'lucky ' .. key .. ' ' .. (b.ignoreLucky and '1' or '0') end
             if b.restSanity ~= nil then lines[#lines + 1] = 'rest ' .. key .. ' ' .. b.restSanity end
+            if b.eatFill ~= nil then lines[#lines + 1] = 'eat ' .. key .. ' ' .. b.eatFill end
             if b.breakHours ~= nil then lines[#lines + 1] = 'hours ' .. key .. ' ' .. hourList(b.breakHours) end
             for _, g in ipairs(GROUPS) do
                 if b.groupHours[g] ~= nil then lines[#lines + 1] = 'hours' .. g .. ' ' .. key .. ' ' .. hourList(b.groupHours[g]) end
             end
         end
     end
-    -- The four records of a base: settings s (X.current), its best stand's tier 1..3 and a revision 0..127.
+    -- The five records of a base: settings s (X.current), its best stand's tier 1..3 and a revision 0..127.
     -- A list of {X, Y, Z}, the head first.
     function X.records(s, tier, rev)
         rev, tier = int(rev), int(tier)
@@ -730,20 +761,22 @@ return function(E)
             list[k + 1] = {X = X.mask(s.groupHours[GROUPS[2 * k - 1]]), Y = X.mask(s.groupHours[GROUPS[2 * k]]),
                 Z = RECORDS + k * REVISIONS + rev}
         end
+        list[5] = {X = s.eatFill or 0, Y = 0, Z = RECORDS + 4 * REVISIONS + rev}
         return list
     end
-    -- k (0 head, 1..3 groups) and the revision when a location is one of these records, else nil.
+    -- k (0 head, 1..3 groups, 4 meals) and the revision when a location is one of these records, else nil.
     function X.recordIndex(at)
         -- In game a RelativeLocation is a UE4SS struct (userdata), in the tests a table.
         if type(at) ~= 'table' and type(at) ~= 'userdata' then return end
         local x, y, z = int(read(function() return at.X end)), int(read(function() return at.Y end)), int(read(function() return at.Z end))
         if not (x and y and z) or x < 0 or x > MASK24 or y < 0 or y > MASK24 then return end
-        if z < RECORDS or z >= RECORDS + 4 * REVISIONS then return end
+        if z < RECORDS or z >= RECORDS + RECORD_COUNT * REVISIONS then return end
         return (z - RECORDS) // REVISIONS, (z - RECORDS) % REVISIONS
     end
-    -- The settings a base's locations tell, {minFightLevel, ignoreLucky, restSanity, breakHours, groupHours,
+    -- The settings a base's locations tell, {minFightLevel, ignoreLucky, restSanity, eatFill, breakHours, groupHours,
     -- tier, revision}; any other location in the list is skipped. nil plus a word while a record is missing
-    -- ('head' for the head), the four revisions differ ('revisions') or a value cannot be read.
+    -- ('head' for the head), the revisions differ ('revisions') or a value cannot be read. The meals record may be
+    -- absent (a 0.2.7 server): then eatFill is 0, the game's rule.
     function X.readRecords(list)
         local found = {}
         for _, at in ipairs(list or {}) do
@@ -764,6 +797,12 @@ return function(E)
         local s = {minFightLevel = x & 0x7F, ignoreLucky = ((x >> 7) & 1) == 1, restSanity = (x >> 8) & 0x7F,
             tier = (x >> 15) & 3, breakHours = X.hourSet(found[0].y), groupHours = {}, revision = found[0].rev}
         if x >> 17 ~= 0 or s.minFightLevel < 1 or s.minFightLevel > 99 or s.restSanity > 95 or s.tier < 1 then return nil, 'head' end
+        s.eatFill = 0
+        if found[4] then
+            if found[4].rev ~= found[0].rev then return nil, 'revisions' end
+            if found[4].x > EAT_TOP or found[4].y ~= 0 then return nil, 'meals' end
+            s.eatFill = found[4].x
+        end
         for k = 1, 3 do
             s.groupHours[GROUPS[2 * k - 1]] = X.hourSet(found[k].x)
             s.groupHours[GROUPS[2 * k]] = X.hourSet(found[k].y)
@@ -823,7 +862,7 @@ return function(E)
             pcall(function() record.component:K2_DestroyComponent(owner) end)
         end
     end
-    -- A base's settings on its Palbox: four hidden replicated components made with the preview's recipe
+    -- A base's settings on its Palbox: five hidden replicated components made with the preview's recipe
     -- (src/preview.lua, shared through E.preview), found again by their Z, so a reload adopts them.
     local boards = {}   -- base key -> {palbox}; the bases whose records this machine keeps
     local swept = false -- records an earlier instance left were looked for (X.workPass)
@@ -851,7 +890,7 @@ return function(E)
             palbox:ForceNetUpdate()
         end)
     end
-    -- Make the four records of one base say what X.current(key) says: created once, then set in place, the
+    -- Make the five records of one base say what X.current(key) says: created once, then set in place, the
     -- revision bumped when any value changed.
     local function show(key, tier, palboxes)
         local palbox = E.preview and palboxes()[key]
@@ -860,12 +899,12 @@ return function(E)
         local parts, extra = recordsOn(palbox)
         for _, c in ipairs(extra) do destroy(palbox, c) end
         local rev, changed = nil, false   -- the head's revision, else any record's
-        for k = 0, 3 do
+        for k = 0, RECORD_COUNT - 1 do
             local _, r = X.recordIndex(parts[k] and parts[k].RelativeLocation)
             rev = rev or r
         end
         local want = X.records(X.current(key), tier, rev or 0)
-        for k = 0, 3 do
+        for k = 0, RECORD_COUNT - 1 do
             local at = parts[k] and parts[k].RelativeLocation
             local _, r = X.recordIndex(at)
             if parts[k] and (r ~= rev or at.X ~= want[k + 1].X or at.Y ~= want[k + 1].Y) then changed = true end
@@ -874,7 +913,7 @@ return function(E)
             rev = (rev + 1) % REVISIONS
             want = X.records(X.current(key), tier, rev)
         end
-        for k = 0, 3 do
+        for k = 0, RECORD_COUNT - 1 do
             local location = want[k + 1]
             if not parts[k] then
                 local component = E.preview.attach(palbox, location, function(c)
@@ -926,7 +965,11 @@ return function(E)
     X.senderGuild = senderGuild
 
     -- Passes ----------------------------------------------------------------------------------------
-    local lastFight, lastWork, resting, held = nil, nil, {}, {}
+    local lastFight, lastWork, lastEat, resting, held = nil, nil, nil, {}, {}
+    -- Eat their fill: the Pals of the bases with a share, by the full name of their individual parameter ->
+    -- {key, fill, max, name}; made again by every work pass. owners: a meal's full name -> its Pal's parameter name.
+    local eaters, owners = {}, {}
+    local MEALS = 'PalAIActionBaseCampRecoverHungry'
     -- A base's state goes to the log when it changes, at most once a minute per base and kind.
     local announced, loggedAt = {}, {}
     local function note(kind, base, text, now)
@@ -1025,14 +1068,24 @@ return function(E)
         end
         local owned = bases()
         local standing = stands(owned)
+        local eating = {}
         for key, entry in pairs(standing) do
             local base = entry.base
             do
                 E.guard('Monitoring Stand work', function()
                     local s = X.current(key)   -- this base's own settings, never another's
                     local offCount, marked = 0, 0
+                    local fill = not E.config.resetToVanilla and s.eatFill or 0
                     for _, w in ipairs(workers(base)) do
                         live[w.id] = true
+                        if fill > 0 then
+                            local name = read(function() return w.param:GetFullName() end)
+                            local max = read(function() return w.param:GetMaxFullStomach() end)
+                            if name and max then
+                                eating[name] = {key = key, fill = fill, max = max,
+                                    name = read(function() return w.param.SaveParameter.CharacterID:ToString() end) or '?'}
+                            end
+                        end
                         local off, rest = false, nil
                         if not E.config.resetToVanilla and slot then
                             local sanity = read(function() return w.param:GetSanityValue() end)
@@ -1050,6 +1103,9 @@ return function(E)
                         end
                     end
                     note('work', key, offCount > 0 and string.format('%d Pal(s) on a break or resting', offCount) or 'Pals at work', now)
+                    if not E.config.resetToVanilla then
+                        note('eat', key, fill > 0 and string.format('Pals eat until %d%% full', fill) or 'Pals eat as the game does', now)
+                    end
                     if not E.config.resetToVanilla then
                         note('groups', key, string.format('stand tier %d, groups A to %s, %d Pal(s) marked',
                             entry.tier, GROUPS[X.groupCount(entry.tier)] or '?', marked), now)
@@ -1074,6 +1130,8 @@ return function(E)
             end
             swept = true
         end
+        eaters = eating
+        if next(eating) then E.objects.all(MEALS) end   -- seeds the meals' set (X.eatPass reads it every second)
         for id in pairs(resting) do if not live[id] then resting[id] = nil end end
         for id in pairs(published) do if not shown[id] then unpublish(id) end end
         -- A base that lost its stand (or a restart since): its Pals with kept values get them back.
@@ -1091,6 +1149,42 @@ return function(E)
         -- A Pal the mod changed that is no longer at any stand's base gets its own switches back now.
         restoreHeld(live)
         X.save()
+    end
+    -- Eat their fill, every second: each meal under way of a Pal in `eaters` ends at its base's share, not at the
+    -- game's 80 points or 10 items. A meal is raised once; the game starts the next one from its own values again.
+    function X.eatPass(now)
+        now = now or os.time()
+        if lastEat and now >= lastEat and now - lastEat < FIGHT_PERIOD then return end
+        lastEat = now
+        if not next(eaters) then owners = {}; return end
+        -- Never a global search here: the work pass seeds the set, construction notifications keep it.
+        local meals, names = E.objects.tracked(MEALS)
+        if not meals then return end
+        local seen = {}
+        for i, meal in ipairs(meals) do
+            local id = names and names[i] or read(function() return meal:GetFullName() end)
+            if id then
+                -- ActionsComp < the Pal's AI controller < its pawn's own parameter.
+                local owner = owners[id] or read(function()
+                    return meal:GetOuter():GetOuter():K2_GetPawn().CharacterParameterComponent:GetIndividualParameter():GetFullName()
+                end)
+                seen[id] = owner
+                local e = owner and eaters[owner]
+                if e then
+                    local own = read(function() return meal.HungeryParameter.RecoverSatietyTo end)
+                    local target = X.eatTarget(e.fill, e.max, own)
+                    if target then
+                        local ok = pcall(function()
+                            meal.HungeryParameter.RecoverSatietyTo = target
+                            if meal.HungeryParameter.EatMaxNum < EAT_ITEMS then meal.HungeryParameter.EatMaxNum = EAT_ITEMS end
+                        end)
+                        note('meal', e.key, ok and string.format('%s eats to %.0f of %.0f (the game: %s)', e.name, target, e.max, tostring(own))
+                            or 'a meal could not be raised', now)
+                    end
+                end
+            end
+        end
+        owners = seen
     end
     -- The group of a Pal: chosen in the stand's menu, A until then. With a tier, a group past that stand's
     -- count counts as A (a base whose better stand is gone); the choice stays on disk for its return.
@@ -1133,7 +1227,7 @@ return function(E)
     -- A setting request from a client (see Settings per base). True when a base of the sender's guild, with
     -- a stand, took the value. The fingerprint must name exactly one such base.
     local NAMES = {minFightLevel = 'minimum fight level', ignoreLucky = 'ignore Lucky Pals', restSanity = 'SAN rest',
-        breakHours = 'break hours', groupHours = 'break hours of group'}
+        eatFill = 'eat until full (%)', breakHours = 'break hours', groupHours = 'break hours of group'}
     function X.settingRequest(component, g, now)
         local d, why = X.decodeSetting(g)
         if not d and not why then return false end
@@ -1222,6 +1316,7 @@ return function(E)
     function X.refresh(now)
         X.fightPass(now)
         X.workPass(now)
+        E.guard('Monitoring Stand meals', function() X.eatPass(now) end)
     end
     E.guard('Monitoring Stand state', X.load)
     return X
