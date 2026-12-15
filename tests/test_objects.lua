@@ -79,3 +79,25 @@ assert(#O.tracked('PalMapObjectPalFoodBoxModel')==2,'a seeded food box set can b
 newBox.alive=false
 assert(#O.all('PalMapObjectPalFoodBoxModel')==1,'a destroyed food box is dropped')
 print('PASS: no steady object scans, empty/late discovery, deletion, travel, identity reuse, static cache and registration fallback')
+-- A set read in slices (the structure walk): records as they are, with no full name asked; each is checked when read (keep),
+-- and a stale one leaves the set. The set is seeded once and then fed by construction, like the full list.
+do
+    local models={obj('World1.Wall1'),obj('World1.Wall2'),obj('Default__Wall',0x10)}
+    live.PalMapObjectModel=models
+    local asked=0
+    for _,m in ipairs(models) do local f=m.GetFullName;m.GetFullName=function(s) asked=asked+1;return f(s) end end
+    local list=O.records('PalMapObjectModel')
+    assert(#list==2 and counts.PalMapObjectModel==1,'seeded once, templates left out')
+    asked=0
+    list=O.records('PalMapObjectModel')
+    assert(#list==2 and asked==0 and counts.PalMapObjectModel==1,'the list asks no full name and does not scan again')
+    local built=obj('World1.Wall3');hooks['/Script/Pal.PalMapObjectModel'](built)
+    list=O.records('PalMapObjectModel');assert(#list==3,'a built model joins the list without a rescan')
+    models[1].alive=false
+    local kept=0;for _,r in ipairs(list) do if O.keep('PalMapObjectModel',r) then kept=kept+1 end end
+    assert(kept==2 and #O.records('PalMapObjectModel')==2,'a destroyed model is not kept and leaves the set')
+    models[2].name='World1.Reused'
+    for _,r in ipairs(O.records('PalMapObjectModel')) do O.keep('PalMapObjectModel',r) end
+    assert(#O.records('PalMapObjectModel')==1,'a reused wrapper is not kept')
+    print('PASS: a set read in slices: no full name asked for the list, each record checked when read, stale ones dropped')
+end

@@ -113,6 +113,22 @@ local function prewarm()
     guard('base glyph lookups', env.glyph.prewarm)
     guard('base colour lookups', env.colors.prewarm)
 end
+-- The structure walk goes a slice at a time (src/structure_health.lua): the refresh reads its first slice, and the rest follow
+-- a slice every STRUCTURE_STEP_MS, one chain at a time. A chain that stops on an error is taken up by the next refresh.
+local STRUCTURE_STEP_MS = 50
+local structureStepping = false
+local function structureSlices()
+    if structureStepping or not (Structure.busy and Structure.busy()) then return end
+    structureStepping = true
+    local function nextSlice()
+        ExecuteInGameThreadWithDelay(STRUCTURE_STEP_MS, function()
+            local more = false
+            guard('structure health slice', function() more = Structure.step() end)
+            if more then nextSlice() else structureStepping = false end
+        end)
+    end
+    nextSlice()
+end
 local pending = false
 -- perf.txt only (src/perf.lua): 'perf refresh max X ms over N passes', at most once a minute, not a line per pass.
 local refreshPeak = env.perf.peak('refresh',12,60)
@@ -128,6 +144,7 @@ local function refresh()
         guard('torch refresh', Torch.refresh)
         guard('Pal EXP refresh', PalExp.refresh)
         guard('structure health refresh', Structure.refresh)
+        guard('structure health slices', structureSlices)
         guard('UI refresh', UI.refresh)
         guard('chest UI refresh', env.chestUI.refresh)
         guard('World Settings refresh', WorldSettings.refresh)

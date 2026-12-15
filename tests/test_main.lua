@@ -6,6 +6,7 @@ local function run()
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
     local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local order,mapHooks,watchError={},{},false
+    local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
     local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
@@ -59,7 +60,7 @@ local function run()
             if name=='storage' then return {refresh=count('storage'),changed=count('changed')} end
             if name=='torch' then return {refresh=count('torch')} end
             if name=='pal_exp' then return {refresh=count('pal_exp')} end
-            if name=='structure_health' then return {refresh=count('structure'),forget=count('structureForget'),onModel=count('structureOnModel'),changed=function(object) counters.structureChanged=counters.structureChanged+1;counters.structureObject=object end} end
+            if name=='structure_health' then return {busy=function() return structureLeft>0 end,step=function() structureLeft=structureLeft-1;structureSteps=structureSteps+1;return structureLeft>0 end,refresh=count('structure'),forget=count('structureForget'),onModel=count('structureOnModel'),changed=function(object) counters.structureChanged=counters.structureChanged+1;counters.structureObject=object end} end
             if name=='changes' then return {install=noop} end
             if name=='stand' then
                 assert(env.colors and env.colors.onRequest and env.glyph and env.glyph.onRequest,'the stand hook routes colour and glyph requests: both exist first')
@@ -271,6 +272,24 @@ local function run()
     assert(counters.peakStart==2 and counters.peakDone==2,'each refresh is timed once for the perf peak line: '..counters.peakStart..' '..counters.peakDone)
     assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
     assert(counters.glyphServe==2,'the refresh also serves the base glyph records, after the dock sphere')
+    -- (15 Dec) the structure walk goes a slice at a time: a refresh that leaves it busy starts one chain of slices 50 ms apart,
+    -- which stops when the walk is done; a refresh during the chain starts no second one
+    do
+        assert(not timers[50] or #timers[50]==0,'no walk under way: no slice scheduled')
+        structureLeft=3
+        hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']();table.remove(timers[0],1)()
+        assert(#timers[50]==1 and structureSteps==0,'a busy walk: its next slice in 50 ms')
+        hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']();table.remove(timers[0],1)()
+        assert(#timers[50]==1,'a refresh during the chain starts no second chain')
+        table.remove(timers[50],1)();assert(structureSteps==1 and #timers[50]==1,'a slice, then the next one')
+        table.remove(timers[50],1)();table.remove(timers[50],1)()
+        assert(structureSteps==3 and #timers[50]==0,'the last slice ends the chain')
+        structureLeft=2
+        hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']();table.remove(timers[0],1)()
+        assert(#timers[50]==1,'a later walk starts a new chain')
+        table.remove(timers[50],1)();table.remove(timers[50],1)()
+        assert(structureSteps==5 and #timers[50]==0)
+    end
     -- (14 Dec, perf audit) 'base ready': the fixed lookups of a Palbox's first sight, in that refresh, once a world, never on
     -- a dedicated server
     do

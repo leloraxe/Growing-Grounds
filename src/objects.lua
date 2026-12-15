@@ -45,8 +45,8 @@ return function(E)
             s.records[name]={object=object,name=name}
         end
     end
-    function O.all(name)
-        if not definitions[name] then return FindAllOf(name) or {} end
+    -- The set brought up to date: seeded on first use, then the objects notified since.
+    local function filled(name)
         local s=state(name)
         -- If a notification could not be registered, preserve correctness with
         -- the original lookup; never silently freeze membership at startup.
@@ -57,6 +57,11 @@ return function(E)
         end
         for _,object in ipairs(s.pending) do add(s,object) end
         s.pending={}
+        return s
+    end
+    function O.all(name)
+        if not definitions[name] then return FindAllOf(name) or {} end
+        local s=filled(name)
         -- names[i] is the full name current() has just compared for result[i]:
         -- a frequent observer can use it instead of asking the engine again.
         local result,names={},{}
@@ -65,6 +70,20 @@ return function(E)
             else s.records[name]=nil end
         end
         return result,names
+    end
+    -- A set read in slices (structure_health.lua: thousands of map objects): its records as they are, unchecked, so the full
+    -- names are not all asked in one frame. Each record is checked when its slice reads it (O.keep).
+    function O.records(name)
+        local list={}
+        for _,record in pairs(filled(name).records) do list[#list+1]=record end
+        return list
+    end
+    -- True when a record from O.records is still its object (valid, same full name); a stale one leaves the set.
+    function O.keep(name,record)
+        if current(record) then return true end
+        local s=sets[name]
+        if s and s.records[record.name]==record then s.records[record.name]=nil end
+        return false
     end
     function O.first(name) return O.all(name)[1] end
     -- Frequent observers must never activate the global-search fallback. The

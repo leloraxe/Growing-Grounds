@@ -42,9 +42,14 @@ local scans=0
 E.runtime={isAuthority=function(b)return b.authority~=false end,levels=function()return 35 end,
     policy=function()return {maxStructureHealthBonusPercent=cap} end}
 E.objects={find=function()return utility end,all=function(name)
-    if name=='PalMapObjectModel' then scans=scans+1 end
+    assert(name~='PalMapObjectModel','the map objects are read in slices (records/keep), never in one list')
     return lists[name] or {}
-end}
+end,records=function(name)
+    if name=='PalMapObjectModel' then scans=scans+1 end
+    local list={}
+    for _,o in ipairs(lists[name] or {}) do list[#list+1]={object=o,name=o:GetFullName()} end
+    return list
+end,keep=function(_,record) return E.valid(record.object) and record.object:GetFullName()==record.name end}
 local function new()return dofile(root..'src/structure_health.lua')(withUtil(E))end
 local X=new()
 local clock=1000
@@ -228,8 +233,10 @@ do
     local fresh=structure(owner,2500);X.changed(fresh);pass()
     assert(#seen==1 and seen[1]==fresh.name and scans==1,'a queued model is visited on its pass, without a walk')
     -- a full walk writes its timing line (perf.txt only; the mark is nil without it)
+    E.perf.line=function(text) perfLines[#perfLines+1]=text end
     perfLines={};X.forget();pass()
-    assert(perfLines[1]=='structure walk models 2' and #perfLines==1,'one timing line per full walk: '..table.concat(perfLines,'|'))
+    assert(perfLines[1]=='structure slice models 2' and perfLines[2]=='structure walk models 2 in 1 slice(s)' and #perfLines==2,
+        'a timing line per slice and one per walk: '..table.concat(perfLines,'|'))
     E.perf=nil
     print('PASS: a visitor sees the full walk and queued models, not templates, with no walk of its own')
 end
@@ -255,4 +262,48 @@ do
     X.changed(never);for _=1,5 do pass() end
     assert(seen==6 and scans==0,'a model asked for again stops after a few refreshes: '..seen)
     print('PASS: a visitor asks for a queued model again; the queued pass retries it a few times, with no walk')
+end
+
+-- The full walk goes a slice at a time (52-63 ms for 3945 models in one go on PK's server, 15 Dec 2026): the refresh reads the
+-- first SLICE models, H.step the next ones while H.busy says models remain; the values are those of a walk in one go.
+do
+    E.runtime.policy=function()return {maxStructureHealthBonusPercent=cap} end
+    X=new();logs={};errors={};scans=0
+    local N=X.SLICE
+    assert(type(N)=='number' and N>=50 and N<=500,'a slice of a few hundred models')
+    local owner=base(30,35)
+    local many={}
+    for i=1,2*N+50 do many[i]=structure(owner,2500) end
+    lists.PalBaseCampModel={owner};lists.PalMapObjectModel=many
+    local function raised() local n=0;for _,m in ipairs(many) do if m.Hp.MaxValue==11250 then n=n+1 end end;return n end
+    pass()
+    assert(scans==1 and raised()==N and X.busy(),'the refresh reads one slice and the walk goes on: '..raised())
+    assert(#logs==0,'no line before the walk ends')
+    assert(X.step()==true and raised()==2*N,'a step reads the next slice')
+    assert(X.step()==false and raised()==2*N+50 and not X.busy(),'the last slice ends the walk')
+    assert(logs[#logs]==string.format('structure health: %d of %d structure(s) set to their base bonus',2*N+50,2*N+50),tostring(logs[#logs]))
+    assert(X.step()==false,'no walk: a step does nothing')
+    -- A refresh while a walk runs does not start another one, and the next walk comes on the safety pass.
+    owner.level=34;pass();assert(scans==2 and X.busy(),'a changed level walks again')
+    pass();assert(scans==2 and X.busy(),'a refresh during the walk starts no other walk')
+    while X.step() do end
+    assert(raised()==0 and many[1].Hp.MaxValue==math.floor(2500*(100+Range.structureHealthBonus(34,350,35))/100+0.5),'level 34 everywhere')
+    -- A level change in the middle of a walk starts it over at the new bonus: no model keeps the old one.
+    owner.level=35;pass();assert(X.busy() and raised()==N)
+    owner.level=33;pass();assert(scans==4,'the walk starts over')
+    while X.step() do end
+    local at33=math.floor(2500*(100+Range.structureHealthBonus(33,350,35))/100+0.5)
+    for i,m in ipairs(many) do assert(m.Hp.MaxValue==at33,'model '..i..' at the new level') end
+    -- A model built during a walk is in the queue, not in the walk's list: the next refresh's queued pass reads it.
+    owner.level=35;pass();assert(X.busy())
+    local built=structure(owner,2500);many[#many+1]=built;X.changed(built)
+    pass();assert(built.Hp.MaxValue==11250,'built during the walk: read by the queued pass')
+    while X.step() do end
+    -- A model destroyed during a walk is skipped quietly; a map load drops the walk and walks again.
+    owner.level=34;pass();assert(X.busy())
+    many[#many].alive=false;many[1].alive=false
+    X.forget();assert(not X.busy(),'a map load drops the walk')
+    pass();assert(X.busy());while X.step() do end
+    assert(#errors==0,table.concat(errors,' | '))
+    print('PASS: the full walk reads a slice per step, starts over at a changed level or a map load, and leaves built models to the queue')
 end
