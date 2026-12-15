@@ -95,6 +95,12 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 Installation: https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt
 Known issues: https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits
 
+More from LeLorax
+
+- Palished - QoL Fixes (Missed Spheres Return and Ammo Slot): https://www.nexusmods.com/palworld/mods/6048
+- Beryl - LOD Optimization for Performance: https://www.nexusmods.com/palworld/mods/6089
+- Reprisal - Boss Raids: https://www.nexusmods.com/palworld/mods/6183
+
 Share your experience
 
 We'd love to see what you build! Share your base, leave a comment, or report a bug here or on GitHub so we can look into it and patch it.

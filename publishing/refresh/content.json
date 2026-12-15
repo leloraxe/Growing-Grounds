@@ -1,7 +1,7 @@
 {
   "state": "",
   "accent": "#1ee8c2",
-  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every upgrade. Monitoring Stand rules, 17 base colours, glyphs earned by deeds, docked spheres. Install on server and all clients.",
+  "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every upgrade. Monitoring Stand rules, base colours, glyphs earned by deeds, docked spheres. Install on server and all clients.",
   "intro_center": true,
   "intro": "Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.",
   "glance": {
@@ -182,7 +182,34 @@
       "url": "https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits"
     }
   ],
+  "more_from": {
+    "title": "More from LeLorax",
+    "items": [
+      {
+        "name": "Palished",
+        "what": "QoL Fixes (Missed Spheres Return and Ammo Slot)",
+        "text": "small fixes Palworld should have shipped with.",
+        "nexus": "https://www.nexusmods.com/palworld/mods/6048",
+        "curseforge": "https://www.curseforge.com/palworld/lua-code-mods/palished"
+      },
+      {
+        "name": "Beryl",
+        "what": "LOD Optimization for Performance",
+        "text": "lighter trees, cliffs and mountains in the distance.",
+        "nexus": "https://www.nexusmods.com/palworld/mods/6089",
+        "curseforge": "https://www.curseforge.com/palworld/lua-code-mods/beryl-lod-optimisation"
+      },
+      {
+        "name": "Reprisal",
+        "what": "Boss Raids",
+        "text": "raids on your base can bring a boss.",
+        "nexus": "https://www.nexusmods.com/palworld/mods/6183",
+        "curseforge": "https://www.curseforge.com/palworld/lua-code-mods/reprisal-boss-raids"
+      }
+    ]
+  },
   "feedback": "We'd love to see what you build! Share your base, leave a comment, or report a bug here or on GitHub so we can look into it and patch it.",
+  "endorse": "If Growing Grounds makes your base better, an endorsement helps other players find it.",
   "issues": "https://www.nexusmods.com/palworld/mods/6047?tab=posts",
   "issues_curseforge": "https://www.curseforge.com/palworld/lua-code-mods/growing-grounds",
   "credits": "Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.",
