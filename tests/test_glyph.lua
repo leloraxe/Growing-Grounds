@@ -1778,6 +1778,19 @@ do
         assert(count(W, "FindAreaFlag record key 'Area_A' is true") == 1, 'the first unknown key')
         assert(count(W, "'Area_B'") == 0 and count(W, "'Area_C'") == 0, 'one line per map, not one per key')
     end
+    -- (14 Dec, perf audit) a map of 50 unknown true keys, read on 10 more passes: the log text is built once, not on each pass
+    do
+        local items = {}
+        for i = 1, 50 do items[i] = {'Area_Unknown_' .. i, true} end
+        local W = world({maps = {FindAreaFlag = items}})
+        W.G.serve()
+        local real, formats = string.format, 0
+        string.format = function(f, ...) if type(f) == 'string' and f:find('record key', 1, true) then formats = formats + 1 end return real(f, ...) end
+        for _ = 1, 10 do W.G.serve() end
+        string.format = real
+        assert(formats == 0, 'no log text built after the first pass: ' .. formats)
+        assert(count(W, "FindAreaFlag record key 'Area_Unknown_1' is true") == 1 and count(W, "'Area_Unknown_2'") == 0)
+    end
     do
         local W = world({maps = {NormalBossDefeatFlag = {{'Grass_FBOSS_4', true}, {'Grass_FBOSS_5', false}}, TowerBossDefeatFlag = {{'BOSS_BATTLE_NAME_MoonBoss', true}}}})
         W.G.serve(); W.G.serve(); W.G.serve()

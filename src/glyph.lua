@@ -482,6 +482,8 @@ return function(E)
     -- One record map for one guild: only the shapes it still lacks, and the walk stops once none is left. The first key that
     -- is true but names none of the map's keyed shapes is logged, once per map: it shows how the game spells that map's keys
     -- (one line per key printed 48 lines for the areas of one save, test copy 13 Dec).
+    -- Once a map has logged its unknown key, its other keys are not looked at for the log (the line is written once anyway).
+    local mapSaid, arenaSaid, itemNames = {}, {}, {}
     local function readMap(key, record, m)
         local want = {}
         for _, shape in ipairs(m.shapes) do if not has(key, shape) then want[#want + 1] = shape end end
@@ -492,13 +494,13 @@ return function(E)
             for i = #want, 1, -1 do
                 if opens(LIST[want[i]], k, v) then G.unlock(key, want[i]); table.remove(want, i) end
             end
-            if m.named and v == true then
+            if m.named and v == true and not mapSaid[m.name] then
                 local known = false
                 for _, shape in ipairs(m.shapes) do
                     local s = LIST[shape]
                     if (s.exact or s.contains or s.keys) and opens(s, k, v) then known = true; break end
                 end
-                if not known then once(m.name .. ' key', string.format(KEY_LOG, m.name, k)) end
+                if not known then mapSaid[m.name] = true; once(m.name .. ' key', string.format(KEY_LOG, m.name, k)) end
             end
             return #want == 0
         end)
@@ -511,7 +513,7 @@ return function(E)
         if arena == nil then return end
         eachItem(arena, function(k, v)
             local count = int(v)
-            once('arena key ' .. k, string.format(ARENA_LOG, k, tostring(count or v)))
+            if not arenaSaid[k] then arenaSaid[k] = true; once('arena key ' .. k, string.format(ARENA_LOG, k, tostring(count or v))) end
             local rank = G.arenaRank(k)
             if rank == nil then
                 once('arena unknown ' .. k, 'base glyph: arena record key \'' .. k .. '\' matches no rank; ignored')
@@ -537,7 +539,8 @@ return function(E)
             if s.deed == 'carry' and not has(key, shape) then
                 inventory = inventory or read(function() return state.InventoryData end) or false
                 if not inventory then break end
-                local n = int(read(function() return inventory:CountItemNum(FName(s.item)) end))
+                itemNames[s.item] = itemNames[s.item] or FName(s.item)
+                local n = int(read(function() return inventory:CountItemNum(itemNames[s.item]) end))
                 if n and n >= 1 then G.unlock(key, shape) end
             end
         end
