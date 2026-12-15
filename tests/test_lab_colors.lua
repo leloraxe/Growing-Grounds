@@ -890,4 +890,61 @@ do
     assert(p.bar.opacity==0 and p.bar.visibility==3 and m.ids==0 and #E.made==0,'faded and clickless, nothing read or made')
 end
 
+-- 12. the two modules on one fake engine (the real src/lab_band.lua and src/lab_colors.lua): one RegisterHook for TreeConstruct
+-- calls both functions; lab_band sets Lv.8 and, in the same call, this module paints it, so it is never seen gold
+do
+    local BANDCLASS=class('WBP_Research_TreeLv_C');function BANDCLASS:GetFullName() return 'WidgetBlueprintGeneratedClass /Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Research/WBP_Research_TreeLv.WBP_Research_TreeLv_C' end
+    local function dress(b)
+        function b:GetClass() return BANDCLASS end
+        function b:SetLevelHeight(level,height,kind) self.levels=(self.levels or 0)+1;self.kind=kind
+            self.Image_Base.ColorAndOpacity={R=GOLD.R,G=GOLD.G,B=GOLD.B,A=0};self.WBP_ResearchEffectIcon.ColorAndOpacity=rgba(ICON_GOLD) end
+        return b
+    end
+    local controller=obj({})
+    local function lab(work)
+        local bands=seven(researchIcon(work));for _,b in ipairs(bands) do dress(b) end
+        local t=tree(work,bands)
+        t.full='WBP_Research_Tree_C /Engine/Transient.WBP_Research_Tree_C_1'
+        function t:GetFullName() return self.full end
+        function t:HasAnyFlags() return false end
+        function t:GetOwningPlayer() return controller end
+        t.WBP_Research_TreeLv_6,t.WBP_Research_TreeLv_7=bands[6],bands[7]
+        for _,b in ipairs(bands) do b.Slot={Padding={Left=1,Top=2,Right=3,Bottom=4},Size={Value=1,SizeRule=1},HorizontalAlignment=2,VerticalAlignment=1} end
+        function t.box:GetFName() return fname('VerticalBox_Lv') end
+        function t.box:AddChildToVerticalBox(w)
+            self.children[#self.children+1]=w;w.GetParent=function() return self end
+            local s={};for _,k in ipairs({'Padding','Size','HorizontalAlignment','VerticalAlignment'}) do s['Set'..k]=function() end end
+            w.Slot=s;return s
+        end
+        return t
+    end
+    local made
+    load({real=true});run()
+    E.labLibrary={}
+    E.labLibrary.Create=function(self,owner,cls,player) assert(cls==BANDCLASS and player==controller);made=dress(band(0.56,researchIcon(10)));made.Image_Base.ColorAndOpacity={R=GOLD.R,G=GOLD.G,B=GOLD.B,A=0};return made end
+    local t=lab(10)
+    -- the lab opened for the first time: the class is announced, lab_band puts the hook in and sets Lv.8 on this tree at once
+    E.notify(t);run();run()
+    assert(E.registers==1 and E.hook,'exactly one RegisterHook for TreeConstruct')
+    local step=ALPHAS[7]-ALPHAS[6]
+    assert(#t.box.children==8 and made.visibility==4,'Lv.8 made and shown')
+    assert(shows(made.Image_Base.ColorAndOpacity,10,ALPHAS[7]+step),'Lv.8: the work\'s color at Lv.7\'s alpha and one step')
+    local bands={};for i=1,8 do bands[i]=t.box.children[i] end
+    assert(icons(bands,10),'its icon the work\'s own color, Lv.7\'s one step darker')
+    -- another category: the game sets its seven (gold) and TreeConstruct hooks both functions
+    t.ResearchType=11
+    for i=1,7 do local b=t.box.children[i];b.Image_Base.ColorAndOpacity={R=GOLD.R,G=GOLD.G,B=GOLD.B,A=ALPHAS[i]};b.WBP_ResearchEffectIcon.ColorAndOpacity=rgba(ICON_GOLD) end
+    construct(t)
+    assert(E.registers==1,'still one RegisterHook')
+    assert(shows(made.Image_Base.ColorAndOpacity,11,ALPHAS[7]+step) and icons(bands,11),'in the hook: Lv.8 recolored at once for the new work')
+    -- lab_band's timer: SetLevelHeight puts Lv.8 gold again, the colors are back before the timer ends, with no loop tick between
+    table.sort(E.jobs,function(a,b) return a.ms>b.ms end)
+    local job=table.remove(E.jobs,1);assert(job.ms==50,'lab_band\'s timer');job.fn()
+    assert(made.levels==2 and made.visibility==4,'Lv.8 set again for the new type and shown')
+    assert(shows(made.Image_Base.ColorAndOpacity,11,ALPHAS[7]+step) and icons(bands,11),'at the end of the same timer: not gold')
+    run();tick()
+    assert(shows(made.Image_Base.ColorAndOpacity,11,ALPHAS[7]+step) and icons(bands,11))
+    assert(logged('Research colors: work 11, 8 bands after the eighth label')==1)
+end
+
 print('PASS: research lab (moved from Palished; one shared hook, switches read live and given back, a collapsed band skipped, told by lab_band): bands in the work\'s icon color with their own alpha (the game\'s seven and an added eighth, also one added after the hook), icons brighter by level up to the last in the work\'s color, header row and lines, another child untouched, a reused tree recolored, the nine works and gold for none; the grid\'s icon tile on one target made and set in one call, reused, waiting for the icon with bounded tries; the strip under the last band out of the scroll; the parallax loop following the scroll and stopping; the research bar fading at the scroll\'s end, taking no clicks, in its research\'s work color with a badge of its icon and level; both options; hooked at the class notice with bounded tries, one error line.')

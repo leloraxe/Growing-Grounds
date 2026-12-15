@@ -326,3 +326,31 @@ do
     E.objects.all=nil;E.colors=nil
     say('PASS: the Lv.8 label needs the rows AND a guild lab that lists a colour; with no lab readable the rows alone decide')
 end
+
+-- 9. The lab colours are told once the label is set (src/lab_colors.lua paints it in that same call) -----------------------------
+do
+    local M=fresh();M.install()
+    assert(M.onApplied,'the listener is offered');M.onApplied(nil)
+    local told,seenAt={}, {}
+    M.onApplied(function(tree) told[#told+1]=tree;local b=tree.box.children[8];seenAt[#seenAt+1]=b and {visible=b.visibility,levels=#b.levels} end)
+    local tree=newTree(10);arrive(tree)
+    assert(#told==1 and told[1]==tree,'told for the tree that announced the class, from the direct path')
+    assert(seenAt[1] and seenAt[1].visible==4 and seenAt[1].levels==1,'told after the label is set and shown')
+    construct(tree);assert(#told==2 and told[2]==tree and seenAt[2].levels==2,'told after each apply of the timer too')
+    -- colours off, no label made: told all the same (the lab colours give the game's look back)
+    local off=newTree(10);config.baseColors=false;construct(off)
+    assert(#off.box.children==7 and #told==3 and told[3]==off,'told when no label is made')
+    config.baseColors=nil
+    -- never for a tree that went stale, changed or has no labels
+    local n=#told
+    local dead=newTree(10);hooks[HOOK](dead);dead.alive=false;runTimers()
+    local moved=newTree(10);hooks[HOOK](moved);moved.full='WBP_Research_Tree_C /Engine/Transient.WBP_Research_Tree_C_other';runTimers()
+    local lost=newTree(10);hooks[HOOK](lost);lost.WBP_Research_TreeLv_7.alive=false;runTimers()
+    assert(#told==n,'not told for a dead, renamed or labelless tree')
+    -- a listener that fails does not stop the screen
+    M.onApplied(function() error('boom',0) end);construct(tree)
+    assert(logged('lab colours after the eighth label: boom')==1 and #tree.box.children==8,'a failing listener is said once')
+    -- no listener: nothing changes
+    M.onApplied(nil);construct(tree);assert(#tree.box.children==8)
+    say('PASS: the lab colours are told once per apply, after the label is set, also with none made; never for a stale tree')
+end

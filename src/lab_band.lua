@@ -126,13 +126,22 @@ return function(E)
         band:SetVisibility(shown() and SHOWN or COLLAPSED)
     end
 
+    -- The lab colours (src/lab_colors.lua) are told, right after each apply that went through on a live tree (also when it made no
+    -- label: colours off), so the eighth label is painted in the same call and never seen in the game's gold. Not told for a tree
+    -- that went stale, has no labels or made apply fail.
+    local listener
+    function M.onApplied(fn) listener = fn end
+    local function notify(tree)
+        if listener then E.guard('lab colours after the eighth label', function() listener(tree) end) end
+    end
+
     -- Once the game has set its labels: look again a moment later, from a timer, with the tree checked before use.
     local function onConstruct(context)
         local tree = context:get()
         local name = nameOf(tree)
         if not name then return end
         later(WORK_MS, function()
-            if nameOf(tree) == name then E.guard('lab band', function() M.apply(tree) end) end
+            if nameOf(tree) == name and E.guard('lab band', function() M.apply(tree) end) then notify(tree) end
         end)
     end
 
@@ -148,7 +157,7 @@ return function(E)
             -- The game makes a lab screen in advance at world load, before its labels exist (test copy, 12 Dec 21:04: "the
             -- tree has no Lv.7 label"): such a tree is left for the hook, which sees its TreeConstruct.
             if nameOf(tree) == name and E.valid(read(function() return tree.WBP_Research_TreeLv_7 end)) then
-                E.guard('lab band', function() M.apply(tree) end)
+                if E.guard('lab band', function() M.apply(tree) end) then notify(tree) end
             end
         elseif tries >= TRIES then
             given, trying = true, false
