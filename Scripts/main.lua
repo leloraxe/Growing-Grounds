@@ -88,6 +88,8 @@ env.colors = dofile(root .. 'src/colors.lua')(env)
 env.dockSphere = dofile(root .. 'src/dock_sphere.lua')(env)
 -- Base glyph (PK, 2026-12-12): a picture turning over a base's Palbox, earned by deeds, tinted with the base colour.
 env.glyph = dofile(root .. 'src/glyph.lua')(env)
+-- The server's version on each of its bases' Palbox: the colour card says when it is not the client's (PK, 15 Dec 2026).
+env.versionRecord = dofile(root .. 'src/version_record.lua')(env)
 -- The map objects the structure walk visits (every 120 s) reach the base glyphs' deeds: no walk of their own.
 Structure.onModel(env.glyph.visitModel)
 local Stand = dofile(root .. 'src/stand.lua')(env)
@@ -154,6 +156,7 @@ local function refresh()
         guard('base colour records', function() env.colors.serve(own, boxes) end)
         guard('dock sphere records', function() env.dockSphere.serve(own, boxes) end)
         guard('base glyph records', function() env.glyph.serve(own, boxes) end)
+        guard('version records', function() env.versionRecord.serve(own, boxes) end)
         guard('base colour texts', env.colors.writeTexts)
         refreshPeak.done(mark)
         pending = false

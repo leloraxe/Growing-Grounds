@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local order,mapHooks,watchError={},{},false
     local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
@@ -79,6 +79,10 @@ local function run()
                 return {serve=function(own,boxes) counters.dockServe=counters.dockServe+1;served.dock={own,boxes} end,tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
                     dressPass=function(walk,budget) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('dock','P') and 'dress' or nil end,forget=count('dockForget'),prewarm=count('dockWarm'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
+            end
+            if name=='version_record' then
+                assert(env.preview and env.version,'the version record reads the wire and this build\'s version')
+                return {serve=function(own,boxes) counters.versionServe=counters.versionServe+1;served.version={own,boxes} end}
             end
             if name=='glyph' then
                 assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
@@ -272,6 +276,7 @@ local function run()
     assert(counters.peakStart==2 and counters.peakDone==2,'each refresh is timed once for the perf peak line: '..counters.peakStart..' '..counters.peakDone)
     assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
     assert(counters.glyphServe==2,'the refresh also serves the base glyph records, after the dock sphere')
+    assert(counters.versionServe==2 and served.version[1]==lastOwn and served.version[2]==lastBoxes,'the refresh also serves the version record, from the same lists')
     -- (15 Dec) the structure walk goes a slice at a time: a refresh that leaves it busy starts one chain of slices 50 ms apart,
     -- which stops when the walk is done; a refresh during the chain starts no second one
     do

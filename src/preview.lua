@@ -90,6 +90,8 @@ return function(E)
         return {level=level,current=x/100,nextPercent=y~=-100 and y/100 or nil,
             rangeEnabled=rangeEnabled,chestCap=chestCap,palboxCap=palboxCap,totalRevision=revision}
     end
+    -- The tests: a new record's location must not read as this record (an older client runs this same decoder).
+    P.decode=decode
     local function extraDecode(location)
         if not location then return end
         local x,y,z=location.X,location.Y,location.Z
@@ -418,9 +420,10 @@ return function(E)
         -- z: the 0.2.6 glyph record (shapes 1..16); band..bandTop: the record for more shapes, whose Z carries the mask's
         -- bits from 24 up (src/glyph.lua), found as one record under its band's first Z (P.recordKey)
         glyph={op=0x22,lookOp=0x23,z=13000003,band=13100000,bandTop=13165535},
+        version={z=13000004},   -- the server's Growing Grounds version (src/version_record.lua)
     }
     local GLYPH_BAND,GLYPH_TOP=P.wire.glyph.band,P.wire.glyph.bandTop
-    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true,[GLYPH_BAND]=true}
+    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true,[GLYPH_BAND]=true,[P.wire.version.z]=true}
     -- The key a record is found under: its Z, or a band's first Z for any whole Z of that band.
     function P.recordKey(z)
         if type(z)=='number' and z%1==0 and z>=GLYPH_BAND and z<=GLYPH_TOP then return GLYPH_BAND end

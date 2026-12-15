@@ -32,7 +32,7 @@ local W = P.wire
 -- Wire: the values are the ones saved records and old clients know; no two features share an op or a Z.
 do
     assert(W.MARK == 0x47475300 and W.color.op == 0x20 and W.glyph.op == 0x22 and W.glyph.lookOp == 0x23)
-    assert(W.color.z == 13000001 and W.dock.z == 13000002 and W.glyph.z == 13000003)
+    assert(W.color.z == 13000001 and W.dock.z == 13000002 and W.glyph.z == 13000003 and W.version.z == 13000004)
     assert(W.glyph.band == 13100000 and W.glyph.bandTop == 13165535 and W.glyph.bandTop < 2 ^ 24, 'the glyph band: 65 536 Zs, floats stay whole')
     assert(W.stand.records == 12000000 and W.stand.group == 4747000)
     local ops, n = {}, 0
@@ -42,7 +42,7 @@ do
     assert(n == 8)
     -- the Zs as ranges: a stand writes 4 records of 128 revisions, a Pal's group marker is group + 1..6
     local ranges = {{W.stand.records, W.stand.records + 4 * 128 - 1}, {W.stand.group + 1, W.stand.group + 6},
-        {W.color.z, W.color.z}, {W.dock.z, W.dock.z}, {W.glyph.z, W.glyph.z}, {W.glyph.band, W.glyph.bandTop},
+        {W.color.z, W.color.z}, {W.dock.z, W.dock.z}, {W.glyph.z, W.glyph.z}, {W.version.z, W.version.z}, {W.glyph.band, W.glyph.bandTop},
         {100000, 100127}, {400000, 999999}}   -- the preview's own, as its file says
     for i = 1, #ranges do
         for j = i + 1, #ranges do

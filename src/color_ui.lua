@@ -169,6 +169,17 @@ return function(E)
         local free = (E.glyph and E.glyph.FREE) or 1
         return i > 0 and (free >> (i - 1)) & 1 == 1
     end
+    -- The line for a server that runs another Growing Grounds than this machine (src/version_record.lua), read when the card
+    -- opens: its version and this one's, or this one's alone when the server is older than the version record. nil when the
+    -- versions are the same or nothing tells (no version record module).
+    local function versionNote(palbox)
+        local V = E.versionRecord
+        if not V then return end
+        local server = read(function() return V.serverOf(palbox) end)
+        local t = words()
+        if server == false then return string.format(t.versionOlder, E.version) end
+        if server and not V.same(server, E.version) then return string.format(t.versionOther, server, E.version) end
+    end
     -- The note for something only a newer server gives.
     local function serverNote(S, name, now) return {key = S.key, at = now, text = string.format(words().serverOld, name)} end
     -- The swatch class and the lock texture are kept by the widget kit, as the slider and cell classes: checked before each use.
@@ -505,6 +516,12 @@ return function(E)
             if not class() or not build(S) then return end
         end
         set(S, 'panel', SelfHitTestInvisible, function(v) S.panel:SetVisibility(v) end)
+        -- An opening of the card: a server on another version says so on the title for a few seconds (NOTE), every opening.
+        if S.opened then
+            S.opened = nil
+            local note = versionNote(palbox)
+            if note then S.note = {key = S.key, at = now, text = note} end
+        end
         local t = words()
         local shown = chosen(S, 'wish', index, now)
         local line = string.format(t.named, t.names[shown + 1])
@@ -773,6 +790,7 @@ return function(E)
             local S = screenState(screen)
             if not S then return end
             local before = S.panelName
+            S.opened = true
             U.paint(S)
             if S.panelName ~= nil and S.panelName ~= before then colours = S.colourCount end
         end)
@@ -869,7 +887,13 @@ return function(E)
         now = now or clock()
         for _, screen in ipairs(E.objects.all('WBP_IngameMenu_Mission_C')) do
             local S = screenState(screen)
-            if S and read(function() return screen:IsActivated() end) then
+            local active = S and read(function() return screen:IsActivated() end) and true or false
+            -- an opening the screen's own calls did not tell (OnSetup was refused at first on 1.1): seen as it starts to show
+            if S then
+                if active and not S.active then S.opened = true end
+                S.active = active
+            end
+            if active then
                 E.guard('base glyph icons', function() setIcons(S, context) end)
                 E.guard('base colour locks', function() setLocks(S) end)
                 E.guard('base colour picker', function() U.paint(S, now) end)

@@ -1545,6 +1545,52 @@ text Faces you]]
         assert(perfLines[5] == 'card open done (painted)', 'an opening on a card already made: ' .. tostring(perfLines[5]))
         glyphServer, glyphRecord = nil, nil
     end
+    -- (15 Dec) A server on another Growing Grounds (src/version_record.lua): at each opening of the card, its colour title says
+    -- so for 6 s, then names the colour again; a server older than the version record says it is older; the same version says
+    -- nothing. An opening is the screen starting to show, or the game's own OnSetup call.
+    do
+        local serverVersion, asked = '0.2.6-beta', 0
+        ui.version = '0.2.8-beta'
+        ui.versionRecord = {serverOf = function(p) asked = asked + 1; assert(p == palbox); return serverVersion end,
+            same = function(a, b) return a == b end}
+        -- a card of its own (the blocks above made others on the same screen): its title is the first text it makes
+        made = {}
+        local UV = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        local function title() return texts()[1].state.Text.text end
+        local function reopen(at)
+            screen.IsActivated = function() return false end
+            UV.refresh(at - 0.5)
+            screen.IsActivated = function() return true end
+            UV.refresh(at)
+        end
+        reopen(350)
+        assert(title() == 'Server: Growing Grounds 0.2.6-beta, yours 0.2.8-beta: update to match', tostring(title()))
+        assert(asked == 1, 'read once at the opening')
+        UV.refresh(355);assert(title():find('^Server:'), 'the line holds under 6 s')
+        assert(asked == 1, 'not read again while the card stays open')
+        UV.refresh(357);assert(title():find('^Base Color: '), 'then the colour again: ' .. title())
+        serverVersion = false
+        reopen(360);assert(title() == 'Server: an older Growing Grounds, yours 0.2.8-beta: update to match', tostring(title()))
+        serverVersion = '0.2.8-beta'
+        reopen(370);assert(title():find('^Base Color: '), 'the same version: no line')
+        serverVersion = nil
+        reopen(380);assert(title():find('^Base Color: '), 'nothing tells: no line')
+        -- the game's own opening call is an opening too
+        serverVersion = '0.2.6-beta'
+        UV.installHooks()
+        hooks['/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C:OnSetup']({get = function() return screen end})
+        assert(title():find('^Server: Growing Grounds 0.2.6%-beta'), 'OnSetup: ' .. tostring(title()))
+        -- the line in every culture: the two versions in versionOther, the player's in versionOlder
+        local CT = dofile(root .. 'src/color_texts.lua')
+        for _, culture in ipairs(CT.cultures) do
+            local w = CT.get(culture)
+            local _, two = w.versionOther:gsub('%%s', '')
+            local _, one = w.versionOlder:gsub('%%s', '')
+            assert(two == 2 and one == 1 and w.versionOther:find('Growing Grounds', 1, true) and w.versionOlder:find('Growing Grounds', 1, true), culture)
+            assert(not w.versionOther:gsub('%%s', ''):find('%', 1, true) and not w.versionOlder:gsub('%%s', ''):find('%', 1, true), culture .. ': no other %')
+        end
+        ui.versionRecord, ui.version = nil, nil
+    end
     -- The record goes (glyphs off on the server): collapsed, the card back to today's height.
     glyphRecord = nil
     U.refresh(400)
