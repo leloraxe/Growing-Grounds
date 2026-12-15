@@ -115,7 +115,9 @@ old key automatically. Choose a higher cap explicitly if you want more room.
 Existing `growthPercentPerLevel` values are used again, independently of the
 cap, within 0–20%. `0` keeps range growth off; a missing value defaults to 4%.
 
-See [INSTALL.txt](INSTALL.txt) for configuration and removal.
+See [INSTALL.txt](INSTALL.txt) for configuration and removal. Before removing the mod,
+`resetToVanilla = true` on the server brings bases, chests, feed boxes and each player's
+Palbox back to the game's sizes; its "Remove/reset" part has every step.
 Use your existing loader installation; the mod does not bundle UE4SS or require
 PalSchema. Steam Workshop deployment of this mod remains unverified.
 

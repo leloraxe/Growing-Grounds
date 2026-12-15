@@ -95,6 +95,10 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 Installation: https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt
 Known issues: https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits
 
+Going back to the game's sizes
+
+Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset, chests keep their extra slots and what is in them; what the game does to a Pal left past box 32 has not been tested, so move them first. A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+
 More from LeLorax
 
 - Palished - QoL Fixes (Missed Spheres Return and Ammo Slot): https://www.nexusmods.com/palworld/mods/6048
