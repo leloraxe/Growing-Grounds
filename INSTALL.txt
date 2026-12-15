@@ -216,7 +216,9 @@ Configuration
   included, and the "Research in progress" bar in the colour of what is being researched; false
   gives the game's gold back. researchParallax: the lab's background pattern drifts slowly and
   follows the scroll; false keeps it still. They follow at the next time you open the lab. A line
-  you do not have means true.
+  you do not have means true. If another mod you run also colours the research lab, turn the lab
+  colours of one of the two off: two painters on one lab make the background jitter and can lose
+  the game's pattern.
 - baseColors=true: the 17 colour researches in the lab, the colour card beside the base menu
   and the paint of the Palbox and the boundary, on the server and on every player's game.
   false adds no research and leaves the lab and the game's teal alone. Each base's colour
