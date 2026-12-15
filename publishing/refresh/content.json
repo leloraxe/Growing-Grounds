@@ -171,7 +171,7 @@
       ]
     }
   ],
-  "install": "Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files, and on the server stand-state.txt, base-look.txt, base-glyph.txt and dock-sphere.txt; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5, tested through Proton on Linux; native Windows is not tested yet.",
+  "install": "Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files, and on the server stand-state.txt, base-look.txt, base-glyph.txt and dock-sphere.txt; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5 and tested on Linux through Proton. Playing on Windows? A quick comment saying it works (or not) helps everyone.",
   "links": [
     {
       "label": "Installation",
