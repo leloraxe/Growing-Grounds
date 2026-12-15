@@ -184,7 +184,7 @@ See [release notes](publishing/release-0.2.6-beta.txt). Historical notes remain 
 
 ## Testing and current limits
 
-Tested with Palworld **v1.1.0** (client build 27199634, server v1.1.0.106683) and
+Tested with Palworld **v1.1.0.106683** (client build 27199634, server 27199143) and
 UE4SS Palworld **4.0.0** (Okaetsu/RE-UE4SS, 30afe5ff), and before it with Palworld
 v1.0.5.102999 and the UE4SS Palworld fork 2281fa31, using
 the Windows game and server executables through Proton/Wine, on a dedicated server
