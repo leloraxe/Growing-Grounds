@@ -1977,6 +1977,40 @@ do
         local wall = obj('MapObject', {BuildObjectId = FName('WoodenWall'), GroupIdBelongTo = {A = 0, B = 0, C = 0, D = 0}})
         assert(W.G.visitModel(wall, 'wall') == nil, 'a wall is never asked for again')
     end
+    -- (audit, 14 Dec) a world of 650 map objects: the 5 s pass between two structure walks reads only its candidates (no list,
+    -- no build id read); a map load (G.forget) empties them, and the next walk fills them again
+    do
+        local live = function() return true end
+        local list = {}
+        for i = 1, 648 do list[i] = counted('model' .. i, {BuildObjectId = FName('WoodenWall'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live}) end
+        local eggs = {}
+        local farm = counted('farm', {BuildObjectId = FName('BreedFarm'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live,
+            GetConcreteModel = function() return obj('Concrete', {SpawnedEggInstanceIds = eggs}) end})
+        local field = counted('field', {BuildObjectId = FName('FarmBlockV2_wheet'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live,
+            GetConcreteModel = function() return obj('Concrete', {CurrentState = 1}) end})
+        list[649], list[650] = farm, field
+        local W = world({buildings = list})
+        W.G.serve()   -- the structure walk hands all 650 over, then the pass
+        local function idReads()
+            local n = 0
+            for key, count in pairs(reads) do if key:sub(-14) == '.BuildObjectId' then n = n + count end end
+            return n
+        end
+        assert(idReads() == 650, 'the walk reads each build id once: ' .. idReads())
+        W.lists.PalMapObjectModel = {}   -- the 5 s passes before the next structure walk
+        reads, W.listed = {}, {}
+        for _ = 1, 3 do W.now = W.now + 5; W.G.serve() end
+        assert(idReads() == 0 and W.listed.PalMapObjectModel == nil, 'between walks: no list, no build id read')
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 26) and not W.G.unlocked(W.G.maskOf(GUILD), 27), 'no egg, no crop: nothing earned')
+        W.G.forget()
+        eggs[1] = 1
+        W.now = W.now + 5; W.G.serve()
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 26), 'after a map load the candidates are gone: nothing read before the next walk')
+        W.lists.PalMapObjectModel = list   -- the walk after the map load (structure health walks every model once)
+        W.now = W.now + 5; W.G.serve()
+        assert(W.G.unlocked(W.G.maskOf(GUILD), 26) and not W.G.unlocked(W.G.maskOf(GUILD), 27), 'the next walk fills them again: the egg found')
+        print('PASS: 650 map objects: between walks the pass reads only its candidates; a map load empties them, the next walk refills them')
+    end
     -- a raid reaching a base this machine does not own opens nothing; the base's guild is the one that earns
     do
         local W = world({raids = {obj('Invader', {BaseCampId = {A = 7, B = 7, C = 7, D = 7}})}})
