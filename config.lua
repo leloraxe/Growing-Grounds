@@ -134,4 +134,9 @@ return {
     showBaseColors = true,
     -- false: no base glyph drawn on your machine.
     showBaseGlyphs = true,
+    -- false: the research lab in the game's gold (on: each tree, its levels, nodes, lines, texts and background in its work's
+    -- colour, the research bar in the colour of what is being researched; the Lv.8 band of the colours too).
+    researchColors = true,
+    -- false: the lab's background pattern stands still (on: it drifts slowly and follows the scroll).
+    researchParallax = true,
 }

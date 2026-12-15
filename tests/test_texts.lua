@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse','modsDock','modsDockCatch','modsDockClose','modsDockSparkles','modsLooksTitle','modsShowColors','modsShowGlyphs','baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip','on'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse','modsDock','modsDockCatch','modsDockClose','modsDockSparkles','modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax','baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip','on'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -388,13 +388,14 @@ do
     print('PASS: the Mod Settings tab has its thirteen texts in all 17 cultures, one line each, the four docking names apart, the stand under the game\'s own name')
 end
 
--- The cosmetic switches (PK, 2026-12-12): two rows in Mod Settings under "Base looks", three in World Settings (colours, colour research since 13 Dec, glyphs), and the On word
+-- The cosmetic switches (PK, 2026-12-12; the two research lab rows moved from Palished, 15 Dec; their 16 translations are machine ones, not checked): four rows in Mod Settings under "Base looks", three in World Settings (colours, colour research since 13 Dec, glyphs), and the On word
 -- the World Settings rows show beside Off; in every culture, one line, each its own words.
 do
-    local rows = {'modsLooksTitle','modsShowColors','modsShowGlyphs'}
+    local rows = {'modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax'}
     local world = {'baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip'}
     local en = Texts.get('en')
-    assert(en.modsLooksTitle == 'Base looks' and en.modsShowColors == 'Show base colours' and en.modsShowGlyphs == 'Show base glyphs')
+    assert(en.modsLooksTitle == 'Base looks' and en.modsShowColors == 'Show base colours' and en.modsShowGlyphs == 'Show base glyphs'
+        and en.modsResearchColors == "Research lab in each work's colour" and en.modsResearchParallax == 'Research lab background in motion')
     assert(en.colorResearchTitle == 'Growing Grounds: Colour research' and en.baseColorsTitle == 'Growing Grounds: Base colours' and en.baseGlyphsTitle == 'Growing Grounds: Base glyphs' and en.on == 'On')
     for _, culture in ipairs(cultures) do
         local texts = Texts.get(culture)

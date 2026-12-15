@@ -17,12 +17,14 @@
 --   Base looks:       showBaseColors     off: every Palbox in the game's own teal on THIS machine (PK, 2026-12-12: "settings to
 --                                        disable any cosmetic settings"); the colour card still sets the base's colour
 --                     showBaseGlyphs     off: no base glyph drawn on this machine
+--                     researchColors     off: the research lab in the game's gold (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
+--                     researchParallax   off: the lab's background pattern stands still
 --                                        Display only, like every row here: they never stop this machine from serving what the
 --                                        server or a guest asks of it (a host who hides them still gives them to guests). The
 --                                        whole world's switches are World Settings' "Base colours" and "Base glyphs"; the glyph's
 --                                        own size, height, brightness and facing are the BASE's, set in the colour card.
 -- Values live in the player's own config.lua (kept across updates). The two stand keys are new in 0.2.5-beta and absent
--- from older files: absent means on; dockEffect is newer still: absent means 'catch'; the two base looks switches are newer again: absent means on. Applying (the game's own "apply?"
+-- from older files: absent means on; dockEffect is newer still: absent means 'catch'; the base looks switches (the two base, the two research lab) are newer again: absent means on. Applying (the game's own "apply?"
 -- question, then ApplySettings of its Game Settings page) rewrites only these keys' lines in place, adds a missing one
 -- inside the returned table, writes a new file and
 -- replaces config.lua with it, and refuses, changing nothing, if the file is not in the shape it expects. The live config
@@ -53,7 +55,7 @@ return function(E)
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect',
-        'showBaseColors', 'showBaseGlyphs'}
+        'showBaseColors', 'showBaseGlyphs', 'researchColors', 'researchParallax'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
@@ -88,11 +90,12 @@ return function(E)
             {file = 'assets/settings-upgrade-game-sheet.jpg', clip = {count = 40, columns = 8, still = 22}},
         }},
         -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
-        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs'}},
+        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'researchColors', 'researchParallax'}},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse', dockEffect = 'modsDock',
-        showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs'}
+        showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs',
+        researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
