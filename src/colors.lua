@@ -516,14 +516,14 @@ return function(E)
     -- Every 5 s on the machine that owns bases (dedicated server, host, solo): each base's record is what it wears
     -- and what its guild has researched. A colour its guild no longer has (a row removed by hand) is still shown:
     -- the server only refuses new requests.
-    function C.serve()
+    function C.serve(own, palboxes)
         if not enabled() then
             for key in pairs(boards) do hide(key) end
             return
         end
-        local own = E.preview.ownBases()
+        own = own or E.preview.ownBases()   -- the refresh's own lists when it passes them (main.lua)
         if next(own) == nil and next(boards) == nil then return end   -- a client owns no base
-        local palboxes = E.preview.palboxes()
+        palboxes = palboxes or E.preview.palboxes()
         local byGuild, masks = guilds(), {}
         local walked = {}   -- guild id -> its researches as the costs pass left them: the masks are read from these
         if E.colorCosts and next(own) ~= nil then   -- the guilds whose bases this machine owns: costs raised, finished kept

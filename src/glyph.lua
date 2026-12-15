@@ -711,16 +711,16 @@ return function(E)
     -- Every 5 s on the machine that owns bases (dedicated server, host, solo): the deeds are read and latched, then every base's
     -- record is what it shows (X = 0 until a pick, so a client has the component from load) and what its guild has earned; a
     -- base that is gone loses its record; switched off, no record stays.
-    function G.serve()
+    function G.serve(own, palboxes)
         if not enabled() then
             for key in pairs(boards) do hide(key) end
             for key in pairs(band.boards) do hide(key) end
             return
         end
-        local own = E.preview.ownBases()
+        own = own or E.preview.ownBases()   -- the refresh's own list when it passes one (main.lua), else read here
         if next(own) == nil and next(boards) == nil and next(band.boards) == nil then return end   -- a client owns no base
         E.guard('base glyph deeds', function() G.readDeeds(own) end)
-        local palboxes = E.preview.palboxes()
+        palboxes = palboxes or E.preview.palboxes()
         local seen = {}
         for key, entry in pairs(own) do
             local palbox = palboxes[key]

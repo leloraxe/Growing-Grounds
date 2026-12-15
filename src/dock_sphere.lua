@@ -133,15 +133,15 @@ return function(E)
     -- Every 5 s on the machine that owns bases (dedicated server, host, solo): every base carries its record, X = 0 while it
     -- shows the game's own sphere (so a client has the component from load, and a throw is only a change of X); a base that
     -- is gone loses its record; switched off, nothing is shown.
-    function S.serve()
+    function S.serve(own, palboxes)
         if not enabled() then
             for key in pairs(boards) do hide(key) end
             keyByAddress, gidByKey, ownedSince = {}, {}, nil
             return
         end
-        local own = E.preview.ownBases()
+        own = own or E.preview.ownBases()   -- the refresh's own lists when it passes them (main.lua)
         if next(own) == nil and next(boards) == nil then keyByAddress, gidByKey, ownedSince = {}, {}, nil; return end   -- a client owns no base
-        local palboxes = E.preview.palboxes()
+        palboxes = palboxes or E.preview.palboxes()
         local addresses, gids, seen = {}, {}, {}
         for key, entry in pairs(own) do
             local palbox = palboxes[key]

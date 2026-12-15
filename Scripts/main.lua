@@ -112,9 +112,12 @@ local function refresh()
         guard('UI refresh', UI.refresh)
         guard('chest UI refresh', env.chestUI.refresh)
         guard('World Settings refresh', WorldSettings.refresh)
-        guard('base colour records', env.colors.serve)
-        guard('dock sphere records', env.dockSphere.serve)
-        guard('base glyph records', env.glyph.serve)
+        -- The bases and the Palboxes are read once for the three record serves below (each would read them again).
+        local own, boxes
+        guard('base lists', function() own, boxes = env.preview.ownBases(), env.preview.palboxes() end)
+        guard('base colour records', function() env.colors.serve(own, boxes) end)
+        guard('dock sphere records', function() env.dockSphere.serve(own, boxes) end)
+        guard('base glyph records', function() env.glyph.serve(own, boxes) end)
         guard('base colour texts', env.colors.writeTexts)
         pending = false
     end)

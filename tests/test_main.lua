@@ -4,8 +4,10 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
+    local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
+    local lastOwn,lastBoxes={},{}
     local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
@@ -42,7 +44,9 @@ local function run()
                 assert(env.texts==noop,'the rows are built after the language reader exists')
             end
             if name=='ui' then return {refresh=count('ui'),installHooks=noop} end
-            if name=='preview' then return {walk=function() walkCount=walkCount+1;return {live={},walkCount} end} end
+            if name=='preview' then return {walk=function() walkCount=walkCount+1;return {live={},walkCount} end,
+                ownBases=function() counters.ownBases=counters.ownBases+1;return lastOwn end,
+                palboxes=function() counters.palboxes=counters.palboxes+1;return lastBoxes end} end
             if name=='chest_ui' then return {refresh=noop,check=noop} end
             if name=='world_settings' then return {refresh=noop,installHooks=noop} end
             if name=='palbox' then return {refresh=count('palbox')} end
@@ -60,18 +64,18 @@ local function run()
                 assert(env.colorCosts and env.colorCosts.pass,'the cost migration is there before the colours serve')
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
-                return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,removeRows=function() counters.colorRemoved=counters.colorRemoved+1;return true end,serve=count('colorServe'),
+                return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,removeRows=function() counters.colorRemoved=counters.colorRemoved+1;return true end,serve=function(own,boxes) counters.colorServe=counters.colorServe+1;served.color={own,boxes} end,
                     writeTexts=count('colorTexts'),paintPass=function(walk) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk end,onRequest=noop}
             end
             if name=='dock_sphere' then
                 assert(env.colors and env.preview and env.runtime,'the dock sphere reads the preview recipe and the runtime; the colours are built first')
-                return {serve=count('dockServe'),tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
+                return {serve=function(own,boxes) counters.dockServe=counters.dockServe+1;served.dock={own,boxes} end,tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
                     dressPass=function(walk) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk end,forget=count('dockForget'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
             end
             if name=='glyph' then
                 assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
-                return {serve=function() counters.glyphServe=counters.glyphServe+1 end,
+                return {serve=function(own,boxes) counters.glyphServe=counters.glyphServe+1;served.glyph={own,boxes} end,
                     drawPass=function(walk) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk end,forget=count('glyphForget'),onRequest=noop,visitModel=noop}
             end
             if name=='lab_band' then
@@ -242,6 +246,9 @@ local function run()
     hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']()
     table.remove(timers[0],1)()
     assert(counters.runtime==2 and counters.ui==2 and counters.storage==2 and counters.palbox==2 and counters.torch==2 and counters.pal_exp==2 and counters.structure==2,'an upgrade event refreshes runtime, ui, storage, torch, Pal EXP and structures once each')
+    -- (14 Dec, perf audit) the bases and the Palboxes are read once per refresh, and the three record serves get that same read
+    assert(counters.ownBases==counters.colorServe and counters.palboxes==counters.colorServe and counters.colorServe>0,'one read of the bases and of the Palboxes per refresh: '..counters.ownBases..' '..counters.palboxes..' '..counters.colorServe)
+    assert(served.color[1]==lastOwn and served.dock[1]==lastOwn and served.glyph[1]==lastOwn and served.color[2]==lastBoxes and served.dock[2]==lastBoxes and served.glyph[2]==lastBoxes,'the three serves get the refresh\'s own lists')
     assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
     assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
     assert(counters.glyphServe==2,'the refresh also serves the base glyph records, after the dock sphere')
