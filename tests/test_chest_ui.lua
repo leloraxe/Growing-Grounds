@@ -130,6 +130,36 @@ do -- a dedicated server never loads the chest screen: its refresh looks no hook
     onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: the hook is still tried')
     RegisterHook=register;onServer=false;E.objects.find=find;screens=held;scans=0
 end
+-- Until the game announces the chest screen's class, the refresh looks it up at its first call and every 30 s after (a miss
+-- is a full search each time): 120 refreshes a second apart make 4 lookups. The announcement installs the three hooks at once;
+-- once they are in, the refresh looks nothing up. Without an announcement the 30 s look still installs them.
+do
+    local P='/Game/Pal/Blueprint/UI/MapObject/ItemChest/WBP_ItemChest.WBP_ItemChest_C'
+    local events={'Setup','OnReadyItemContainer','OnClose'}
+    local absent,finds,find=true,0,E.objects.find
+    E.objects.find=function(s) if s==P then finds=finds+1;if absent then return nil end end;return find(s) end
+    local held=screens;screens={}
+    local register,regs=RegisterHook,{}
+    RegisterHook=function(p) regs[p]=(regs[p] or 0)+1 end
+    local announced=make(withUtil(E))
+    for t=1,120 do announced.refresh(t) end
+    assert(finds==4,'a class not yet announced: a look every 30 s only; looked up '..finds..' times')
+    assert(next(regs)==nil,'nothing hooked before the class exists')
+    absent=false;announced.announced()
+    for _,e in ipairs(events) do assert(regs[P..':'..e]==1,'the announcement hooks '..e) end
+    local hooked=finds
+    for t=121,130 do announced.refresh(t) end
+    assert(finds==hooked,'once the three hooks are in, the refresh looks nothing up')
+    regs={};absent=true;finds=0
+    local silent=make(withUtil(E))
+    for t=1,40 do silent.refresh(t) end
+    absent=false
+    for t=41,60 do silent.refresh(t) end
+    assert(next(regs)==nil and finds==2,'between two looks nothing is tried: '..finds)
+    silent.refresh(61)
+    for _,e in ipairs(events) do assert(regs[P..':'..e]==1,'the fallback look hooks '..e) end
+    RegisterHook=register;E.objects.find=find;screens=held;scans=0
+end
 local screen,view,overlay,grid,header=chest('Chest',24,34)
 screens={screen};C.refresh();tracked=screens
 assert(#errors==0,table.concat(errors,';'))

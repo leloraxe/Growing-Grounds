@@ -196,8 +196,30 @@ return function(E)
             end
         end
     end
-    function C.refresh()
-        if E.runtime.dedicatedServer()~=true then C.installHooks() end -- a server never loads the screen
+    -- The game announces the chest screen's class when it builds one (main.lua, the object notification): the hooks go in
+    -- then. Until then the refresh looks the class up at its first call and every 30 s after (a miss is not cached, so each
+    -- look is a full search of the game's objects): the fallback covers an announcement that never comes. Once announced,
+    -- each refresh tries again until the three hooks are in; then it looks nothing up.
+    local events={'Setup','OnReadyItemContainer','OnClose'}
+    local clock=E.clock or os.time
+    local announced,nextLook=false,nil
+    local function hooksIn()
+        for _,event in ipairs(events) do if not hooks[screenPath..':'..event] then return false end end
+        return true
+    end
+    function C.announced()
+        announced=true
+        C.installHooks()
+    end
+    function C.refresh(now)
+        -- a server never loads the screen
+        if E.runtime.dedicatedServer()~=true and not hooksIn() then
+            now=now or clock()
+            if announced or not nextLook or now>=nextLook then
+                nextLook=now+30
+                C.installHooks()
+            end
+        end
         visit(E.objects.all('WBP_ItemChest_C'))
     end
     function C.check()

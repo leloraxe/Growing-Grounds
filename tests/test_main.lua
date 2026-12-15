@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
@@ -49,7 +49,7 @@ local function run()
             if name=='preview' then return {prewarm=count('recordWarm'),walk=function() walkCount=walkCount+1;return {live={},walkCount} end,
                 ownBases=function() counters.ownBases=counters.ownBases+1;return lastOwn end,
                 palboxes=function() counters.palboxes=counters.palboxes+1;return lastBoxes end} end
-            if name=='chest_ui' then return {refresh=noop,check=noop} end
+            if name=='chest_ui' then return {refresh=noop,check=noop,announced=count('chestHooks')} end
             if name=='world_settings' then return {refresh=noop,installHooks=noop} end
             if name=='palbox' then return {refresh=count('palbox')} end
             if name=='storage' then return {refresh=count('storage'),changed=count('changed')} end
@@ -282,6 +282,7 @@ local function run()
     end
     created('WBP_IngameMenu_Mission_C');assert(counters.colorHooks==1,'the base screen class arrived: the picker hooks go in')
     assert(counters.rewardHooks==1,'and the reward rows hear of it: their hooks go in')
+    created('WBP_ItemChest_C');assert(counters.chestHooks==1,'the chest screen class arrived: its hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)
     created('PalMapObjectItemChestModel');assert(counters.changed==1)
