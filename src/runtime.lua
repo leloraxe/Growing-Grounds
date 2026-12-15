@@ -468,6 +468,8 @@ return function(E)
         if E.boundary then E.boundary.endRefresh() end
         if E.preview then E.guard('preview cleanup',E.preview.finish) end
     end
+    -- True once a base of this world has been reported ready (the 'base ready' line), until none is left.
+    function R.ready() return next(seen) ~= nil end
     function R.refresh()
         if memo then return refresh() end
         memo = {}

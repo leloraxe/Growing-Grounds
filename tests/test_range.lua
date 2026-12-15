@@ -676,7 +676,9 @@ do
     boxes={actor}
     rings.AreaRange.RelativeScale3D={X=1,Y=1,Z=100}
     rings.AreaRange1.RelativeScale3D={X=1,Y=1,Z=100}
+    assert(watcher.ready()==false,'no base reported yet: not ready')
     watcher.refresh()
+    assert(watcher.ready()==true,'a base reported ready: main.lua looks up what a first sight uses')
     assert(separations==0 and writes==0, 'a client refresh plans and writes nothing')
     near(first.AreaRange,3500);near(second.AreaRange,4200)
     near(rings.AreaRange.RelativeScale3D.X,3500/50)

@@ -644,6 +644,30 @@ do
 end
 print('PASS: a first-sight colour makes one map a second, the teal at once; a Palbox painted before is painted at once')
 
+-- (14 Dec, perf audit) 'base ready' (main.lua): the rendering library and the three teal maps looked up by name, for the
+-- first sight to find in hand (src/objects.lua keeps them); none with the world's colours off or on a dedicated server.
+do
+    local finds = {}
+    local find = E.objects.find
+    E.objects.find = function(path) finds[#finds + 1] = path; return {} end
+    C.prewarm()
+    table.sort(finds)
+    assert(table.concat(finds, ' ') == '/Game/Pal/Model/Other/PalBox/Material/T_PalBoxBase_E.T_PalBoxBase_E /Game/Pal/Model/Other/PalBox/Material/T_PalBoxScreen_E.T_PalBoxScreen_E /Game/Pal/Model/Other/PalSphereLight/T_PalSphere_E.T_PalSphere_E /Script/Engine.Default__KismetRenderingLibrary',
+        table.concat(finds, ' '))
+    finds = {}
+    E.worldOn = function(key) return key ~= 'baseColors' end
+    C.prewarm()
+    assert(#finds == 0, 'the world\'s Base colours off: nothing looked up')
+    E.worldOn = nil
+    local server = E.runtime.dedicatedServer
+    E.runtime.dedicatedServer = function() return true end
+    C.prewarm()
+    assert(#finds == 0, 'a dedicated server: nothing looked up')
+    E.runtime.dedicatedServer = server
+    E.objects.find = find
+end
+print('PASS: base ready looks up the rendering library and the three teal maps by name')
+
 -- The card (src/color_ui.lua) on fake widgets: the glyph section follows the Palbox's glyph record, its cells dim and
 -- frame as the colours do, a locked click names the deed, a free one asks the server, pictures only from the 1 s refresh.
 do

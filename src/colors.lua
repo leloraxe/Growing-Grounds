@@ -581,6 +581,7 @@ return function(E)
     end
 
     -- Every machine but a dedicated server: paint ------------------------------------------------------
+    local RENDER = '/Script/Engine.Default__KismetRenderingLibrary'
     local textures = {}   -- name -> {object, path}
     local function have(name) return E.preview.held(textures[name]) end
     local function keep(name, object)
@@ -617,7 +618,7 @@ return function(E)
             file:write(png)
             file:close()
         end
-        local lib = E.objects.find('/Script/Engine.Default__KismetRenderingLibrary')
+        local lib = E.objects.find(RENDER)
         local texture = read(function() return lib:ImportFileAsTexture2D(context, path) end)
         if passing then os.remove(path) end
         if not E.valid(texture) then once('import ' .. name, 'base colours: the ' .. map .. ' map in ' .. C.COLORS[index].name .. ' did not import'); return end
@@ -637,6 +638,13 @@ return function(E)
     end
     local function dynamic(material)
         return E.valid(material) and read(function() return material:IsA('/Script/Engine.MaterialInstanceDynamic') end)
+    end
+    -- At 'base ready' (main.lua), under the loading screen: the rendering library and the game's three teal maps, looked
+    -- up by name (src/objects.lua keeps them while they read the same), so a Palbox's first sight finds them in hand.
+    function C.prewarm()
+        if E.runtime.dedicatedServer() ~= false or not enabled() then return end
+        E.objects.find(RENDER)
+        for _, map in ipairs({'screen', 'base', 'sphere'}) do E.objects.find(GAME[map]) end
     end
     -- One Palbox in one colour. The live materials are the game's own dynamic instances (probe, 12 Dec); a material
     -- that is not dynamic (not seen) is left alone. budget: its first sight (main.lua's 1 s pass, src/util.lua): each map

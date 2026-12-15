@@ -98,12 +98,23 @@ local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
 local ColorUI = dofile(root .. 'src/color_ui.lua')(env)
 -- The lab's colour band label (PK, 2026-12-12: "it misses the Lv. 8"): its hook goes in when the tree's class is announced.
 local LabBand = dofile(root .. 'src/lab_band.lua')(env)
+-- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
+-- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map
+-- pre-hook asks again). Never on a dedicated server, which draws nothing.
+local warmed = false
+local function prewarm()
+    if warmed or not Runtime.ready() or Runtime.dedicatedServer() ~= false then return end
+    warmed = true
+    guard('base glyph lookups', env.glyph.prewarm)
+    guard('base colour lookups', env.colors.prewarm)
+end
 local pending = false
 local function refresh()
     if pending then return end
     pending = true
     ExecuteInGameThreadWithDelay(0,function()
         guard('runtime refresh', Runtime.refresh)
+        guard('first sight lookups', prewarm)
         guard('storage refresh', Storage.refresh)
         guard('Palbox refresh', Palbox.refresh)
         guard('torch refresh', Torch.refresh)
@@ -241,7 +252,7 @@ if type(RegisterLoadMapPreHook) == 'function' then
         RegisterLoadMapPreHook(function() guard('dock sphere forget', env.dockSphere.forget) end)
     end)
     guard('base glyph map hook', function()
-        RegisterLoadMapPreHook(function() guard('base glyph forget', env.glyph.forget) end)
+        RegisterLoadMapPreHook(function() warmed = false; guard('base glyph forget', env.glyph.forget) end)
     end)
 end
 -- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its

@@ -833,6 +833,52 @@ do
     print('PASS: a first-sight glyph (import and actor) waits for the pass\'s one step; a set-up Palbox does not')
 end
 
+-- (14 Dec, perf audit) 'base ready' (main.lua): the library, the four classes and the widget material looked up by name, nothing
+-- loaded; the first sight then looks none of them up and loads no material. A new world (forget) looks them up again.
+do
+    files = {}
+    local W = machine({server = false})
+    local finds, loads = {}, {}
+    local find = W.E.objects.find
+    W.E.objects.find = function(path) finds[#finds + 1] = path; return find(path) end
+    LoadAsset = function(path) loads[#loads + 1] = path; return W.assets[path] end
+    local fixed = {}
+    for _, k in ipairs({'lib', 'actor', 'mesh', 'spinner', 'billboard', 'material'}) do fixed[PATHS[k]] = true end
+    local function looked() local n = 0; for _, p in ipairs(finds) do if fixed[p] then n = n + 1 end end; return n end
+    W.G.prewarm()
+    assert(looked() == 6 and #finds == 6 and #loads == 0, 'six lookups by name, no load')
+    finds = {}
+    W.addBox('boxA', {3 + SLOW, 7})
+    W.G.drawPass()
+    assert(W.spawned == 1 and #W.imports == 1, 'the first sight draws')
+    assert(looked() == 0 and #loads == 0, 'and looks none of them up again, nor loads the material')
+    W.G.forget()
+    finds = {}
+    W.G.prewarm()
+    assert(looked() == 6, 'a new world: looked up again')
+    -- without the lookups, the first sight finds and loads them itself, as before
+    local N = machine({server = false})
+    local nloads = 0
+    LoadAsset = function(path) nloads = nloads + 1; return N.assets[path] end
+    N.addBox('boxA', {3 + SLOW, 7})
+    N.G.drawPass()
+    assert(N.spawned == 1 and nloads == 1, 'no lookups at base ready: the material is loaded at the first sight')
+    -- glyphs off on this machine, or a dedicated server: nothing looked up
+    W.G.forget(); finds = {}
+    W.config.showBaseGlyphs = false
+    W.G.prewarm()
+    assert(#finds == 0, 'Show base glyphs off: nothing looked up')
+    W.config.showBaseGlyphs = nil
+    local D = machine({dedicated = true})
+    local dfinds = 0
+    local dfind = D.E.objects.find
+    D.E.objects.find = function(path) dfinds = dfinds + 1; return dfind(path) end
+    D.G.prewarm()
+    assert(dfinds == 0, 'a dedicated server: nothing looked up')
+    LoadAsset = nil
+    print('PASS: base ready looks up the glyph\'s library, classes and material by name; the first sight then looks up none')
+end
+
 -- 8. drawPass: failures ---------------------------------------------------------------------------------------------
 do
     local W = machine({server = false})

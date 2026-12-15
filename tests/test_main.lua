@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,structureForget=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,glyphServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,structureForget=0}
     local order,mapHooks,watchError={},{},false
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
@@ -22,6 +22,7 @@ local function run()
     -- The selected world and what World Settings saved for it (the "Base colours" / "Base glyphs" rows).
     local world,worldPolicy,fakeTime=nil,{},1000
     local guest,mainEnv=false,nil
+    local baseReady,dedicated=false,false   -- the runtime's 'base ready' and its dedicated-server answer
     local instance={IsValid=function() return true end,GetSelectedWorldSaveDirectoryName=function() return world end}
     local objects={install=function(callback) created=callback end,all=function() return {} end,first=function() return instance end}
     local realTime=os.time
@@ -40,7 +41,7 @@ local function run()
             if name=='language' then return noop end
             if name=='settings' then return {key=function(v) return v end,get=function(id) return worldPolicy[id] or {} end} end
             if name=='boundary' then return {} end
-            if name=='runtime' then mainEnv=env;return {refresh=count('runtime'),isGuest=function() return guest end,dedicatedServer=function() return false end} end
+            if name=='runtime' then mainEnv=env;return {refresh=count('runtime'),isGuest=function() return guest end,dedicatedServer=function() return dedicated end,ready=function() return baseReady end} end
             if name=='ui' or name=='world_settings' then
                 assert(env.texts==noop,'the rows are built after the language reader exists')
             end
@@ -66,7 +67,7 @@ local function run()
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
                 return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,removeRows=function() counters.colorRemoved=counters.colorRemoved+1;return true end,serve=function(own,boxes) counters.colorServe=counters.colorServe+1;served.color={own,boxes} end,
-                    writeTexts=count('colorTexts'),paintPass=function(walk,budget) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('colour','P') and 'paint' or nil end,onRequest=noop}
+                    writeTexts=count('colorTexts'),prewarm=count('colorWarm'),paintPass=function(walk,budget) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('colour','P') and 'paint' or nil end,onRequest=noop}
             end
             if name=='dock_sphere' then
                 assert(env.colors and env.preview and env.runtime,'the dock sphere reads the preview recipe and the runtime; the colours are built first')
@@ -77,7 +78,7 @@ local function run()
             if name=='glyph' then
                 assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
                 return {serve=function(own,boxes) counters.glyphServe=counters.glyphServe+1;served.glyph={own,boxes} end,
-                    drawPass=function(walk,budget) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('glyph','P') and 'glyph' or nil end,forget=count('glyphForget'),onRequest=noop,visitModel=noop}
+                    drawPass=function(walk,budget) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('glyph','P') and 'glyph' or nil end,forget=count('glyphForget'),prewarm=count('glyphWarm'),onRequest=noop,visitModel=noop}
             end
             if name=='lab_band' then
                 assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
@@ -260,6 +261,25 @@ local function run()
     assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
     assert(counters.dockServe==2,'the refresh also serves the dock sphere records')
     assert(counters.glyphServe==2,'the refresh also serves the base glyph records, after the dock sphere')
+    -- (14 Dec, perf audit) 'base ready': the fixed lookups of a Palbox's first sight, in that refresh, once a world, never on
+    -- a dedicated server
+    do
+        local function refreshNow() hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']();table.remove(timers[0],1)() end
+        local function mapLoad() local real=print;print=noop;for _,callback in ipairs(mapHooks) do callback() end;print=real end
+        assert(counters.glyphWarm==0 and counters.colorWarm==0,'no base ready yet: nothing looked up')
+        baseReady=true
+        refreshNow()
+        assert(counters.glyphWarm==1 and counters.colorWarm==1,'base ready: the glyph and colour lookups')
+        refreshNow()
+        assert(counters.glyphWarm==1 and counters.colorWarm==1,'once a world')
+        mapLoad();refreshNow()
+        assert(counters.glyphWarm==2 and counters.colorWarm==2,'a new world: looked up again')
+        mapLoad();baseReady=false;refreshNow()
+        assert(counters.glyphWarm==2,'the new world has no base ready yet')
+        dedicated=true;baseReady=true;refreshNow()
+        assert(counters.glyphWarm==2 and counters.colorWarm==2,'a dedicated server looks nothing up')
+        dedicated=false
+    end
     created('WBP_IngameMenu_Mission_C');assert(counters.colorHooks==1,'the base screen class arrived: the picker hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)

@@ -1002,6 +1002,14 @@ return function(E)
     end
     -- Returns true when the Palbox shows what it was asked (none for shape 0). budget: its first sight (main.lua's 1 s pass,
     -- src/util.lua): the picture's import and the actor's making are one step, which waits for its turn.
+    -- At 'base ready' (main.lua), under the loading screen: the rendering library, the four classes and the widget material,
+    -- looked up by name once a world (G.forget lets them go), so a Palbox's first sight finds them in hand. Nothing is
+    -- loaded here: a load at that moment once hung a world load (src/dock_sphere.lua, SETTLE); a material not in memory
+    -- yet is loaded at the first sight, as before.
+    function G.prewarm()
+        if E.runtime.dedicatedServer() ~= false or not enabled() or E.config.showBaseGlyphs == false then return end
+        for _, path in ipairs({RENDER, ACTOR, MESH, SPINNER, BILLBOARD, WIDGET}) do asset(path) end
+    end
     local function drawOne(palbox, p, shape, look, context, camNow, budget, name)
         if shape == 0 then
             if p.actor then destroy(p) end
