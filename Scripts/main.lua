@@ -98,6 +98,8 @@ local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
 local StandPanel = dofile(root .. 'src/stand_panel.lua')(env)
 local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
 local ColorUI = dofile(root .. 'src/color_ui.lua')(env)
+-- The base's glyph as a badge on its world map icon (PK, 15 Dec 2026).
+local MapBadge = dofile(root .. 'src/map_badge.lua')(env)
 -- The lab's colour band label (PK, 2026-12-12: "it misses the Lv. 8"): its hook goes in when the tree's class is announced.
 local LabBand = dofile(root .. 'src/lab_band.lua')(env)
 env.labBand = LabBand
@@ -291,7 +293,7 @@ if type(RegisterLoadMapPreHook) == 'function' then
         RegisterLoadMapPreHook(function() guard('dock sphere forget', env.dockSphere.forget) end)
     end)
     guard('base glyph map hook', function()
-        RegisterLoadMapPreHook(function() warmed = false; guard('base glyph forget', env.glyph.forget) end)
+        RegisterLoadMapPreHook(function() warmed = false; guard('base glyph forget', env.glyph.forget); guard('base map glyph forget', MapBadge.forget) end)
     end)
 end
 -- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its
@@ -322,6 +324,7 @@ LoopInGameThreadWithDelay(1000,function()
     guard('base colour paint', function() env.colors.paintPass(walk, firstSight) end)
     guard('first sight', firstSight.close)
     guard('base colour picker', ColorUI.refresh)
+    guard('base map glyphs', function() MapBadge.refresh(env.objects.tracked and (env.objects.tracked('PalTimeManager') or {})[1]) end)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v' .. VERSION .. ' loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))
