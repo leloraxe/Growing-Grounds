@@ -7,8 +7,10 @@
 -- dimmed, and clicking it names the research on the title line.
 -- Values come from the base's Palbox record (src/colors.lua); a click asks the server (op 0x20) and shows the new
 -- colour at once, until the record agrees (5 s at most). Without a record (a server without colours, a Palbox out of
--- reach) the corner stays empty. Drawn in the frame the game fills the screen (post-hooks on OnSetup and Construct);
--- the swatch class is loaded by the 1 s timer, never inside a hook. Mouse only: the gamepad keeps the game's own
+-- reach) the corner stays empty. Drawn in the frame the game fills the screen (post-hooks on OnSetup and Construct): the
+-- card and its 20 colours there, the glyph grid a row a tick after it and the look lines on one more tick (PK, 14 Dec: "lets
+-- audit to increase the performance when i openup": the opening frame made 65 of the game's widgets, now 20). The swatch class is loaded by
+-- the 1 s timer, never inside a hook. Mouse only: the gamepad keeps the game's own
 -- navigation.
 -- Under the colours, the same grid for the base's glyph (src/glyph.lua): Off and the 38 shapes (39 cells, 7 x 6), each swatch
 -- wearing the shape's picture in the base colour; a shape the guild has not earned is dimmed and names its deed when clicked.
@@ -199,6 +201,115 @@ return function(E)
             if read(function() return w:GetFName():ToString() end) == 'CampInfo' then return w end
         end
     end
+    -- A line of text dressed as the game's own (the first title, the glyph section's, the look labels): its font, colour and
+    -- size are those of the reward row's text the build found (S.example).
+    local function newTitle(S, name)
+        local example = S.example
+        local w = m.make(S, example:GetClass(), name)
+        w:SetFont(example.Font)
+        read(function() w:SetColorAndOpacity(example.ColorAndOpacity) end)
+        read(function() w.FontSizeOverride_VeryLarge = example.FontSizeOverride_VeryLarge end)
+        w:SetText(FText(''))
+        return w
+    end
+    -- A title line in a box as wide as the grid: a longer line is scaled down to that width (PK's capture, 12 Dec:
+    -- "Have a second player in your guild to unlock it" was cut at the card's edge), a short one keeps its size.
+    local function titleBox(S, w, width)
+        local size = native(S, 'SizeBox')
+        size:SetWidthOverride(width or COLUMNS * CELL + (COLUMNS - 1) * GAP)
+        local scale = native(S, 'ScaleBox')
+        scale:SetStretch(ScaleToFitX)
+        scale:SetStretchDirection(DownOnly)
+        local slot = scale:AddChild(w)
+        read(function() slot:SetHorizontalAlignment(Left) end)
+        size:AddChild(scale)
+        return size
+    end
+    -- One cell of a grid: the game's swatch in an overlay with the orange frame under it (and, for a glyph, the
+    -- shape's picture on top), in a box of CELL x CELL: every cell is that size whatever the swatch's own (36) and
+    -- whether its picture is in yet, and the swatch fills it inside the frame's 2. Returns the item and the box; the
+    -- caller registers the swatch. The frame, the picture and the lock are shown or collapsed by the paint that follows in
+    -- the same call (U.paint, before any frame is drawn), and so is a colour swatch's colour: paint alone writes them, once.
+    -- `glass` is a glyph cell's dark swatch, which paint never changes.
+    local function cell(S, swatchClass, glass, withImage, lockable)
+        local swatch = m.create(S, swatchClass)
+        assert(E.valid(swatch), 'Cannot create a swatch')
+        if glass then swatch:SetColor(glass) end
+        local frame = native(S, 'Image')
+        frame:SetColorAndOpacity(ORANGE)
+        local overlay = native(S, 'Overlay')
+        local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
+        local s = overlay:AddChildToOverlay(swatch); s:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
+        s:SetHorizontalAlignment(Fill); s:SetVerticalAlignment(Fill)
+        local image
+        if withImage then
+            -- Collapsed by paint until the 1 s timer has set a picture: an Image without one draws a plain white box.
+            image = native(S, 'Image')
+            read(function() image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)
+            local i = overlay:AddChildToOverlay(image)
+            i:SetHorizontalAlignment(Fill); i:SetVerticalAlignment(Fill)
+            i:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
+        end
+        local lock
+        if lockable then
+            -- collapsed by paint until the timer has set the game's lock on it, and while the cell is free
+            lock = native(S, 'Image')
+            lock:SetColorAndOpacity(LOCK_TINT)
+            local l = overlay:AddChildToOverlay(lock)
+            l:SetHorizontalAlignment(Right); l:SetVerticalAlignment(Bottom)
+            l:SetPadding({Left = 0, Top = 0, Right = 1, Bottom = 1})
+        end
+        return {swatch = swatch, frame = frame, image = image, lock = lock}, m.sized(S, overlay, CELL, CELL)
+    end
+    -- One row of a grid under `parent`: the cells of `order` (indices, in display order) from place `first`, at most COLUMNS;
+    -- make(index) gives (item, cell box).
+    local function gridRow(S, parent, order, first, make)
+        local line = native(S, 'HorizontalBox')
+        -- the gap between rows only: none after the last (gridH counts none)
+        parent:AddChildToVerticalBox(line):SetPadding({Left = 0, Top = first == 1 and 0 or GAP, Right = 0, Bottom = 0})
+        for at = first, math.min(first + COLUMNS - 1, #order) do
+            local place = at - 1
+            local _, box = make(order[at])
+            line:AddChildToHorizontalBox(box):SetPadding({Left = 0, Top = 0, Right = (place % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})
+        end
+    end
+    -- The look lines into S.lookBox (made empty by the build): one per slider and the faces line.
+    local function buildLook(S)
+        local look, example = S.lookBox, S.example
+        S.lookItems = {}
+        local function line(name, control, last)
+            local row = native(S, 'HorizontalBox')
+            local label = newTitle(S, 'Look' .. name)
+            local l = row:AddChildToHorizontalBox(titleBox(S, label, LABEL_W))
+            l:SetVerticalAlignment(Center); l:SetPadding({Left = 0, Top = 0, Right = LABEL_GAP, Bottom = 0})
+            local c = row:AddChildToHorizontalBox(control)
+            c:SetVerticalAlignment(Center); c:SetHorizontalAlignment(Right)
+            look:AddChildToVerticalBox(row):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = last and 0 or LINE_GAP})
+            return label, row
+        end
+        for _, field in ipairs(FIELDS) do
+            local steps = E.glyph.STEPS[field]
+            local w, box = m.slider(S, 0, #steps - 1, example.Font)
+            local item = {slider = w, field = field, steps = steps}
+            item.label, item.row = line(field, box)
+            S.lookItems[field] = item
+            controls[fullName(w)] = {screen = S.name, kind = 'slider', field = field, item = item}
+        end
+        -- Faces you: two selector cells (the stand panel's idiom), the chosen one framed in orange.
+        local pair = native(S, 'HorizontalBox')
+        local face = {}
+        for i, value in ipairs({true, false}) do
+            local cell = m.cell(S)
+            local label = newTitle(S, value and 'FaceOn' or 'FaceOff')
+            local box, frame = m.selector(S, cell, label, 60, LINE_H)
+            pair:AddChildToHorizontalBox(box):SetPadding({Left = i == 1 and 0 or 4, Top = 0, Right = 0, Bottom = 0})
+            face[value] = {frame = frame, label = label}
+            controls[fullName(cell)] = {screen = S.name, kind = 'face', value = value}
+        end
+        S.lookItems.face = face
+        S.lookItems.faceLabel = line('Face', pair, true)
+        S.lookPanel = look
+    end
     local function build(S)
         local screen = S.screen
         -- the widget classes this build makes, each looked up once (src/widgets.lua), and the swatch class checked once
@@ -207,6 +318,7 @@ return function(E)
         local campInfo = campInfoOf(screen)
         local example = read(function() return screen.WBP_IngameMenu_MissionLevelEffect_1.Text_Efefct end)
         if not E.valid(campInfo) or not E.valid(example) then once('no camp info', 'base colours: the base screen\'s centre panel was not found; no picker'); return false end
+        S.example = example
         -- What an earlier Lua load left here (a reload keeps the pooled screen): taken away, never doubled.
         for i = (read(function() return campInfo:GetChildrenCount() end) or 0) - 1, 0, -1 do
             local c = read(function() return campInfo:GetChildAt(i) end)
@@ -214,144 +326,40 @@ return function(E)
             if n:find('^GG_Colors_') then c:RemoveFromParent() end
         end
         local panel = native(S, 'VerticalBox')
-        -- A line of text dressed as the game's own (the first title, and the glyph section's).
-        local function newTitle(name)
-            local w = m.make(S, example:GetClass(), name)
-            w:SetFont(example.Font)
-            read(function() w:SetColorAndOpacity(example.ColorAndOpacity) end)
-            read(function() w.FontSizeOverride_VeryLarge = example.FontSizeOverride_VeryLarge end)
-            w:SetText(FText(''))
-            return w
-        end
-        -- A title line in a box as wide as the grid: a longer line is scaled down to that width (PK's capture, 12 Dec:
-        -- "Have a second player in your guild to unlock it" was cut at the card's edge), a short one keeps its size.
-        local function titleBox(w, width)
-            local size = native(S, 'SizeBox')
-            size:SetWidthOverride(width or COLUMNS * CELL + (COLUMNS - 1) * GAP)
-            local scale = native(S, 'ScaleBox')
-            scale:SetStretch(ScaleToFitX)
-            scale:SetStretchDirection(DownOnly)
-            local slot = scale:AddChild(w)
-            read(function() slot:SetHorizontalAlignment(Left) end)
-            size:AddChild(scale)
-            return size
-        end
-        local title = newTitle('Title')
-        panel:AddChildToVerticalBox(titleBox(title)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
-        -- One cell of a grid: the game's swatch in an overlay with the orange frame under it (and, for a glyph, the
-        -- shape's picture on top), in a box of CELL x CELL: every cell is that size whatever the swatch's own (36) and
-        -- whether its picture is in yet, and the swatch fills it inside the frame's 2. Returns the item and the box; the
-        -- caller registers the swatch. The frame, the picture and the lock are shown or collapsed by the paint that follows in
-        -- the same call (U.paint, before any frame is drawn), and so is a colour swatch's colour: paint alone writes them, once.
-        -- `glass` is a glyph cell's dark swatch, which paint never changes.
-        local function cell(glass, withImage, lockable)
-            local swatch = m.create(S, swatchClass)
-            assert(E.valid(swatch), 'Cannot create a swatch')
-            if glass then swatch:SetColor(glass) end
-            local frame = native(S, 'Image')
-            frame:SetColorAndOpacity(ORANGE)
-            local overlay = native(S, 'Overlay')
-            local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
-            local s = overlay:AddChildToOverlay(swatch); s:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
-            s:SetHorizontalAlignment(Fill); s:SetVerticalAlignment(Fill)
-            local image
-            if withImage then
-                -- Collapsed by paint until the 1 s timer has set a picture: an Image without one draws a plain white box.
-                image = native(S, 'Image')
-                read(function() image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)
-                local i = overlay:AddChildToOverlay(image)
-                i:SetHorizontalAlignment(Fill); i:SetVerticalAlignment(Fill)
-                i:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
-            end
-            local lock
-            if lockable then
-                -- collapsed by paint until the timer has set the game's lock on it, and while the cell is free
-                lock = native(S, 'Image')
-                lock:SetColorAndOpacity(LOCK_TINT)
-                local l = overlay:AddChildToOverlay(lock)
-                l:SetHorizontalAlignment(Right); l:SetVerticalAlignment(Bottom)
-                l:SetPadding({Left = 0, Top = 0, Right = 1, Bottom = 1})
-            end
-            return {swatch = swatch, frame = frame, image = image, lock = lock}, m.sized(S, overlay, CELL, CELL)
-        end
-        -- The cells of `order` (indices, in display order) in rows of COLUMNS under `parent`; make(index) gives (item, cell box).
-        local function grid(parent, order, make)
-            local line
-            for at, index in ipairs(order) do
-                local place = at - 1
-                if place % COLUMNS == 0 then
-                    line = native(S, 'HorizontalBox')
-                    -- the gap between rows only: none after the last (gridH counts none)
-                    parent:AddChildToVerticalBox(line):SetPadding({Left = 0, Top = place == 0 and 0 or GAP, Right = 0, Bottom = 0})
-                end
-                local _, box = make(index)
-                line:AddChildToHorizontalBox(box):SetPadding({Left = 0, Top = 0, Right = (place % COLUMNS) < COLUMNS - 1 and GAP or 0, Bottom = 0})
-            end
-        end
-        S.items, S.glyphItems = {}, nil
-        grid(panel, U.colorOrder(), function(index)
-            local item, box = cell(nil, false, not C.isFree(index))   -- the teal and the free colours never lock; paint sets the colour
+        local title = newTitle(S, 'Title')
+        panel:AddChildToVerticalBox(titleBox(S, title)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
+        S.items = {}
+        local order = U.colorOrder()
+        local function colourCell(index)
+            local item, box = cell(S, swatchClass, nil, false, not C.isFree(index))   -- the teal and the free colours never lock; paint sets the colour
             S.items[index] = item
             swatches[fullName(item.swatch)] = {screen = S.name, index = index}
             return item, box
-        end)
-        -- The glyph section, built only where the mod has glyphs; shown when the Palbox carries a record.
-        S.section, S.glyphTitle = nil, nil
+        end
+        for first = 1, #order, COLUMNS do gridRow(S, panel, order, first, colourCell) end
+        -- The glyph section, its title and its place only: the 39 cells are made a row a tick once a paint sees the Palbox's
+        -- glyph record (growGlyphs), never on a Palbox without one. Collapsed until its last row is in; shown when the Palbox
+        -- carries a record.
+        S.section, S.glyphTitle, S.glyphItems, S.glyphOrder, S.glyphNext, S.glyphStage = nil, nil, nil, nil, nil, nil
+        S.glyphReady, S.glyphRows, S.glyphTicks = nil, 0, 0
         if E.glyph and E.glyph.LIST then
             local section = native(S, 'VerticalBox')
             panel:AddChildToVerticalBox(section):SetPadding({Left = 0, Top = SECTION_GAP, Right = 0, Bottom = 0})
-            S.glyphTitle = newTitle('GlyphTitle')
-            section:AddChildToVerticalBox(titleBox(S.glyphTitle)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
-            S.glyphItems, S.glyphOrder = {}, U.glyphOrder()
-            grid(section, S.glyphOrder, function(index)
-                local item, box = cell(GLASS, index > 0, not freeGlyph(index) and index > 0)   -- Off and the free ones never lock
-                S.glyphItems[index] = item
-                swatches[fullName(item.swatch)] = {screen = S.name, index = index, kind = 'glyph'}
-                return item, box
-            end)
+            S.glyphTitle = newTitle(S, 'GlyphTitle')
+            section:AddChildToVerticalBox(titleBox(S, S.glyphTitle)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
+            S.glyphItems, S.glyphOrder, S.glyphNext = {}, U.glyphOrder(), 1
             section:SetVisibility(Collapsed)
             S.section = section
         end
-        -- The look lines, built only where the mod has them and the game's slider and cell classes are in memory; shown when the
-        -- base has a glyph (a shape above 0).
-        S.lookPanel, S.lookItems = nil, nil
-        if E.glyph and E.glyph.STEPS and have(sliderPath) and have(cellPath) then
+        -- The look lines' place, where the mod has them and the game's slider and cell classes are in memory: filled on the tick
+        -- after the glyph grid's last row (buildLook); shown when the base has a glyph (a shape above 0). The card's size counts
+        -- them from the start, so it does not jump.
+        S.lookBox, S.lookPanel, S.lookItems = nil, nil, nil
+        if S.section and E.glyph.STEPS and have(sliderPath) and have(cellPath) then
             local look = native(S, 'VerticalBox')
             panel:AddChildToVerticalBox(look):SetPadding({Left = 0, Top = SECTION_GAP, Right = 0, Bottom = 0})
-            S.lookItems = {}
-            local function line(name, control, last)
-                local row = native(S, 'HorizontalBox')
-                local label = newTitle('Look' .. name)
-                local l = row:AddChildToHorizontalBox(titleBox(label, LABEL_W))
-                l:SetVerticalAlignment(Center); l:SetPadding({Left = 0, Top = 0, Right = LABEL_GAP, Bottom = 0})
-                local c = row:AddChildToHorizontalBox(control)
-                c:SetVerticalAlignment(Center); c:SetHorizontalAlignment(Right)
-                look:AddChildToVerticalBox(row):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = last and 0 or LINE_GAP})
-                return label, row
-            end
-            for _, field in ipairs(FIELDS) do
-                local steps = E.glyph.STEPS[field]
-                local w, box = m.slider(S, 0, #steps - 1, example.Font)
-                local item = {slider = w, field = field, steps = steps}
-                item.label, item.row = line(field, box)
-                S.lookItems[field] = item
-                controls[fullName(w)] = {screen = S.name, kind = 'slider', field = field, item = item}
-            end
-            -- Faces you: two selector cells (the stand panel's idiom), the chosen one framed in orange.
-            local pair = native(S, 'HorizontalBox')
-            local face = {}
-            for i, value in ipairs({true, false}) do
-                local cell = m.cell(S)
-                local label = newTitle(value and 'FaceOn' or 'FaceOff')
-                local box, frame = m.selector(S, cell, label, 60, LINE_H)
-                pair:AddChildToHorizontalBox(box):SetPadding({Left = i == 1 and 0 or 4, Top = 0, Right = 0, Bottom = 0})
-                face[value] = {frame = frame, label = label}
-                controls[fullName(cell)] = {screen = S.name, kind = 'face', value = value}
-            end
-            S.lookItems.face = face
-            S.lookItems.faceLabel = line('Face', pair, true)
             look:SetVisibility(Collapsed)
-            S.lookPanel = look
+            S.lookBox = look
         end
         local card = native(S, 'CanvasPanel')
         local function fill(widget, bleed)
@@ -410,6 +418,56 @@ return function(E)
         S.panel, S.panelName, S.title, S.slot, S.shown = card, fullName(card), title, slot, {}
         return true
     end
+    -- The glyph grid a row a tick, then the look lines on the next (ExecuteInGameThreadWithDelay 0 runs at the start of a later
+    -- frame): the opening frame makes the 20 colour cells only. Started by the paint that first sees a glyph record on this card;
+    -- each tick checks the card is still this build's. A tick that finds the swatch class gone stops: the 1 s refresh loads
+    -- it again and its paint goes on from the next row. A piece that fails has the next paint build the card anew.
+    local growGlyphs
+    local function growStep(S, panelName)
+        if screens[S.name] ~= S or S.panelName ~= panelName or not E.valid(S.panel) or fullName(S.panel) ~= panelName then return end
+        local order = S.glyphOrder
+        S.glyphTicks = S.glyphTicks + 1
+        if S.glyphNext <= #order then
+            local swatchClass = class()
+            if not swatchClass then S.glyphStage = nil; return end
+            gridRow(S, S.section, order, S.glyphNext, function(index)
+                local item, box = cell(S, swatchClass, GLASS, index > 0, not freeGlyph(index) and index > 0)   -- Off and the free ones never lock
+                S.glyphItems[index] = item
+                swatches[fullName(item.swatch)] = {screen = S.name, index = index, kind = 'glyph'}
+                return item, box
+            end)
+            S.glyphNext = S.glyphNext + COLUMNS
+            S.glyphRows = S.glyphRows + 1
+            if S.glyphNext <= #order or S.lookBox then growGlyphs(S) end
+            if S.glyphNext > #order then
+                S.glyphReady = true
+                if not S.lookBox then S.glyphStage = 'ready' end
+                return true   -- the section can show
+            end
+            return
+        end
+        if S.lookBox and not S.lookPanel then
+            -- the reward row's text the titles are dressed as, read again: a handle is checked before each use
+            if not E.valid(S.example) then S.example = read(function() return S.screen.WBP_IngameMenu_MissionLevelEffect_1.Text_Efefct end) end
+            -- classes or text gone: no look lines, as a build without them
+            if have(sliderPath) and have(cellPath) and E.valid(S.example) then buildLook(S) else S.lookBox = nil end
+        end
+        S.glyphStage = 'ready'
+        return true
+    end
+    growGlyphs = function(S)
+        S.glyphStage = 'growing'
+        local panelName = S.panelName
+        ExecuteInGameThreadWithDelay(0, function()
+            local done, show = false, false
+            E.guard('base glyph grid', function() show = growStep(S, panelName); done = true end)
+            if not done then
+                if S.panelName == panelName then S.panelName = nil end
+                return
+            end
+            if show then E.guard('base colour picker', function() U.paint(S) end) end
+        end)
+    end
     local function set(S, key, value, apply)
         if S.shown[key] ~= value then apply(value); S.shown[key] = value end
     end
@@ -464,16 +522,19 @@ return function(E)
         -- The glyph section: with a record, the second title and the cells; without one, collapsed and the colour-only height.
         local shape, gmask, record, band = nil, nil, nil, nil
         if S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record, band = E.glyph.of(palbox) end
-        -- the look lines come with a glyph: the card is wider and taller then
-        local looks = shape ~= nil and shape > 0 and S.lookPanel ~= nil
+        -- the first record seen on this card has its glyph grid made, a row a tick (growGlyphs); a card without one never does
+        if shape ~= nil and S.glyphStage == nil then growGlyphs(S) end
+        -- the look lines come with a glyph: the card is wider and taller then, from the first paint that sees the record (its
+        -- grid and look lines still on their way, so the card does not jump when they come in)
+        local looks = shape ~= nil and shape > 0 and S.lookBox ~= nil
         local width, height = looks and WIDE_W or CARD_W, cardH(shape ~= nil, looks)
         set(S, 'size', width .. 'x' .. height, function()
             S.slot:SetSize({X = width, Y = height})
             S.slot:SetPosition({X = -OUTSIDE - width, Y = 0})   -- the card's right edge stays where it was
         end)
-        if S.section then set(S, 'section', shape and Visible or Collapsed, function(v) S.section:SetVisibility(v) end) end
-        if S.lookPanel then set(S, 'look', looks and Visible or Collapsed, function(v) S.lookPanel:SetVisibility(v) end) end
-        if not shape then return end
+        if S.section then set(S, 'section', shape and S.glyphReady and Visible or Collapsed, function(v) S.section:SetVisibility(v) end) end
+        if S.lookBox then set(S, 'look', looks and S.lookPanel and Visible or Collapsed, function(v) S.lookBox:SetVisibility(v) end) end
+        if not (shape and S.glyphReady) then return end
         local gshown = chosen(S, 'glyphWish', shape, now)
         local gline = string.format(t.glyphNamed, gshown == 0 and t.glyphOff or t.glyphs[gshown])
         if S.glyphNote and S.glyphNote.key == S.key and now - S.glyphNote.at <= NOTE then gline = S.glyphNote.text else S.glyphNote = nil end
@@ -501,7 +562,7 @@ return function(E)
                 set(S, 'glock' .. i, not free and not old and item.lockName ~= nil, function(v) item.lock:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
             end
         end
-        if looks then U.paintLook(S, record or E.glyph.defaultLook(), t, now, band) end
+        if looks and S.lookPanel then U.paintLook(S, record or E.glyph.defaultLook(), t, now, band) end
     end
     -- What a slider shows for one of its steps: "12 m", "25 m", "100 %".
     local function shown(field, value) return (field == 'brightness' or field == 'opacity') and (value .. ' %') or (value .. ' m') end

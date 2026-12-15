@@ -558,7 +558,7 @@ print('PASS: a Palbox with a record wears its colour, back to the game\'s maps f
 -- frame as the colours do, a locked click names the deed, a free one asks the server, pictures only from the 1 s refresh.
 do
     local made, counter = {}, 0
-    local writes = 0   -- every Set call on a fake widget
+    local writes, creates = 0, 0   -- every Set call on a fake widget; every WidgetBlueprintLibrary:Create
     local function widget(kind)
         counter = counter + 1
         local w = {kind = kind, id = counter, state = {}, calls = {}}
@@ -581,9 +581,9 @@ do
     -- queue a tick at a time (what a tick queues runs on the next one) and gives the number of ticks.
     local queue = {}
     ExecuteInGameThreadWithDelay = function(_, fn) queue[#queue + 1] = fn end
-    local function drain(onTick)
+    local function drain(onTick, most)
         local ticks = 0
-        while #queue > 0 do
+        while #queue > 0 and ticks < (most or math.huge) do
             local due = queue
             queue = {}
             ticks = ticks + 1
@@ -633,6 +633,7 @@ do
                 finds[path] = (finds[path] or 0) + 1
                 if path:find('WidgetBlueprintLibrary') then
                     return {Create = function(_, _, cls)
+                        creates = creates + 1
                         local w = widget(cls and cls.kind or 'Swatch')
                         if w.kind == 'Slider' then
                             -- the game's stepped slider: its value, its text, its bar parts (the fake gives a function for any capitalised name)
@@ -715,6 +716,45 @@ do
         end
     end
     writtenOnce(1, 20)
+    -- (perf audit, 14 Dec) a Palbox without a glyph record: the 20 colour cells only, no glyph cell made or on its way
+    local function count(kind) local n = 0; for _, w in ipairs(made) do if w.kind == kind then n = n + 1 end end; return n end
+    assert(count('Swatch') == 20 and count('Slider') == 0 and #queue == 0, 'no record: the 20 colour cells only, no glyph grid on its way')
+    local boxes = {}
+    for _, w in ipairs(made) do if w.kind == 'VerticalBox' then boxes[#boxes + 1] = w end end
+    local section = boxes[2]
+    assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
+    local base = slotOf()
+    local plain = base.state.Size.Y
+    assert(plain == 202 and base.state.Size.X == 382, 'the colour-only card: 202 x 382 (padding 18 and 10, title, its gap of 6, three rows of 46 cells)')
+    assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
+    U.refresh(100.5)
+    assert(count('Swatch') == 20 and #queue == 0, 'still none a second later')
+    -- A record comes: the frame that first sees it makes no glyph cell. The card takes its height at once (no jump later), the
+    -- section stays collapsed; the 39 cells come a row a tick, at most 7 Creates a tick, the section shows with the last row, and
+    -- the look lines (4 sliders, 2 cells) come on one more tick.
+    glyphRecord = {shape = 0, mask = 1}
+    creates = 0
+    U.refresh(101)
+    assert(creates == 0 and count('Swatch') == 20, 'no glyph cell in the frame that first sees the record')
+    assert(section.state.Visibility == 1 and base.state.Size.Y == plain + 334, 'the glyph height at once, the section collapsed')
+    local perTick, shownAt = {}, nil
+    local ticks = drain(function(tick)
+        perTick[tick], creates = creates, 0
+        if not shownAt and section.state.Visibility == 0 then shownAt = tick end
+    end)
+    assert(ticks == 7, 'six rows and the look lines: ' .. ticks .. ' ticks')
+    for tick, n in ipairs(perTick) do assert(n <= 7, 'tick ' .. tick .. ' made ' .. n .. ' widgets of the game') end
+    assert(perTick[7] == 4 + 2, 'the look lines\' tick: 4 sliders and 2 cells')
+    assert(shownAt == 6, 'the section shows with its last row, not before: tick ' .. tostring(shownAt))
+    assert(count('Swatch') == 59 and count('Slider') == 4 and count('Cell') == 2, 'all the cells and the look lines made')
+    assert(base.state.Size.Y == plain + 334, 'the card did not move')
+    writtenOnce(21, 59)
+    -- the next 1 s pass puts the game's lock on the new glyph cells (as it does for every new cell); after it, a paint with
+    -- nothing changed writes nothing
+    U.refresh(101.5)
+    writes = 0
+    U.refresh(101.7)
+    assert(writes == 0, 'a paint with nothing new wrote ' .. writes .. ' values')
     local sw = {}
     for i, w in ipairs(made) do if w.kind == 'Swatch' then sw[#sw + 1] = {w = w, at = i} end end
     assert(#sw == 20 + 39, 'the 20 colour cells and the 39 glyph cells')
@@ -790,23 +830,8 @@ do
         end
     end
     assert(firsts == 2 and between == 2 + 5, 'the two grids\' first rows and the gaps between rows: ' .. firsts .. ', ' .. between)
-    local boxes = {}
-    for _, w in ipairs(made) do if w.kind == 'VerticalBox' then boxes[#boxes + 1] = w end end
-    local section = boxes[2]
-    assert(section and section.state.Visibility == 1, 'no record: the section is collapsed')
-    local base = slotOf()
-    local plain = base.state.Size.Y
-    assert(plain == 202 and base.state.Size.X == 382, 'the colour-only card: 202 x 382 (padding 18 and 10, title, its gap of 6, three rows of 46 cells)')
-    assert(texts()[1].state.Text.text == 'Base Color: Orange' and texts()[2].state.Text.text == '', 'the colour title as before, the glyph title empty')
 
     -- A record: shown, the card taller, the second title names the glyph.
-    glyphRecord = {shape = 0, mask = 1}
-    U.refresh(101)
-    writtenOnce(21, 59)
-    -- a paint with nothing changed writes nothing
-    writes = 0
-    U.refresh(101.5)
-    assert(writes == 0, 'a paint with nothing new wrote ' .. writes .. ' values')
     assert(texts()[2].state.Text.text == 'Glyph: Off')
     assert(texts()[2].state.Text.text == 'Glyph: Off')
     local function cellOf(i) return sw[20 + glyphAt[i]] end
@@ -891,11 +916,12 @@ do
     -- Nothing researched: the free colours (Plum, Rose) stay lit, with no lock made for them; a click asks for one.
     ui.colors.of = function() return paletteIndex, 0 end
     U.refresh(352)
-    -- the lock Images a colour cell made: those in the lock's tint between its swatch and the next one
+    -- the lock Images a colour cell made: those in the lock's tint among its parts (up to its 46 box; the card's corner dots,
+    -- in the same tint, are made after the last colour cell)
     local function locksIn(i)
         local n = 0
-        for j = colourCell(i).at + 1, sw[colorAt[i] + 1].at - 1 do
-            local c = made[j].kind == 'Image' and made[j].state.ColorAndOpacity
+        for _, x in ipairs(cellParts(colourCell(i).w)) do
+            local c = x.state.ColorAndOpacity
             if c and c.G == 0.887069 then n = n + 1 end
         end
         return n
@@ -1292,6 +1318,52 @@ text Faces you]]
         assert(snapshot == GOLDEN, 'the painted card differs from the one built in one piece')
         ui.colors.of = function() return paletteIndex, 0x3FFFF end
         glyphServer, glyphRecord, icons = nil, nil, {}
+    end
+    -- (perf audit, 14 Dec) The grid on its way: a 1 s paint in between neither starts it again nor doubles a row; a card made
+    -- anew (its panel gone) stops the old one's rows, and the new card grows its own; the swatch class gone on a tick holds the
+    -- rows until the 1 s refresh has it again, then the rest come, none twice.
+    do
+        local function swatchCount() local n = 0; for _, w in ipairs(made) do if w.kind == 'Swatch' then n = n + 1 end end; return n end
+        local function panelOf() local last; for _, w in ipairs(made) do if w.kind == 'CanvasPanel' then last = w end end; return last end
+        glyphServer, glyphRecord = 'band', {shape = 2, mask = 0x3, band = true}
+        made = {}
+        local U4 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        U4.refresh(3000)
+        drain(nil, 2)
+        assert(swatchCount() == 20 + 14, 'two rows in two ticks: ' .. swatchCount())
+        U4.refresh(3001)                      -- the 1 s pass while the rows come
+        assert(#queue == 1, 'one chain, not a second: ' .. #queue)
+        drain()
+        assert(swatchCount() == 59, 'every glyph cell once: ' .. swatchCount())
+        -- a card made anew while its rows come
+        made = {}
+        local U5 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        U5.refresh(3100)
+        drain(nil, 1)
+        local old = panelOf()
+        old.alive = false                     -- the card is gone (a new screen, a reload)
+        drain()
+        assert(swatchCount() == 20 + 7, 'the old card grows no further: ' .. swatchCount())
+        U5.refresh(3101)                      -- the next paint makes the card anew, and its grid
+        drain()
+        assert(panelOf() ~= old and swatchCount() == 27 + 20 + 39, 'the new card in full: ' .. swatchCount())
+        -- the swatch class gone on a tick
+        made = {}
+        local U6 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        U6.refresh(3200)
+        drain(nil, 3)
+        local swatchClass = ui.widgets.have('/Game/Pal/Blueprint/UI/UserInterface/InGame/Construction/WBP_IngameConstruction_Paint_ColorPreset.WBP_IngameConstruction_Paint_ColorPreset_C')
+        assert(swatchClass, 'the swatch class is kept')
+        swatchClass.alive = false
+        drain()
+        assert(swatchCount() == 20 + 21 and #queue == 0, 'three rows, then held: ' .. swatchCount())
+        U6.refresh(3201)                      -- loads the class again; its paint goes on from the fourth row
+        drain()
+        assert(swatchCount() == 59, 'the rest, none twice: ' .. swatchCount())
+        local rows = 0
+        for _, w in ipairs(made) do if w.kind == 'HorizontalBox' then rows = rows + 1 end end
+        assert(rows == 3 + 6 + 5 + 1, 'three colour rows, six glyph rows, the five look lines and the faces pair: ' .. rows)
+        glyphServer, glyphRecord = nil, nil
     end
     -- The record goes (glyphs off on the server): collapsed, the card back to today's height.
     glyphRecord = nil
