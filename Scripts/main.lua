@@ -144,17 +144,24 @@ end)
 guard('client level hook', function()
     RegisterHook('/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty', function() end, refresh)
 end)
+-- A notification asks for one refresh after a delay; the notifications inside that window share it (one run per delay).
+local queuedRun={}
+local function refreshIn(delay)
+    if queuedRun[delay] then return end
+    queuedRun[delay]=true
+    ExecuteInGameThreadWithDelay(delay,function() queuedRun[delay]=false; refresh() end)
+end
 env.objects.install(function(name,object)
     -- A screen's class is loaded once its first object exists: its hooks go in now, before its first
     -- opening, so GG's part is drawn in the frame the game fills the screen.
     if name=='WBP_IngameMenu_Mission_C' then guard('reward row hooks',UI.announced);guard('colour picker hooks',ColorUI.installHooks)
     elseif name=='WBP_ItemChest_C' then guard('chest capacity hooks',env.chestUI.announced) end
-    if name=='PalBaseCampModel' or name=='PalPlayerState' then ExecuteInGameThreadWithDelay(500,refresh)
+    if name=='PalBaseCampModel' or name=='PalPlayerState' then refreshIn(500)
     elseif name=='BP_BuildObject_PalBoxV2_C' or name=='WBP_IngameMenu_Mission_C' or name=='WBP_ItemChest_C' then
-        ExecuteInGameThreadWithDelay(100,refresh)
+        refreshIn(100)
     elseif name=='PalMapObjectItemChestModel' or name=='PalMapObjectPalFoodBoxModel' or name=='PalGroupGuild' then
         Storage.changed()
-    elseif name=='PalMapObjectTorchModel' then ExecuteInGameThreadWithDelay(500,refresh)
+    elseif name=='PalMapObjectTorchModel' then refreshIn(500)
     elseif name=='PalMapObjectModel' then Structure.changed(object)
     end
 end)

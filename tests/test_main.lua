@@ -290,6 +290,21 @@ local function run()
     created('PalGroupGuild');assert(counters.changed==3)
     -- A new torch only schedules a refresh; it is not a storage change.
     created('PalMapObjectTorchModel');assert(counters.changed==3 and #timers[500]>=1)
+    -- (14 Dec, perf audit) notifications inside one window share one delayed run; a 100 ms request keeps its own
+    do
+        for _,delay in ipairs({500,100,0}) do while timers[delay] and #timers[delay]>0 do table.remove(timers[delay],1)() end end
+        for _=1,6 do created('PalMapObjectTorchModel') end
+        assert(#timers[500]==1,'six torch notifications in one window schedule one delayed run: '..#timers[500])
+        local run=table.remove(timers[500],1)
+        local before=counters.runtime
+        run()
+        assert(#timers[0]==1 and counters.runtime==before,'the run asks for one refresh on the next tick')
+        table.remove(timers[0],1)()
+        assert(counters.runtime==before+1,'and that tick refreshes once')
+        created('PalMapObjectTorchModel');assert(#timers[500]==1,'once the run has happened, the next notification schedules one again')
+        created('BP_BuildObject_PalBoxV2_C');assert(#timers[100]==1,'a Palbox request keeps its own 100 ms run')
+        for _,delay in ipairs({100,0}) do while #timers[delay]>0 do table.remove(timers[delay],1)() end end
+    end
     local model={}
     created('PalMapObjectModel',model);assert(counters.structureChanged==1 and counters.structureObject==model and counters.changed==3,'a new structure marks structure health changed, nothing else')
     dofile=realDofile
