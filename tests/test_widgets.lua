@@ -53,6 +53,28 @@ assert(registerFails==97,'three tries only, then none: '..registerFails)
 registerFails=0
 assert(K.hook(D,first,3)==false and not K.hooked(D),'given up stays given up')
 
+-- the class is known (its caller found it in memory): RegisterHook at once, and the function path is never looked up, so the
+-- engine searches for it once (inside RegisterHook), not twice; the default mode above still looks it up first
+do
+    local looked,find={},E.objects.find
+    E.objects.find=function(path) looked[path]=(looked[path] or 0)+1;return find(path) end
+    local F,G='/Game/F.F_C:Event','/Game/G.G_C:Event'
+    local before=#registered
+    assert(K.hook(F,first,nil,true)==true and #registered==before+1 and registered[#registered].path==F and K.hooked(F),
+        'a known class: hooked at once')
+    assert(K.hook(F,second,nil,true)==true and #registered==before+1,'still one RegisterHook per path')
+    assert(looked[F]==nil,'the function path is not looked up: '..tostring(looked[F]))
+    -- a function the known class does not have: RegisterHook's error is answered, not raised, and a later call tries again
+    registerFails=1
+    local ok2,err2=K.hook(G,first,nil,true)
+    assert(ok2==false and err2=='not there yet' and not K.hooked(G),'a failed registration says so')
+    assert(K.hook(G,first,nil,true)==true and K.hooked(G) and looked[G]==nil,'the next call goes in, still without a lookup')
+    -- the default mode: one lookup of the function path before its RegisterHook, as before
+    local H='/Game/H.H_C:Event'
+    assert(K.hook(H,first)==false and looked[H]==1,'default mode looks the path up')
+    E.objects.find=find
+end
+
 
 -- The kept classes: loaded once, checked by full name before each use, loaded again when gone ----------------------------------
 do

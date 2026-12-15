@@ -51,8 +51,11 @@ return function(E)
     -- fn is added to the path's list (once, by identity: pass the same function each time). Then the path is hooked if it is
     -- not yet. Without `limit` the function must already be in memory (found by its path) and RegisterHook is called once it
     -- is; with `limit`, RegisterHook is tried under pcall, at most `limit` times for the path over the whole run (it looks the
-    -- function up itself, 17 ms a /Game path). True once hooked; else false and the error of the last try.
-    function K.hook(path, fn, limit)
+    -- function up itself, 17 ms a /Game path). With `classKnown` the caller has found the function's class in memory: its
+    -- functions are there too, so RegisterHook goes in at once (under pcall, as often as asked) and the function is looked up
+    -- once, by RegisterHook, not twice (about 20 ms a /Game path in a loaded world). True once hooked; else false and the
+    -- error of the last try.
+    function K.hook(path, fn, limit, classKnown)
         local e = entryOf(path)
         local known = false
         for _, f in ipairs(e.fns) do if f == fn then known = true; break end end
@@ -61,6 +64,11 @@ return function(E)
         if limit then
             if e.tries >= limit then return false, e.err end
             e.tries = e.tries + 1
+            local ok, err = pcall(RegisterHook, path, e.dispatch)
+            e.hooked, e.err = ok or nil, not ok and err or nil
+            return e.hooked == true, e.err
+        end
+        if classKnown then
             local ok, err = pcall(RegisterHook, path, e.dispatch)
             e.hooked, e.err = ok or nil, not ok and err or nil
             return e.hooked == true, e.err
