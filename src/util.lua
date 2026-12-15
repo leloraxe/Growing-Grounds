@@ -34,13 +34,15 @@ return function(E)
     -- colour passes. A step is a dock dress that loads its look, a glyph's import and spawn, or one colour map's import.
     -- B.pass() opens a pass; B.take(what, id) says whether the step may run now; B.close() ends the pass. A step refused
     -- waits its turn: the one refused first goes first in a later pass, so a step that keeps failing (a look that will not
-    -- load) never holds the others back. A turn not asked for in its pass is dropped (that Palbox is done or gone).
+    -- load) never holds the others back. A step not asked for in a pass is dropped, the turn or not (that Palbox is done,
+    -- set up for free by another's load, or gone): the three passes ask every second for each Palbox not set up, so a step
+    -- still needed keeps its place, and one no longer needed never takes a turn (a whole second without a step).
     -- With E.perf (perf.txt in the mod folder): 'perf first sight start' at the step, 'perf first sight done (what, palbox
     -- id)' at the pass's end (no id: the step is no Palbox's, the docking effect's load).
     function U.budget()
-        local B, left, waiting, seq, turn, asked, mark, said = {}, 0, {}, 0, nil, false, nil, nil
+        local B, left, waiting, seq, turn, asked, mark, said = {}, 0, {}, 0, nil, {}, nil, nil
         function B.pass()
-            left, asked, mark, said, turn = 1, false, nil, nil, nil
+            left, asked, mark, said, turn = 1, {}, nil, nil, nil
             local first
             for key, n in pairs(waiting) do
                 if not first or n < first then first, turn = n, key end
@@ -48,7 +50,7 @@ return function(E)
         end
         function B.take(what, id)
             local key = what .. ' ' .. tostring(id)
-            if key == turn then asked = true end
+            asked[key] = true
             if left < 1 or (turn and key ~= turn) then
                 if not waiting[key] then seq = seq + 1; waiting[key] = seq end
                 return false
@@ -58,7 +60,9 @@ return function(E)
             return true
         end
         function B.close()
-            if turn and not asked then waiting[turn] = nil end
+            for key in pairs(waiting) do
+                if not asked[key] then waiting[key] = nil end
+            end
             if mark then E.perf.done('first sight', mark, said) end
             mark = nil
         end

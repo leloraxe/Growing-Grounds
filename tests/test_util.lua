@@ -106,7 +106,8 @@ assert(io.open(real..'.bak')==nil and io.open(real..'.tmp')==nil)
 os.remove(real)
 assert(U.openState(nil,real)==nil)
 
--- budget: one costly first-sight step a pass (main.lua's 1 s loop), shared by the dock, glyph and colour passes
+-- budget: one costly first-sight step a pass (main.lua's 1 s loop), shared by the dock, glyph and colour passes; as in the
+-- game, every step still needed asks again in each pass
 do
     local B=U.budget()
     B.pass()
@@ -116,10 +117,12 @@ do
     B.pass()
     assert(B.take('dock','C')==false,'a newcomer waits behind the ones refused before')
     assert(B.take('glyph','A')==true,'the one refused first goes first')
+    assert(B.take('colour','B')==false)
     B.close()
     B.pass()
     assert(B.take('glyph','A')==false,'one step a pass')
     assert(B.take('colour','B')==true,'then the next in line, wherever it comes in the pass')
+    assert(B.take('dock','C')==false)
     B.close()
     -- a step that keeps failing never holds the others back: it takes its turn and goes to the back
     B.pass();assert(B.take('glyph','A')==false,'in line behind C');assert(B.take('dock','C')==true);B.close()
@@ -133,6 +136,11 @@ do
     B.pass();assert(B.take('dock','X')==false,'Z has the turn');B.close()   -- Z never asks
     B.pass();assert(B.take('dock','X')==true,'Z dropped: X runs');B.close()
     B.pass();B.close();B.pass();assert(B.take('glyph','W')==true,'nobody waiting: the first one runs');B.close()
+    -- any step not asked for in a pass is dropped, not only the turn: a dock dressed for free (another Palbox loaded its
+    -- look), a Palbox gone, a world changed never take a turn later (audit, 14 Dec: each one used to cost a whole second)
+    B.pass();assert(B.take('dock','X')==true);assert(B.take('dock','Y')==false);assert(B.take('glyph','Z')==false);B.close()
+    B.pass();assert(B.take('dock','Y')==true);B.close()   -- Z needs no step any more: it never asks
+    B.pass();assert(B.take('colour','V')==true,'Z dropped though it was not the turn: the next one runs at once');B.close()
     -- the timing lines (perf.txt): a start at the step, a done line at the pass's end naming it and the Palbox's own name
     local lines,marks={},0
     E.perf={start=function(label) lines[#lines+1]='start '..label;marks=marks+1;return marks end,

@@ -304,6 +304,39 @@ for i = 1, new.pass do
 end
 print('PASS: two Palboxes coming into view: one costly step a second, the old screen in the end, no lookup by name in the passes')
 
+-- Two Palboxes that share the dock's sphere kind, the glyph and the colour: the second one's dock dresses for free in the
+-- pass the first one loads the look, and its glyph and colour maps are in hand. A step that is no longer needed never takes
+-- a turn: no pass goes by without a step while one is still to come (audit, 14 Dec: pass 3 used to do nothing).
+do
+    local function twins(M)
+        local G, C, S = M.E.glyph, M.E.colors, M.E.dockSphere
+        local slow = 32 * G.lookCode({face = false})
+        M.addBox('PalboxA', 0, {{2, 3, C.RECORD}, {6, 0, S.RECORD}, {3 + slow, 7, 13000003}})
+        M.addBox('PalboxB', 50000, {{2, 3, C.RECORD}, {6, 0, S.RECORD}, {3 + slow, 7, 13000003}})
+    end
+    local o = machine()
+    twins(o)
+    o.second(false); o.second(false)
+    local wantTwins = o.snapshot()
+    local n = machine()
+    twins(n)
+    n.baseReady()
+    for _ = 1, 14 do n.second(true) end
+    local last, total = 0, 0
+    for i = 1, n.pass do
+        if n.steps(i) > 0 then last = i end
+        total = total + n.steps(i)
+    end
+    local per = {}
+    for i = 1, last do per[i] = n.steps(i) end
+    for i = 1, last do
+        assert(per[i] == 1, 'pass ' .. i .. ' did ' .. per[i] .. ' steps while one was still to come: ' .. table.concat(per, ' '))
+    end
+    assert(total == o.steps(1), 'the same steps as the old single pass: ' .. total .. ' against ' .. o.steps(1))
+    assert(n.snapshot() == wantTwins, 'the same screen as the old single pass:\n' .. n.snapshot() .. '\n---\n' .. wantTwins)
+end
+print('PASS: two Palboxes sharing a look: no pass without a step while one is still to come')
+
 -- A world change: everything of the old world is forgotten; base ready looks the fixed objects up again, and the new
 -- world's Palboxes come in one step a second, with no lookup by name in the passes.
 do
