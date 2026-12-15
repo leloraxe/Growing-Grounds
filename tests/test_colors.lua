@@ -34,7 +34,7 @@ E.preview = dofile(root .. 'src/preview.lua')(withUtil(E))   -- the shared recor
 local C = dofile(root .. 'src/colors.lua')(withUtil(E))
 -- main.lua's one walk of the Palboxes per second: the pass is handed it
 local paintPass = C.paintPass
-function C.paintPass(walk) return paintPass(walk or E.preview.walk(os.time())) end
+function C.paintPass(walk, budget) return paintPass(walk or E.preview.walk(os.time()), budget) end
 
 -- The list: 17 researched colours, names unique, a hex each, a tree each, at most four materials once padded; then the
 -- two free ones (PK, 13 Dec: Plum, Rose; a third left out, "we will let one color off"), with no tree, no work and no
@@ -568,6 +568,81 @@ do
     E.worldOn = nil
 end
 print('PASS: a Palbox with a record wears its colour, back to the game\'s maps for the teal; the player\'s and the world\'s switches')
+
+-- (14 Dec, perf audit) A Palbox coming into view: each colour map to make is one of the 1 s pass's first-sight steps
+-- (src/util.lua budget), set as soon as it is in; the teal's maps are the game's, set at once; a Palbox painted before is
+-- painted at once, whatever the budget.
+do
+    local function mid(name)
+        return {name = name, set = {}, vec = {}, GetFullName = function() return name end, IsA = function() return true end,
+            SetTextureParameterValue = function(self, k, v) self.set[k.name] = v end,
+            SetVectorParameterValue = function(self, k, v) self.vec[k.name] = v end}
+    end
+    local function box(name, x)
+        local b = {screen = mid(name .. ' screen'), base = mid(name .. ' base'), sphere = mid(name .. ' sphere'), curtain = mid(name .. ' curtain')}
+        b.record = {RelativeLocation = {X = x, Y = 1, Z = C.RECORD}, GetFullName = function() return name .. '.Record' end,
+            GetClass = function() return {GetFullName = function() return 'Class /Script/Engine.SceneComponent' end} end}
+        b.palbox = {GetFullName = function() return name end,
+            PCStaticMesh = {GetMaterial = function(_, i) return i == 0 and b.screen or b.base end},
+            PalSphereLight = {GetMaterial = function() return b.sphere end},
+            AreaRange = {GetMaterial = function() return b.curtain end},
+            K2_GetComponentsByClass = function() return {{get = function() return b.record end}} end}
+        return b
+    end
+    local red, teal = box('PalboxRed', 2), box('PalboxTeal', 0)   -- Orange: no map of it made yet in this file
+    all.BP_BuildObject_PalBoxV2_C = {red.palbox, teal.palbox}
+    all.PalTimeManager = {{}}
+    local imported, game = 0, {}
+    E.objects.tracked = function(name) return all[name] end
+    E.objects.find = function(path)
+        if path:find('SceneComponent') then return {} end
+        if path:find('KismetRenderingLibrary') then
+            return {ImportFileAsTexture2D = function(_, _, file)
+                imported = imported + 1
+                local n = imported
+                return {GetFullName = function() return 'Texture ' .. file .. ' ' .. n end}
+            end}
+        end
+        game[path] = game[path] or {GetFullName = function() return path end}
+        return game[path]
+    end
+    local scratchRoot = os.getenv('GG_COLORS_ROOT')
+    if scratchRoot then E.root = scratchRoot end
+    local B = E.util.budget()
+    local function pass(taken)
+        B.pass()
+        if taken then assert(B.take('dock', 'another Palbox'), 'another step had the turn') end
+        C.paintPass(nil, B)
+        B.close()
+    end
+    local function worn(text) local n = 0; for _, m in ipairs(logs) do if m:find(text, 1, true) then n = n + 1 end end; return n end
+    local redSaid, tealSaid = worn('now wears Orange'), worn('now wears the game\'s teal')
+    pass(true)
+    assert(imported == 0 and teal.screen.set['Emissive Texture'] == game['/Game/Pal/Model/Other/PalBox/Material/T_PalBoxScreen_E.T_PalBoxScreen_E']
+        and teal.base.set['Emissive Texture'] and teal.sphere.set['Emissive Texture'], 'the teal\'s maps are the game\'s: set at once, no step')
+    assert(worn('now wears the game\'s teal') == tealSaid + 1, 'and said')
+    assert(red.screen.vec.BaseColor and not red.screen.set['Emissive Texture'], 'the red waits: its tint only')
+    pass()
+    assert(imported == 1 and red.screen.set['Emissive Texture'] and not red.base.set['Emissive Texture'], 'one map a second, set as soon as it is in')
+    assert(worn('now wears Orange') == redSaid, 'not said before it is done')
+    pass()
+    assert(imported == 2 and red.base.set['Emissive Texture'] and not red.sphere.set['Emissive Texture'])
+    pass()
+    assert(imported == 3 and red.sphere.set['Emissive Texture'] and worn('now wears Orange') == redSaid + 1, 'the third: painted, said once')
+    pass()
+    assert(imported == 3 and worn('now wears Orange') == redSaid + 1, 'nothing more')
+    -- painted before: a new colour's three maps at once, the pass's step held by another
+    red.record.RelativeLocation = {X = 3, Y = 31, Z = C.RECORD}
+    teal.record.RelativeLocation = {X = 4, Y = 31, Z = C.RECORD}
+    pass(true)
+    assert(imported == 9, 'a Palbox painted before is painted at once: ' .. imported)
+    -- no budget (any caller but main.lua's pass): at once, as before
+    all.BP_BuildObject_PalBoxV2_C = {box('PalboxNew', 6).palbox}
+    C.paintPass()
+    assert(imported == 12, 'no budget: the three maps at once')
+    all.BP_BuildObject_PalBoxV2_C = nil
+end
+print('PASS: a first-sight colour makes one map a second, the teal at once; a Palbox painted before is painted at once')
 
 -- The card (src/color_ui.lua) on fake widgets: the glyph section follows the Palbox's glyph record, its cells dim and
 -- frame as the colours do, a locked click names the deed, a free one asks the server, pictures only from the 1 s refresh.

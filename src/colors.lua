@@ -597,12 +597,14 @@ return function(E)
     end
     -- The texture of one map in one colour: the game's own for teal, else made once in memory, written to a passing
     -- file, imported and the file removed (the import reads it at once). A texture nothing holds any more is
-    -- collected by the engine; its handle then reads stale and the colour is made again.
-    function C.texture(map, index, context)
+    -- collected by the engine; its handle then reads stale and the colour is made again. allow: asked before the making
+    -- (a first sight's step, C.paint); while it says no, nothing is made and the second value is true (wait).
+    function C.texture(map, index, context, allow)
         if index == 0 then return E.objects.find(GAME[map]) end
         local name = map .. '-' .. index
         local t = have(name)
         if t then return t end
+        if allow and not allow() then return nil, true end
         local path = E.root .. 'assets/colors/prism-' .. map .. '.jpg'
         local passing = not C.COLORS[index].prism
         if passing then
@@ -637,14 +639,19 @@ return function(E)
         return E.valid(material) and read(function() return material:IsA('/Script/Engine.MaterialInstanceDynamic') end)
     end
     -- One Palbox in one colour. The live materials are the game's own dynamic instances (probe, 12 Dec); a material
-    -- that is not dynamic (not seen) is left alone.
-    function C.paint(palbox, index)
+    -- that is not dynamic (not seen) is left alone. budget: its first sight (main.lua's 1 s pass, src/util.lua): each map
+    -- to make is one step, set as soon as it is in; the teal's maps are the game's, set at once. Returns the materials'
+    -- names, and true while a map waits for its step.
+    function C.paint(palbox, index, budget, name)
         local m, names = materialsOf(palbox)
         local emissive = FName('Emissive Texture')
+        local allow = budget and function() return budget.take('colour', name) end
+        local waits = false
         for _, map in ipairs({'screen', 'base', 'sphere'}) do
             if dynamic(m[map]) then
-                local t = C.texture(map, index, palbox)
+                local t, wait = C.texture(map, index, palbox, allow)
                 if E.valid(t) then m[map]:SetTextureParameterValue(emissive, t) end
+                waits = waits or wait == true
             end
         end
         if dynamic(m.screen) then m.screen:SetVectorParameterValue(FName('BaseColor'), C.screenTint(index)) end
@@ -656,7 +663,7 @@ return function(E)
                 if dynamic(mid) then mid:SetVectorParameterValue(FName('Color'), C.curtain(index)) end
             end
         end
-        return names
+        return names, waits
     end
     local colorsByActor = {}
     -- The colour a Palbox wears, as last read (for GG's own effects): nil when none or the game's teal.
@@ -666,7 +673,9 @@ return function(E)
         if index and index > 0 then return index end
     end
     -- walk: the second's one walk of the Palboxes (E.preview.walk), shared with the dock and glyph passes.
-    function C.paintPass(walk)
+    -- budget: the pass's first-sight steps (src/util.lua), shared with them; a Palbox painted before (p.index) is painted
+    -- at once, as before.
+    function C.paintPass(walk, budget)
         if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
         -- the world's switch and this player's own: either one off, every Palbox is the game's teal on this machine
         local shown = worldOn('baseColors') and E.config.showBaseColors ~= false
@@ -686,7 +695,9 @@ return function(E)
             p.mask = mask
             if index and (index ~= p.index or select(2, materialsOf(palbox)) ~= p.names) then
                 E.guard('base colour paint', function()
-                    p.names = C.paint(palbox, index)
+                    local waits
+                    p.names, waits = C.paint(palbox, index, p.index == nil and budget or nil, name)
+                    if waits then return end   -- a map waits for its step: painted again next second, said once done
                     if p.index ~= index then
                         E.log('base colours: a Palbox now wears ' .. (index == 0 and 'the game\'s teal' or C.COLORS[index].name))
                     end
