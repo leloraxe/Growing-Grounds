@@ -30,8 +30,10 @@
 --    PalAIActionBaseCampRecoverHungry whose HungeryParameter copies those values; every second the rule raises the
 --    meal of a Pal at a base whose stand has it on: RecoverSatietyTo to the share of its stomach (points, never lower than
 --    the game's) and EatMaxNum to 99. Proved in the test copy, 2026-12-15 (Growing Grounds/.local/eat-fill-20261215):
---    raised to 90 %, five Pals stopped at 91..99 %, the others at the game's 88/150; raised mid-meal, it holds. Nothing is
---    saved: the next meal starts from the game's values again, so 0, resetToVanilla or removing the mod is the game's rule.
+--    raised to 90 %, five Pals stopped at 91..99 %, the others at the game's 88/150; raised mid-meal, it holds; with the box
+--    emptied mid-meal the raised Pals left it (none held). A share only raises: at or under the game's own end it changes
+--    nothing. Nothing is saved: a meal under way ends at the share it began with, the next one starts from the game's
+--    values, so 0, resetToVanilla or removing the mod is the game's rule from the next meal.
 --  * Groups, every stand, more with a better one (PK, 2026-12-10: "A B C only on the first one, A B C D on
 --    the metal one and the last has them all"): A-C, A-D, A-F. Each group has its own break hours. Players
 --    choose a Pal's group in the stand's menu (src/stand_ui.lua); a client asks through the game's
@@ -776,7 +778,7 @@ return function(E)
     -- The settings a base's locations tell, {minFightLevel, ignoreLucky, restSanity, eatFill, breakHours, groupHours,
     -- tier, revision}; any other location in the list is skipped. nil plus a word while a record is missing
     -- ('head' for the head), the revisions differ ('revisions') or a value cannot be read. The meals record may be
-    -- absent (a 0.2.7 server): then eatFill is 0, the game's rule.
+    -- absent (a 0.2.7 server): then eatFill is 0, the game's rule, and meals is false (the panel hides the row).
     function X.readRecords(list)
         local found = {}
         for _, at in ipairs(list or {}) do
@@ -797,7 +799,7 @@ return function(E)
         local s = {minFightLevel = x & 0x7F, ignoreLucky = ((x >> 7) & 1) == 1, restSanity = (x >> 8) & 0x7F,
             tier = (x >> 15) & 3, breakHours = X.hourSet(found[0].y), groupHours = {}, revision = found[0].rev}
         if x >> 17 ~= 0 or s.minFightLevel < 1 or s.minFightLevel > 99 or s.restSanity > 95 or s.tier < 1 then return nil, 'head' end
-        s.eatFill = 0
+        s.eatFill, s.meals = 0, found[4] ~= nil
         if found[4] then
             if found[4].rev ~= found[0].rev then return nil, 'revisions' end
             if found[4].x > EAT_TOP or found[4].y ~= 0 then return nil, 'meals' end
@@ -1131,7 +1133,9 @@ return function(E)
             swept = true
         end
         eaters = eating
-        if next(eating) then E.objects.all(MEALS) end   -- seeds the meals' set (X.eatPass reads it every second)
+        -- Seeds the meals' set (X.eatPass reads it every second); while no base has a share, reading the set (no search
+        -- unless seeded) keeps the meals the game makes meanwhile from piling up in its queue.
+        if next(eating) then E.objects.all(MEALS) else E.objects.tracked(MEALS) end
         for id in pairs(resting) do if not live[id] then resting[id] = nil end end
         for id in pairs(published) do if not shown[id] then unpublish(id) end end
         -- A base that lost its stand (or a restart since): its Pals with kept values get them back.

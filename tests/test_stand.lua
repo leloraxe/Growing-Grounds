@@ -95,7 +95,10 @@ E.guard=function(_,fn)local ok,err=pcall(fn);if not ok then errors[#errors+1]=er
 E.log=function(m)logs[#logs+1]=m end
 E.runtime={isAuthority=function(b)return b.authority~=false end}
 E.preview={wire=dofile(root..'src/preview.lua')(withUtil({range=dofile(root..'src/range.lua')})).wire,palboxes=function() return {} end}   -- the constants the stand reads
-E.objects={all=function(name)return lists[name] or {} end,tracked=function(name)return lists[name] or {} end,first=function(name)return (lists[name] or {})[1] end,
+-- tracked() as src/objects.lua's: nothing until all() has seeded the set; trackedCalls counts the reads.
+local seededSets,trackedCalls={},{}
+E.objects={all=function(name)seededSets[name]=true;return lists[name] or {} end,
+    tracked=function(name)trackedCalls[name]=(trackedCalls[name] or 0)+1;if not seededSets[name] then return nil end;return lists[name] or {} end,first=function(name)return (lists[name] or {})[1] end,
     find=function()return utility end}
 local function new()return dofile(root..'src/stand.lua')(withUtil(E))end
 local X=new()
@@ -989,6 +992,8 @@ do
     local torn={recs[1],recs[2],recs[3],recs[4],{X=90,Y=0,Z=recs[5].Z+1}}
     local r,why=X.readRecords(torn);assert(r==nil and why=='revisions','the meals record at another revision: wait')
     r,why=X.readRecords({recs[1],recs[2],recs[3],recs[4],{X=96,Y=0,Z=recs[5].Z}});assert(r==nil and why=='meals','a share past 95: refused')
+    r,why=X.readRecords({recs[1],recs[2],recs[3],recs[4],{X=90,Y=1,Z=recs[5].Z}});assert(r==nil and why=='meals','a meals record with a Y: refused')
+    assert(X.readRecords(recs).meals==true and X.readRecords(old).meals==false,'meals tells whether the server shows the record')
     assert(X.recordIndex({X=90,Y=0,Z=12000000+4*128})==4 and X.recordIndex({X=0,Y=0,Z=12000000+5*128})==nil,'k 4 read, past it not')
     -- A base with two Pals at a wooden stand, and a Pal of no base; each with a meal under way.
     local Xe=new()
@@ -1008,18 +1013,24 @@ do
     local sa,pa,ma=eater(380,'Ronin_Dark')
     local sb,pb,mb=eater(150,'KendoFrog_Dark')
     local _,_,mx=eater(400,'GrassMammoth')
+    local so,_,mo=eater(300,'MopKing')   -- a Pal of another stand base, whose share stays 0
     local b=base({sa,sb})
+    local other=base({so})
     local key=X.key(b.key)
-    lists.PalBaseCampModel={b};lists.PalMapObjectBaseCampPassiveWorkHardModel={stand(b)};lists.PalCharacter={};lists.PalInvaderIncidentBase={}
-    lists.PalAIActionBaseCampRecoverHungry={ma,mb,mx}
+    lists.PalBaseCampModel={b,other};lists.PalMapObjectBaseCampPassiveWorkHardModel={stand(b),stand(other)};lists.PalCharacter={};lists.PalInvaderIncidentBase={}
+    lists.PalAIActionBaseCampRecoverHungry={ma,mb,mx,mo}
     local function epass()clock=clock+5;Xe.refresh(clock)end
+    seededSets.PalAIActionBaseCampRecoverHungry=nil
     epass()
+    assert(not seededSets.PalAIActionBaseCampRecoverHungry,'no share anywhere: the meals\' set is never searched')
     assert(ma.HungeryParameter.RecoverSatietyTo==80 and ma.HungeryParameter.EatMaxNum==10 and mb.HungeryParameter.RecoverSatietyTo==80,'off: the game\'s meals')
     assert(Xe.setBase(key,'eatFill',90)==true,'a player sets 90 % at the base')
     clock=clock+60;epass()   -- a base's line goes to the log at most once a minute
     assert(ma.HungeryParameter.RecoverSatietyTo==342 and ma.HungeryParameter.EatMaxNum==99,'Ronin eats to 342 of 380')
     assert(mb.HungeryParameter.RecoverSatietyTo==135 and mb.HungeryParameter.EatMaxNum==99,'the frog to 135 of 150')
     assert(mx.HungeryParameter.RecoverSatietyTo==80 and mx.HungeryParameter.EatMaxNum==10,'a Pal of no stand base: the game\'s meal')
+    assert(mo.HungeryParameter.RecoverSatietyTo==80 and mo.HungeryParameter.EatMaxNum==10,'a Pal of another base whose share is 0: the game\'s meal')
+    assert(seededSets.PalAIActionBaseCampRecoverHungry,'a share: the work pass seeded the meals\' set')
     local seenLog=false
     for _,l in ipairs(logs) do if l:find('Pals eat until 90% full',1,true) then seenLog=true end end
     assert(seenLog,'the base\'s rule in the log')
@@ -1041,8 +1052,10 @@ do
     E.config.resetToVanilla=false
     -- 0 at the base: off again.
     assert(Xe.setBase(key,'eatFill',0)==true)
+    local reads=trackedCalls.PalAIActionBaseCampRecoverHungry or 0
     epass()
     assert(ma.HungeryParameter.RecoverSatietyTo==80,'0: the game\'s rule')
+    assert((trackedCalls.PalAIActionBaseCampRecoverHungry or 0)>reads,'no share left: the work pass still reads the set, so its queue drains')
     lists.PalAIActionBaseCampRecoverHungry=nil
     assert(#errors==0,table.concat(errors,' | '))
 end

@@ -71,7 +71,8 @@ return {
     -- (0..95; default 30, the game's own SAN warning; 0 = off).
     standRestSanity = 30,
     -- Every stand: a hungry Pal eats until this share of its stomach is full, then goes back to work
-    -- (0..95; default 0 = the game's own rule, which ends a meal at about half full or after 10 items).
+    -- (0..95; default 0 = the game's own rule: a meal ends at 80 stomach points and at least half full, or
+    -- after 10 items). A share only raises that end: at or under the game's own it changes nothing.
     standEatFill = 0,
     -- Break hours per group, so the base never stops all at once. Groups by stand: A to C at the
     -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal

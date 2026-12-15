@@ -297,7 +297,7 @@ return function(E)
         S.items.restLine = row(S, texts.standRestSanity, restBox, 4)
         local eatBox
         S.items.eat, eatBox = slider(S, 'eatFill', 0, 95)
-        row(S, texts.standEatFill, eatBox, 4)
+        S.items.eatLine = row(S, texts.standEatFill, eatBox, 4)
         -- Work hours: "All" then the letters, the group cells beside the label.
         local strip = native(S, 'HorizontalBox')
         for i = 0, 6 do
@@ -364,6 +364,8 @@ return function(E)
         set(S, 'lucky', lucky, function(v) S.items.lucky:SetCheckedState(v) end)
         -- Rest below SAN only where the best stand is the iron one or the ancient one.
         set(S, 'restLine', s.tier >= 2, function(v) S.items.restLine:SetVisibility(v and Visible or Collapsed) end)
+        -- Eat their fill only where the server shows its record (0.2.8 and up): a 0.2.7 server would drop the setting.
+        set(S, 'eatLine', s.meals == true, function(v) S.items.eatLine:SetVisibility(v and Visible or Collapsed) end)
         local letter = S.group and X.GROUPS[S.group]
         if S.group and S.group > count then S.group, letter = nil, nil end
         for i = 0, 6 do
@@ -423,6 +425,8 @@ return function(E)
         end
         return change(S, 'breakHours', view(S, s, 'breakHours', nil, now) ~ bit, nil, now)
     end
+    -- Each slider's key in S.shown, the one P.paint keeps it under.
+    local SHOWN = {minFightLevel = 'level', restSanity = 'rest', eatFill = 'eat'}
     -- A slider let go: one message, with the number it shows.
     function P.release(slider, now)
         local info = sliders[fullName(slider)]
@@ -434,8 +438,9 @@ return function(E)
         value = math.max(info.low, math.min(info.high, math.floor(value + 0.5)))
         -- The game's number rounds half to even (12.5 shows 12): the bar, the number and what is sent agree.
         read(function() slider:SetValueInt(value, info.low, info.high) end)
-        if value == S.shown[info.field == 'minFightLevel' and 'level' or 'rest'] then return false end   -- nothing moved
-        S.shown[info.field == 'minFightLevel' and 'level' or 'rest'] = value
+        local key = SHOWN[info.field]
+        if value == S.shown[key] then return false end   -- nothing moved
+        S.shown[key] = value
         return change(S, info.field, value, nil, now or clock())
     end
 

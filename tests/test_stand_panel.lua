@@ -302,6 +302,8 @@ assert(vis(sizeBoxes[2])==0 and vis(sizeBoxes[5])==0 and vis(sizeBoxes[6])==1 an
 -- the SAN line is the 3rd line of the list
 local restLine=created.sliders[2].parent.parent
 assert(vis(restLine)==0,'tier 2 shows the SAN line')
+local eatLine=created.sliders[3].parent.parent
+assert(vis(eatLine)==1,'four records (a 0.2.7 server): no eat row')
 assert(vis(sizeBoxes[1])==0,'All is shown')
 local legend=find(screen.window,function(c)return c.v.Text and c.v.Text:find('legend',1,true)end)[1]
 assert(legend.v.Text=='legend A-D','the legend names the tier\'s letters')
@@ -367,12 +369,20 @@ d=decoded();assert(d.field=='restSanity' and d.value==65,'SAN')
 slider(3).CurrentValue=90
 fire(sliderPath..released,context(slider(3)))
 d=decoded();assert(d.field=='eatFill' and d.value==90,'eat their fill')
-assert(#sent==n+5)
+-- The eat slider keeps its own shown value: let go at the SAN slider's number (65), it still sends.
+slider(3).CurrentValue=65
+fire(sliderPath..released,context(slider(3)))
+d=decoded();assert(d.field=='eatFill' and d.value==65 and #sent==n+6,'eat at the SAN value: sent, not taken for the SAN slider')
+slider(2).CurrentValue=90
+fire(sliderPath..released,context(slider(2)))
+d=decoded();assert(d.field=='restSanity' and d.value==90 and #sent==n+7,'SAN at the eat slider\'s old number: sent')
+assert(#sent==n+7)
 -- The server's records agree: the wish is gone; before that it was shown.
 now=101
-serve(setting({minFightLevel=37,restSanity=65,breakHours=hourSet(24,1,13),ignoreLucky=false}),2,6)
+serve(setting({minFightLevel=37,restSanity=90,eatFill=65,breakHours=hourSet(24,1,13),ignoreLucky=false}),2,6,5)
 P.refresh(now)
 assert(luckyCell.checked==true,'back from the records')
+assert(vis(eatLine)==0 and slider(3).value==65 and slider(2).value==90,'five records: the eat row shows the server\'s 65')
 print('PASS: every control sends its own message and shows the pending value; sliders send once, on release')
 
 -- Hours: All edits the base's break hours; two quick clicks both survive.
