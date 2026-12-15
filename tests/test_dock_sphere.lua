@@ -125,7 +125,7 @@ local function machine(opts)
     W.S = dofile(root .. 'src/dock_sphere.lua')(withUtil(W.E))
     -- main.lua's one walk of the Palboxes per second: the pass is handed it
     local dressPass = W.S.dressPass
-    function W.S.dressPass(walk) return dressPass(walk or W.E.preview.walk(os.time())) end
+    function W.S.dressPass(walk, budget) return dressPass(walk or W.E.preview.walk(os.time()), budget) end
     return W
 end
 
@@ -895,4 +895,47 @@ do
     noLoop(W, 'first sight')
     d.close()
     print('PASS: a Palbox seen for the first time is dressed with no effect')
+end
+
+-- (14 Dec, perf audit) A Palbox coming into view: a dress that loads its look is one of the 1 s pass's first-sight steps
+-- (src/util.lua budget), as is the effect's load; a dock already set up is dressed at once, whatever the budget.
+do
+    local d = dockWorld(6)
+    local S, c = d.S, d.c
+    local B = d.E.util.budget()
+    local function pass(taken)
+        d.reset(); d.fxLoads = {}
+        B.pass()
+        if taken then assert(B.take('glyph', 'another Palbox'), 'another step had the turn') end
+        S.dressPass(nil, B)
+        B.close()
+        return table.concat(d.calls, ' | ')
+    end
+    assert(pass() == '' and #d.fxLoads == 1, 'the first pass: the effect\'s load is its one step, the dock waits')
+    assert(c.mesh == d.game.mesh, 'the dock is not touched yet')
+    local first = pass()
+    assert(#d.fxLoads == 0 and first:find('^load SM_Orb_x500.SM_Orb_x500 | load MI_PalSphere_Gold.MI_PalSphere_Gold | load MI_LegendPalSphere_Crystal.MI_LegendPalSphere_Crystal | mobility 2 | mesh SM_Orb_x500'), first)
+    assert(#d.spawns == 0, 'a first sight, no effect')
+    -- set up: the game puts its own mesh back, the step of the pass taken by another: dressed again at once (its look is in)
+    c.mesh = d.game.mesh
+    assert(pass(true):find('mesh SM_Orb_x500', 1, true), 'a set-up dock is dressed again at once')
+    -- a docking to a look not loaded yet, seen by the pass: swapped at once with its loads, the budget spent or not
+    d.set(9)
+    local dock = pass(true)
+    assert(dock:find('load MI_PalSphere_Gold_Ancient', 1, true) and dock:find('material 1 MI_UltimatePalSphere_Crystal1', 1, true) and #d.spawns == 1, dock)
+    -- a new world: the next sight is a first one again; another step holding the turn, it waits a second
+    S.forget()
+    c.scale, c.mesh, c.slots = 2.5, d.game.mesh, {[0] = d.game.mid}
+    d.set(3)
+    B.pass(); assert(B.take('glyph', 'Y') and not B.take('colour', 'X')); B.close()   -- X refused: the next turn is X's
+    assert(pass() == '', 'the turn of another step: the dock waits')
+    assert(c.mesh == d.game.mesh)
+    assert(pass():find('MI_GigaPalSphere_Crystal', 1, true), 'its turn: dressed')
+    -- without a budget (a caller other than main.lua's pass): dressed at once, as before
+    S.forget()
+    c.scale, c.mesh, c.slots = 2.5, d.game.mesh, {[0] = d.game.mid}
+    d.set(4)
+    assert(d.run():find('MI_TeraPalSphere_Crystal', 1, true), 'no budget: at once')
+    d.close()
+    print('PASS: a first-sight dress that loads its look waits for the pass\'s one step; a set-up dock and a docking do not')
 end

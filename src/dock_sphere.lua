@@ -360,10 +360,14 @@ return function(E)
         handles[path] = E.preview.keep(object)
         return handles[path] and object
     end
-    local function dress(palbox, p, kind)
+    -- budget: a Palbox's first sight (main.lua's 1 s pass): a dress that has to load its look waits for its turn
+    -- (src/util.lua budget); a look already in costs no turn.
+    local function dress(palbox, p, kind, budget)
         local c = read(function() return palbox.PalSphereLight end)
         if not E.valid(c) then return end
         local sphere = SPHERES[kind]
+        if budget and not (E.preview.held(handles[ORB]) and E.preview.held(handles[sphere.shell]) and E.preview.held(handles[sphere.crystal]))
+            and not budget.take('dock', p.name) then return end
         local orb, shell, crystal = asset(ORB), asset(sphere.shell), asset(sphere.crystal)
         if not (orb and shell and crystal) then
             once('assets ' .. sphere.id, 'dock sphere: the ' .. sphere.id .. ' look is not loaded yet; tried again next second')
@@ -411,10 +415,13 @@ return function(E)
         if name == 'off' or (type(name) == 'string' and EFFECTS[name]) then return name end
         return EFFECT_DEFAULT
     end
-    -- The chosen system and the library, kept ready by the 1 s pass so the swap never waits on a load.
-    local function preload()
+    -- The chosen system and the library, kept ready by the 1 s pass so the swap never waits on a load. A load is one of the
+    -- pass's first-sight steps (budget): it waits its turn.
+    local function preload(budget)
         local name = effectName()
         if name == 'off' then return end
+        if budget and not (E.preview.held(handles[NIAGARA]) and E.preview.held(handles[EFFECTS[name]]))
+            and not budget.take('dock', 'effect') then return end
         asset(NIAGARA, true); asset(EFFECTS[name])
     end
     -- One effect at the dock sphere's place in the world. Never the swap's business: any failure is logged once and passes.
@@ -433,9 +440,9 @@ return function(E)
     end
     -- The swap: the same calls dressPass makes. A swap that fails (a look not loaded yet) is left to dressPass, which calls
     -- this again every second; the effect owed for a docking (p.owed) plays when the swap happens, once.
-    local function put(palbox, p, kind)
+    local function put(palbox, p, kind, budget)
         local done
-        if kind > 0 then done = dress(palbox, p, kind) else done = restore(palbox, p) end
+        if kind > 0 then done = dress(palbox, p, kind, budget) else done = restore(palbox, p) end
         if p.owed and (done or kind == 0) then
             p.owed = nil
             if done then play(palbox) end
@@ -454,14 +461,16 @@ return function(E)
     S.dressed = {}   -- Palbox full name -> {sphere, seen, owed, record, ...}
     -- Runs before the base colours' paint pass in the same second: the paint then reads the dock's materials as dressed.
     -- walk: the second's one walk of the Palboxes (E.preview.walk), shared with the glyph and colour passes.
-    function S.dressPass(walk)
+    -- budget: the pass's first-sight steps (src/util.lua), shared with them; a Palbox whose dock is set up (p.ready: its
+    -- record read and its look dressed) dresses again at once, as does a docking.
+    function S.dressPass(walk, budget)
         if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
-        preload()
+        preload(budget)
         for _, box in ipairs(walk) do
             local palbox, name = box.palbox, box.name
             S.dressed[name] = S.dressed[name] or {}
             local p = S.dressed[name]
-            p.palbox = palbox   -- the watcher reads this Palbox's record from here, by name
+            p.palbox, p.name = palbox, name   -- the watcher reads this Palbox's record from here, by name
             E.guard('dock sphere dress', function()
                 -- skipped: the record is not there and a search is not due; it is kept by name (S.watch reads it)
                 local component, skipped, path = E.preview.recordOf(box, RECORD)
@@ -479,10 +488,11 @@ return function(E)
                     local function nameAt(i) return read(function() return c:GetMaterial(i):GetFullName() end) end
                     local still = c and E.valid(c) and (read(function() return c:GetStaticMesh():GetFullName() end) or ''):find(ORB, 1, true)
                         and shell and crystal and nameAt(0) == shell.name and nameAt(1) == crystal.name
-                    if not still then put(palbox, p, kind) end
+                    if not still then put(palbox, p, kind, not p.ready and budget or nil) end
                 elseif (p.sphere or 0) > 0 then
                     put(palbox, p, 0)
                 end
+                if component and (kind == 0 or p.sphere == kind) then p.ready = true end
             end)
         end
         for name in pairs(S.dressed) do
