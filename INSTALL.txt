@@ -329,7 +329,10 @@ Before removing GG, each player must also join with reset enabled and move
 all Pals out of bonus Palbox boxes into the original boxes, then close the
 Palbox. Offline players are not checked by an online player’s reset.
 Keep GG installed until every player has cleared those boxes and their original
-box count has returned. Save, then remove BaseRangeGrowth on both sides. "reset waiting" means a chest still has to be
+box count has returned. Removed without the reset (tried in a solo 1.1 world), a Pal
+left past box 32 is not lost: the game counts 32 boxes again, the Pal stays in the save
+beyond them, and it is back in its box once GG is installed again. Not tried on a
+dedicated server. Save, then remove BaseRangeGrowth on both sides. "reset waiting" means a chest still has to be
 emptied; the last reset line is the current state.
 Buildings in the added area may lose coverage. An exact rollback requires the
 pre-install world backup, which also rolls back progress since that backup.
