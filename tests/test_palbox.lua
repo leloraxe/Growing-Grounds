@@ -185,5 +185,34 @@ E.runtime.levels=function() return 35 end;P.refresh();drain();assert(ls.PageNum=
 local foreign=obj('foreign');owner.ReferencedObjects[#owner.ReferencedObjects+1]=foreign
 players={};world=obj('new-world');P.refresh();drain()
 assert(#owner.ReferencedObjects==1 and owner.ReferencedObjects[1]==foreign)
+-- Under reset, each finished pass says once how many online players' Palboxes are back at the game's 32 boxes.
+do
+    local first=#logs
+    local function said(text)
+        local n=0
+        for i=first+1,#logs do if logs[i]:find(text,1,true) then n=n+1 end end
+        return n
+    end
+    local a=newPlayer(1,true)
+    local b,bs,bc=newPlayer(1,true)
+    for i=960,1019 do bc.SlotArray[i+1]=slot(i,bc) end
+    bs.PageNum=34
+    local pal=bc:Get(1000);pal.empty=false;pal.pal='bonus-box-pal'
+    players={a,b};E.config.resetToVanilla=true
+    P.refresh();drain();P.refresh();drain()
+    assert(said('Palbox reset waiting: 1 of 2 players online still have Pals past box 32, 0 failed')==1,table.concat(logs,'\n'))
+    assert(bc:Num()==1020 and bc:Get(1000)==pal and pal.pal=='bonus-box-pal','the reset never moves or deletes a Pal')
+    P.refresh();drain();P.refresh();drain()
+    assert(said('Palbox reset waiting')==1,'said once per change')
+    pal.empty=true
+    P.refresh();drain();P.refresh();drain()
+    assert(bc:Num()==960 and bs.PageNum==32)
+    assert(said('Palbox reset complete: 2 players online at the native 32 boxes')==1,table.concat(logs,'\n'))
+    E.config.resetToVanilla=false;P.refresh();drain();P.refresh();drain()
+    assert(said('Palbox reset')==2,'nothing said with the reset off')
+    E.config.resetToVanilla=true;P.refresh();drain();P.refresh();drain()
+    assert(said('Palbox reset complete')==2,'said again when the reset comes back')
+    E.config.resetToVanilla=false
+end
 assert(#errors==1,table.concat(errors,'\n'))
-print('PASS: Palbox authority, level/page progression, bounded work, preserved Pal identity, occupied/locked/open pages, retries, GC ownership and world travel')
+print('PASS: Palbox authority, level/page progression, bounded work, preserved Pal identity, occupied/locked/open pages, retries, GC ownership, world travel and the reset count')

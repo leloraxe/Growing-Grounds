@@ -6,6 +6,10 @@ return function(E)
     local retained,failed,reported={},{},{}
     local dimensions={}
     local jobs,cursor,pending={},1,false
+    -- Under resetToVanilla, each pass notes every online player's Palbox (container name -> 'done', 'held' or 'failed'),
+    -- and the next pass says the count once per change, as the chests' "reset complete" line does (src/storage.lua): the
+    -- server's owner then knows when the mod can go. A player offline is checked only when they join.
+    local tally,said,nativePages
     local find = E.util.find
     local function integer(n) return type(n)=='number' and n>=0 and n<math.huge and n%1==0 end
     local function identity(a,b)
@@ -234,15 +238,42 @@ return function(E)
             if E.valid(player) then
                 E.guard('Palbox capacity '..player:GetFullName(),function()
                     local job=context(player)
-                    if not job or failed[job.name]==job.signature then return end
+                    if not job then return end
+                    nativePages=job.native
+                    if failed[job.name]==job.signature then
+                        if tally then tally[job.name]='failed' end
+                        return
+                    end
                     local ok,more=pcall(apply,job)
-                    if not ok then failed[job.name]=job.signature;error(more) end
+                    if not ok then
+                        failed[job.name]=job.signature
+                        if tally then tally[job.name]='failed' end
+                        error(more)
+                    end
                     failed[job.name]=nil
+                    if tally then tally[job.name]=type(reported[job.name])=='number' and 'held' or 'done' end
                     if more then jobs[#jobs+1]=player end
                 end)
             end
             pump()
         end)
+    end
+    -- The last finished pass under reset, said once per change: every online player's Palbox back at the game's count, or
+    -- how many still keep boxes past it (a Pal in them: GG never moves, copies or deletes a Pal; the player moves it).
+    function P.summarize()
+        if not tally then said=nil;return end
+        local checked,held,broken=0,0,0
+        for _,state in pairs(tally) do
+            checked=checked+1
+            if state=='held' then held=held+1 elseif state=='failed' then broken=broken+1 end
+        end
+        if checked==0 then return end
+        local state=held..':'..broken..':'..checked
+        if state==said then return end
+        said=state
+        E.log(held+broken==0
+            and string.format('Palbox reset complete: %d players online at the native %d boxes (a player offline is checked when they join)',checked,nativePages)
+            or string.format('Palbox reset waiting: %d of %d players online still have Pals past box %d, %d failed',held,checked,nativePages,broken))
     end
     function P.refresh()
         -- Dedicated worlds have bases before players join. The join pre-hook
@@ -252,6 +283,8 @@ return function(E)
         end
         prune()
         if pending or cursor<=#jobs then return end
+        P.summarize()
+        tally=E.config.resetToVanilla and {} or nil
         jobs={};cursor=1
         for _,player in ipairs(E.objects.all('PalPlayerState')) do jobs[#jobs+1]=player end
         pump()
