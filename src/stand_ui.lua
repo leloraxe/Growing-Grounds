@@ -34,6 +34,9 @@ return function(E)
     local serial, texture, boxTexture, queued, said, ready, boldSaid = 0, nil, nil, false, nil, false, false
     local anyShown = false               -- a row of the open menu shows a group: the column and header show
     local clock = E.clock or os.time
+    -- Timing lines, only when the mod folder holds perf.txt (src/perf.lua); none in a test that gives no E.perf.
+    local function none() end
+    local perf = E.perf or {start = none, done = none}
 
     local util = E.util
     local read, object = util.read, util.find
@@ -378,12 +381,29 @@ return function(E)
         local cell = context:get()
         E.guard('Monitoring Stand group click', function() if cells[cell:GetFullName()] then U.click(cell) end end)
     end
+    -- 'perf stand hooks start' and 'perf stand hooks done (lookups before announce N)', once a run: around the call that
+    -- hooks the menu (from the announcement, or from the 30 s look that finds the class without one). N counts the class
+    -- lookups the timer made before the announcement.
+    local early, timed = 0, false
+    local function timing()
+        if ready or timed then return end
+        timed = true
+        return perf.start('stand hooks')
+    end
+    local function doneTiming(mark)
+        if mark then perf.done('stand hooks', mark, 'lookups before announce ' .. early) end
+    end
     -- One lookup per class (the menu, the row, the cell), kept by the object cache once found; a class in memory has its
     -- functions, so each hook goes in without its own lookup (src/widgets.lua). The cell's click may be in already: the
     -- colour card hooks the same class, and our function is then only added to its list.
     function U.installHooks()
-        local function present(path) return E.valid(object(path)) end
-        if not present(menuPath) then return end
+        local mark = announced and timing()
+        local function present(path)
+            if not announced then early = early + 1 end
+            return E.valid(object(path))
+        end
+        if not present(menuPath) then return doneTiming(mark) end
+        mark = mark or timing()
         K.hook(menuPath .. ':SetTargetContainer', onTarget, nil, true)
         local header = K.hook(menuPath .. ':SetupSuitabilityIcon', onHeader, nil, true)
         local bind = false
@@ -396,6 +416,7 @@ return function(E)
             ready = true
             E.log('Monitoring Stand menu: hooks ready')
         end
+        doneTiming(mark)
     end
     U.menuPath = menuPath
     return U

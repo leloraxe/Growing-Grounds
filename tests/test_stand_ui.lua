@@ -217,13 +217,19 @@ do
     local looked,finds,find={},0,E.objects.find
     E.objects.find=function(p) finds=finds+1;looked[p]=(looked[p] or 0)+1;return find(p) end
     local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))
+    -- the timing lines (perf.txt): a start and a done around the announced hooks, once a run
+    local perfLines={}
+    E.perf={start=function(label) perfLines[#perfLines+1]=label..' start';return 1 end,
+        done=function(label,_,detail) perfLines[#perfLines+1]=label..' done ('..detail..')' end}
     local fresh=dofile(root..'src/stand_ui.lua')(withUtil(E))
+    E.perf=nil
     onServer=false;loaded=false
     local register,regs=RegisterHook,{}
     RegisterHook=function(p) regs[p]=(regs[p] or 0)+1 end
     for t=1,120 do fresh.refresh(t) end
     assert(finds<=4 and looked[menuPath]==finds,'a class not yet announced: the menu\'s class every 30 s only; looked up '..finds..' times')
     assert(next(regs)==nil,'nothing hooked before the class exists')
+    assert(#perfLines==0,'no timing line for a look that finds nothing')
     loaded=true;looked={};local said=#logs
     fresh.announced()
     for _,p in ipairs(standHooks()) do
@@ -235,8 +241,10 @@ do
     local ready=0 for i=said+1,#logs do if logs[i]=='Monitoring Stand menu: hooks ready' then ready=ready+1 end end
     assert(ready==1,'hooks ready is said once: '..ready)
     local hooked=finds
-    fresh.refresh(121);fresh.refresh(122)
-    assert(finds==hooked,'once ready, the timer looks nothing up')
+    fresh.refresh(121);fresh.refresh(122);fresh.announced()
+    assert(finds==hooked+2,'once ready, the timer looks nothing up (a later menu\'s announcement: the two kept classes, checked)')
+    assert(#perfLines==2 and perfLines[1]=='stand hooks start' and perfLines[2]=='stand hooks done (lookups before announce 4)',
+        'one timing pair: '..table.concat(perfLines,' | '))
     RegisterHook=register
     E.objects.find=find;E.widgets,E.hook=kept,kept.hook
 end
