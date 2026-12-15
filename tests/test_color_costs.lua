@@ -112,4 +112,21 @@ M4.pass({['5:5:5:5'] = broken}); M4.pass({['5:5:5:5'] = broken})
 local said = 0
 for _, l in ipairs(logs) do if l:find('5:5:5:5', 1, true) then said = said + 1 end end
 assert(said == 1, 'said once; got ' .. said)
+-- (14 Dec, perf audit) one walk of a guild's list per pass: the pass returns the list as it now stands, with each raised cost
+-- written, for C.serve's masks. A guild without a colour returns an empty list; a broken one returns none.
+do
+    local M5 = make()
+    local walks = 0
+    local red, blue = entry('GG_Color_Red', 0, 1), entry('GG_Color_Blue', 1, 1)
+    local g = guild({red, blue, entry('Tech_Other', 3, 5)})
+    local items = g.Lab.ResearchRepInfoArray.Items
+    local forEach = items.ForEach
+    items.ForEach = function(self, fn) walks = walks + 1; return forEach(self, fn) end
+    local lists = M5.pass({['7:7:7:7'] = g, ['8:8:8:8'] = guild({})})
+    assert(walks == 1, 'one walk of the guild with colours in the pass: ' .. walks)
+    assert(lists['7:7:7:7'] and #lists['7:7:7:7'] == 2, 'the colours only, in the game\'s order')
+    assert(lists['7:7:7:7'][1].id == 'GG_Color_Red' and lists['7:7:7:7'][1].required == 1 and lists['7:7:7:7'][2].work == 1)
+    assert(lists['8:8:8:8'] and #lists['8:8:8:8'] == 0, 'an empty lab: an empty list')
+    assert(M5.pass({['9:9:9:9'] = broken})['9:9:9:9'] == nil, 'a broken read gives no list')
+end
 print('test_color_costs: ok')

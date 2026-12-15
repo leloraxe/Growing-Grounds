@@ -63,7 +63,7 @@ return function(E)
         local lab = read(function() return guild.Lab end)
         if not E.valid(lab) then return end
         local seen, raised, back, grew = false, {}, {}, false
-        local have = kept[id] or {}
+        local have, list = kept[id] or {}, {}
         lab.ResearchRepInfoArray.Items:ForEach(function(_, item)
             local e = item:get()
             local rid = e.ResearchId:ToString()
@@ -79,19 +79,23 @@ return function(E)
                     end
                     if work >= cost and not have[name] then have[name] = true; grew = true end
                 end
+                list[#list + 1] = {id = rid, work = e.WorkAmount, required = e.RequiredWorkAmount}   -- as the game holds it now
             end
         end)
-        if not seen then return end
+        if not seen then return nil, nil, nil, list end
         kept[id] = have
-        return raised, back, grew
+        return raised, back, grew, list
     end
 
-    -- guilds: guild id -> guild object, as C.serve reads them on the machine that owns the bases.
+    -- guilds: guild id -> guild object, as C.serve reads them on the machine that owns the bases. Returns guild id -> its
+    -- colour researches as the pass left them ({id, work, required}), so C.serve need not walk the same list again.
     function M.pass(guilds)
         load()
+        local lists = {}
         for id, guild in pairs(guilds or {}) do
             if not broken[id] then
-                local ok, raised, back, grew = pcall(bring, id, guild)
+                local ok, raised, back, grew, list = pcall(bring, id, guild)
+                if ok and list then lists[id] = list end
                 if not ok then
                     E.log('base colours: guild ' .. id .. ': colour researches not checked: ' .. tostring(raised))
                     broken[id] = true   -- not tried again until a restart: a failing read must not run every pass
@@ -113,6 +117,7 @@ return function(E)
                 end
             end
         end
+        return lists
     end
     return M
 end

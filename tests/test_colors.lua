@@ -433,6 +433,21 @@ do
     C.serve()
     assert(#records == 1 and records[1].RelativeLocation.X == 1 and records[1].RelativeLocation.Y == 1, 'the next serve makes the record: Red and the guild\'s mask')
     assert(passed and passed['9:9:9:9'] == guild and next(passed, '9:9:9:9') == nil, 'the serve hands the cost check the guilds of the bases it owns')
+    -- (14 Dec, perf audit) the masks come from the costs pass's own list, not a second walk of the lab
+    do
+        local walks = 0
+        local items = guild.Lab.ResearchRepInfoArray.Items
+        local forEach = items.ForEach
+        items.ForEach = function(self, fn) walks = walks + 1; return forEach(self, fn) end
+        E.colorCosts = {pass = function() return {['9:9:9:9'] = {}} end}   -- the pass says: no colour researched
+        C.serve()
+        items.ForEach = forEach
+        assert(walks == 0, 'the lab is not walked again by the serve: ' .. walks)
+        assert(records[1].RelativeLocation.Y == 0, 'the mask is the pass\'s list (none), not the lab\'s (Red)')
+        E.colorCosts = {pass = function(g) passed = g end}
+        C.serve()
+        assert(records[1].RelativeLocation.Y == 1, 'without a list the mask is read from the lab as before')
+    end
     E.colorCosts = nil
     config.resetToVanilla = true
     assert(C.onRequest({}, C.encode(fp, 0)) == false and C.colorOf('1:2:3:4') == 1, 'reset to vanilla: refused')

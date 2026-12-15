@@ -525,10 +525,11 @@ return function(E)
         if next(own) == nil and next(boards) == nil then return end   -- a client owns no base
         local palboxes = E.preview.palboxes()
         local byGuild, masks = guilds(), {}
+        local walked = {}   -- guild id -> its researches as the costs pass left them: the masks are read from these
         if E.colorCosts and next(own) ~= nil then   -- the guilds whose bases this machine owns: costs raised, finished kept
             local mine = {}
             for _, entry in pairs(own) do if entry.guild and byGuild[entry.guild] then mine[entry.guild] = byGuild[entry.guild] end end
-            E.guard('colour costs', function() E.colorCosts.pass(mine) end)
+            E.guard('colour costs', function() walked = E.colorCosts.pass(mine) or {} end)
         end
         local isFree = free()   -- no lock: every guild's mask is every colour
         local seen = {}
@@ -537,7 +538,8 @@ return function(E)
             if E.valid(palbox) and read(function() return palbox.bReplicates end) then
                 local gid = entry.guild
                 if gid and masks[gid] == nil then
-                    masks[gid] = isFree and ALL or byGuild[gid] and C.guildMask(byGuild[gid]) or 0
+                    local list = walked[gid]
+                    masks[gid] = isFree and ALL or list and C.mask(list) or byGuild[gid] and C.guildMask(byGuild[gid]) or 0
                 end
                 seen[key] = true
                 E.guard('base colour record', function() show(key, palbox, C.colorOf(key), masks[gid] or (isFree and ALL or 0)) end)
