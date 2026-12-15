@@ -106,4 +106,45 @@ assert(io.open(real..'.bak')==nil and io.open(real..'.tmp')==nil)
 os.remove(real)
 assert(U.openState(nil,real)==nil)
 
+-- budget: one costly first-sight step a pass (main.lua's 1 s loop), shared by the dock, glyph and colour passes
+do
+    local B=U.budget()
+    B.pass()
+    assert(B.take('dock','A')==true,'the first step of a pass runs')
+    assert(B.take('glyph','A')==false and B.take('colour','B')==false,'the others wait')
+    B.close()
+    B.pass()
+    assert(B.take('dock','C')==false,'a newcomer waits behind the ones refused before')
+    assert(B.take('glyph','A')==true,'the one refused first goes first')
+    B.close()
+    B.pass()
+    assert(B.take('glyph','A')==false,'one step a pass')
+    assert(B.take('colour','B')==true,'then the next in line, wherever it comes in the pass')
+    B.close()
+    -- a step that keeps failing never holds the others back: it takes its turn and goes to the back
+    B.pass();assert(B.take('glyph','A')==false,'in line behind C');assert(B.take('dock','C')==true);B.close()
+    B.pass();assert(B.take('glyph','A')==true);B.close()
+    for _=1,3 do
+        B.pass();assert(B.take('dock','X')==true);assert(B.take('glyph','Y')==false);B.close()
+        B.pass();assert(B.take('dock','X')==false);assert(B.take('glyph','Y')==true);B.close()
+    end
+    -- a turn not asked for is dropped: that Palbox is done or gone
+    B.pass();assert(B.take('dock','X')==true);assert(B.take('colour','Z')==false);B.close()
+    B.pass();assert(B.take('dock','X')==false,'Z has the turn');B.close()   -- Z never asks
+    B.pass();assert(B.take('dock','X')==true,'Z dropped: X runs');B.close()
+    B.pass();B.close();B.pass();assert(B.take('glyph','W')==true,'nobody waiting: the first one runs');B.close()
+    -- the timing lines (perf.txt): a start at the step, a done line at the pass's end naming it and the Palbox's own name
+    local lines,marks={},0
+    E.perf={start=function(label) lines[#lines+1]='start '..label;marks=marks+1;return marks end,
+        done=function(label,mark,detail) lines[#lines+1]='done '..label..' '..mark..' '..detail end}
+    local P2=U.budget()
+    P2.pass();P2.close()
+    assert(#lines==0,'a pass without a step writes nothing')
+    P2.pass();assert(P2.take('glyph','BP_BuildObject_PalBoxV2_C /Game/Map.Map:PersistentLevel.BP_BuildObject_PalBoxV2_C_21'));P2.take('dock','B');P2.close()
+    assert(lines[1]=='start first sight' and lines[2]=='done first sight 1 glyph, palbox BP_BuildObject_PalBoxV2_C_21' and #lines==2,table.concat(lines,' / '))
+    E.perf=nil
+    P2.pass();assert(P2.take('dock','B'));P2.close()
+    assert(#lines==2,'no perf: no line')
+end
+
 print('util ok')

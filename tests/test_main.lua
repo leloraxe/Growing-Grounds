@@ -9,6 +9,7 @@ local function run()
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
     local lastOwn,lastBoxes={},{}
     local walks,walkCount={},0   -- what each of the three Palbox passes was handed, and how many walks were made
+    local budgets,granted={},{}   -- the first-sight budget each pass was handed, and which pass got a step (each asks for one)
     -- A preserved old config must not bring back the archived companion.
     local config={resetToVanilla=false,automaticBackups=true}
     local requested={}
@@ -65,18 +66,18 @@ local function run()
                 assert(env.preview and env.runtime and env.colorTexts and env.culture,'the colours read the preview recipe, the runtime and their words')
                 assert(type(env.worldOn)=='function','the world\'s switches are there for the colours, the glyphs and the lab band')
                 return {addRows=function() counters.colorRows=counters.colorRows+1;return false end,removeRows=function() counters.colorRemoved=counters.colorRemoved+1;return true end,serve=function(own,boxes) counters.colorServe=counters.colorServe+1;served.color={own,boxes} end,
-                    writeTexts=count('colorTexts'),paintPass=function(walk) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk end,onRequest=noop}
+                    writeTexts=count('colorTexts'),paintPass=function(walk,budget) counters.colorPaint=counters.colorPaint+1;order[#order+1]='paint';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('colour','P') and 'paint' or nil end,onRequest=noop}
             end
             if name=='dock_sphere' then
                 assert(env.colors and env.preview and env.runtime,'the dock sphere reads the preview recipe and the runtime; the colours are built first')
                 return {serve=function(own,boxes) counters.dockServe=counters.dockServe+1;served.dock={own,boxes} end,tick=function() counters.dockTick=counters.dockTick+1;order[#order+1]='tick' end,
-                    dressPass=function(walk) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk end,forget=count('dockForget'),
+                    dressPass=function(walk,budget) counters.dockDress=counters.dockDress+1;order[#order+1]='dress';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('dock','P') and 'dress' or nil end,forget=count('dockForget'),
                     watch=function() counters.dockWatch=counters.dockWatch+1;if watchError then error('watch failed',0) end end}
             end
             if name=='glyph' then
                 assert(env.dockSphere and env.colors and env.preview and env.runtime,'the glyphs read the preview recipe and the runtime; the colours and the dock sphere come first')
                 return {serve=function(own,boxes) counters.glyphServe=counters.glyphServe+1;served.glyph={own,boxes} end,
-                    drawPass=function(walk) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk end,forget=count('glyphForget'),onRequest=noop,visitModel=noop}
+                    drawPass=function(walk,budget) counters.glyphDraw=counters.glyphDraw+1;order[#order+1]='glyph';walks[#walks+1]=walk;budgets[#budgets+1]=budget;granted[#granted+1]=budget.take('glyph','P') and 'glyph' or nil end,forget=count('glyphForget'),onRequest=noop,visitModel=noop}
             end
             if name=='lab_band' then
                 assert(env.config==config and env.runtime and env.objects==objects,'the lab band reads the live config, the runtime and the objects')
@@ -131,9 +132,16 @@ local function run()
     assert(table.concat(order,',')=='tick,dress,glyph,paint','the dock is dressed, then the glyphs drawn, before the colours paint')
     assert(counters.glyphDraw==1,'the same loop draws the base glyphs')
     assert(walkCount==1 and #walks==3 and walks[1] and walks[1]==walks[2] and walks[2]==walks[3],'one walk of the Palboxes a second, the same one for the three passes')
+    -- (14 Dec, perf audit) a Palbox coming into view: one costly step a second, the budget shared by the three passes
+    assert(budgets[1] and budgets[1]==budgets[2] and budgets[2]==budgets[3],'the three passes share one first-sight budget')
+    assert(table.concat(granted,',')=='dress','one step in the first second: the dock\'s, the first to ask')
+    loops[1000]()
+    assert(table.concat(granted,',')=='dress,glyph','the next second, the glyph refused first')
+    loops[1000]()
+    assert(table.concat(granted,',')=='dress,glyph,paint','then the colour: each loop opens a new pass')
     -- The docking's watcher: its own 100 ms loop, under the guard (an error in it must not reach the loader).
     assert(loops[100],'the dock sphere watcher runs every 100 ms')
-    loops[100]();loops[100]();assert(counters.dockWatch==2 and counters.dockDress==1,'it only watches: the 1 s loop still dresses')
+    loops[100]();loops[100]();assert(counters.dockWatch==2 and counters.dockDress==3,'it only watches: the 1 s loop still dresses')
     watchError=true
     local printed={}
     local realPrint=print

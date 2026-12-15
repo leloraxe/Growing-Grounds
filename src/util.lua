@@ -30,6 +30,41 @@ return function(E)
         end
     end
 
+    -- First sight of a Palbox (main.lua's 1 s loop): one costly step a pass, shared by the dock sphere, the glyph and the
+    -- colour passes. A step is a dock dress that loads its look, a glyph's import and spawn, or one colour map's import.
+    -- B.pass() opens a pass; B.take(what, id) says whether the step may run now; B.close() ends the pass. A step refused
+    -- waits its turn: the one refused first goes first in a later pass, so a step that keeps failing (a look that will not
+    -- load) never holds the others back. A turn not asked for in its pass is dropped (that Palbox is done or gone).
+    -- With E.perf (perf.txt in the mod folder): 'perf first sight start' at the step, 'perf first sight done (what, palbox
+    -- id)' at the pass's end.
+    function U.budget()
+        local B, left, waiting, seq, turn, asked, mark, said = {}, 0, {}, 0, nil, false, nil, nil
+        function B.pass()
+            left, asked, mark, said, turn = 1, false, nil, nil, nil
+            local first
+            for key, n in pairs(waiting) do
+                if not first or n < first then first, turn = n, key end
+            end
+        end
+        function B.take(what, id)
+            local key = what .. ' ' .. tostring(id)
+            if key == turn then asked = true end
+            if left < 1 or (turn and key ~= turn) then
+                if not waiting[key] then seq = seq + 1; waiting[key] = seq end
+                return false
+            end
+            left, waiting[key] = 0, nil
+            if E.perf then mark, said = E.perf.start('first sight'), what .. ', palbox ' .. tostring(id):match('([^.]*)$') end
+            return true
+        end
+        function B.close()
+            if turn and not asked then waiting[turn] = nil end
+            if mark then E.perf.done('first sight', mark, said) end
+            mark = nil
+        end
+        return B
+    end
+
     -- State files: the new text goes to path..'.tmp', the old file is kept as path..'.bak' until the new one is in place.
     -- fs is {open, rename, remove}; nil is the real one (tests pass their own).
     local real = {open = io.open, rename = os.rename, remove = os.remove}
