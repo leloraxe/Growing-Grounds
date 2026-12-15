@@ -334,8 +334,10 @@ player online is back to 32, or "Palbox reset waiting: 1 of 3 players online sti
 have Pals past box 32". Offline players are not checked by an online player’s reset:
 each is checked when they join.
 Keep GG installed until every player has cleared those boxes and their original
-box count has returned. What the game does to a Pal left past box 32 once GG is
-gone has not been tested: it may be lost. Save, then remove BaseRangeGrowth on both sides. "reset waiting" means a chest still has to be
+box count has returned. Removed without the reset (tried in a solo 1.1 world), a Pal
+left past box 32 is not lost: the game counts 32 boxes again, the Pal stays in the save
+beyond them, and it is back in its box once GG is installed again. Not tried on a
+dedicated server. Save, then remove BaseRangeGrowth on both sides. "reset waiting" means a chest still has to be
 emptied; the last reset line is the current state.
 Buildings in the added area may lose coverage. An exact rollback requires the
 pre-install world backup, which also rolls back progress since that backup.
