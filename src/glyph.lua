@@ -618,7 +618,7 @@ return function(E)
     -- An egg on a Breeding Farm, wheat grown in a field. structure_health.lua walks every map object every 120 s and hands each
     -- one to G.visitModel: a farm of a deed that a guild of an own base still lacks becomes a candidate, and the 5 s pass reads
     -- only the candidates, for as long as a guild needs one. No walk of the world happens here.
-    local farms, farmNames = {}, {}   -- candidates {object, name, shape, build, key}; farmNames: full name -> true
+    local farms, farmNames = {}, {}   -- candidates {object, full name, shape, build, key}; farmNames: full name -> true
     local wanted = nil                -- build id -> {shape, guilds}: the last pass's needs; nil before the first pass
     local BUILDS = {}                 -- build id -> shape, for the deeds read from buildings
     for shape, s in ipairs(LIST) do if s.deed == 'building' then BUILDS[s.build] = shape end end
@@ -649,7 +649,10 @@ return function(E)
         wanted = need
         local kept, names = {}, {}
         for _, farm in ipairs(farms) do
-            local want = E.valid(farm.object) and need[farm.build]
+            -- The same object, not only a valid handle: a dismantled farm's memory can go to another model, which reads valid
+            -- (JEU.md); its full name tells (one read per candidate, a few candidates).
+            local want = E.valid(farm.object) and read(function() return farm.object:GetFullName() end) == farm.name
+                and need[farm.build]
             if want and want.guilds[farm.key] then
                 local concrete = read(function() return farm.object:GetConcreteModel(false) end)
                 local done = false

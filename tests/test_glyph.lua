@@ -1757,10 +1757,14 @@ do
         W.states[#W.states + 1] = obj('PlayerState', {GuildBelongTo = guild, RecordData = counted('record', maps), InventoryData = inventory})
         W.lists.PalInvaderInfo = d.raids or {}
         W.lists.PalMapObjectModel = d.buildings or {}
-        -- structure_health.lua's walk of the map objects (its own 120 s pass in game) hands each one to the glyphs before a serve
+        -- structure_health.lua's walk of the map objects (its own 120 s pass in game) hands each one, with its full name, to the
+        -- glyphs before a serve
         local serve = W.G.serve
         W.G.serve = function()
-            for i, object in ipairs(W.lists.PalMapObjectModel) do W.G.visitModel(object, 'map object ' .. i) end
+            for i, object in ipairs(W.lists.PalMapObjectModel) do
+                local ok, name = pcall(function() return object:GetFullName() end)
+                W.G.visitModel(object, ok and name or 'map object ' .. i)
+            end
             return serve()
         end
         return W, guild
@@ -1947,6 +1951,27 @@ do
         W.now = W.now + 5; W.G.serve()
         assert(W.G.unlocked(W.G.maskOf(GUILD), 26) and W.listed.PalMapObjectModel == nil, 'the egg found at the next 5 s pass, still no walk')
     end
+    -- (review, 14 Dec) a candidate is kept as the same object, not as a valid handle: a dismantled farm's memory taken by
+    -- another model (another guild's Breeding Farm with an egg, a grown berry plot) reads valid, yet earns nothing for the
+    -- candidate's guild, is dropped and is not read again
+    do
+        local farm = building('BreedFarm', nil, {SpawnedEggInstanceIds = {}})
+        local field = building('FarmBlockV2_wheet', nil, {CurrentState = 1})
+        local W = world({buildings = {farm, field}})
+        W.G.serve()
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 26) and not W.G.unlocked(W.G.maskOf(GUILD), 27), 'no egg, no crop yet')
+        W.lists.PalMapObjectModel = {}   -- the 5 s passes before the next structure walk
+        local concreteReads = 0
+        farm.fullName = 'MapObject_OtherGuildBreedFarm'
+        farm.GetConcreteModel = function() concreteReads = concreteReads + 1; return obj('Concrete', {SpawnedEggInstanceIds = {1}}) end
+        field.fullName = 'MapObject_BerryPlot'
+        field.GetConcreteModel = function() concreteReads = concreteReads + 1; return obj('Concrete', {CurrentState = 4}) end
+        for _ = 1, 3 do W.now = W.now + 5; W.G.serve() end
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 26), 'an egg in the model now at the farm\'s address: no nest')
+        assert(not W.G.unlocked(W.G.maskOf(GUILD), 27), 'a crop grown in the model now at the field\'s address: no wheat')
+        assert(concreteReads == 0, 'the other models are dropped, never read: ' .. concreteReads)
+        print('PASS: a candidate whose address another model took earns nothing and is dropped')
+    end
     -- the map objects: visited only while a guild of an own base lacks the nest or the wheat, and no further once none does
     do
         local W = world({buildings = {building('BreedFarm', nil, {SpawnedEggInstanceIds = {1}}), building('FarmBlockV2_wheet', nil, {CurrentState = 3}),
@@ -1963,7 +1988,7 @@ do
     do
         local W = world({})
         W.G.serve()
-        local farm = obj('MapObject', {BuildObjectId = FName('None'), GroupIdBelongTo = {A = 0, B = 0, C = 0, D = 0},
+        local farm = obj('MapObject', {BuildObjectId = FName('None'), GroupIdBelongTo = {A = 0, B = 0, C = 0, D = 0}, fullName = 'new farm',
             GetConcreteModel = function() return obj('Concrete', {SpawnedEggInstanceIds = {1}}) end})
         assert(W.G.visitModel(farm, 'new farm') == true, 'no build id yet: asked for again')
         farm.BuildObjectId = FName('BreedFarm')
@@ -1984,9 +2009,9 @@ do
         local list = {}
         for i = 1, 648 do list[i] = counted('model' .. i, {BuildObjectId = FName('WoodenWall'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live}) end
         local eggs = {}
-        local farm = counted('farm', {BuildObjectId = FName('BreedFarm'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live,
+        local farm = counted('farm', {GetFullName = function() return 'MapObject farm' end, BuildObjectId = FName('BreedFarm'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live,
             GetConcreteModel = function() return obj('Concrete', {SpawnedEggInstanceIds = eggs}) end})
-        local field = counted('field', {BuildObjectId = FName('FarmBlockV2_wheet'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live,
+        local field = counted('field', {GetFullName = function() return 'MapObject field' end, BuildObjectId = FName('FarmBlockV2_wheet'), GroupIdBelongTo = {A = 1, B = 1, C = 1, D = 1}, IsValid = live,
             GetConcreteModel = function() return obj('Concrete', {CurrentState = 1}) end})
         list[649], list[650] = farm, field
         local W = world({buildings = list})
