@@ -751,3 +751,47 @@ do
     end end
 end
 print('PASS: stand settings records leave the preview\'s records untouched, and no preview decoder reads them')
+
+-- (14 Dec, perf audit) a board's check of its Palbox: the name objects.all has just compared, not two more engine reads.
+-- Per serve of a held record: 1 GetFullName (the record's) instead of 4 (the record twice, the Palbox twice).
+do
+    local reads={}
+    local function counted(o,name) o.GetFullName=function() reads[name]=(reads[name] or 0)+1;return name end;return o end
+    local pb=counted(box('boardPalbox'),'boardPalbox')
+    local listed={pb}
+    local E3={range=E.range,runtime={isAuthority=function() return true end},valid=E.valid,log=function() end}
+    E3.objects={find=function(p) return StaticFindObject(p) end,
+        all=function(n) assert(n=='BP_BuildObject_PalBoxV2_C');return listed,{'boardPalbox'} end}
+    local P=make(withUtil(E3))
+    local board=P.board(13000001)
+    local found,names=P.palboxes()
+    local key=next(found)
+    assert(found[key]==pb and names[key]=='boardPalbox','palboxes also gives the full name objects.all compared')
+    board.show(key,pb,{X=1,Y=0,Z=13000001})
+    local record=pb.components[#pb.components]
+    counted(record,'boardRecord')
+    board.show(key,pb,{X=1,Y=0,Z=13000001})   -- kept anew once, by its counted name
+    reads={}
+    for _=1,5 do board.show(key,pb,{X=2,Y=0,Z=13000001}) end
+    assert((reads.boardPalbox or 0)==0,'the Palbox\'s name is not read again: '..tostring(reads.boardPalbox))
+    assert(reads.boardRecord==5,'one read of the record per serve: '..tostring(reads.boardRecord))
+    assert(record.RelativeLocation.X==2 and #pb.components==1,'the record is moved in place, none made')
+    -- Called with a Palbox the latest list did not give (a request hook's own), the board reads its name, as before.
+    local other=counted(box('boardPalbox'),'boardPalbox')
+    other.components=pb.components
+    reads={}
+    board.show(key,other,{X=3,Y=0,Z=13000001})
+    assert(reads.boardPalbox==1 and record.RelativeLocation.X==3 and #pb.components==1,'an unlisted Palbox of the same name: one read, same record')
+    -- A new Palbox under the same base (another name) is no longer the board's: its records are searched again.
+    local fresh=counted(box('newPalbox'),'newPalbox')
+    listed={fresh}
+    E3.objects.all=function() return listed,{'newPalbox'} end
+    P.palboxes()
+    local before=created
+    board.show(key,fresh,{X=4,Y=0,Z=13000001})
+    assert(created==before+1 and fresh.components[1].RelativeLocation.X==4 and record.RelativeLocation.X==3,'a new Palbox gets its own record')
+    -- Hide drops the record on the Palbox it was made on.
+    board.hide(key)
+    assert(not fresh.components[1].alive and record.alive,'hide drops the current record only')
+end
+print('PASS: a board checks its Palbox by the listed name: one engine read per serve of a held record')

@@ -386,13 +386,22 @@ return function(E)
     -- Palbox of a base, by base id, and one more hidden component made with the same recipe. This file's
     -- own records stay its own: a stand record's Z is out of every decoder here, and finish() below
     -- destroys only the markers this file made.
+    -- Also by base id, the full name objects.all has just compared for each Palbox: a board below (P.board) checks its
+    -- Palbox against it instead of asking the engine twice.
+    local boxNames={}   -- Palbox -> full name, from the latest P.palboxes() only
     function P.palboxes()
-        local out={}
-        for _,box in ipairs(E.objects.all('BP_BuildObject_PalBoxV2_C')) do
+        local out,names,byBox={},{},{}
+        local list,listed=E.objects.all('BP_BuildObject_PalBoxV2_C')
+        for i,box in ipairs(list) do
             local id=baseOf(box)
-            if id then out[id]=box end
+            if id then
+                out[id]=box
+                local name=listed and listed[i]
+                if name then names[id]=name;byBox[box]=name end
+            end
         end
-        return out
+        boxNames=byBox
+        return out,names
     end
     function P.attach(palbox,location,check)
         return newComponent(palbox,location,{X=1,Y=1,Z=1},check)
@@ -470,17 +479,21 @@ return function(E)
     -- extra copies are destroyed; hide() takes it away. want is the record's {X, Y, Z}; noCreate is for a request hook,
     -- where nothing is constructed (JEU.md): a missing record is left to the next serve.
     function P.board(Z)
-        local B={boards={}}   -- base key -> {record = kept component, palbox}
+        local B={boards={}}   -- base key -> {record = kept component, palbox, palboxName}
         local boards=B.boards
-        local function current(board,palbox)
-            return board and P.held(board.record) and E.valid(board.palbox) and nameOf(board.palbox)==nameOf(palbox)
+        -- A board is current while its record is held and its Palbox is still the one asked for: the name kept when the
+        -- board was made, against the asked Palbox's name (from the latest P.palboxes() when it listed it, else read).
+        local function current(board,name)
+            return board and P.held(board.record) and E.valid(board.palbox) and board.palboxName==name
         end
         local function drop(palbox,component)
             pcall(function() palbox:FlushNetDormancy();component:K2_DestroyComponent(palbox);palbox:ForceNetUpdate() end)
         end
         function B.show(key,palbox,want,noCreate)
             local board=boards[key]
-            local component=current(board,palbox) and board.record.object or nil
+            local name=boxNames[palbox] or nameOf(palbox)
+            local held=current(board,name)
+            local component=held and board.record.object or nil
             if not component then
                 local extra
                 component,extra=P.findRecord(palbox,Z)
@@ -500,12 +513,13 @@ return function(E)
                     palbox:ForceNetUpdate()
                 end
             end
-            boards[key]={record=P.keep(component),palbox=palbox}
+            -- a record still held keeps its handle (its name was just compared); another one is kept anew
+            boards[key]={record=held and board.record or P.keep(component),palbox=palbox,palboxName=name}
         end
         function B.hide(key)
             local board=boards[key]
             boards[key]=nil
-            if board and current(board,board.palbox) then drop(board.palbox,board.record.object) end
+            if board and current(board,board.palboxName) then drop(board.palbox,board.record.object) end
         end
         return B
     end
