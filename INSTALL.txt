@@ -35,6 +35,7 @@ Keep config.lua, world-settings.ini / .bak, stand-state.txt and the server's new
 base-look.txt, base-glyph.txt and dock-sphere.txt. A config.lua from 0.2.5 has no
 baseColors, baseGlyphs, dockSpheres, dockEffect, showBaseColors or showBaseGlyphs line:
 colours, glyphs and dock spheres are on and shown, and the effect is 'catch'.
+A config.lua from 0.2.6 has no researchColors or researchParallax line: both are on.
 UPDATE THE SERVER AND EVERY CLIENT TOGETHER. A 0.2.5-beta client on a 0.2.6-beta server,
 and a client without the mod, have not been tried.
 
@@ -209,6 +210,13 @@ Configuration
   standPanel, standBreaks, upgradeAnimation, upgradeRibbon, upgradeWave, placementPulse
   and dockEffect are also the rows of the Growing Grounds tab in Settings > Mod Settings;
   the game's own "apply?" question saves them here.
+- researchColors=true, researchParallax=true: what you see in the research lab, on your own game
+  only (also rows of Settings > Mod Settings > Growing Grounds > Base looks). researchColors: each
+  tree, its levels, nodes, lines, texts and background in the colour of its work, the Lv.8 band
+  included, and the "Research in progress" bar in the colour of what is being researched; false
+  gives the game's gold back. researchParallax: the lab's background pattern drifts slowly and
+  follows the scroll; false keeps it still. They follow at the next time you open the lab. A line
+  you do not have means true.
 - baseColors=true: the 17 colour researches in the lab, the colour card beside the base menu
   and the paint of the Palbox and the boundary, on the server and on every player's game.
   false adds no research and leaves the lab and the game's teal alone. Each base's colour

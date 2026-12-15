@@ -16,6 +16,7 @@
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
+- **A lab in colour:** each research tree, its levels, nodes and background in the colour of its work.
 - **An upgrade you can see:** a wave crosses your base and its border steps out.
 
 Every feature can be turned off: **World Settings** or **config.lua** for your world, and Settings, **Mod Settings**, **Growing Grounds** for what you see.
@@ -135,7 +136,8 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   themed materials and Ancient Civilization items. The costs are a first guess and
   may change. The lab draws only Lv.1 to Lv.7, so Growing Grounds adds an Lv.8 label
   under Lv.7 where the colours sit: primary colour under Lv.7, second colour in the
-  next column, the right side free on purpose.
+  next column, the right side free on purpose. With "Research lab in each work's colour"
+  on (the default), that Lv.8 band takes the colour of its tree like the other seven.
 - **Base glyphs.** A sign glows over your Palbox in your base's colour, so you can
   find your base from far away. 38 glyphs: the camp, star, leaf, heart and bolt are
   free, the others earned by your guild's deeds: the guild knot comes when a second
@@ -150,6 +152,14 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   in `base-glyph.txt` (never in your save). World Settings has a "Base glyphs" row
   (glyphs need the colours); your own "Show base glyphs" in Mod Settings hides them
   on your screen only.
+- **A lab in colour.** Each research tree takes the colour of its work: its Lv.1 to Lv.8
+  bands (the icons a little brighter at each level), lines, header, texts, nodes, scrollbar
+  and background, a grid of the work's icons that drifts slowly and follows the scroll,
+  the empty strip under the last band taken out of the scroll, and the "Research in progress"
+  bar in the colour of what is being researched, with a badge of its icon and level. Two rows in Mod Settings > Growing Grounds > Base looks,
+  both on by default: "Research lab in each work's colour" and "Research lab background in
+  motion"; they follow at the next time you open the lab, and off gives the game's gold back.
+  They change what you see on your own screen only.
 - **Dock spheres.** Throw a Pal sphere at your own Palbox and it takes the place of
   the sphere in the dock, for every player to see. The sphere is used up. The same
   kind again flies on as in the game. Any member of the base's guild can do it. The
@@ -175,7 +185,8 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 `world-settings.ini` / `.bak`, `stand-state.txt` and the new `base-look.txt`,
 `base-glyph.txt` and `dock-sphere.txt`. A config.lua from 0.2.5 has no `baseColors`,
 `baseGlyphs`, `dockSpheres`, `dockEffect`, `showBaseColors` or `showBaseGlyphs` line:
-colours, glyphs and dock spheres are on and shown, and the effect is `'catch'`. A
+colours, glyphs and dock spheres are on and shown, and the effect is `'catch'`. A config.lua
+from 0.2.6 has no `researchColors` or `researchParallax` line: both are on. A
 0.2.5-beta client on a 0.2.6-beta server, and a client without the mod, have not been
 tried.
 
@@ -215,7 +226,9 @@ next save without the mod (see INSTALL.txt).
 Not seen yet: a Pal actually doing a colour research (the finishes were forced for the
 test); a colour click, a throw and the Lv.8 label over the network (glyphs and their
 looks were); a second player and the guild knot; the new height steps above 45 m in
-the author's own game; the Ultimate, Exotic
+the author's own game; the lab in each work's colour as it is in this mod (the same code was seen in game
+on 12 to 15 December 2026: the colours, the icons, the grid and the research bar; not the Lv.8
+band painted in the same step as its label, nor the two switches turned off while the lab is open); the Ultimate, Exotic
 and Ancient spheres in the dock; the base colour on the level-up glow; a client without
 the mod, or a 0.2.5-beta client, on a 0.2.6-beta server; a controller; the texts in the
 16 other languages. The docking effect also plays when a dock goes back to the game's
