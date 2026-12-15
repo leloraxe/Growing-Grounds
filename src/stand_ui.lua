@@ -266,10 +266,22 @@ return function(E)
         for name, index in pairs(shown) do paint(rows[name], index, any) end
         paintHeaders(any)
     end
+    -- The game announces the menu's class when it loads (main.lua, NotifyOnNewObject): the hooks go in then. Until then the
+    -- 1 s timer looks the paths up only every 30 s (a miss is not cached, so each look is a full search of the game's
+    -- objects): the fallback covers an announcement that never comes. Once announced, the timer retries until ready.
+    local announced, nextLook = false, nil
+    function U.announced()
+        announced = true
+        U.installHooks()
+    end
     -- The 1 s timer: hooks for classes that appeared since, then every cell.
     function U.refresh(now)
+        now = now or clock()
         -- A dedicated server never loads these classes: looking their paths up every second finds nothing.
-        if E.runtime.dedicatedServer() ~= true then U.installHooks() end
+        if E.runtime.dedicatedServer() ~= true and not ready and (announced or not nextLook or now >= nextLook) then
+            nextLook = now + 30
+            U.installHooks()
+        end
         paintAll(now)
     end
     -- One row, at once, as the game binds it: the menu paints its first frame with the group in place.

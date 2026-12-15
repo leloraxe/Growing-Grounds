@@ -165,7 +165,7 @@ LoopInGameThreadWithDelay(5000,refresh)
 -- hooks go in once the game loads the menu's class.
 guard('Monitoring Stand group hook', Stand.installHook)
 guard('Monitoring Stand menu notification', function()
-    NotifyOnNewObject(StandUI.menuPath, function() guard('Monitoring Stand menu hooks', StandUI.installHooks) end)
+    NotifyOnNewObject(StandUI.menuPath, function() guard('Monitoring Stand menu hooks', StandUI.announced) end)
 end)
 -- The stand's own screen: its post-hooks go in when the game loads its class; the timer loads the game's
 -- slider and work cell and keeps the panel's values in step.

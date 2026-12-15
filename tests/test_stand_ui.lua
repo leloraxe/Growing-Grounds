@@ -206,6 +206,30 @@ do
     RegisterHook=register;onServer=false;E.objects.find=find;E.widgets,E.hook=kept,kept.hook
 end
 
+-- Until the game announces the menu's class, the 1 s timer looks its paths up only every 30 s (a miss is a full search each
+-- time): 120 ticks make 4 tries of the 5 hooks, not 600. The announcement installs the hooks at once, and then nothing looks.
+do
+    local finds,find=0,E.objects.find
+    E.objects.find=function(p) finds=finds+1;return find(p) end
+    local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))
+    local fresh=dofile(root..'src/stand_ui.lua')(withUtil(E))
+    onServer=false;loaded=false
+    local register,regs=RegisterHook,{}
+    RegisterHook=function(p) regs[#regs+1]=p end
+    for t=1,120 do fresh.refresh(t) end
+    assert(finds<=20,'a class not yet announced: a look every 30 s only, not every second; looked up '..finds..' times')
+    loaded=true;local before=finds
+    fresh.announced()
+    local function registered(p) for _,q in ipairs(regs) do if q==p then return true end end end
+    assert(registered(menuPath..':SetTargetContainer') and registered(clickPath),'the announcement installs the hooks at once')
+    local hooked=finds
+    fresh.refresh(121);fresh.refresh(122)
+    assert(finds==hooked,'once ready, the timer looks nothing up')
+    assert(before<=20 and hooked>before,'the announcement made its lookups')
+    RegisterHook=register
+    E.objects.find=find;E.widgets,E.hook=kept,kept.hook
+end
+
 -- The header icon and the cells go after the game's own, at once (no tick), collapsed at first.
 local m=menu()
 call(menuPath..':SetupSuitabilityIcon',m)

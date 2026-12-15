@@ -84,7 +84,7 @@ local function run()
             end
             if name=='stand_ui' then
                 assert(env.stand and env.stand.refresh,'the stand menu is built on the stand module')
-                return {refresh=count('standUI'),installHooks=count('standMenuHooks'),menuPath='/Game/stand menu'}
+                return {refresh=count('standUI'),installHooks=count('standMenuHooks'),announced=count('standMenuHooks'),menuPath='/Game/stand menu'}
             end
             if name=='stand_panel' then
                 assert(env.stand and env.stand.refresh,'the stand screen is built on the stand module')
