@@ -1322,6 +1322,26 @@ text Faces you]]
         ui.colors.of = function() return paletteIndex, 0x3FFFF end
         glyphServer, glyphRecord, icons = nil, nil, {}
     end
+    -- (perf audit, 14 Dec) A card with every picture set asks for none: the 1 s pass leaves a cell that has its brush alone,
+    -- no picture asked and no texture name read (it asked all 38 and read 38 names every second while the menu was open).
+    do
+        made = {}
+        local U8 = dofile(root .. 'src/color_ui.lua')(withUtil(ui))
+        glyphServer, glyphRecord = 'band', {shape = 1, mask = 0x3FFFFFFFFF, band = true}
+        local names = 0
+        icons = {}
+        for i = 1, 38 do icons[i] = {GetFullName = function() names = names + 1; return 'Texture ' .. i end} end
+        U8.refresh(2500); drain()
+        U8.refresh(2501); drain()
+        local mine, set = {}, 0
+        for i = 1, 38 do mine[icons[i]] = true end
+        for _, w in ipairs(made) do if w.kind == 'Image' and mine[w.state.BrushFromTexture] then set = set + 1 end end
+        assert(set == 38, 'every picture set: ' .. set)
+        iconCalls, names = 0, 0
+        U8.refresh(2502); drain()
+        assert(iconCalls == 0 and names == 0, 'a full card asks nothing: ' .. iconCalls .. ' asks, ' .. names .. ' names')
+        glyphServer, glyphRecord, icons = nil, nil, {}
+    end
     -- (perf audit, 14 Dec) The grid on its way: a 1 s paint in between neither starts it again nor doubles a row; a card made
     -- anew (its panel gone) stops the old one's rows, and the new card grows its own; the swatch class gone on a tick holds the
     -- rows until the 1 s refresh has it again, then the rest come, none twice.

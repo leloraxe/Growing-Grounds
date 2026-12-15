@@ -43,6 +43,9 @@ class ReleaseTests(unittest.TestCase):
         # the colour card's copies (tools/make_card_glyphs.sh): one per glyph, 128 x 128, shipped
         cards = sorted(p.relative_to(release.ROOT).as_posix() for p in (release.ROOT/'assets/glyphs/card').glob('*.png'))
         self.assertEqual(len(cards), 38)
+        # each world picture has its card twin, by name: a new glyph picture needs tools/make_card_glyphs.sh run again
+        self.assertEqual({p.name for p in (release.ROOT/'assets/glyphs').glob('*.png')},
+                         {Path(name).name for name in cards})
         for name in cards:
             with self.subTest(name=name):
                 self.assertIn(name, release.RUNTIME)
