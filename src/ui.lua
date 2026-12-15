@@ -573,7 +573,8 @@ return function(E, Runtime)
         if not E.valid(object(screenPath)) then return end
         for event, fn in pairs(onScreen) do
             local path = screenPath .. ':' .. event
-            if not screenHooks[path] and K.hook(path, fn) then screenHooks[path] = true end
+            -- The screen's class is in memory, so are its functions: each is looked up once, by RegisterHook.
+            if not screenHooks[path] and K.hook(path, fn, nil, true) then screenHooks[path] = true end
         end
     end
     function UI.refresh()

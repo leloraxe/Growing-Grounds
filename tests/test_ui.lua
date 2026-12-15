@@ -280,6 +280,26 @@ do
     onServer=nil;fresh.refresh();assert(finds>0,'before the world\'s clock exists the answer is unknown: the hook is still tried')
     RegisterHook=register;FindAllOf=scan;onServer=false;E.objects.find=find
 end
+-- The screen's hooks: one lookup of its class, none of its four functions (RegisterHook looks each up itself), one
+-- RegisterHook per function.
+do
+    local looked,find={},E.objects.find
+    E.objects.find=function(p) looked[p]=(looked[p] or 0)+1;return find(p) end
+    local kept=E.widgets;E.widgets=nil;dofile(root..'src/widgets.lua')(withUtil(E))   -- its own registry: nothing hooked yet
+    local fresh=dofile(root..'src/ui.lua')(withUtil(E),Runtime)
+    local scan=FindAllOf;FindAllOf=function() return {} end
+    local register,regs=RegisterHook,{}
+    RegisterHook=function(p) regs[p]=(regs[p] or 0)+1 end
+    local screenPath='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C'
+    fresh.refresh()
+    assert(looked[screenPath]==1,'one lookup of the screen\'s class')
+    for _,event in ipairs({'OnSetup','Construct','UpdateCampInfo','OnUpdateCampStatus'}) do
+        local p=screenPath..':'..event
+        assert(regs[p]==1,'hooked once: '..event)
+        assert(looked[p]==nil,'no lookup of the function path: '..event)
+    end
+    RegisterHook=register;FindAllOf=scan;E.objects.find=find;E.widgets,E.hook=kept,kept.hook
+end
 UI.refresh()
 assert(created==1 and #gridRows()==3 and constructed==4, 'exactly one row and two number/percent groups')
 assert(#parent.children==4 and grids==4 and stacks==3,'four grid boxes in the game box; native and range rows restyled once each')
