@@ -131,6 +131,11 @@ def build(asset_base=None, sync_readme=False):
     web.append("<p>" + " · ".join(f'<a href="{html.escape(item["url"],quote=True)}">{html.escape(item["label"])}</a>' for item in links) + "</p>")
     bb.append(" · ".join(f'[url={item["url"]}]{item["label"]}[/url]' for item in links))
     plain.append("\n".join(f'{item["label"]}: {item["url"]}' for item in links))
+    remove = data.get("remove")
+    if remove:
+        # PK, 2026-12-15: every slot a mod adds has a way back to the game's own count, said on the page.
+        heading(remove["title"])
+        paragraph(remove["text"])
     more = data.get("more_from")
     if more:
         # PK, 2026-12-14: the other mods, linked on each site's own pages (VISIBILITE.md, fix 2).
@@ -172,6 +177,7 @@ def build(asset_base=None, sync_readme=False):
               for s in data["sections"] for m in s.get("media", [])]
     (DEST/"gallery.json").write_text(json.dumps({"state":data["state"],"images":gallery},indent=2)+"\n")
     word_count=sum(len(data.get(k,"").split()) for k in ["intro","install","feedback","credits"])
+    word_count+=len(data.get("remove",{}).get("text","").split())
     word_count+=sum(len((s.get("lead","")+" "+s.get("text","")).split()) for s in data["sections"])
     if data.get("glance"):
         word_count+=sum(len((i["name"]+" "+i["text"]).split()) for i in data["glance"]["items"])+len(data["glance"]["closing"].split())
