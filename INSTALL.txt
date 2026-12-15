@@ -1,4 +1,4 @@
-Growing Grounds 0.2.6-beta — internal mod ID BaseRangeGrowth
+Growing Grounds 0.2.7-beta — internal mod ID BaseRangeGrowth
 
 Install or update
 1. Save and close the game/server, and back up your world.
@@ -22,6 +22,14 @@ Updating from 0.1.1 or older can shrink bases because of the cap and spacing
 limits. Buildings outside the resulting boundary may lose coverage. Keep a backup.
 0.1.3 does not change those gameplay rules. It removes development keyboard
 shortcuts entirely; an old debug=true option is ignored. No test hotkey is needed.
+
+Updating to 0.2.7-beta: made for Palworld 1.1 (tested with v1.1.0.106683 and UE4SS for
+Palworld 4.0.0). The research lab in each work's colour, 22 more glyphs (38 in all), Plum
+and Rose free for every guild, a glyph Opacity line (60 % by default), a wider card, and
+less work when bases first come into sight. Keep the same files as for 0.2.6. A config.lua
+from 0.2.6 has no researchColors or researchParallax line: both are on. UPDATE THE SERVER
+AND EVERY CLIENT TOGETHER: a 0.2.6-beta client on a 0.2.7-beta server sees glyphs 1 to 16
+only, and every glyph solid.
 
 Updating to 0.2.6-beta: base colours, base glyphs and dock spheres. 17 new researches in the lab,
 one per colour, each at the end of a work tree; once a guild has finished one, any of

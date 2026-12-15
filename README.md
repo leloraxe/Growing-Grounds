@@ -119,39 +119,12 @@ See [INSTALL.txt](INSTALL.txt) for configuration and removal.
 Use your existing loader installation; the mod does not bundle UE4SS or require
 PalSchema. Steam Workshop deployment of this mod remains unverified.
 
-## What changes in 0.2.6-beta
+## What changes in 0.2.7-beta
 
-- **Base colours.** 17 new researches in the lab, each at the end of a work tree:
-  Red, Orange, Amber, Yellow, Lime, Green, Mint, Sky, Ice, Blue, Indigo, Violet,
-  Purple, Magenta, Pink, White and Prism (a rainbow). Once your guild has finished
-  one, any of its bases can wear it: the Palbox glow and screen and the line of the
-  base's boundary. A card sits just left of the base menu: click a colour swatch to
-  paint the base. A colour your guild has not researched is greyed with a lock, and
-  clicking it tells you which research it is. The server keeps each base's colour
-  (`base-look.txt`) and every player sees it; the game's teal is the default and
-  always free. `baseColors=false` adds no research and leaves the lab and the teal
-  alone.
-- **A grind on purpose.** Each colour needs a Pal with work level 8 (not its Pal
-  level) in its tree's work, and costs the work of that tree's dearest research, two
-  themed materials and Ancient Civilization items. The costs are a first guess and
-  may change. The lab draws only Lv.1 to Lv.7, so Growing Grounds adds an Lv.8 label
-  under Lv.7 where the colours sit: primary colour under Lv.7, second colour in the
-  next column, the right side free on purpose. With "Research lab in each work's colour"
-  on (the default), that Lv.8 band takes the colour of its tree like the other seven.
-- **Base glyphs.** A sign glows over your Palbox in your base's colour, so you can
-  find your base from far away. 38 glyphs: the camp, star, leaf, heart and bolt are
-  free, the others earned by your guild's deeds: the guild knot comes when a second
-  player joins your guild or it has a second base, each tower boss you beat gives its crest, each solo arena
-  rank gives its own, and 18 more each have a deed of their own (the card names it),
-  such as entering the Arena, beating a raid boss or a chained alpha, finding a cave,
-  an egg on a Breeding Farm or wheat grown at a base. Pick one in the
-  same card, with its look: size (10 to 30 m, 16 by default), height (10 to 80 m, 35
-  by default), brightness (20 to 120 %) and Faces you (Off: it turns slowly). The
-  look belongs to the base, so every player sees it. Up close the glyph fades to a
-  quarter, so it never fills your screen. The server keeps each base's glyph and look
-  in `base-glyph.txt` (never in your save). World Settings has a "Base glyphs" row
-  (glyphs need the colours); your own "Show base glyphs" in Mod Settings hides them
-  on your screen only.
+- **Made for Palworld 1.1.** Tested with Palworld v1.1.0.106683 and UE4SS for Palworld
+  4.0.0. Every game function and picture the mod uses is still there in 1.1. A screen the
+  game is still loading can refuse a hook for a moment: the mod now tries again quietly
+  instead of writing an error.
 - **A lab in colour.** Each research tree takes the colour of its work: its Lv.1 to Lv.8
   bands (the icons a little brighter at each level), lines, header, texts, nodes, scrollbar
   and background, a grid of the work's icons that drifts slowly and follows the scroll,
@@ -160,38 +133,29 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
   both on by default: "Research lab in each work's colour" and "Research lab background in
   motion"; they follow at the next time you open the lab, and off gives the game's gold back.
   They change what you see on your own screen only.
-- **Dock spheres.** Throw a Pal sphere at your own Palbox and it takes the place of
-  the sphere in the dock, for every player to see. The sphere is used up. The same
-  kind again flies on as in the game. Any member of the base's guild can do it. The
-  server keeps the choice in `dock-sphere.txt` (never in your save).
-  `dockSpheres=false` keeps the game's own dock sphere.
-- **Sphere docking effect.** A new row in your own Settings, Mod Settings, Growing
-  Grounds tab: the effect of a finished catch (default), the catch sparkles, golden
-  sparkles, or none. It changes only what you see. In config.lua it is `dockEffect`
-  (`'catch'`, `'close'`, `'sparkles'`, `'off'`); a config.lua without the line reads
-  as `'catch'`.
-- **The Mod Settings tab loads gently.** Four pictures of one size; nothing is loaded
-  while the Settings window opens, the pictures come in one at a time once the tab is
-  on screen, and each clip is one sheet moved frame by frame. This was made to remove
-  the lag spike on opening.
-- **Lighter.** The download is about 3 MB instead of 9 MB, and the mod does less
-  work while you play: the colours, glyphs and dock spheres share one look at the
-  Palboxes a second, there are fewer timers, and a dedicated server skips everything
-  that only draws. No FPS benchmark is claimed.
-- **Texts.** The new rows have texts in all 17 languages of the game; they are
-  machine translations and have not been checked.
+- **More glyphs.** 22 more, 38 in all: the star, leaf, heart and bolt are free like
+  the camp, and 18 more each have a deed of their own (the card names it). The guild
+  knot also comes with a second base of your guild, so a solo player can earn it.
+- **Two free colours.** Plum and Rose, open to every guild from the start like the
+  teal, at their own softer glow: 19 colours and the teal in all.
+- **Glyph opacity.** A new Opacity line in the glyph's look: 20 to 100 %, 60 % by
+  default (100 % is the solid look of 0.2.6). A base's chosen opacity is kept.
+- **A wider card.** 7 columns and bigger squares, the free colours and glyphs first.
+- **Lighter when bases come into sight.** A base seen for the first time gets its
+  colour, glyph and dock sphere one costly step a second instead of all at once, and
+  screen hooks go in when the game announces the screen. No FPS benchmark is claimed.
+- **Texts.** The new rows and names have texts in all 17 languages of the game; they
+  are machine translations and have not been checked.
 
 **Update the server and every client together.** Keep `config.lua`,
-`world-settings.ini` / `.bak`, `stand-state.txt` and the new `base-look.txt`,
-`base-glyph.txt` and `dock-sphere.txt`. A config.lua from 0.2.5 has no `baseColors`,
-`baseGlyphs`, `dockSpheres`, `dockEffect`, `showBaseColors` or `showBaseGlyphs` line:
-colours, glyphs and dock spheres are on and shown, and the effect is `'catch'`. A config.lua
-from 0.2.6 has no `researchColors` or `researchParallax` line: both are on. A
-0.2.5-beta client on a 0.2.6-beta server, and a client without the mod, have not been
-tried.
+`world-settings.ini` / `.bak`, `stand-state.txt`, `base-look.txt`, `base-glyph.txt`
+and `dock-sphere.txt`. A config.lua from 0.2.6 has no `researchColors` or
+`researchParallax` line: both are on. A 0.2.6-beta client on a 0.2.7-beta server sees
+glyphs 1 to 16 only, and every glyph solid.
 
-See [release notes](publishing/release-0.2.6-beta.txt). Historical notes remain in
-[publishing/](publishing/).
+See [release notes](publishing/release-0.2.7-beta.txt). The 0.2.6-beta changes (base
+colours, base glyphs, dock spheres) are in [its notes](publishing/release-0.2.6-beta.txt);
+historical notes remain in [publishing/](publishing/).
 
 ## Testing and current limits
 
@@ -225,10 +189,10 @@ next save without the mod (see INSTALL.txt).
 
 Not seen yet: a Pal actually doing a colour research (the finishes were forced for the
 test); a colour click, a throw and the Lv.8 label over the network (glyphs and their
-looks were); a second player and the guild knot; the new height steps above 45 m in
-the author's own game; the lab in each work's colour as it is in this mod (the same code was seen in game
-on 12 to 15 December 2026: the colours, the icons, the grid and the research bar; not the Lv.8
-band painted in the same step as its label, nor the two switches turned off while the lab is open); the Ultimate, Exotic
+looks were); a second player; the new height steps above 45 m in the author's own game;
+in the lab in each work's colour (seen on 15 December 2026 on Palworld 1.1, eight trees with
+their Lv.8 band, no error), the "Research in progress" bar while a research runs and the two
+switches turned off while the lab is open; the Ultimate, Exotic
 and Ancient spheres in the dock; the base colour on the level-up glow; a client without
 the mod, or a 0.2.5-beta client, on a 0.2.6-beta server; a controller; the texts in the
 16 other languages. The docking effect also plays when a dock goes back to the game's
