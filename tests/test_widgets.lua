@@ -53,6 +53,16 @@ assert(registerFails==97,'three tries only, then none: '..registerFails)
 registerFails=0
 assert(K.hook(D,first,3)==false and not K.hooked(D),'given up stays given up')
 
+-- a limit of 0 (a module that rides another's hook: src/lab_colors.lua): its function is added, no RegisterHook is tried; the
+-- caller that does hook the path then runs it too
+local Z='/Game/Z.Z_C:Event'
+local before0=#registered
+assert(K.hook(Z,first,0)==false and #registered==before0 and not K.hooked(Z),'limit 0: added, nothing tried')
+assert(K.hook(Z,first,0)==false and #registered==before0,'and again')
+assert(K.hook(Z,second,6)==true and #registered==before0+1,'another caller hooks the path: one RegisterHook')
+local n0=#seen;registered[#registered].fn('tree')
+assert(#seen==n0+2 and seen[n0+1][1]=='first' and seen[n0+2][1]=='second' and seen[n0+1][2]=='tree','the limit-0 function is called, first (added first)')
+
 -- the class is known (its caller found it in memory): RegisterHook at once, and the function path is never looked up, so the
 -- engine searches for it once (inside RegisterHook), not twice; the default mode above still looks it up first
 do
