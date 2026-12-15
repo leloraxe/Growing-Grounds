@@ -49,8 +49,8 @@ return function(E)
         return e
     end
     -- fn is added to the path's list (once, by identity: pass the same function each time). Then the path is hooked if it is
-    -- not yet. Without `limit` the function must already be in memory (found by its path) and RegisterHook is called once it
-    -- is; with `limit`, RegisterHook is tried under pcall, at most `limit` times for the path over the whole run (it looks the
+    -- not yet. Without `limit` the function must already be in memory (found by its path) and RegisterHook is tried (under
+    -- pcall) once it is; with `limit`, RegisterHook is tried under pcall, at most `limit` times for the path over the whole run (it looks the
     -- function up itself, 17 ms a /Game path). With `classKnown` the caller has found the function's class in memory: its
     -- functions are there too, so RegisterHook goes in at once (under pcall, as often as asked) and the function is looked up
     -- once, by RegisterHook, not twice (about 20 ms a /Game path in a loaded world). True once hooked; else false and the
@@ -74,9 +74,14 @@ return function(E)
             return e.hooked == true, e.err
         end
         if not E.valid(object(path)) then return false end
-        RegisterHook(path, e.dispatch)
-        e.hooked = true
-        return true
+        -- Found is not always hookable: while its class is still loading, a Blueprint function can be found with no code bound
+        -- yet ("UFunction::Func: 0x0"), and RegisterHook refuses it; 0.3 s later the same function goes in (PK's client on
+        -- Palworld 1.1, 15 Dec 2026, WBP_IngameMenu_Mission_C:OnSetup). So it goes in under pcall like the other two ways, its
+        -- refusal logged once per path (a lasting one stays visible), and the caller's next call tries again.
+        local ok, err = pcall(RegisterHook, path, e.dispatch)
+        e.hooked, e.err = ok or nil, not ok and err or nil
+        if not ok and not e.logged then e.logged = true; E.log('hook not yet in, tried again later: ' .. path .. ': ' .. tostring(err)) end
+        return e.hooked == true, e.err
     end
     function K.hooked(path) return entries[path] ~= nil and entries[path].hooked == true end
 

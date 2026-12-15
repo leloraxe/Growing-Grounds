@@ -75,6 +75,21 @@ do
     E.objects.find=find
 end
 
+-- the default mode, found but refused (Palworld 1.1, 15 Dec 2026: a Blueprint function found while its class still loads has no
+-- code bound yet and RegisterHook refuses it, "UFunction::Func: 0x0"): answered, not raised, logged once, then in on a later call
+do
+    local M='/Game/M.M_C:OnSetup'
+    found[M]=true
+    local before,logged=#registered,#logs
+    registerFails=2
+    local ok3,err3=K.hook(M,first)
+    assert(ok3==false and err3=='not there yet' and not K.hooked(M) and #registered==before,'a refusal is answered, not raised')
+    assert(#logs==logged+1 and logs[#logs]:find(M,1,true) and logs[#logs]:find('not there yet',1,true),'and logged with its path and error')
+    assert(K.hook(M,first)==false and #logs==logged+1,'a second refusal: no second line')
+    assert(K.hook(M,first)==true and K.hooked(M) and #registered==before+1 and registered[#registered].path==M,'the next call goes in, once')
+    assert(K.hook(M,second)==true and #registered==before+1,'and stays one RegisterHook for the path')
+end
+
 
 -- The kept classes: loaded once, checked by full name before each use, loaded again when gone ----------------------------------
 do
