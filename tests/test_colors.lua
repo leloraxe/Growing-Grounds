@@ -1180,7 +1180,7 @@ do
     assert(sliders[1].state.ValueInt == 3 and valueText(sliders[1]) == '16 m', 'size: 16 m, step 3')
     assert(sliders[2].state.ValueInt == 4 and valueText(sliders[2]) == '35 m', 'height: 35 m, step 4')
     assert(sliders[3].state.ValueInt == 4 and valueText(sliders[3]) == '100 %', 'brightness: 100 %, step 4')
-    assert(sliders[4].state.ValueInt == 4 and valueText(sliders[4]) == '100 %', 'opacity: 100 % (solid), step 4')
+    assert(sliders[4].state.ValueInt == 2 and valueText(sliders[4]) == '60 %', 'opacity: 60 % (the default), step 2')
     assert(faceOn.state.Visibility == 4 and faceOff.state.Visibility == 1, 'faces you: On framed (the default look)')
     -- the record's own look shows
     glyphRecord = {shape = 2, mask = 0x3, look = {size = 30, height = 80, brightness = 20, face = false, opacity = 40}}
@@ -1207,7 +1207,7 @@ do
     assert(U.release(sliders[1], 520) == true and #net.sent == sent + 1, 'let go: one request')
     local r = lastRequest()
     assert(r.A == 0x47475323 and r.B == 7 and r.D == 0, 'op 0x23 with the base\'s fingerprint')
-    local asked = ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 100})
+    local asked = ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 60})
     assert(r.C == asked, 'the whole look in C: 20 m, the rest as shown')
     assert(sliders[1].state.ValueInt == 5 and valueText(sliders[1]) == '20 m', 'put on its step')
     -- the wish shows until the record agrees, then goes
@@ -1215,7 +1215,7 @@ do
     assert(valueText(sliders[1]) == '20 m' and sliders[1].state.ValueInt == 5, 'the asked value shows while the record has not changed')
     U.refresh(524)
     assert(valueText(sliders[1]) == '20 m', 'still, under 5 s')
-    glyphRecord.look = {size = 20, height = 35, brightness = 100, face = true, opacity = 100}
+    glyphRecord.look = {size = 20, height = 35, brightness = 100, face = true, opacity = 60}
     U.refresh(525)
     assert(valueText(sliders[1]) == '20 m', 'the record agrees')
     glyphRecord.look = ui.glyph.defaultLook()
@@ -1233,14 +1233,14 @@ do
     -- a request for the brightness keeps the other fields of what the card shows (two asks in a row compose)
     drag(sliders[3], 1); U.grab(sliders[3]); assert(U.release(sliders[3], 710) == true)
     drag(sliders[2], 0); U.grab(sliders[2]); assert(U.release(sliders[2], 711) == true)
-    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true, opacity = 100})
+    local both = ui.glyph.lookCode({size = 16, height = 10, brightness = 40, face = true, opacity = 60})
     assert(lastRequest().C == both, 'the second ask carries the first one\'s value too')
     U.refresh(790)
 
     -- Faces you: a click on the other cell asks at once, a click on the shown one asks nothing
     sent = #net.sent
     assert(U.clickFace(cells[2], 800) == true and #net.sent == sent + 1, 'Off clicked')
-    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = false, opacity = 100}), 'the look with face off')
+    assert(lastRequest().A == 0x47475323 and lastRequest().C == ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = false, opacity = 60}), 'the look with face off')
     assert(faceOff.state.Visibility == 4 and faceOn.state.Visibility == 1, 'the card shows it at once')
     assert(U.clickFace(cells[2], 801) == false and #net.sent == sent + 1, 'the shown one again: nothing')
     assert(U.clickFace(cells[1], 802) == true and #net.sent == sent + 2 and faceOn.state.Visibility == 4, 'On again')
@@ -1254,13 +1254,15 @@ do
     assert(opacityRow and (opacityRow.state.RenderOpacity or 1) == 1, 'a band record: the Opacity line lit')
     sent = #net.sent
     drag(sliders[4], 2); U.grab(sliders[4])
-    assert(U.release(sliders[4], 821) == true and #net.sent == sent + 1 and valueText(sliders[4]) == '60 %', 'opacity 60 % asked')
-    local faint = ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = true, opacity = 60})
+    assert(U.release(sliders[4], 821) == false and #net.sent == sent and valueText(sliders[4]) == '60 %', 'opacity let go on the default (60 %): nothing asked')
+    drag(sliders[4], 1); U.grab(sliders[4])
+    assert(U.release(sliders[4], 821) == true and #net.sent == sent + 1 and valueText(sliders[4]) == '40 %', 'opacity 40 % asked')
+    local faint = ui.glyph.lookCode({size = 16, height = 35, brightness = 100, face = true, opacity = 40})
     assert(lastRequest().A == 0x47475323 and lastRequest().C == faint and faint >= 1701, 'the whole look with its opacity: ' .. lastRequest().C)
-    glyphRecord.look = {size = 16, height = 35, brightness = 100, face = true, opacity = 60}
+    glyphRecord.look = {size = 16, height = 35, brightness = 100, face = true, opacity = 40}
     U.refresh(822)
     drag(sliders[1], 5); U.grab(sliders[1]); assert(U.release(sliders[1], 823) == true)
-    assert(lastRequest().C == ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 60}), 'a size change keeps the opacity')
+    assert(lastRequest().C == ui.glyph.lookCode({size = 20, height = 35, brightness = 100, face = true, opacity = 40}), 'a size change keeps the opacity')
     glyphRecord.look = ui.glyph.defaultLook()
     U.refresh(840)
     -- a 0.2.6 server (its record only): the Opacity line greyed; a let-go asks nothing, says the server needs a newer GG and goes
@@ -1275,7 +1277,7 @@ do
     sent = #net.sent
     drag(sliders[4], 1); U.grab(sliders[4])
     assert(U.release(sliders[4], 851) == false and #net.sent == sent, 'opacity on a 0.2.6 server: nothing sent')
-    assert(valueText(sliders[4]) == '100 %' and sliders[4].state.ValueInt == 4, 'back on the step shown')
+    assert(valueText(sliders[4]) == '60 %' and sliders[4].state.ValueInt == 2, 'back on the step shown')
     assert(texts()[2].state.Text.text == 'Opacity: the server needs a newer Growing Grounds', texts()[2].state.Text.text)
     drag(sliders[2], 5); U.grab(sliders[2])
     assert(U.release(sliders[2], 852) == true and #net.sent == sent + 1, 'a height change is asked')

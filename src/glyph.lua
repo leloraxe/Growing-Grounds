@@ -16,7 +16,7 @@
 --    transparence slider") opacity, set in the colour card
 --    (src/color_ui.lua) by the base's guild and carried by the same records (X = shape + 64 or 32 * look, see G.lookCode), so every
 --    machine draws the base as its guild chose. A request of op 0x23 sets the look and keeps the shape; 0x22 sets the shape
---    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player, solid).
+--    and keeps the look. A record without a look reads as the default look (16 m, 35 m, 100 %, facing the player, 60 % opacity).
 --    Face-you is the engine's own MaterialBillboardComponent (no Lua per frame, JEU.md); where it cannot be made the glyph keeps
 --    its slow turn and says so once. A size or face change rebuilds the actor; height, brightness and opacity change it in place.
 --  * Close up, a glyph fades (PK, 2026-12-13): by this machine's camera, on this machine only (G.alpha, G.fadePass). The fade
@@ -152,20 +152,22 @@ return function(E)
     -- 2026-12-13, after his first try in game). Still eight steps each, so a look's number keeps its form. The file keeps
     -- metres: a base saved under the old steps (6 or 8 m, 30 or 40 m up) comes back on the nearest new one.
     -- Opacity (PK, 13 Dec 2026: "Add a transparence slider"): percent of solid, multiplied into the glyph's alpha with the
-    -- close-range fade; 100 (solid, the look before it) is the default.
+    -- close-range fade. 60 is the default (PK, 15 Dec 2026: "opacity should be at maybe 60% by default [...] opacity at 100% is
+    -- ugly but ultimately its a players choces"); before the slider a glyph was drawn solid.
     G.STEPS = {
         size = {10, 12, 14, 16, 18, 20, 25, 30},
         height = {10, 15, 20, 25, 35, 45, 60, 80},
         brightness = {20, 40, 60, 80, 100, 120},    -- no Off: the glyph grid's Off already hides a base's glyph
         opacity = {20, 40, 60, 80, 100},            -- no 0, for the same reason
     }
-    G.DEFAULT = {size = 16, height = 35, brightness = 100, face = true, opacity = 100}
+    G.DEFAULT = {size = 16, height = 35, brightness = 100, face = true, opacity = 60}
     local FIELDS = {'size', 'height', 'brightness'}
     -- One number for the whole look, in the record's X above the shape and in op 0x23's C. Mixed radix: a slider's digit is 0
     -- for "the default" and 1..n for its step, the face's is 0 default, 1 on, 2 off. So an old record (no look: 0) reads as
     -- the default look, and a default that changes one day moves the bases that never chose. The opacity's digit came last
-    -- (0.2.7), above the face: a number under LEGACY_LOOKS is a 0.2.6 look (opacity digit 0: solid), and a look's number
-    -- modulo LEGACY_LOOKS is the same look without its opacity, which a 0.2.6 build reads.
+    -- (0.2.7), above the face: a number under LEGACY_LOOKS is a 0.2.6 look (opacity digit 0: the default opacity; a 0.2.6
+    -- build draws every glyph solid), and a look's number modulo LEGACY_LOOKS is the same look without its opacity, which a
+    -- 0.2.6 build reads.
     local RADIX = {size = #G.STEPS.size + 1, height = #G.STEPS.height + 1, brightness = #G.STEPS.brightness + 1,
         opacity = #G.STEPS.opacity + 1}
     local LEGACY_LOOKS = RADIX.size * RADIX.height * RADIX.brightness * 3   -- 1701: every look of 0.2.6 (op 0x23 there refuses more)
@@ -315,15 +317,16 @@ return function(E)
     -- Server state ----------------------------------------------------------------------------------------
     -- base key -> shape; base key -> look number (G.lookCode, never 0); guild key -> {shape = true}. A base with no glyph and the
     -- default look is in none of them. The file writes a look as its values (12.25.100.1: metres across, metres up, percent,
-    -- faces the player; then .60, the opacity in percent, only when it is not solid) so it does not depend on the order of the
-    -- steps; a line without one is the default look, a look of four values is solid. A solid look keeps four values so a 0.2.6
-    -- build, which skips a line of five, still reads every base that never chose an opacity.
+    -- faces the player; then .60, the opacity in percent, only when the base chose one) so it does not depend on the order of
+    -- the steps; a line without one is the default look, a look of four values has the default opacity. A base that never
+    -- chose an opacity keeps four values, so a 0.2.6 build, which skips a line of five, still reads it, and a default that
+    -- changes moves it (PK, 15 Dec 2026: solid to 60 %); a chosen one, solid included, is written and kept.
     local chosen, looks, unlocks, dirty = {}, {}, {}, false
     G.chosen = chosen
     local function lookText(code)
         local look = G.readLook(code)
         local text = string.format('%d.%d.%d.%d', look.size, look.height, look.brightness, look.face and 1 or 0)
-        if look.opacity ~= 100 then text = text .. '.' .. look.opacity end
+        if code >= LEGACY_LOOKS then text = text .. '.' .. look.opacity end
         return text
     end
     local function lookFromText(text)

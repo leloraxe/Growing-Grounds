@@ -76,7 +76,7 @@ Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in th
 
 ## Base glyphs
 
-A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. 38 glyphs: the camp, star, leaf, heart and bolt are free; your guild earns the rest by deeds: the guild knot comes with a second member or a second base, each tower boss you beat gives its crest, each solo arena rank its own, and 18 more come from a raid boss beaten, a cave found, a chained alpha, an egg on your Breeding Farm and other firsts. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity (20 to 100 %), and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
+A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. 38 glyphs: the camp, star, leaf, heart and bolt are free; your guild earns the rest by deeds: the guild knot comes with a second member or a second base, each tower boss you beat gives its crest, each solo arena rank its own, and 18 more come from a raid boss beaten, a cave found, a chained alpha, an egg on your Breeding Farm and other firsts. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity (20 to 100 %, 60 % by default), and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
 ![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](assets/showcase/glance/glyph-fly.webp)
 
