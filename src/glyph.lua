@@ -804,15 +804,16 @@ return function(E)
     local failedAt = {}
     -- The picture of one glyph, imported once from its file and kept with its full name (a texture nothing holds any more
     -- is collected by the engine: its handle reads stale and it is imported again). A failed import waits 30 s, the card
-    -- copy and the world picture each on their own. noImport: only one already in. Returns the texture and whether an
-    -- import was tried now.
-    local function textureOf(id, context, noImport, card)
+    -- copy and the world picture each on their own. noImport: only one already in. allow: asked before an import, which
+    -- waits while it says no (a first sight's step, drawOne). Returns the texture and whether an import was tried now.
+    local function textureOf(id, context, noImport, card, allow)
         local name = (card and 'card ' or 'texture ') .. id
         local texture = have(name)
         if texture then return texture, false end
         if noImport or (failedAt[name] and clock() - failedAt[name] < 30) then return nil, false end
         local lib = asset(RENDER)
         if not (lib and E.valid(context)) then return nil, false end
+        if allow and not allow() then return nil, false end
         texture = read(function() return lib:ImportFileAsTexture2D(context, card and G.cardPath(id) or G.path(id)) end)
         if not E.valid(texture) then
             failedAt[name] = clock()
@@ -999,10 +1000,17 @@ return function(E)
         local material = asset(WIDGET, true)
         if classes.actor and classes.mesh and classes.spinner and material then return classes, material end
     end
-    local function drawOne(palbox, p, shape, look, context, camNow)
+    -- Returns true when the Palbox shows what it was asked (none for shape 0). budget: its first sight (main.lua's 1 s pass,
+    -- src/util.lua): the picture's import and the actor's making are one step, which waits for its turn.
+    local function drawOne(palbox, p, shape, look, context, camNow, budget, name)
         if shape == 0 then
             if p.actor then destroy(p) end
-            return
+            return true
+        end
+        local granted = not budget
+        local function allow()
+            if not granted then granted = budget.take('glyph', name) end
+            return granted
         end
         look = G.metrics(look)
         local tint = tintOf(palbox, look.brightness)
@@ -1012,9 +1020,10 @@ return function(E)
         end
         -- the size and the way it faces are made into the actor: a new one (only when the base's look changed)
         if p.actor and (p.look.size ~= look.size or p.look.face ~= look.face) then destroy(p) end
-        local texture = (textureOf(LIST[shape].id, context))
+        local texture = (textureOf(LIST[shape].id, context, nil, nil, allow))
         if not texture then return end   -- not imported yet: a glyph already drawn keeps its picture, none is made without one
         if not p.actor then
+            if not allow() then return end   -- the material's load and the spawn: the step of this pass is another's
             local classes, material = classesAndMaterial()
             if not classes then
                 once('assets', 'base glyph: the actor classes or the widget material are not loaded yet; tried again next second')
@@ -1043,7 +1052,7 @@ return function(E)
             p.color, p.fade, p.opacity = tint, fade, look.opacity
             once('drawn ' .. shape, 'base glyph: a Palbox now shows ' .. LIST[shape].id)
             if faces then once('faces', 'base glyph: a glyph made as a billboard (it faces the player)') end
-            return
+            return true
         end
         if p.shape ~= shape then
             p.mid:SetTextureParameterValue(FName('SlateUI'), texture)
@@ -1058,6 +1067,7 @@ return function(E)
             p.actor:K2_SetActorLocation(want, false, {}, true)
             p.at = want
         end
+        return true
     end
     -- Glyphs an earlier Lua state drew (a mod reload keeps the world): nothing here knows them, so the first pass of this
     -- state takes away every quad of that make (a procedural mesh in the widget material on an actor that also turns, or a
@@ -1092,7 +1102,9 @@ return function(E)
     -- Every second, every machine but a dedicated server (which has nothing to draw on): one actor over each Palbox whose
     -- record says a shape. Runs from a timer: the actor, the texture and the material are made here, never in a hook.
     -- walk: the second's one walk of the Palboxes (E.preview.walk), shared with the dock and colour passes.
-    function G.drawPass(walk)
+    -- budget: the pass's first-sight steps (src/util.lua), shared with them; a Palbox set up (p.ready: its record read and
+    -- its glyph drawn as asked) draws at once, as before.
+    function G.drawPass(walk, budget)
         if E.runtime.dedicatedServer() ~= false or not walk then return end   -- a dedicated server, or not known yet: wait
         local list = E.objects.tracked and E.objects.tracked('PalTimeManager')
         local context = list and list[1]
@@ -1125,7 +1137,9 @@ return function(E)
                 if not on or off then shape = 0
                 -- the search was skipped, not empty: a Palbox that had its record keeps its glyph until the next search
                 elseif skipped and p.actor then return end
-                drawOne(palbox, p, shape, look or G.defaultLook(), context, camNow)
+                if drawOne(palbox, p, shape, look or G.defaultLook(), context, camNow, not p.ready and budget or nil, name) and component then
+                    p.ready = true
+                end
             end)
         end
         for name, p in pairs(draws) do

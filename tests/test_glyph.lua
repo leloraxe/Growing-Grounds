@@ -222,7 +222,7 @@ local function machine(opts)
     W.G = dofile(root .. (opts.module or 'src/glyph.lua'))(withUtil(W.E))
     -- main.lua's one walk of the Palboxes per second, here at the test's own clock: the pass is handed it
     local drawPass = W.G.drawPass
-    function W.G.drawPass(walk) return drawPass(walk or W.E.preview.walk(W.now)) end
+    function W.G.drawPass(walk, budget) return drawPass(walk or W.E.preview.walk(W.now), budget) end
     W.E.glyph = W.G
     return W
 end
@@ -789,6 +789,48 @@ do
     G.drawPass()
     assert(f.destroys == 0 and W.spawned == 7, 'after a map load the glyphs are made again')
     print('PASS: drawPass: none on a dedicated server; an actor for shape > 0 with BackColor transparent black and the base tint; texture and tint swapped, moved with the Palbox, destroyed on shape 0, off or gone; remade when dead or renamed')
+end
+
+-- (14 Dec, perf audit) A Palbox coming into view: its picture's import and its actor are one of the 1 s pass's first-sight
+-- steps (src/util.lua budget); a Palbox set up (record read, glyph drawn) changes at once, whatever the budget.
+do
+    files = {}
+    local W = machine({server = false})
+    local G = W.G
+    local B = W.E.util.budget()
+    local function pass(taken)
+        B.pass()
+        if taken then assert(B.take('dock', 'another Palbox'), 'another step had the turn') end
+        G.drawPass(nil, B)
+        B.close()
+    end
+    local b1 = W.addBox('boxA', {3 + SLOW, 7})
+    local b2 = W.addBox('boxB', {4 + SLOW, 7})
+    pass()
+    assert(W.spawned == 1 and #W.imports == 1, 'one Palbox a pass: its import and its actor in one step')
+    pass()
+    assert(W.spawned == 2 and #W.imports == 2, 'the other one the next second')
+    pass()
+    assert(W.spawned == 2 and #W.imports == 2, 'then nothing')
+    -- set up: a new shape (an import) and an actor to make again go at once, the pass's step held by another
+    W.setRecord(b1, 5 + SLOW, 7)
+    W.actors[2].alive = false
+    pass(true)
+    assert(#W.imports == 3 and W.spawned == 3 and W.actors[1].alive, 'set-up Palboxes do their work at once')
+    assert(W.actors[1].mid.params.SlateUI.path == W.imports[3] and W.actors[3].mid.params.SlateUI.path == W.imports[2], 'the new picture; the remade one keeps its own')
+    -- a newcomer whose picture is in: its spawn is a step; another holding the turn, it waits a second
+    local b3 = W.addBox('boxC', {3 + SLOW, 7})
+    B.pass(); assert(B.take('dock', 'Y') and not B.take('colour', 'X')); B.close()   -- X refused: the next turn is X's
+    pass()
+    assert(W.spawned == 3, 'X\'s turn: the newcomer waits')
+    pass()
+    assert(W.spawned == 4 and #W.imports == 3, 'its turn: drawn, no import (its picture was in)')
+    -- no budget (any caller but main.lua's pass): both at once, as before
+    local N = machine({server = false})
+    N.addBox('boxA', {3 + SLOW, 7}); N.addBox('boxB', {4 + SLOW, 7})
+    N.G.drawPass()
+    assert(N.spawned == 2 and #N.imports == 2, 'no budget: every Palbox at once')
+    print('PASS: a first-sight glyph (import and actor) waits for the pass\'s one step; a set-up Palbox does not')
 end
 
 -- 8. drawPass: failures ---------------------------------------------------------------------------------------------
