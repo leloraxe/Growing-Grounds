@@ -221,6 +221,13 @@ def publish(commit):
     build(base)
     web=(DEST/"description.html").read_text()
     curse=web
+    # CurseForge's readers report on its own page, not on Nexus's posts.
+    data=json.loads((DEST/"content.json").read_text())
+    if data.get("issues_curseforge"):
+        nexus=f'<a href="{data["issues"]}">report a bug</a>'
+        if curse.count(nexus)!=1:
+            raise SystemExit("the CurseForge page's report-a-bug link was not found once")
+        curse=curse.replace(nexus,f'<a href="{data["issues_curseforge"]}">report a bug</a>')
     for still in sorted(set(re.findall(re.escape(base)+r"/([^\"]+?\.webp)\"",web))):
         if (ROOT/"assets/showcase"/still).with_suffix(".gif").exists():
             curse=curse.replace(f"{base}/{still}\"",f"{base}/{still[:-5]}.gif\"")
