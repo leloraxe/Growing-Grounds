@@ -159,7 +159,7 @@ Before removing the mod, set `resetToVanilla = true` in the server's `config.lua
 - **Smoother:** no more small hitch every second before a world is loaded, and a lighter
   building walk on servers with many buildings.
 - The colour card: bigger squares, glyphs in pages, a note when the server runs another
-  version. A lighter download (5.6 to about 2.9 MB).
+  version. A lighter download (5.6 to about 3.1 MB).
 
 Update the server and every client together. See [release notes](publishing/release-0.2.8-beta.txt).
 
