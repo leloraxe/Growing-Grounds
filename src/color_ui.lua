@@ -934,6 +934,13 @@ return function(E)
         end
         if have(cellPath) then K.hook(cellPath .. K.CLICKED, onFace) end
     end
+    -- The base screen's two hooks go in when the game announces its class (main.lua's object notification calls installHooks).
+    -- Until a screen is built, a look for them finds nothing, and each look is a full search of the game's objects: 14 to 18 ms,
+    -- which the 1 s refresh made every second on the title screen (test copy, 16 Dec 2026: the "stutter about every second,
+    -- gone with base colours off" a 0.2.7 player reported). So, as the reward row does (src/ui.lua): the refresh looks at its
+    -- first call and every 30 s after, and at once while a screen is built and its hooks are not in yet.
+    local nextLook
+    local function screenHooked() return K.hooked(screenPath .. ':OnSetup') and K.hooked(screenPath .. ':Construct') end
     -- The glyph pictures, from the 1 s timer only (an import is never done inside a hook): each cell's brush is set once
     -- its texture exists. The picture is the 128 px card copy (E.glyph.icon), so all of them come in one pass: the
     -- pass imports at most one per glyph (#S.glyphOrder). A cell that has its brush is left alone: the brush holds its
@@ -996,9 +1003,13 @@ return function(E)
         if dedicated == nil then return end   -- not known yet: wait
         if dedicated or not colorsOn() then return end
         U.load()
-        U.installHooks()
         now = now or clock()
-        for _, screen in ipairs(E.objects.all('WBP_IngameMenu_Mission_C')) do
+        local built = E.objects.all('WBP_IngameMenu_Mission_C')
+        if screenHooked() or #built > 0 or not nextLook or now >= nextLook then
+            if not screenHooked() then nextLook = now + 30 end
+            U.installHooks()
+        end
+        for _, screen in ipairs(built) do
             local S = screenState(screen)
             local active = S and read(function() return screen:IsActivated() end) and true or false
             -- an opening the screen's own calls did not tell (OnSetup was refused at first on 1.1): seen as it starts to show

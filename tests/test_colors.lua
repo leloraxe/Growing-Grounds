@@ -1689,6 +1689,35 @@ text Faces you]]
     glyphRecord = nil
     U.refresh(400)
     assert(section.state.Visibility == 1 and base.state.Size.Y == plain, 'no record: collapsed and the old height')
+    -- The title screen (a 0.2.7 player's "stutter about every second, gone with base colours off", 16 Dec 2026): no base
+    -- screen is built, so a look for its hooks finds nothing, and in the game each look is a full search of its objects
+    -- (14 to 18 ms in the test copy). The refresh looks at its first call and every 30 s after, not every second; once the
+    -- game announces the class (main.lua calls installHooks), the hooks go in and nothing is looked up again.
+    do
+        local looks, loaded = 0, false
+        -- its own widget kit (hook registry): the card's tests above hooked the screen in theirs
+        local title = setmetatable({widgets = false, objects = {
+            all = function() return {} end,
+            tracked = ui.objects.tracked,
+            find = function(path)
+                if path:find('WBP_IngameMenu_Mission_C:', 1, true) then
+                    looks = looks + 1
+                    if not loaded then return nil end
+                end
+                return ui.objects.find(path)
+            end}}, {__index = ui})
+        title.util = dofile(root .. 'src/util.lua')(title)
+        local T = dofile(root .. 'src/color_ui.lua')(title)
+        for s = 0, 29 do T.refresh(1000 + s) end
+        assert(looks == 2, 'one look in the first 30 s on the title (OnSetup and Construct), not one a second: ' .. looks)
+        T.refresh(1030)
+        assert(looks == 4, 'the next look 30 s later: ' .. looks)
+        loaded = true
+        T.installHooks()   -- the game announces the screen's class
+        assert(looks == 6, 'the announcement looks at once: ' .. looks)
+        for s = 31, 40 do T.refresh(1000 + s) end
+        assert(looks == 6, 'hooked: nothing is looked up again: ' .. looks)
+    end
     -- A mod without glyphs at all: no section is built.
     ui.glyph = nil
     made = {}
