@@ -139,13 +139,21 @@ return function(E)
             {file = 'assets/settings-upgrade.jpg', video = 'assets/settings-upgrade.mp4'},
             {file = 'assets/settings-upgrade-game.jpg', video = 'assets/settings-upgrade-game.mp4'},
         }},
-        -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
+        -- The four parts below have pictures since PK, 2026-12-16: "some visual would be nice to have in the settings".
+        -- What this machine draws (src/colors.lua, src/glyph.lua, src/lab_colors.lua): a base in its colour under its
+        -- glyph, the research trees in their works' colours.
         {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'chestLabel', 'versionWarning',
-            'researchColors', 'researchParallax'}},
-        -- rules of the world where it is hosted (PK, 2026-12-16); the three were World Settings rows before
-        {title = 'modsWorldTitle', keys = {'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres'}},
-        {title = 'modsStandDefaultsTitle', keys = {'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill'}},
-        {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}},
+            'researchColors', 'researchParallax'}, pictures = {
+            {file = 'assets/settings-base-look.jpg'}, {file = 'assets/settings-lab-colours.jpg'}}},
+        -- rules of the world where it is hosted (PK, 2026-12-16); the three were World Settings rows before: the colour
+        -- card with its locked colours, and the docked spheres' close-up of the page's clip
+        {title = 'modsWorldTitle', keys = {'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres'}, pictures = {
+            {file = 'assets/settings-colour-card.jpg'}, {file = 'assets/settings-dock.jpg', video = 'assets/settings-dock.mp4'}}},
+        -- the stand's own column, where each base changes these four
+        {title = 'modsStandDefaultsTitle', keys = {'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill'},
+            pictures = {{file = 'assets/settings-stand-defaults.jpg'}}},
+        -- Palished's bed count card: the work came from Palished
+        {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}, pictures = {{file = 'assets/settings-bed-count.jpg'}}},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',

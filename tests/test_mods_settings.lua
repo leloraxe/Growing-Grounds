@@ -720,8 +720,10 @@ local function shipTo(rel)
     os.execute('mkdir -p "'..dir..'/assets"')
     local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
 end
-local SHEETS={'assets/settings-stand-panel.jpg','assets/settings-stand-pals.jpg','assets/settings-upgrade.jpg','assets/settings-upgrade-game.jpg'}
-local VIDEOS={'assets/settings-upgrade.mp4','assets/settings-upgrade-game.mp4'}
+local SHEETS={'assets/settings-stand-panel.jpg','assets/settings-stand-pals.jpg','assets/settings-upgrade.jpg','assets/settings-upgrade-game.jpg',
+    'assets/settings-base-look.jpg','assets/settings-lab-colours.jpg','assets/settings-colour-card.jpg','assets/settings-dock.jpg',
+    'assets/settings-stand-defaults.jpg','assets/settings-bed-count.jpg'}
+local VIDEOS={'assets/settings-upgrade.mp4','assets/settings-upgrade-game.mp4','assets/settings-dock.mp4'}
 local function rowOf(box,si) for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPictures'..si then return c,i end end end
 local function imageOf(frame) local c=frame.children[1];if c and c.children then return c.children[1] end return c end
 local function showOurs(w) w:clickLeft('game');w:clickMenu(button(w)) end
@@ -730,7 +732,7 @@ do
     put(SHIPPED);start()
     local w=appear();local box=ours(w)
     assert(#(E.imports or {})==0,'nothing imported while the window opens')
-    for si=1,2 do
+    for si=1,4 do
         local row,at=rowOf(box,si)
         assert(row and box.children[at-1].name=='GrowingGroundsSection'..si and row.Slot.HorizontalAlignment==2,'section '..si..': one centred row under its title')
         assert(#row.children==2 and row.children[2].Slot.Padding.Left==12,'two pictures, 12 apart')
@@ -741,25 +743,34 @@ do
     end
     assert(rowOf(box,1)==box.children[select(2,rowOf(box,1))] and rowsOf(box)[1]==box.children[select(2,rowOf(box,1))+1],'the stand row right above the stand rows')
     assert(rowsOf(box)[3]==box.children[select(2,rowOf(box,2))+1],'the Effects row right above the Effects rows')
+    assert(rowsOf(box)[9]==box.children[select(2,rowOf(box,3))+1],'the Base looks row right above its rows')
+    -- PK, 2026-12-16 ("some visual would be nice to have in the settings"): the stand's defaults and base care have one
+    -- picture each, alone under their title, centred, of the same size
+    for si=5,6 do
+        local at;for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPicture'..si then at=i end end
+        local frame=box.children[at]
+        assert(at and box.children[at-1].name=='GrowingGroundsSection'..si and frame.Slot.HorizontalAlignment==2,'section '..si..': one centred picture under its title')
+        assert(frame.kind=='/Script/UMG.SizeBox' and frame.width==350 and frame.height==220 and not rowOf(box,si),'alone, of one size')
+    end
     local stand=rowOf(box,1)
     assert(stand.children[1].clipping==nil and imageOf(stand.children[1]).parent==stand.children[1],'a still sits in its box')
     -- on screen: one a step, in the sections' order
     showOurs(w);run(100)
     assert(#E.imports==1 and E.imports[1]==dir..'/assets/settings-stand-panel.jpg','one a step, from the mod folder')
-    run(100);run(100);run(100)
+    for _=1,9 do run(100) end
     for i,rel in ipairs(SHEETS) do assert(E.imports[i]==dir..'/'..rel,'imported in order: '..rel) end
     assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
     assert(imageOf(stand.children[2]).texture.name=='settings-stand-pals' and imageOf(stand.children[2]).visibility==4,'the Pal list shown')
-    assert(logged('Mod Settings tab: 4 pictures in, ')==1,'the time it took, said once')
+    assert(logged('Mod Settings tab: 10 pictures in, ')==1,'the time it took, said once')
     assert(#rowsOf(box)==25,'the rows still')
     -- refused by the engine, then absent: an empty box, said once, the rows there
     put(SHIPPED);start({refuse=true})
-    w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
+    w=appear();box=ours(w);showOurs(w);for _=1,10 do run(100) end
     local pic=imageOf(rowOf(box,1).children[1])
     assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==25 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
     os.remove(dir..'/assets/settings-stand-panel.jpg')
     put(SHIPPED);start()
-    w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
+    w=appear();box=ours(w);showOurs(w);for _=1,10 do run(100) end
     pic=imageOf(rowOf(box,1).children[1])
     assert(pic.visibility==1 and #rowsOf(box)==25 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
     assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
@@ -785,19 +796,21 @@ do
     box:SetVisibility(4);run(500)
     assert(#(E.imports or {})==0 and #E.players==0,'the page not shown: nothing loads')
     showOurs(w);assert(box:IsVisible(),'our tab on screen')
-    run(500);run(100);run(100);run(100)
-    assert(#E.imports==4 and glow.texture.name=='settings-upgrade' and game.texture.name=='settings-upgrade-game' and #E.players==0,'both stills in, no video yet')
+    run(500);for _=1,9 do run(100) end
+    assert(#E.imports==10 and glow.texture.name=='settings-upgrade' and game.texture.name=='settings-upgrade-game' and #E.players==0,'both stills in, no video yet')
     run(100)
     assert(#E.players==1 and E.players[1].source.FilePath==dir..'/assets/settings-upgrade.mp4' and E.players[1].looping==true,'then the glow video, looping')
     run(100)
     assert(#E.players==2 and E.players[2].source.FilePath==dir..'/assets/settings-upgrade-game.mp4','then the game video')
     assert(logged('settings-upgrade.mp4 opened in ')==1 and logged('settings-upgrade-game.mp4 opened in ')==1,'each opening timed in the log')
-    run(500)
+    run(100)
+    assert(#E.players==3 and E.players[3].source.FilePath==dir..'/assets/settings-dock.mp4','then the docked spheres (Worlds you host)')
+    run(100);run(500)
     assert(not glow.resource and not game.resource,'no frame drawn yet: the stills stay')
     E.frameWidth=350;run(500)
     assert(glow.resource and glow.resource.player==E.players[1] and game.resource.player==E.players[2],'a frame drawn: each video takes its still\'s place')
     assert(logged('settings-upgrade.mp4 plays')==1,'said once')
-    run(500);assert(#E.players==2 and logged('settings-upgrade.mp4 plays')==1,'nothing made again')
+    run(500);assert(#E.players==3 and logged('settings-upgrade.mp4 plays')==1,'nothing made again')
     box:SetVisibility(1);run(500)
     assert(E.players[1].state=='paused' and E.players[2].state=='paused','hidden: paused')
     box:SetVisibility(4);run(500)
@@ -808,18 +821,18 @@ do
     assert(E.players[1].state=='closed' and E.players[2].state=='closed','a window built anew closes the old videos')
     -- a video missing: its still stays, said once; the other plays
     os.remove(dir..'/assets/settings-upgrade.mp4')
-    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,7 do run(100) end
+    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,14 do run(100) end
     row=rowOf(box,2);glow,game=imageOf(row.children[1]),imageOf(row.children[2])
     E.frameWidth=350;run(500)
-    assert(#E.players==1 and glow.texture.name=='settings-upgrade' and not glow.resource and game.resource,'missing video: the still stays, the other plays')
+    assert(#E.players==2 and glow.texture.name=='settings-upgrade' and not glow.resource and game.resource,'missing video: the still stays, the others play')
     assert(logged('video not found: assets/settings-upgrade.mp4; its still stays')==1,'said')
     shipTo('assets/settings-upgrade.mp4')
     -- a game that cannot play it: the stills stay, said once each
-    put(SHIPPED);start({noVideo=true});w=appear();box=ours(w);showOurs(w);for _=1,7 do run(100) end
+    put(SHIPPED);start({noVideo=true});w=appear();box=ours(w);showOurs(w);for _=1,14 do run(100) end
     row=rowOf(box,2);glow=imageOf(row.children[1]);E.frameWidth=350;run(500)
     assert(glow.texture.name=='settings-upgrade' and not glow.resource and logged('the game cannot play assets/settings-upgrade.mp4; its still stays')==1,'refused: the still stays, said')
     -- a player that fails while it plays: that clip closes, its still is back, said once; the panel lives on
-    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,7 do run(100) end
+    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,14 do run(100) end
     row=rowOf(box,2);glow=imageOf(row.children[1]);E.frameWidth=350;run(500)
     assert(glow.resource,'playing')
     box:SetVisibility(1);run(500);E.playFails=true;box:SetVisibility(4);run(500);E.playFails=nil
