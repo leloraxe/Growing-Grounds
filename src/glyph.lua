@@ -36,14 +36,14 @@ return function(E)
     -- The glyphs. The order is sent over the network as X and written in no file (the file keeps the id): append only once released.
     local LIST = {
         {id = 'camp', deed = 'free'},
-        {id = 'guild', deed = 'guild'},
-        {id = 'tower_grass', deed = 'tower', key = 'GrassBoss'},
-        {id = 'tower_forest', deed = 'tower', key = 'ForestBoss'},
-        {id = 'tower_desert', deed = 'tower', key = 'DesertBoss'},
-        {id = 'tower_electric', deed = 'tower', key = 'ElectricBoss'},
-        {id = 'tower_snow', deed = 'tower', key = 'SnowBoss'},
-        {id = 'tower_sakurajima', deed = 'tower', key = 'SakurajimaBoss'},
-        {id = 'tower_viking', deed = 'tower', key = 'VikingBoss'},
+        {id = 'guild', game = 'T_prt_option_symbol', deed = 'guild'},
+        {id = 'tower_grass', game = 'T_prt_bossbattle_symbol_0', deed = 'tower', key = 'GrassBoss'},
+        {id = 'tower_forest', game = 'T_prt_bossbattle_symbol_1', deed = 'tower', key = 'ForestBoss'},
+        {id = 'tower_desert', game = 'T_prt_bossbattle_symbol_2', deed = 'tower', key = 'DesertBoss'},
+        {id = 'tower_electric', game = 'T_prt_bossbattle_symbol_3', deed = 'tower', key = 'ElectricBoss'},
+        {id = 'tower_snow', game = 'T_prt_bossbattle_symbol_4', deed = 'tower', key = 'SnowBoss'},
+        {id = 'tower_sakurajima', game = 'T_prt_bossbattle_symbol_5', deed = 'tower', key = 'SakurajimaBoss'},
+        {id = 'tower_viking', game = 'T_prt_bossbattle_symbol_6', deed = 'tower', key = 'VikingBoss'},
         {id = 'arena_bronze', deed = 'arena', rank = 0, name = 'bronze'},
         {id = 'arena_silver', deed = 'arena', rank = 1, name = 'silver'},
         {id = 'arena_gold', deed = 'arena', rank = 2, name = 'gold'},
@@ -56,19 +56,19 @@ return function(E)
         -- count), by its key's lowercase text: exact (key), containing (contains), one of (keys), or any key.
         {id = 'swords', deed = 'record', map = 'FindAreaFlag', contains = 'arena'},
         {id = 'wreath', deed = 'tower', key = 'WorldTreeBoss'},
-        {id = 'skull', deed = 'record', map = 'RaidBossDefeatCount', count = true},
-        {id = 'shield', deed = 'raided'},
-        {id = 'claws', deed = 'carry', item = 'PredatorCrystal'},
-        {id = 'strike', deed = 'record', map = 'NormalBossDefeatFlag'},
-        {id = 'swirl', deed = 'record', map = 'FindAreaFlag', contains = 'undergroundcave'},
-        {id = 'chest', deed = 'record', map = 'ItemPickupObtainForInstanceFlag'},
+        {id = 'skull', game = 'SkillIcon/T_icon_skill_pal_PoisonMaster', deed = 'record', map = 'RaidBossDefeatCount', count = true},
+        {id = 'shield', game = 'SkillIcon/T_icon_skill_pal_ResistExplosion', deed = 'raided'},
+        {id = 'claws', game = 'SkillIcon/T_icon_skill_pal_AttackCombat', deed = 'carry', item = 'PredatorCrystal'},
+        {id = 'strike', game = 'SkillIcon/T_icon_skill_pal_001', deed = 'record', map = 'NormalBossDefeatFlag'},
+        {id = 'swirl', game = 'SkillIcon/T_icon_skill_pal_AllDifferentElement', deed = 'record', map = 'FindAreaFlag', contains = 'undergroundcave'},
+        {id = 'chest', game = 'SkillIcon/T_icon_skill_pal_Picking', deed = 'record', map = 'ItemPickupObtainForInstanceFlag'},
         {id = 'keyhole', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'chained'},
-        {id = 'nest', deed = 'building', build = 'BreedFarm'},
-        {id = 'wheat', deed = 'building', build = 'FarmBlockV2_wheet'},
-        {id = 'revive', deed = 'carry', item = 'PalRevive'},
-        {id = 'handshake', deed = 'record', map = 'NpcItemTradeFlag'},
-        {id = 'moon_eye', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'night'},
-        {id = 'beam_star', deed = 'record', map = 'RelicObtainForInstanceFlag_SphereHoming'},
+        {id = 'nest', game = 'SkillIcon/T_icon_skill_pal_GetEgg', deed = 'building', build = 'BreedFarm'},
+        {id = 'wheat', game = 'SkillIcon/T_icon_skill_pal_Harvest', deed = 'building', build = 'FarmBlockV2_wheet'},
+        {id = 'revive', game = 'SkillIcon/T_icon_skill_pal_Revive', deed = 'carry', item = 'PalRevive'},
+        {id = 'handshake', game = 'SkillIcon/T_icon_skill_pal_002', deed = 'record', map = 'NpcItemTradeFlag'},
+        {id = 'moon_eye', game = 'SkillIcon/T_icon_skill_pal_NightVision', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'night'},
+        {id = 'beam_star', game = 'SkillIcon/T_icon_skill_pal_WeaponMaster_Laser', deed = 'record', map = 'RelicObtainForInstanceFlag_SphereHoming'},
         {id = 'snowflake', deed = 'record', map = 'FindAreaFlag', contains = 'frost'},
         {id = 'star', deed = 'free'},
         {id = 'bulb', deed = 'research'},
@@ -145,6 +145,19 @@ return function(E)
     function G.path(id) return E.root .. 'assets/glyphs/' .. id .. '.png' end
     -- The small copy the base colour card shows (tools/make_card_glyphs.sh): 128 px, the same picture.
     function G.cardPath(id) return E.root .. 'assets/glyphs/card/' .. id .. '.png' end
+    -- A glyph whose picture the game already has, white with alpha (its `game` field, under /Game/Pal/Texture/UI/InGame/;
+    -- PK, 16 Dec 2026: use what Palworld exposes instead of shipping copies): the world glyph, the card and the map badge
+    -- all draw that texture, loaded with LoadAsset. GG's own processed copies of these 20 (white fill, soft glow) are in
+    -- git at 99de0df (assets/glyphs and assets/glyphs/card), no longer shipped.
+    local GAME_ROOT = '/Game/Pal/Texture/UI/InGame/'
+    local gameOf = {}
+    for _, g in ipairs(LIST) do
+        if g.game then
+            local name = g.game:match('([^/]+)$')
+            gameOf[g.id] = GAME_ROOT .. g.game .. '.' .. name
+        end
+    end
+    function G.gamePath(id) return gameOf[id] end
 
     -- The look of a base's glyph: metres across, metres from the Palbox to its centre, percent of the approved brightness, and
     -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12). Size: bigger by
@@ -817,6 +830,20 @@ return function(E)
     -- copy and the world picture each on their own. noImport: only one already in. allow: asked before an import, which
     -- waits while it says no (a first sight's step, drawOne). Returns the texture and whether an import was tried now.
     local function textureOf(id, context, noImport, card, allow)
+        local game = gameOf[id]
+        if game then   -- the game's own picture: one texture for the world glyph, the card and the badge
+            local texture = have(game)
+            if texture then return texture, false end
+            if noImport or (failedAt[game] and clock() - failedAt[game] < 30) then return nil, false end
+            if allow and not allow() then return nil, false end
+            texture = asset(game, true)
+            if not E.valid(texture) then
+                failedAt[game] = clock()
+                once('game ' .. id, 'base glyph: the game\'s picture ' .. game .. ' did not load')
+                return nil, true
+            end
+            return texture, true
+        end
         local name = (card and 'card ' or 'texture ') .. id
         local texture = have(name)
         if texture then return texture, false end

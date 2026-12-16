@@ -21,6 +21,8 @@ local fs = {
 }
 local function valid(o) return o and o:IsValid() end
 local serial = 1000
+-- tower_grass draws the game's crest since 16 Dec 2026 (src/glyph.lua, `game`)
+local TOWER_GRASS = '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_0.T_prt_bossbattle_symbol_0'
 local function obj(name, t)
     t = t or {}
     t.alive = true
@@ -72,6 +74,13 @@ local function machine(opts)
             tracked = function(name) if name == 'PalTimeManager' then return {time} end end,
             find = function(path)
                 if path == '/Script/Engine.SceneComponent' then return SCENE end
+                -- the game has its pictures (src/glyph.lua, `game`), unless a test says it lost them; fetching one counts in
+                -- W.imports like a file import, so the counts of pictures fetched hold for both kinds
+                local had = W.assets[path]
+                if (had == nil or had.alive == false) and not W.gameMissing and path:find('^/Game/Pal/Texture/UI/InGame/') then
+                    W.assets[path] = obj('Texture ' .. path:match('([^.]+)$'), {path = path})
+                    W.imports[#W.imports + 1] = path
+                end
                 return W.assets[path]
             end,
         },
@@ -256,7 +265,12 @@ do
     assert(#ids == 38)
     for i, id in ipairs(ids) do
         assert(G.LIST[i].id == id, 'the released order: ' .. id)
-        local f = assert(io.open(root .. 'assets/glyphs/' .. id .. '.png', 'rb'), 'its picture: ' .. id); f:close()
+        if G.gamePath(id) then   -- the game's own picture (16 Dec 2026): no file shipped
+            assert(G.gamePath(id):find('^/Game/Pal/Texture/UI/InGame/'), 'a game picture: ' .. id)
+            assert(not io.open(root .. 'assets/glyphs/' .. id .. '.png', 'rb'), 'no shipped copy: ' .. id)
+        else
+            local f = assert(io.open(root .. 'assets/glyphs/' .. id .. '.png', 'rb'), 'its picture: ' .. id); f:close()
+        end
     end
     -- free: the camp, star, leaf, heart, bolt; every other one has a deed
     local free = {camp = true, star = true, leaf = true, heart = true, bolt = true}
@@ -702,8 +716,8 @@ do
     assert(back.R == 0 and back.G == 0 and back.B == 0 and back.A == 0, 'BackColor is transparent black, never the tint')
     assert(math.abs(tint.R - 0.8) < 1e-9 and math.abs(tint.G - 0.4) < 1e-9 and math.abs(tint.B - 1.6) < 1e-9 and tint.A == 0.6, 'the base colour times 1.6, at the default opacity (60 %)')
     assert(a.mid.params.OpacityFromTexture == 1)
-    assert(a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', 'its picture')
-    assert(W.imports[1] == root .. 'assets/glyphs/tower_grass.png' and #W.imports == 1)
+    assert(a.mid.params.SlateUI.path == TOWER_GRASS, 'its picture')
+    assert(W.imports[1] == TOWER_GRASS and #W.imports == 1, 'the game\'s crest, fetched once')
     assert(select(1, G.of(box)) == 3 and select(2, G.of(box)) == 7, 'of: the record as read')
     G.drawPass(); G.drawPass()
     assert(W.spawned == 1 and #W.imports == 1 and a.moves == 0 and a.destroys == 0, 'nothing changes: nothing is done')
@@ -727,7 +741,7 @@ do
     -- a shape change: the texture is swapped, not the actor
     W.setRecord(box, 4 + SLOW, 7)
     G.drawPass()
-    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png' and a.destroys == 0, 'texture swapped on a shape change')
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_1.T_prt_bossbattle_symbol_1' and a.destroys == 0, 'texture swapped on a shape change')
     assert(select(1, G.of(box)) == 4)
     -- the Palbox moved
     box.loc = {X = 150, Y = 250, Z = 310}
@@ -851,7 +865,9 @@ do
     W.addBox('boxA', {3 + SLOW, 7})
     W.G.drawPass()
     assert(W.spawned == 1 and #W.imports == 1, 'the first sight draws')
-    assert(looked() == 0 and #loads == 0, 'and looks none of them up again, nor loads the material')
+    local function picture(p) return p:find('/Texture/UI/InGame/', 1, true) end   -- the glyph's own game picture, not a class
+    local others = 0; for _, p in ipairs(loads) do if not picture(p) then others = others + 1 end end
+    assert(looked() == 0 and others == 0, 'and looks none of them up again, nor loads the material')
     W.G.forget()
     finds = {}
     W.G.prewarm()
@@ -859,7 +875,7 @@ do
     -- without the lookups, the first sight finds and loads them itself, as before
     local N = machine({server = false})
     local nloads = 0
-    LoadAsset = function(path) nloads = nloads + 1; return N.assets[path] end
+    LoadAsset = function(path) if not path:find('/Texture/UI/InGame/', 1, true) then nloads = nloads + 1 end; return N.assets[path] end
     N.addBox('boxA', {3 + SLOW, 7})
     N.G.drawPass()
     assert(N.spawned == 1 and nloads == 1, 'no lookups at base ready: the material is loaded at the first sight')
@@ -883,11 +899,11 @@ end
 do
     local W = machine({server = false})
     local G = W.G
-    local box = W.addBox('box1', {2 + SLOW, 3})
+    local box = W.addBox('box1', {1 + SLOW, 3})   -- the camp: a shipped picture (the guild knot is the game's own)
     -- the picture does not import: no actor, one log line, a retry after 30 s
     W.importFails = true
     G.drawPass(); G.drawPass()
-    assert(W.spawned == 0 and #W.imports == 1 and count(W, 'guild.png did not import') == 1, 'one try, one line')
+    assert(W.spawned == 0 and #W.imports == 1 and count(W, 'camp.png did not import') == 1, 'one try, one line')
     W.now = W.now + 31
     W.importFails = false
     G.drawPass()
@@ -931,14 +947,14 @@ do
     assert(W.G.icon(0, time) == nil and W.G.icon(39, time) == nil and W.G.icon(nil, time) == nil)
     assert(W.G.icon(5, time, true) == nil and #W.imports == 0, 'noImport: none imported')
     local t, tried = W.G.icon(5, time)
-    assert(t and tried == true and t.path == root .. 'assets/glyphs/card/tower_desert.png' and #W.imports == 1, 'the card\'s 128 px copy imported, and said so')
+    assert(t and tried == true and t.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_2.T_prt_bossbattle_symbol_2' and #W.imports == 1, 'the card\'s 128 px copy imported, and said so')
     local t2, tried2 = W.G.icon(5, time)
     assert(t2 == t and tried2 == false and W.G.icon(5, time, true) == t and #W.imports == 1, 'imported once, kept')
     assert(select(1, W.G.icon(38, time)).path == root .. 'assets/glyphs/card/bolt.png', 'a new glyph\'s card picture')
     t.alive = false
     assert(W.G.icon(5, time) ~= t and #W.imports == 3, 'a collected texture is imported again')
     W.importFails = true
-    assert(W.G.icon(6, time) == nil, 'nil until imported')
+    assert(W.G.icon(10, time) == nil, 'nil until imported')   -- arena_bronze: a shipped picture
     print('PASS: icon: nil for Off and outside the list, imported once, kept by name, imported again when collected')
 end
 
@@ -946,16 +962,16 @@ end
 -- its log line, and the line names the file that is missing.
 do
     local W = machine({server = false})
-    local box = W.addBox('box1', {2 + SLOW, 3})
+    local box = W.addBox('box1', {1 + SLOW, 3})   -- the camp: a shipped picture and its card copy
     local time = W.E.objects.tracked('PalTimeManager')[1]
     W.importFails = '/card/'
-    assert(W.G.icon(2, time) == nil and count(W, 'card/guild.png did not import') == 1, 'the card copy failed, by its name')
+    assert(W.G.icon(1, time) == nil and count(W, 'card/camp.png did not import') == 1, 'the card copy failed, by its name')
     W.G.drawPass()
-    assert(W.spawned == 1 and W.imports[#W.imports] == root .. 'assets/glyphs/guild.png', 'the world glyph drawn at once')
+    assert(W.spawned == 1 and W.imports[#W.imports] == root .. 'assets/glyphs/camp.png', 'the world glyph drawn at once')
     W.importFails = true
     W.G.forget()
     W.G.drawPass()
-    assert(count(W, 'base glyph: guild.png did not import') == 1, 'the world picture\'s own line')
+    assert(count(W, 'base glyph: camp.png did not import') == 1, 'the world picture\'s own line')
     print('PASS: icon: a missing card copy and a missing world picture fail apart')
 end
 
@@ -1163,7 +1179,7 @@ do
     assert(bb.Elements[1].curves[1] == nil and bb.Elements[1].curves[2] == nil, 'no curves')
     assert(bb.shadow == false and bb.collision == 0 and a.mobility == 2 and a.at.Z == 3800, 'no shadow, no collision, over the Palbox')
     local p, tint = a.mid.params, a.mid.params.TintColorAndOpacity
-    assert(p.BackColor.A == 0 and p.OpacityFromTexture == 1 and p.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', 'the same picture, back and opacity')
+    assert(p.BackColor.A == 0 and p.OpacityFromTexture == 1 and p.SlateUI.path == TOWER_GRASS, 'the same picture, back and opacity')
     assert(math.abs(tint.R - 1.6) < 1e-9 and math.abs(tint.G - 0.8) < 1e-9, 'and tint')
     assert(has(W, 'a glyph made as a billboard'), 'said')
     G.drawPass(); G.drawPass()
@@ -1671,26 +1687,26 @@ do
     W.setBand(box, G.bandRecord(5, 7 | 16))
     G.drawPass()
     local a = W.actors[1]
-    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_desert.png', 'the band record is read first')
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_2.T_prt_bossbattle_symbol_2', 'the band record is read first')
     local shape, mask, _, band = G.of(box)
     assert(shape == 5 and mask == 7 | 16 and band == true and G.server(box) == 'band', 'of: the band record, and it says so')
     -- the band record moves: the glyph follows it, the 0.2.6 one is not read
     W.setBand(box, G.bandRecord(6, 7 | 32))
     W.setRecord(box, 2, 1)
     G.drawPass()
-    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/tower_electric.png' and G.of(box) == 6)
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_3.T_prt_bossbattle_symbol_3' and G.of(box) == 6)
     -- a glyph past 16: drawn from the band record, while the 0.2.6 record says none
     local later = G.record(30, 7)
     W.setRecord(box, later.X, later.Y)
     W.setBand(box, G.bandRecord(30, 7 | (1 << 29)))
     G.drawPass()
-    assert(W.spawned == 1 and a.mid.params.SlateUI.path == root .. 'assets/glyphs/moon_eye.png' and G.of(box) == 30, 'a new glyph drawn')
+    assert(W.spawned == 1 and a.mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/SkillIcon/T_icon_skill_pal_NightVision.T_icon_skill_pal_NightVision' and G.of(box) == 30, 'a new glyph drawn')
     -- a 0.2.6 server writes only the 0.2.6 record: read that one
     files = {}
     local O = machine({server = false})
     local obox = O.addBox('box1', {4, 15})
     O.G.drawPass()
-    assert(O.spawned == 1 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png' and O.G.of(obox) == 4,
+    assert(O.spawned == 1 and O.actors[1].mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_1.T_prt_bossbattle_symbol_1' and O.G.of(obox) == 4,
         'no band record: the 0.2.6 one')
     -- (review, 13 Dec) the card is told it is a 0.2.6 server, also with glyphs off on this machine
     assert(select(4, O.G.of(obox)) == false and O.G.server(obox) == 'legacy', 'of and server: the 0.2.6 record')
@@ -1698,16 +1714,16 @@ do
     O.now = O.now + 5
     O.setBand(obox, O.G.bandRecord(7, 15 | 64))
     O.G.drawPass()
-    assert(O.G.of(obox) == 7 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_snow.png')
+    assert(O.G.of(obox) == 7 and O.actors[1].mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_4.T_prt_bossbattle_symbol_4')
     -- the band record is taken away (a server back on 0.2.6): while its search waits (5 s from the last one) the glyph it
     -- drew is kept; then the 0.2.6 record is read again
     O.setBand(obox, nil)
     O.now = O.now + 1
     O.G.drawPass()
-    assert(O.actors[1].alive and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_snow.png', 'kept while the search waits')
+    assert(O.actors[1].alive and O.actors[1].mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_4.T_prt_bossbattle_symbol_4', 'kept while the search waits')
     O.now = O.now + 4
     O.G.drawPass()
-    assert(O.G.of(obox) == 4 and O.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_forest.png')
+    assert(O.G.of(obox) == 4 and O.actors[1].mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_1.T_prt_bossbattle_symbol_1')
     -- a 0.2.6 client on a newer server: its own record, glyphs 1..16; a later one is no glyph
     files = {}
     local P = machine({server = false, module = 'tests/fixtures/glyph_0_2_6.lua'})
@@ -1717,7 +1733,7 @@ do
     P.setRecord(pbox, old.X, old.Y, old.Z)
     P.setBand(pbox, NG.bandRecord(3, (1 << 30) | 7))
     P.G.drawPass()
-    assert(P.spawned == 1 and P.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', '0.2.6 client: glyph 3 drawn')
+    assert(P.spawned == 1 and P.actors[1].mid.params.SlateUI.path == root .. 'assets/glyphs/tower_grass.png', '0.2.6 client: glyph 3 drawn (from its own install\'s file)')
     assert(select(2, P.G.of(pbox)) == 7, '0.2.6 client: the 16 low bits of the mask')
     old = NG.record(20, 7)
     P.setRecord(pbox, old.X, old.Y, old.Z)
@@ -2189,4 +2205,45 @@ do
     O.G.drawPass()
     assert(O.actors[1].mid.params.TintColorAndOpacity.A == 0.6, 'a 0.2.6 record: the default opacity (60 %)')
     print('PASS: opacity: the alpha is fade x opacity; base-glyph.txt with four values (no opacity chosen: the default, 60 %) or five (a chosen one, solid included); the request taken whole, the band record carries it, the 0.2.6 record and the published 0.2.6 reader get it without; a 0.2.6 server refuses it; drawn in place, kept by the fast pass')
+end
+
+-- 16 Dec 2026 (PK: "If palworld had an exposition we could [use] it and simplify our code"): 20 glyphs draw the game's own
+-- white picture, loaded by LoadAsset: one texture for the world glyph and the card, no file imported for them. One the game
+-- no longer has is said once in the log and left undrawn.
+do
+    files = {}
+    local W = machine({server = false})
+    local G = W.G
+    local guild = G.gamePath('guild')
+    assert(guild == '/Game/Pal/Texture/UI/InGame/T_prt_option_symbol.T_prt_option_symbol', 'the guild knot: the game\'s option sign')
+    assert(G.gamePath('skull') == '/Game/Pal/Texture/UI/InGame/SkillIcon/T_icon_skill_pal_PoisonMaster.T_icon_skill_pal_PoisonMaster')
+    assert(G.gamePath('tower_viking') == '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_6.T_prt_bossbattle_symbol_6')
+    assert(G.gamePath('camp') == nil and G.gamePath('arena_gold') == nil and G.gamePath('star') == nil,
+        'coloured, reworked and mask glyphs keep their own file')
+    local n = 0
+    for _, g in ipairs(G.LIST) do if G.gamePath(g.id) then n = n + 1 end end
+    assert(n == 20, 'twenty from the game')
+    local loads = {}
+    W.assets[guild] = obj('Texture T_prt_option_symbol')
+    LoadAsset = function(path) loads[#loads + 1] = path; return W.assets[path] end
+    local card = G.icon(2)
+    assert(card == W.assets[guild] and #loads == 1 and loads[1] == guild and #W.imports == 0, 'the card loads the game\'s picture')
+    assert(G.icon(2) == card and #loads == 1, 'kept: not loaded again')
+    assert(G.icon(19, nil, true) == nil, 'noImport: a game picture not loaded yet waits')
+    W.addBox('boxA', {2 + SLOW, 7})
+    G.drawPass()
+    local pictureLoads = 0
+    for _, l in ipairs(loads) do if l == guild then pictureLoads = pictureLoads + 1 end end
+    assert(W.spawned == 1 and #W.imports == 0 and pictureLoads == 1, 'the world glyph draws the same texture: nothing imported, the picture not loaded again')
+    assert(W.actors[1].mid.params.SlateUI == card, 'the very texture the card shows')
+    -- a picture the game no longer has
+    local M = machine({server = false})
+    M.gameMissing = true
+    LoadAsset = function() return nil end
+    assert(M.G.icon(3) == nil and M.G.icon(3) == nil, 'not drawn')
+    local said = 0
+    for _, l in ipairs(M.logs) do if l:find("the game's picture /Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_0", 1, true) then said = said + 1 end end
+    assert(said == 1, 'said once')
+    LoadAsset = nil
+    print('PASS: twenty glyphs draw the game\'s own picture, loaded once and shared by the card and the world glyph')
 end

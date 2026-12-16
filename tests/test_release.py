@@ -34,7 +34,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_base_glyph_module_and_all_pictures_ship(self):
         pictures = sorted(p.relative_to(release.ROOT).as_posix() for p in (release.ROOT/'assets/glyphs').glob('*.png'))
-        self.assertEqual(len(pictures), 38)   # 16 of 0.2.6 and 22 more (13 Dec 2026; the binoculars dropped 14 Dec)
+        # 38 glyphs; 20 draw the game's own picture (src/glyph.lua, `game`; 16 Dec 2026), so 18 ship a file
+        self.assertEqual(len(pictures), 18)
         for name in ['src/glyph.lua'] + pictures:
             with self.subTest(name=name):
                 self.assertIn(name, release.RUNTIME)
@@ -42,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
     def test_card_pictures_are_128_px_and_ship(self):
         # the colour card's copies (tools/make_card_glyphs.sh): one per glyph, 128 x 128, shipped
         cards = sorted(p.relative_to(release.ROOT).as_posix() for p in (release.ROOT/'assets/glyphs/card').glob('*.png'))
-        self.assertEqual(len(cards), 38)
+        self.assertEqual(len(cards), 18)
         # each world picture has its card twin, by name: a new glyph picture needs tools/make_card_glyphs.sh run again
         self.assertEqual({p.name for p in (release.ROOT/'assets/glyphs').glob('*.png')},
                          {Path(name).name for name in cards})

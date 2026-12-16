@@ -204,6 +204,7 @@ local function machine()
                 elseif e.kind == 'load' and (e.path:find('SM_Orb', 1, true) or e.path:find('/Weapon/PalSphere/', 1, true)) then dock = 1
                 elseif e.kind == 'load' and e.path:find('Widget3DPassThrough', 1, true) then glyph = 1
                 elseif e.kind == 'import' and e.path:find('/assets/glyphs/', 1, true) then glyph = 1
+                elseif e.kind == 'load' and e.path:find('/Game/Pal/Texture/UI/InGame/', 1, true) then glyph = 1   -- a game picture
                 elseif e.kind == 'spawn' then spawn = spawn + 1
                 elseif e.kind == 'import' and e.path:find('/assets/colors/', 1, true) then colour = colour + 1
                 else other[#other + 1] = e.kind .. ' ' .. e.path end
