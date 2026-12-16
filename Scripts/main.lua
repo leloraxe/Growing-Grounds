@@ -105,6 +105,10 @@ local LabBand = dofile(root .. 'src/lab_band.lua')(env)
 env.labBand = LabBand
 -- The research lab in each work's colour (moved from Palished, PK 2026-12-15): it joins the lab band's TreeConstruct hook.
 local LabColors = dofile(root .. 'src/lab_colors.lua')(env)
+-- Base care, moved from Palished (PK, 2026-12-16): Pal beds, the stuck-Pal rescue and the bed count (src/pal_care.lua),
+-- each left to Palished or Palatable while one of them runs it.
+local PalCare = dofile(root .. 'src/pal_care.lua')(env)
+guard('base care start', function() PalCare.start(Config, root) end)
 -- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
 -- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map
 -- pre-hook asks again). Never on a dedicated server, which draws nothing.

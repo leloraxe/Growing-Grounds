@@ -143,4 +143,15 @@ return {
     researchColors = true,
     -- false: the lab's background pattern stands still (on: it drifts slowly and follows the scroll).
     researchParallax = true,
+    -- Base care: three game bugs at a base, fixed (moved from Palished; a line you do not have means true). While Palished
+    -- or Palatable runs one of them in the same Mods folder, Growing Grounds leaves it to that mod (its log says so).
+    -- false: a Pal that falls asleep before reaching its bed is left where it sleeps (on: laid on its bed). Where the world
+    -- is hosted: the server's config.lua decides on a dedicated server.
+    bedSnap = true,
+    -- false: a base Pal stuck under a floor, under the map or in the pile at the Palbox is left there (on: put back on the
+    -- ground). Where the world is hosted.
+    stuckPals = true,
+    -- false: the base panel counts beds for every Pal (on: Pals that never sleep, Insomnia and Dark Pals, need no bed).
+    -- On your machine.
+    bedCount = true,
 }

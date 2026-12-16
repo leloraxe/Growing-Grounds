@@ -115,6 +115,12 @@ local function run()
                 assert(env.config==config and env.version and env.texts==noop and env.runtime,'the Mod Settings tab reads the live config, the version, the texts and the runtime')
                 return {install=count('modsSettings')}
             end
+            if name=='pal_care' then
+                return {start=function(cfg,dir)
+                    assert(cfg==config and dir==root,'base care starts from the live config and the mod folder')
+                    counters.palCare=(counters.palCare or 0)+1
+                end}
+            end
             error('unexpected dependency '..path)
         end
     end
@@ -138,6 +144,7 @@ local function run()
     assert(counters.modsSettings==1,'the Mod Settings tab is installed once at load')
     assert(counters.labBand==1,'the lab band label is installed once at load')
     assert(counters.labColors==1,'the lab colours are installed once at load, after the lab band')
+    assert(counters.palCare==1,'base care (moved from Palished) starts once at load')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
