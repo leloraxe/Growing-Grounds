@@ -1,17 +1,14 @@
 -- The base's glyph on its icon on the world map (PK, 15 Dec 2026, on proposal 4: "Unless you make on sub image of said, then
 -- yes. (Similar to how bosses has their Alpha icon but instead of the alpha icon its the glyph)"): a small copy of the glyph's
 -- picture, in the base's colour over a soft shadow, on the lower right corner of the base's map icon (WBP_Map_IconCamp). Only
--- a base with a glyph (a shape above 0) wears one. The icon itself wears the base's colour (PK, 16 Dec 2026: "the map icon
--- needs to be the color of the base"): the colour its Palbox shows on this machine (src/colors.lua C.tint), the game's own
--- tint back for the teal.
+-- a base with a glyph (a shape above 0) wears one; the game's icon is left as it is.
 --  * From the 1 s timer, while the map has base icons: each icon names its base (its own GetBaseCampId, as the game's blueprint
 --    reads it: a Blueprint output, so UE4SS fills a table given to it with the guid's A-D, and fails without one; seen in a
 --    test copy, 16 Dec), and the base's Palbox records give the glyph (src/glyph.lua G.of) and the colour (src/colors.lua C.of).
 --  * A client holds the records of the Palboxes in its reach only: what a pass reads is kept for the session (seen), so a base
 --    out of reach keeps the badge it had when last seen, and a base not seen since the game started has none. A Palbox in
 --    reach that carries GG's colour record and no glyph record clears its base's badge.
---  * Every machine but a dedicated server; this machine's glyph switch (G.enabled: the world's and the player's) hides the
---    badges, its colour switch the icons' colour (C.tint answers the teal then).
+--  * Every machine but a dedicated server; this machine's glyph switch (G.enabled: the world's and the player's) hides them.
 --  * Placed from the icon image's own slot, read when the badge is made (its size and place in the icon's canvas): it follows
 --    the game's layout rather than numbers written here. The game's base icon fills its canvas (a stretched slot, seen in a
 --    test copy 16 Dec): the badge then takes the same share of the icon's box through anchors and offsets, so it needs no
@@ -27,21 +24,21 @@ return function(E)
     local m = K.maker('GG_MapGlyph_')
     local seen = {}          -- base key -> {shape = n, color = index}, for the session
     local badges = {}        -- icon full name -> {icon, picture, shadow, shape, color, texture}
-    local tints = {}         -- icon full name -> {image, game = the game's own tint, index = the colour set}
     local told = {}
     local function once(key, text) if not told[key] then told[key] = true; E.log(text) end end
     local function fullName(o) return E.valid(o) and read(function() return o:GetFullName() end) or nil end
 
-    -- What a base wears now: {shape, color, tint} from its Palbox when in reach (kept in seen), else as last seen; nil for
-    -- none. shape 0: no glyph (GG's colour record without a glyph record: glyphs off on the server). tint: the colour the
-    -- Palbox shows here, 0 for the game's teal.
+    -- What a base wears now: {shape, color} from its Palbox when in reach (kept in seen), else as last seen; nil for none.
     local function wears(key, palboxes)
         local palbox = palboxes[key]
         if E.valid(palbox) then
             local shape = read(function() return (E.glyph.of(palbox)) end)
             local color = E.colors and read(function() return (E.colors.of(palbox)) end)
-            local tint = E.colors and E.colors.tint and read(function() return (E.colors.tint(palbox)) end)
-            if shape or color or tint then seen[key] = {shape = shape or 0, color = color or 0, tint = tint or 0} end
+            if shape then
+                seen[key] = {shape = shape, color = color or 0}
+            elseif color then
+                seen[key] = nil   -- GG's records are here, the glyph's is not: no glyph (glyphs off on the server)
+            end
         end
         return seen[key]
     end
@@ -120,46 +117,17 @@ return function(E)
         end
         b.shown = false
     end
-    -- The icon's own image in the base's colour; the game's tint, read before the first change, back for the teal. Set
-    -- again when the game has put its own back (a colour read each pass, while the map is open).
-    local function tintIcon(icon, name, index)
-        local t = tints[name]
-        if not t then
-            if index == 0 then return end
-            local image = read(function() return icon.Icon end)
-            local game = E.valid(image) and read(function()
-                local c = image.ColorAndOpacity
-                return {R = c.R, G = c.G, B = c.B, A = c.A}
-            end)
-            if not game then return end
-            t = {image = image, game = game, index = 0}
-            tints[name] = t
-        end
-        if not E.valid(t.image) then tints[name] = nil; return end
-        local want = t.game
-        if index > 0 then
-            local l = E.colors.linear(index)
-            want = {R = l[1], G = l[2], B = l[3], A = t.game.A}
-        end
-        local now = read(function() local c = t.image.ColorAndOpacity; return {R = c.R, G = c.G, B = c.B} end)
-        if t.index == index and now and math.abs(now.R - want.R) + math.abs(now.G - want.G) + math.abs(now.B - want.B) < 1e-3 then
-            return
-        end
-        t.image:SetColorAndOpacity(want)
-        t.index = index
-    end
     -- The base an icon shows, as a guid key: GetBaseCampId fills the table it is given.
     local function baseOf(icon)
         local id = read(function() local out = {}; icon:GetBaseCampId(out); return out end)
         return id and id.A ~= nil and read(function() return util.guid(id) end) or nil
     end
-    -- One icon: its colour, and its badge made once, its picture and tint set when they change.
-    local function dress(icon, name, palboxes, context, glyphsOn)
+    -- One icon: its badge made once, its picture and tint set when they change.
+    local function dress(icon, name, palboxes, context)
         local key = baseOf(icon)
         local look = key and wears(key, palboxes)
-        if E.colors then tintIcon(icon, name, look and look.tint or 0) end
         local b = badges[name]
-        if not (glyphsOn and look and look.shape and look.shape > 0) then
+        if not (look and look.shape and look.shape > 0) then
             if b then hide(b) end
             return
         end
@@ -198,20 +166,23 @@ return function(E)
         local icons, names = E.objects.all(CLASS)
         local live = {}
         if #icons > 0 then
-            local on = E.glyph and read(E.glyph.enabled) or false
-            local palboxes = read(function() return E.preview.palboxes() end) or {}
+            local on = E.glyph and read(E.glyph.enabled)
+            local palboxes = on and (read(function() return E.preview.palboxes() end) or {}) or {}
             for i, icon in ipairs(icons) do
                 local name = names and names[i] or fullName(icon)
                 if name then
                     live[name] = true
-                    E.guard('base map glyph', function() dress(icon, name, palboxes, context, on) end)
+                    if on then
+                        E.guard('base map glyph', function() dress(icon, name, palboxes, context) end)
+                    elseif badges[name] then
+                        hide(badges[name])
+                    end
                 end
             end
         end
         for name in pairs(badges) do if not live[name] then badges[name] = nil end end
-        for name in pairs(tints) do if not live[name] then tints[name] = nil end end
     end
     -- A world left: another world's bases are not these.
-    function B.forget() seen, badges, tints = {}, {}, {} end
+    function B.forget() seen, badges = {}, {} end
     return B
 end

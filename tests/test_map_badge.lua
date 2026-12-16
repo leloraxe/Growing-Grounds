@@ -1,6 +1,6 @@
 -- The base's glyph on its world map icon (src/map_badge.lua): which base an icon shows, what it wears (kept for the session
 -- when the Palbox is out of reach), the badge placed from the icon image's own slot, made once, its picture and tint set when
--- they change, hidden with the glyph switch, and nothing on a dedicated server. The icon itself in the base's colour.
+-- they change, hidden with the glyph switch, and nothing on a dedicated server.
 local root = assert(arg[1])
 local logs = {}
 local function valid(o) return o ~= nil and o.alive ~= false and (type(o) ~= 'table' or o.IsValid == nil or o:IsValid()) end
@@ -47,8 +47,7 @@ local function icon(guid)
     local i = obj('WBP_Map_IconCamp_C', {WidgetTree = {}})
     local canvas = obj('CanvasPanel', {children = {}})
     function canvas:AddChildToCanvas(w) local s = slotOf(); w.Slot = s; self.children[#self.children + 1] = w; return s end
-    local image = obj('Image', {ColorAndOpacity = {R = 0.1, G = 0.8, B = 1, A = 0.9}, sets = 0})
-    function image:SetColorAndOpacity(c) self.ColorAndOpacity = c; self.sets = self.sets + 1 end
+    local image = obj('Image')
     image.Slot = slotOf({Anchors = {Minimum = {X = 0.5, Y = 0.5}, Maximum = {X = 0.5, Y = 0.5}}, Size = {X = 64, Y = 64},
         Position = {X = 0, Y = 0}, Alignment = {X = 0.5, Y = 0.5}})
     function image:GetParent() return canvas end
@@ -63,7 +62,7 @@ end
 local dedicated, on = false, true
 local icons = {}
 local boxes = {}
-local glyphOf, colourOf, tintOf = {}, {}, {}
+local glyphOf, colourOf = {}, {}
 local texture = {}
 local E = {valid = valid, log = function(m) logs[#logs + 1] = m end,
     guard = function(_, fn) local ok, err = pcall(fn); assert(ok, err) end,
@@ -73,8 +72,7 @@ local E = {valid = valid, log = function(m) logs[#logs + 1] = m end,
     preview = {palboxes = function() return boxes end},
     glyph = {enabled = function() return on end, of = function(p) return glyphOf[p] end,
         icon = function(shape) return texture[shape] end, fit = function(shape) return shape == 21 and 0.82 or 1 end},
-    colors = {of = function(p) return colourOf[p] end, tint = function(p) return tintOf[p] end,
-        linear = function(i) return {i / 10, 0.5, 1} end}}
+    colors = {of = function(p) return colourOf[p] end, linear = function(i) return {i / 10, 0.5, 1} end}}
 E.util = dofile(root .. 'src/util.lua')(E)
 E.widgets = dofile(root .. 'src/widgets.lua')(E)
 local B = dofile(root .. 'src/map_badge.lua')(E)
@@ -189,37 +187,6 @@ B.refresh(); B.refresh()
 said = 0
 for _, l in ipairs(logs) do if l:find('one direction only', 1, true) then said = said + 1 end end
 assert(#h.canvas.children == 0 and said == 1, 'stretched one way: no badge, said once')
--- The icon in the base's colour (PK, 16 Dec): its image tinted, the game's own tint back for the teal, set again when the
--- game puts its own back, kept out of reach, and with glyphs off.
-B.forget()
-local e, f = icon({A = 11, B = 0, C = 0, D = 0}), icon({A = 12, B = 0, C = 0, D = 0})
-local boxE, boxF = obj('Palbox'), obj('Palbox')
-icons, boxes = {e, f}, {['11:0:0:0'] = boxE, ['12:0:0:0'] = boxF}
-tintOf[boxE], colourOf[boxE] = 4, 4
-colourOf[boxF] = 0                      -- GG's record, the game's teal: the icon is the game's
-B.refresh()
-local ce = e.Icon.ColorAndOpacity
-assert(ce.R == 0.4 and ce.G == 0.5 and ce.B == 1 and ce.A == 0.9, 'the icon in the base colour, the game\'s opacity')
-assert(f.Icon.sets == 0, 'a teal base: the game\'s icon untouched')
-B.refresh()
-assert(e.Icon.sets == 1, 'set once while nothing changes')
-e.Icon.ColorAndOpacity = {R = 0.1, G = 0.8, B = 1, A = 0.9}   -- the game puts its own back
-B.refresh()
-assert(e.Icon.ColorAndOpacity.R == 0.4 and e.Icon.sets == 2, 'set again over the game\'s own')
-boxes = {}
-B.refresh()
-assert(e.Icon.ColorAndOpacity.R == 0.4, 'out of reach: kept as last seen')
-on = false
-B.refresh()
-assert(e.Icon.ColorAndOpacity.R == 0.4, 'glyphs off: the colour stays')
-on = true
-boxes = {['11:0:0:0'] = boxE}
-tintOf[boxE] = nil                      -- the teal again (or this player's colours off)
-B.refresh()
-local back = e.Icon.ColorAndOpacity
-assert(back.R == 0.1 and back.G == 0.8 and back.B == 1 and back.A == 0.9, 'the teal: the game\'s own tint back')
-print('PASS: a base icon wears its base\'s colour, the game\'s tint back for the teal, set again over the game\'s, kept out of reach')
-
 -- a world left: what was seen is forgotten
 B.forget()
 icons = {icon({A = 1, B = 2, C = 3, D = 4})}
