@@ -19,15 +19,22 @@ def build(asset_base=None, sync_readme=False):
     accent = data.get("accent")
 
     def rich(value, kind):
-        """**bold** in a text, written for each format."""
-        parts = re.split(r"\*\*(.+?)\*\*", value)
+        """**bold**, `code` and [text](url) in a text, written for each format (Nexus's BBCode and plain text keep a
+        code word bare; plain text gives a link's address in brackets)."""
         out = []
-        for i, part in enumerate(parts):
-            if kind == "html":
-                part = html.escape(part)
-            if i % 2:
-                part = {"md": f"**{part}**", "html": f"<strong>{part}</strong>", "bb": f"[b]{part}[/b]"}.get(kind, part)
-            out.append(part)
+        for i, part in enumerate(re.split(r"(\*\*.+?\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))", value)):
+            if not i % 2:
+                out.append(html.escape(part) if kind == "html" else part)
+            elif part.startswith("**"):
+                inner = rich(part[2:-2], kind)
+                out.append({"md": f"**{inner}**", "html": f"<strong>{inner}</strong>", "bb": f"[b]{inner}[/b]"}.get(kind, inner))
+            elif part.startswith("`"):
+                word = part[1:-1]
+                out.append({"md": part, "html": f"<code>{html.escape(word)}</code>"}.get(kind, word))
+            else:
+                text, url = re.match(r"\[([^\]]+)\]\(([^)]+)\)", part).groups()
+                out.append({"md": part, "html": f'<a href="{html.escape(url, quote=True)}">{html.escape(text)}</a>',
+                            "bb": f"[url={url}]{text}[/url]"}.get(kind, f"{text} ({url})"))
         return "".join(out)
 
     def paragraph(value):
@@ -102,6 +109,21 @@ def build(asset_base=None, sync_readme=False):
         plain.append(intro)
     else:
         paragraph(data["intro"])
+    how = data.get("how_to_install")
+    if how:
+        # PK, 2026-12-15: "put them upfront with clear instructions like your talking to a 6 years old", "make a UI
+        # design with visual instruction": the install card, then the same steps in words, before the features.
+        heading(how["title"])
+        picture(how["image"], how["alt"])
+        paragraph(how["intro"])
+        steps = how["steps"]
+        readme.append("\n".join(f"{n}. {rich(s, 'md')}" for n, s in enumerate(steps, 1)))
+        md.append(readme[-1])
+        web.append("<ol>" + "".join(f"<li>{rich(s, 'html')}</li>" for s in steps) + "</ol>")
+        bb.append("[list=1]\n" + "\n".join(f"[*]{rich(s, 'bb')}" for s in steps) + "\n[/list]")
+        plain.append("\n".join(f"{n}. {rich(s, 'txt')}" for n, s in enumerate(steps, 1)))
+        for note in how["notes"]:
+            paragraph(note)
     if data.get("glance"):
         glance(data["glance"])
     for section in data["sections"]:
@@ -178,6 +200,8 @@ def build(asset_base=None, sync_readme=False):
     (DEST/"gallery.json").write_text(json.dumps({"state":data["state"],"images":gallery},indent=2)+"\n")
     word_count=sum(len(data.get(k,"").split()) for k in ["intro","install","feedback","credits"])
     word_count+=len(data.get("remove",{}).get("text","").split())
+    if how:
+        word_count+=sum(len(t.split()) for t in [how["intro"]]+how["steps"]+how["notes"])
     word_count+=sum(len((s.get("lead","")+" "+s.get("text","")).split()) for s in data["sections"])
     if data.get("glance"):
         word_count+=sum(len((i["name"]+" "+i["text"]).split()) for i in data["glance"]["items"])+len(data["glance"]["closing"].split())

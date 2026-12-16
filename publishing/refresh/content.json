@@ -4,6 +4,25 @@
   "summary": "Your base grows with you: more range, chest slots, Palbox boxes, torch time, structure HP and Pal EXP with every upgrade. Monitoring Stand rules, base colours, glyphs earned by deeds, docked spheres. Install on server and all clients.",
   "intro_center": true,
   "intro": "Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.",
+  "how_to_install": {
+    "title": "How to install",
+    "image": "install/install-growing-grounds.png",
+    "alt": "How to install Growing Grounds: five steps and where each file goes",
+    "intro": "You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4.0.0**. It is not in this download.",
+    "steps": [
+      "**Close Palworld.**",
+      "**Open your Palworld folder.** In Steam, right-click Palworld, then **Manage**, then **Browse local files**.",
+      "**Get UE4SS, once for all your mods.** Mods already work in your game? Skip this step. If not, download **UE4SS-Palworld.zip** from [UE4SS for Palworld 4.0.0](https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open `Pal` › `Binaries` › `Win64`, and unzip it there. You now see `dwmapi.dll` and a `ue4ss` folder.",
+      "**Drop the `BaseRangeGrowth` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**",
+      "**Start Palworld.** Open your world's World Settings: the Growing Grounds rows are there."
+    ],
+    "notes": [
+      "**Only ONE UE4SS.** Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the `BaseRangeGrowth` folder in `Mods` › `NativeMods` › `UE4SS` › `Mods`. We have not tested that one yet.",
+      "**Playing together?** The server (or the host) AND every player need it, the same version.",
+      "**To remove it:** close Palworld and delete the `BaseRangeGrowth` folder. Want the normal chest and Palbox sizes back first? See \"Going back\" below.",
+      "**Stuck?** Tell us on Nexus, CurseForge or GitHub: every report helps."
+    ]
+  },
   "glance": {
     "title": "At a glance",
     "items": [
