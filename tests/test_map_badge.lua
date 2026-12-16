@@ -30,6 +30,8 @@ local function slotOf(state)
     function s:SetSize(v) self.state.Size = v end
     function s:SetPosition(v) self.state.Position = v end
     function s:SetZOrder(v) self.state.ZOrder = v end
+    function s:SetOffsets(v) self.state.Offsets = v end
+    function s:GetOffsets() return self.state.Offsets end
     function s:GetAnchors() return self.state.Anchors end
     function s:GetSize() return self.state.Size end
     function s:GetPosition() return self.state.Position end
@@ -50,7 +52,11 @@ local function icon(guid)
         Position = {X = 0, Y = 0}, Alignment = {X = 0.5, Y = 0.5}})
     function image:GetParent() return canvas end
     i.Icon, i.canvas, i.guid = image, canvas, guid
-    function i:GetBaseCampId() return self.guid end
+    -- a Blueprint output: UE4SS fills the table it is given, and fails without one (seen in a test copy, 16 Dec)
+    function i:GetBaseCampId(out)
+        assert(type(out) == 'table', 'UFunction expected 1 parameters, received 0')
+        for k, v in pairs(self.guid) do out[k] = v end
+    end
     return i
 end
 local dedicated, on = false, true
@@ -149,18 +155,42 @@ icons = {icon({A = 1, B = 2, C = 3, D = 4})}
 B.refresh()
 assert(#made == count, 'a dedicated server makes nothing')
 dedicated = false
--- an icon laid out otherwise (stretched): none, said once
+-- (16 Dec, seen in a test copy) the game's icon fills its canvas, a stretched slot: the badge takes the same share of the
+-- icon's box through anchors and offsets. With offsets 4 all round, a point f of the way across is at anchor f, offset
+-- 4 (1 - f) - 4 f: the badge's left edge (f = 0.8 - 0.275) at anchor 0.525, offset -0.2; its right edge (f = 1.075) at
+-- anchor 1.075, offset -4.6, so Right = 4.6. The shadow moved 1.5 right and down.
 local d = icon({A = 1, B = 2, C = 3, D = 4})
 d.Icon.Slot.state.Anchors = {Minimum = {X = 0, Y = 0}, Maximum = {X = 1, Y = 1}}
+d.Icon.Slot.state.Offsets = {Left = 4, Top = 4, Right = 4, Bottom = 4}
 icons = {d}
 B.refresh(); B.refresh()
 local said = 0
-for _, l in ipairs(logs) do if l:find('stretched', 1, true) then said = said + 1 end end
-assert(#d.canvas.children == 0 and said == 1, 'a stretched icon: no badge, said once')
+for _, l in ipairs(logs) do if l:find('fills its canvas', 1, true) then said = said + 1 end end
+assert(#d.canvas.children == 2 and said == 1, 'a stretched icon: a badge, its layout said once')
+local dp, ds = d.canvas.children[2].Slot.state, d.canvas.children[1].Slot.state
+local function near(a, b) return math.abs(a - b) < 1e-9 end
+assert(near(dp.Anchors.Minimum.X, 0.525) and near(dp.Anchors.Maximum.Y, 1.075), 'anchored at its share of the box')
+assert(near(dp.Offsets.Left, -0.2) and near(dp.Offsets.Right, 4.6) and near(dp.Offsets.Top, -0.2), 'offsets: ' .. dp.Offsets.Left)
+assert(near(ds.Offsets.Left, 1.3) and near(ds.Offsets.Right, 3.1), 'the shadow 1.5 lower right')
+assert(d.canvas.children[2].state.Visibility == 3, 'shown')
+-- a game picture at its share (G.fit) in a stretched box: the claws at 0.82, the same centre
+glyphOf[boxA], boxes = 21, {['1:2:3:4'] = boxA}
+B.refresh()
+local half = 0.55 * 0.82 / 2
+assert(near(dp.Anchors.Minimum.X, 0.8 - half) and near(dp.Anchors.Maximum.X, 0.8 + half), 'the claws at 0.82 of the badge')
+glyphOf[boxA], boxes = 9, {}
+-- an icon stretched one way only: none, said once
+local h = icon({A = 1, B = 2, C = 3, D = 4})
+h.Icon.Slot.state.Anchors = {Minimum = {X = 0.5, Y = 0}, Maximum = {X = 0.5, Y = 1}}
+icons = {h}
+B.refresh(); B.refresh()
+said = 0
+for _, l in ipairs(logs) do if l:find('one direction only', 1, true) then said = said + 1 end end
+assert(#h.canvas.children == 0 and said == 1, 'stretched one way: no badge, said once')
 -- a world left: what was seen is forgotten
 B.forget()
 icons = {icon({A = 1, B = 2, C = 3, D = 4})}
 boxes = {}
 B.refresh()
 assert(#icons[1].canvas.children == 0, 'another world: nothing kept')
-print('PASS: no badge for a base never seen, none with glyphs off, nothing on a dedicated server, none on an icon laid out otherwise')
+print('PASS: no badge for a base never seen, none with glyphs off, nothing on a dedicated server; a stretched icon\'s badge at its share of the box')
