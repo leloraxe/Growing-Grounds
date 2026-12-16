@@ -43,15 +43,14 @@ return function(E)
     local WIDGETS = '/Script/UMG.Default__WidgetBlueprintLibrary'
     local RENDERING = '/Script/Engine.Default__KismetRenderingLibrary'
     local IMAGE = '/Script/UMG.Image'
-    local SIZEBOX, CANVAS = '/Script/UMG.SizeBox', '/Script/UMG.CanvasPanel'
+    local SIZEBOX = '/Script/UMG.SizeBox'
     local HBOX = '/Script/UMG.HorizontalBox'
-    local CENTER, COLLAPSED, SHOWN, CLIP_TO_BOUNDS = 2, 1, 4, 1 -- EHorizontalAlignment, ESlateVisibility, EWidgetClipping
-    -- Every picture stands in a box of one size (tools/settings_pictures.py cuts them). A clip is one sheet of its frames,
-    -- PITCH apart and 1 px in, moved behind its box (PK, 2026-12-12: "when i load those settings i have a lag spike": one
-    -- texture a frame cost about 50 ms each, 75 of them, in the game's log). Pictures are imported one a step, and only once
-    -- our tab is on screen: none while the Settings window opens.
-    local PICTURE_W, PICTURE_H, PITCH_X, PITCH_Y = 350, 220, 352, 222
-    local STEP, IDLE = 100, 500 -- ms between steps while our tab is on screen (a clip shows 10 frames a second); while it is not
+    local CENTER, COLLAPSED, SHOWN = 2, 1, 4 -- EHorizontalAlignment, ESlateVisibility
+    -- Every picture stands in a box of one size (tools/settings_pictures.py cuts them). A clip is a video over its still:
+    -- see load. Pictures are imported one a step, and only once our tab is on screen: none while the Settings window opens
+    -- (PK, 2026-12-12: "when i load those settings i have a lag spike": one texture a frame cost about 50 ms each).
+    local PICTURE_W, PICTURE_H = 350, 220
+    local STEP, IDLE = 100, 500 -- ms between steps while pictures or videos come in; once they are in, or our tab is not shown
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect',
@@ -81,13 +80,13 @@ return function(E)
         -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118); PK wanted the circle shown
         -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
         -- clip: then 3.5 s of that animation, playing while the tab shows (PK, 2026-12-11: "put the gif ... like 3 to 4
-        -- seconds of it"): frames 96 to 164, one in two, 10 a second; it opens on frame 12, the still above.
+        -- seconds of it"): frames 96 to 164, one in two, 10 a second, from the still above.
         -- Beside it, 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second; PK: "with
         -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
-        -- screen closing, the level 25 badge; it opens on frame 22.
+        -- screen closing, the level 25 badge.
         {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect'}, pictures = {
-            {file = 'assets/settings-upgrade-sheet.jpg', clip = {count = 35, columns = 6, still = 12}},
-            {file = 'assets/settings-upgrade-game-sheet.jpg', clip = {count = 40, columns = 8, still = 22}},
+            {file = 'assets/settings-upgrade.jpg', video = 'assets/settings-upgrade.mp4'},
+            {file = 'assets/settings-upgrade-game.jpg', video = 'assets/settings-upgrade-game.mp4'},
         }},
         -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
         {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'researchColors', 'researchParallax'}},
@@ -264,25 +263,76 @@ return function(E)
         if CHOICES[key] then return M.dockEffect(E.config[key]) end
         return E.config[key] ~= false
     end
-    -- Shows a clip's frame: its sheet moved so the frame fills the box.
-    local function place(pic)
-        local at = pic.frame - 1
-        local column, row = at % pic.clip.columns, math.floor(at / pic.clip.columns)
-        pic.image:SetRenderTranslation({X = -(column * PITCH_X + 1), Y = -(row * PITCH_Y + 1)})
+    -- A clip is one video (H.264 MP4, 10 frames a second, starting on its still; tools/settings_pictures.py: 0.3 MB for
+    -- the two instead of 1.5 MB of frame sheets) played by the engine's own media player over its still, a JPEG: the video
+    -- takes the still's place once it has drawn a frame (its texture has a width), so a game that cannot play it keeps the
+    -- still. Under Proton the game plays MP4 and refuses WebM (Palished, 2026-12-15). It plays while our tab is on screen,
+    -- is paused else, and is closed with its window. The texture in the image's brush holds the player, the player its
+    -- source. An error stops that clip alone and puts its still back.
+    local MEDIA = '/Script/MediaAssets.'
+    local function close(pic)
+        local player = pic.player
+        pic.player = nil
+        if player then pcall(function() player:Close() end) end
     end
-    -- Our pictures come in while our tab is on screen, one a step; then the clips move on a frame a step, and hold while the
-    -- tab is not shown. It ends when the window is gone or built anew (pages emptied, or the panel's name no longer read at
-    -- its handle: closed widgets' memory goes to new objects). A picture missing or refused stays an empty box, said once.
+    local function open(owner, pic)
+        local f = io.open(E.root .. pic.video, 'rb')
+        if not f then return once('Mod Settings tab: video not found: ' .. pic.video .. '; its still stays') end
+        f:close()
+        local began = os.clock()
+        local player = StaticConstructObject(StaticFindObject(MEDIA .. 'MediaPlayer'), owner)
+        local source = StaticConstructObject(StaticFindObject(MEDIA .. 'FileMediaSource'), owner)
+        local media = StaticConstructObject(StaticFindObject(MEDIA .. 'MediaTexture'), owner)
+        source.FilePath = E.root .. pic.video
+        pcall(function() media.MediaPlayer = player end) -- held by the texture (SetMediaPlayer's own link is weak)
+        media:SetMediaPlayer(player)
+        pcall(function() media:UpdateResource() end) -- a texture made at run time may need it to get its resource
+        player:SetLooping(true)
+        if not player:OpenSource(source) then
+            return once('Mod Settings tab: the game cannot play ' .. pic.video .. '; its still stays')
+        end
+        pic.player, pic.media, pic.playing = player, media, true
+        once('open ' .. pic.video, string.format('Mod Settings tab: %s opened in %.0f ms', pic.video, (os.clock() - began) * 1000))
+    end
+    -- A clip's player follows our tab: playing while it is on screen, paused else; its first frame takes the still's place.
+    local function watch(pic, shown)
+        if not pic.player then return end
+        local ok, err = pcall(function()
+            assert(valid(pic.player), 'its player is gone')
+            if shown ~= pic.playing then
+                pic.playing = shown
+                if shown then pic.player:Play() else pic.player:Pause() end
+            end
+            if not pic.drawn and valid(pic.media) and pic.media:GetWidth() > 0 then
+                pic.drawn = true
+                pic.image:SetBrushResourceObject(pic.media)
+                once('plays ' .. pic.video, 'Mod Settings tab: ' .. pic.video .. ' plays')
+            end
+        end)
+        if not ok then
+            close(pic)
+            if pic.drawn and valid(pic.still) then pcall(function() pic.image:SetBrushFromTexture(pic.still, true) end) end
+            once('stopped ' .. pic.video, 'Mod Settings tab: ' .. pic.video .. ' stopped: ' .. tostring(err) .. '; its still stays')
+        end
+    end
+    -- Our pictures come in while our tab is on screen, one a step; then the clips' videos are opened, one a step. It ends
+    -- when the window is gone or built anew (pages emptied, or the panel's name no longer read at its handle: closed widgets'
+    -- memory goes to new objects), and closes the videos. A picture missing or refused stays an empty box, said once.
     function load(owner, p)
-        local at, spent, worst = 0, 0, 0
+        local at, opened, spent, worst = 0, 0, 0, 0
         local function alive()
             if pages[owner:GetAddress()] ~= p or not live(owner) or not valid(p.box) then return false end
             local ok, path = pcall(function() return p.box:GetFullName() end)
             return ok and path == p.path
         end
         local function step()
-            if not alive() then return end
-            if not (p.box:IsVisible() and ModsTab.shown(owner)) then return later(IDLE, step) end
+            if not alive() then
+                for _, pic in ipairs(p.pictures) do close(pic) end
+                return
+            end
+            local shown = p.box:IsVisible() and ModsTab.shown(owner)
+            for _, pic in ipairs(p.pictures) do watch(pic, shown) end
+            if not shown then return later(IDLE, step) end
             while at < #p.pictures and not p.pictures[at + 1].file do at = at + 1 end
             if at < #p.pictures then
                 at = at + 1
@@ -293,9 +343,8 @@ return function(E)
                 if f then f:close(); texture = StaticFindObject(RENDERING):ImportFileAsTexture2D(owner, E.root .. pic.file) end
                 if valid(texture) then
                     pic.image:SetBrushFromTexture(texture, true)
-                    if pic.clip then place(pic) end
                     pic.image:SetVisibility(SHOWN)
-                    pic.shown = true
+                    pic.shown, pic.still = true, texture
                 else
                     once('Mod Settings tab: ' .. (f and 'the engine refused ' or 'picture not found: ') .. pic.file)
                 end
@@ -305,11 +354,21 @@ return function(E)
                     E.log(string.format('Mod Settings tab: %d pictures in, %.0f ms in all, %.0f ms at most for one', at, spent, worst))
                 end
             else
-                for _, pic in ipairs(p.pictures) do
-                    if pic.clip and pic.shown then pic.frame = pic.frame % pic.clip.count + 1; place(pic) end
+                -- each video over a still that came in
+                while opened < #p.pictures and not (p.pictures[opened + 1].video and p.pictures[opened + 1].shown) do
+                    opened = opened + 1
+                end
+                if opened < #p.pictures then
+                    opened = opened + 1
+                    local pic = p.pictures[opened]
+                    local ok, err = pcall(open, owner, pic)
+                    if not ok then
+                        close(pic)
+                        once('open ' .. pic.video, 'Mod Settings tab: ' .. pic.video .. ' did not open: ' .. tostring(err) .. '; its still stays')
+                    end
                 end
             end
-            later(STEP, step)
+            later(opened < #p.pictures and STEP or IDLE, step)
         end
         later(STEP, step)
     end
@@ -368,24 +427,8 @@ return function(E)
                     frame:SetWidthOverride(PICTURE_W)
                     frame:SetHeightOverride(PICTURE_H)
                     image:SetVisibility(COLLAPSED)
-                    local pic = {image = image, file = spec.file, clip = spec.clip, frame = spec.clip and spec.clip.still}
-                    -- the sheet at its own size on a canvas, cut to the box; set before the box enters the window's tree. A box
-                    -- that cannot be cut stays empty: the whole sheet would spill over the rows.
-                    local cut = spec.clip and (pcall(function() frame:SetClipping(CLIP_TO_BOUNDS) end)
-                        or pcall(function() frame.Clipping = CLIP_TO_BOUNDS end))
-                    if spec.clip and not cut then
-                        pic.file = nil
-                        once('Mod Settings tab: a clip box could not be cut to its size; it stays empty')
-                    elseif spec.clip then
-                        local sheet = ModsTab.make(owner, StaticFindObject(CANVAS), name .. 'Sheet')
-                        assert(valid(sheet), 'Could not make a Growing Grounds clip')
-                        frame:AddChild(sheet)
-                        local slot = sheet:AddChildToCanvas(image)
-                        slot:SetPosition({X = 0, Y = 0})
-                        slot:SetSize({X = spec.clip.columns * PITCH_X, Y = math.ceil(spec.clip.count / spec.clip.columns) * PITCH_Y})
-                    else
-                        frame:AddChild(image)
-                    end
+                    local pic = {image = image, file = spec.file, video = spec.video}
+                    frame:AddChild(image)
                     if holder == box then
                         local slot = box:AddChildToVerticalBox(frame)
                         slot:SetHorizontalAlignment(CENTER)

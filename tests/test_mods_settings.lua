@@ -101,9 +101,9 @@ local function text(name) local t=obj({name=name,Font={Size=18},ColorAndOpacity=
     return t end
 local function image(name) local i=obj({name=name,kind='/Script/UMG.Image',Brush={id=name},ColorAndOpacity={R=1,G=0.8}})
     function i:SetBrush(b) self.brush=b end
-    function i:SetBrushFromTexture(t,match) assert(match==true,'pictures at their own size');assert(t.alive,'a live texture');self.texture=t end
+    function i:SetBrushFromTexture(t,match) assert(match==true,'pictures at their own size');assert(t.alive,'a live texture');self.texture=t;self.resource=nil end
     function i:SetColorAndOpacity(c) self.color=c end
-    function i:SetRenderTranslation(v) self.translation={X=v.X,Y=v.Y} end
+    function i:SetBrushResourceObject(t) assert(t.alive,'a live media texture');self.resource=t end
     return i end
 local function row(name) -- WBP_OptionSettings_ListContent: its Construct sets the label to the class's default text
     local r=obj({name=name or 'row'});r.BP_PalTextBlock_Name=text('BP_PalTextBlock_Name');r.Button=obj({name='Button'})
@@ -247,7 +247,10 @@ local function world(opts)
     E.buttonClass=obj({name='WBP_OptionSettings_TabButton_C'});E.menuClass=obj({name='WBP_OptionSettings_MenuButton_C'});E.menuSClass=obj({name='WBP_OptionSettings_MenuButton_S_C'})
     E.iconClass=obj({name='WBP_PalKeyGuideIcon_C'});E.textClass=obj({name='BP_PalTextBlock_C'});E.rowClass=obj({name='ListContent_C'})
     E.vertical=obj({name='VerticalBox'});E.horizontal=obj({name='HorizontalBox'});E.imageClass=obj({name='Image'});E.overlayClass=obj({name='Overlay'});E.switcherClass=obj({name='WidgetSwitcher'});E.textblock=obj({name='TextBlock'})
-    E.sizeBoxClass=obj({name='SizeBox'});E.canvasClass=obj({name='CanvasPanel'})
+    E.sizeBoxClass=obj({name='SizeBox'})
+    -- the engine's media player (src/mods_settings.lua, a clip): E.players in the order made; opts.noVideo: it cannot play
+    E.media={MediaPlayer=obj({name='MediaPlayer'}),FileMediaSource=obj({name='FileMediaSource'}),MediaTexture=obj({name='MediaTexture'})}
+    E.players,E.frameWidth={},0
     FName=function(s) return s end;FText=function(s) return s end
     print=function(s) E.logs[#E.logs+1]=tostring(s):gsub('\n$','') end
     E.pc=obj({})
@@ -285,7 +288,7 @@ local function world(opts)
         if p=='/Script/UMG.WidgetSwitcher' then return E.switcherClass end
         if p=='/Script/UMG.TextBlock' then return E.textblock end
         if p=='/Script/UMG.SizeBox' then return E.sizeBoxClass end
-        if p=='/Script/UMG.CanvasPanel' then return E.canvasClass end
+        local media=p:match('^/Script/MediaAssets%.(%a+)$');if media and E.media[media] then return E.media[media] end
         error('unexpected find '..p)
     end
     LoadAsset=function(p)
@@ -296,6 +299,22 @@ local function world(opts)
     end
     StaticConstructObject=function(class,outer,name)
         assert(outer.alive)
+        if class==E.media.MediaPlayer then
+            local m=obj({name='player'});m.state='made';E.players[#E.players+1]=m
+            function m:SetLooping(v) self.looping=v end
+            function m:OpenSource(src) assert(src.FilePath,'a file to play');self.source=src;if opts.noVideo then return false end self.state='playing';return true end
+            function m:Play() if E.playFails then error('Play failed') end self.state='playing' end
+            function m:Pause() self.state='paused' end
+            function m:Close() self.state='closed' end
+            return m
+        elseif class==E.media.FileMediaSource then return obj({name='source'})
+        elseif class==E.media.MediaTexture then
+            local t=obj({name='media'})
+            function t:SetMediaPlayer(m) self.player=m end
+            function t:UpdateResource() end
+            function t:GetWidth() return E.frameWidth end
+            return t
+        end
         local full=outer.GetFullName and outer:GetFullName():match('^%S+%s+(.+)$');local path=full and full..'.'..name
         assert(not (path and E.named[path]),'a name taken in the window\'s tree is never constructed again (the engine would rebuild the old widget in place): '..tostring(path))
         local o
@@ -307,7 +326,6 @@ local function world(opts)
             o=panel(name);o.kind='/Script/UMG.SizeBox'
             function o:SetWidthOverride(v) self.width=v end;function o:SetHeightOverride(v) self.height=v end
             function o:SetClipping(v) assert(not self.parent,'cut before it enters the tree');self.clipping=v end
-        elseif class==E.canvasClass then o=panel(name);o.kind='/Script/UMG.CanvasPanel'
         elseif class==E.vertical or class==E.overlayClass or class==E.horizontal then o=panel(name)
         elseif class==E.imageClass then o=image(name)
         else assert(class==E.textClass or class==E.textblock,'a text');o=text(name) end
@@ -645,7 +663,8 @@ local function shipTo(rel)
     os.execute('mkdir -p "'..dir..'/assets"')
     local o=assert(io.open(dir..'/'..rel,'wb'));o:write(b);o:close()
 end
-local SHEETS={'assets/settings-stand-panel.jpg','assets/settings-stand-pals.jpg','assets/settings-upgrade-sheet.jpg','assets/settings-upgrade-game-sheet.jpg'}
+local SHEETS={'assets/settings-stand-panel.jpg','assets/settings-stand-pals.jpg','assets/settings-upgrade.jpg','assets/settings-upgrade-game.jpg'}
+local VIDEOS={'assets/settings-upgrade.mp4','assets/settings-upgrade-game.mp4'}
 local function rowOf(box,si) for i,c in ipairs(box.children) do if c.name=='GrowingGroundsPictures'..si then return c,i end end end
 local function imageOf(frame) local c=frame.children[1];if c and c.children then return c.children[1] end return c end
 local function showOurs(w) w:clickLeft('game');w:clickMenu(button(w)) end
@@ -691,45 +710,64 @@ do
     say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
 end
 
--- 3c. The Effects clips (PK: "put the gif ... like 3 to 4 seconds of it"): each is one sheet of its frames on a canvas, cut
---     to its box; it opens on its still frame, then moves on a frame every 100 ms while our tab is on screen, round and
---     round; hidden, or the Mod Settings page not shown, nothing loads or moves; a window built anew ends it
+-- 3c. The Effects clips (PK: "put the gif ... like 3 to 4 seconds of it"): each is a video over its still, played by the
+--     game's media player once the stills are in, one opened a step; the video takes the still's place once it has drawn a
+--     frame; it plays while our tab is on screen, pauses else, and closes with its window; a video missing, refused or
+--     failing leaves its still, said once, and the other plays on
 do
     for _,rel in ipairs(SHEETS) do shipTo(rel) end
-    local function cell(f,columns) local at=f-1;return {X=-((at%columns)*352+1),Y=-(math.floor(at/columns)*222+1)} end
+    for _,rel in ipairs(VIDEOS) do shipTo(rel) end
     put(SHIPPED);start()
     local w=appear();local box=ours(w);local row=rowOf(box,2)
     local glowBox,gameBox=row.children[1],row.children[2]
-    assert(glowBox.clipping==1 and gameBox.clipping==1,'each clip cut to its box')
-    local sheet=glowBox.children[1]
-    assert(sheet.kind=='/Script/UMG.CanvasPanel' and sheet.name=='GrowingGroundsPicture2Sheet','the sheet on a canvas')
     local glow,game=imageOf(glowBox),imageOf(gameBox)
-    assert(glow.Slot.kind=='canvas' and glow.Slot.Size.X==6*352 and glow.Slot.Size.Y==6*222 and glow.Slot.Position.X==0,'the glow sheet at its own size: 6 x 6 cells')
-    assert(game.Slot.Size.X==8*352 and game.Slot.Size.Y==5*222,'the game sheet: 8 x 5 cells')
+    assert(glow.parent==glowBox and glowBox.clipping==nil,'the still sits in its box: no sheet, nothing cut')
     -- hidden, then our panel visible with the page not on screen: nothing loads
     box:SetVisibility(1);run(100);run(500)
-    assert(#(E.imports or {})==0,'hidden: nothing loads')
+    assert(#(E.imports or {})==0 and #E.players==0,'hidden: nothing loads')
     box:SetVisibility(4);run(500)
-    assert(#(E.imports or {})==0,'the page not shown: nothing loads')
+    assert(#(E.imports or {})==0 and #E.players==0,'the page not shown: nothing loads')
     showOurs(w);assert(box:IsVisible(),'our tab on screen')
     run(500);run(100);run(100);run(100)
-    assert(#E.imports==4 and glow.texture.name=='settings-upgrade-sheet' and game.texture.name=='settings-upgrade-game-sheet','both sheets in')
-    local t=glow.translation;assert(t.X==cell(12,6).X and t.Y==cell(12,6).Y,'the glow opens on frame 12')
-    t=game.translation;assert(t.X==cell(22,8).X and t.Y==cell(22,8).Y,'the game opens on frame 22')
-    run(100);t=glow.translation;assert(t.X==cell(13,6).X and t.Y==cell(13,6).Y,'then frame 13')
-    for _=1,22 do run(100) end;t=glow.translation;assert(t.X==cell(35,6).X and t.Y==cell(35,6).Y,'to frame 35: '..t.X..','..t.Y)
-    run(100);t=glow.translation;assert(t.X==-1 and t.Y==-1,'and round to frame 1')
-    t=game.translation;local f=(22+24-1)%40+1;assert(t.X==cell(f,8).X and t.Y==cell(f,8).Y,'the game clip moves with it')
-    box:SetVisibility(1);run(100);local held=glow.translation;run(500);run(500);assert(glow.translation==held,'hidden: it holds')
-    box:SetVisibility(4);run(500);t=glow.translation;assert(t.X==cell(2,6).X and t.Y==cell(2,6).Y,'shown again: it moves on')
-    -- a new window empties the records: the old clip stops
+    assert(#E.imports==4 and glow.texture.name=='settings-upgrade' and game.texture.name=='settings-upgrade-game' and #E.players==0,'both stills in, no video yet')
+    run(100)
+    assert(#E.players==1 and E.players[1].source.FilePath==dir..'/assets/settings-upgrade.mp4' and E.players[1].looping==true,'then the glow video, looping')
+    run(100)
+    assert(#E.players==2 and E.players[2].source.FilePath==dir..'/assets/settings-upgrade-game.mp4','then the game video')
+    assert(logged('settings-upgrade.mp4 opened in ')==1 and logged('settings-upgrade-game.mp4 opened in ')==1,'each opening timed in the log')
+    run(500)
+    assert(not glow.resource and not game.resource,'no frame drawn yet: the stills stay')
+    E.frameWidth=350;run(500)
+    assert(glow.resource and glow.resource.player==E.players[1] and game.resource.player==E.players[2],'a frame drawn: each video takes its still\'s place')
+    assert(logged('settings-upgrade.mp4 plays')==1,'said once')
+    run(500);assert(#E.players==2 and logged('settings-upgrade.mp4 plays')==1,'nothing made again')
+    box:SetVisibility(1);run(500)
+    assert(E.players[1].state=='paused' and E.players[2].state=='paused','hidden: paused')
+    box:SetVisibility(4);run(500)
+    assert(E.players[1].state=='playing' and E.players[2].state=='playing','shown again: playing')
+    -- a new window empties the records: the old videos close
     E.notify(newWindow())
-    run(100);held=glow.translation;run(100);run(500);assert(glow.translation==held,'a window built anew ends the old clip')
-    -- a sheet missing: that box stays empty, said once; the other plays
-    os.remove(dir..'/assets/settings-upgrade-sheet.jpg')
-    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,6 do run(100) end
+    run(500)
+    assert(E.players[1].state=='closed' and E.players[2].state=='closed','a window built anew closes the old videos')
+    -- a video missing: its still stays, said once; the other plays
+    os.remove(dir..'/assets/settings-upgrade.mp4')
+    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,7 do run(100) end
     row=rowOf(box,2);glow,game=imageOf(row.children[1]),imageOf(row.children[2])
-    assert(glow.visibility==1 and not glow.texture and logged('picture not found: assets/settings-upgrade-sheet.jpg')==1,'missing sheet: empty, said')
-    held=game.translation;run(100);assert(game.translation.X~=held.X or game.translation.Y~=held.Y,'the other plays on')
-    say('PASS: each clip is one sheet cut to its box, opens on its still, moves a frame a step while shown, holds while hidden, ends with its window')
+    E.frameWidth=350;run(500)
+    assert(#E.players==1 and glow.texture.name=='settings-upgrade' and not glow.resource and game.resource,'missing video: the still stays, the other plays')
+    assert(logged('video not found: assets/settings-upgrade.mp4; its still stays')==1,'said')
+    shipTo('assets/settings-upgrade.mp4')
+    -- a game that cannot play it: the stills stay, said once each
+    put(SHIPPED);start({noVideo=true});w=appear();box=ours(w);showOurs(w);for _=1,7 do run(100) end
+    row=rowOf(box,2);glow=imageOf(row.children[1]);E.frameWidth=350;run(500)
+    assert(glow.texture.name=='settings-upgrade' and not glow.resource and logged('the game cannot play assets/settings-upgrade.mp4; its still stays')==1,'refused: the still stays, said')
+    -- a player that fails while it plays: that clip closes, its still is back, said once; the panel lives on
+    put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,7 do run(100) end
+    row=rowOf(box,2);glow=imageOf(row.children[1]);E.frameWidth=350;run(500)
+    assert(glow.resource,'playing')
+    box:SetVisibility(1);run(500);E.playFails=true;box:SetVisibility(4);run(500);E.playFails=nil
+    assert(E.players[1].state=='closed' and logged('settings-upgrade.mp4 stopped: ')==1 and #errors==0,'a failing player: closed, said, no error out of the timer')
+    assert(not glow.resource and glow.texture.name=='settings-upgrade','its still is back')
+    run(500);assert(#rowsOf(box)==11,'the panel lives on')
+    say('PASS: each clip is a video over its still: opened once the stills are in, takes the still\'s place at its first frame, pauses while hidden, closes with its window; missing, refused or failing, the still stays')
 end
