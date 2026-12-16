@@ -1,10 +1,10 @@
-![Growing Grounds, the ultimate base upgrade mod: eight tiles light up in turn, one per feature, from base range to the base glyph.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/banner/growing-grounds-banner-glance.webp)
+![Growing Grounds, the ultimate base upgrade mod: eight tiles light up in turn, one per feature, from base range to the base glyph.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/banner/growing-grounds-banner-glance.webp)
 
 **Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.**
 
 ## How to install
 
-![How to install Growing Grounds: five steps and where each file goes](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/install/install-growing-grounds.png)
+![How to install Growing Grounds: five steps and where each file goes](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/install/install-growing-grounds.png)
 
 You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4.0.0**. It is not in this download.
 
@@ -12,7 +12,7 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 2. **Open your Palworld folder.** In Steam, right-click Palworld, then **Manage**, then **Browse local files**.
 3. **Get UE4SS, once for all your mods.** Mods already work in your game? Skip this step. If not, download **UE4SS-Palworld.zip** from [UE4SS for Palworld 4.0.0](https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open `Pal` › `Binaries` › `Win64`, and unzip it there. You now see `dwmapi.dll` and a `ue4ss` folder.
 4. **Drop the `BaseRangeGrowth` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**
-5. **Start Palworld.** Open your world's World Settings: the Growing Grounds rows are there.
+5. **Start Palworld.** The six base bonuses are in your world's World Settings; everything else is in Settings, **Mod Settings**, **Growing Grounds**.
 
 **Only ONE UE4SS.** Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the `BaseRangeGrowth` folder in `Mods` › `NativeMods` › `UE4SS` › `Mods`. We have not tested that one yet.
 
@@ -30,37 +30,39 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 - **Torches that last:** torches in your base burn up to 4.5 times longer.
 - **Walls that hold:** what you build in your base gets up to 4.5 times its HP.
 - **Pals that learn on the job:** base Pals earn up to +150% EXP.
-- **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, and which wild Pals to fight.
-- **Base colours:** research 17 colours in the lab, then paint your Palbox and border.
+- **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
+- **Base care:** sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
+- **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
+- **A lab in colour:** each research tree, its levels, nodes and background in the colour of its work.
 - **An upgrade you can see:** a wave crosses your base and its border steps out.
 
-Every feature can be turned off: **World Settings** or **config.lua** for your world, and Settings, **Mod Settings**, **Growing Grounds** for what you see.
+Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds** (or in **config.lua** on a dedicated server). The six base bonuses are set per world in **World Settings**.
 
 ## Bigger bases
 
 Each base upgrade widens your base's range by 4%, up to twice as wide. The game's own upgrade screen shows what the next level brings.
 
-![In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/refresh/growing-grounds-base-upgrade.gif)
+![In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-base-upgrade.gif)
 
 ## Roomier chests
 
 From base level 11, every chest, Feed Box and Cold Food Box in your base gets one more slot per level, up to 25 extra. A slot in use is never taken away.
 
-![In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with "+10 slots" in its title bar.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/growing-grounds-chest-empty.png)
+![In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with "+10 slots" in its title bar.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-chest-empty.png)
 
 ## More Palbox boxes
 
 Your Palbox starts at 32 boxes and gains boxes with your base's level, up to 64. Boxes with Pals in them are kept.
 
-![In game: the Palbox open on Box 50, past the game's 32 boxes, with the base's Pals below.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/growing-grounds-beta-palbox.png)
+![In game: the Palbox open on Box 50, past the game's 32 boxes, with the base's Pals below.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-beta-palbox.png)
 
 ## Torches that last
 
 From base level 6, torches in your base burn a little longer at every upgrade, up to 4.5 times as long.
 
-![In game: the Base Level Reward list, with Torch Burn Time going up at the next level.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/growing-grounds-torch-rewards.png)
+![In game: the Base Level Reward list, with Torch Burn Time going up at the next level.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-torch-rewards.png)
 
 ## Walls that hold
 
@@ -70,33 +72,33 @@ From base level 6, everything you build in your base gets more HP at every upgra
 
 From base level 11, the Pals working at your base earn more EXP, up to +150%. Only base Pals: never you, never your party.
 
-![In game: the Base Level Reward list at level 24: Base Pal EXP, range, chest slots, Palbox boxes, torch time and structure health, each with its next value.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/growing-grounds-grid-24.png)
+![In game: the Base Level Reward list at level 24: Base Pal EXP, range, chest slots, Palbox boxes, torch time and structure health, each with its next value.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-grid-24.png)
 
 ## A Monitoring Stand with rules
 
 At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights; raids are always fought.
 
-![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/refresh/growing-grounds-stand-panel.png)
+![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-stand-panel.png)
 
-![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/refresh/growing-grounds-stand-pals.png)
+![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-stand-pals.png)
 
 ## Base colours
 
 Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal, Plum and Rose are always free. The lab itself takes each work's colour too, its Lv.8 band included.
 
-![In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/glance/base-look-card.jpg)
+![In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/glance/base-look-card.jpg)
 
 ## A sphere in the dock
 
 Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in the dock, for every player to see. The sphere is used up. Pick the docking effect you like in Mod Settings.
 
-![In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/refresh/growing-grounds-dock-spheres.gif)
+![In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-dock-spheres.gif)
 
 ## Base glyphs
 
 A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp, star, leaf, heart and bolt are free, the guild knot comes with a second member or a second base, each tower boss you beat gives its crest, each solo arena rank its own, and many more deeds open one each, from finding a cave to beating an alpha at night. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
-![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/glance/glyph-fly.gif)
+![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/glance/glyph-fly.gif)
 
 ## An upgrade you can see
 
@@ -104,9 +106,9 @@ When your base levels up, a wave of light runs over the ground from the Palbox t
 
 ## Your world, your rules
 
-Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Colours and glyphs have their own World Settings rows. What only you see, like the stand panel and the effects, is in Settings, Mod Settings, Growing Grounds.
+Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Everything else, colours and glyphs included, is in Settings, Mod Settings, Growing Grounds: what only you see, and the rules of the worlds you host.
 
-![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/8397269c4e815a68500d1f02b859092504cc5c75/assets/showcase/refresh/growing-grounds-settings-list.png)
+![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-settings-list.png)
 
 ## Getting started
 
@@ -116,7 +118,7 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 
 ## Going back to the game's sizes
 
-Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and every player's Palbox shows the game's 32 boxes again, save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
 
 ## More from LeLorax
 
