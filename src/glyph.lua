@@ -146,8 +146,8 @@ return function(E)
     -- The small copy the base colour card shows (tools/make_card_glyphs.sh): 128 px, the same picture.
     function G.cardPath(id) return E.root .. 'assets/glyphs/card/' .. id .. '.png' end
     -- A glyph whose picture the game already has, white with alpha (its `game` field, under /Game/Pal/Texture/UI/InGame/;
-    -- PK, 16 Dec 2026: use what Palworld exposes instead of shipping copies): the world glyph, the card and the map badge
-    -- all draw that texture, loaded with LoadAsset. GG's own processed copies of these 20 (white fill, soft glow) are in
+    -- PK, 16 Dec 2026: use what Palworld exposes instead of shipping copies): the world glyph and the card
+    -- both draw that texture, loaded with LoadAsset. GG's own processed copies of these 20 (white fill, soft glow) are in
     -- git at 99de0df (assets/glyphs and assets/glyphs/card), no longer shipped. GG's pictures leave a margin (the drawing
     -- spans about 0.73 of the square); the game's fill theirs to the edge, so each is drawn at its `fit` of the square,
     -- the share that gives it the size its GG copy had, within 3 % (PK, 16 Dec: "match them"): 0.77 for the guild knot and

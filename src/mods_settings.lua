@@ -24,8 +24,8 @@
 --                     showBaseGlyphs     off: no base glyph drawn on this machine
 --                     researchColors     off: the research lab in the game's gold (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
 --                     researchParallax   off: the lab's background pattern stands still
---                     mapGlyph, chestLabel, versionWarning (2026-12-16): the base's glyph as its world map icon, the chests' bonus
---                                        label, the colour card's note that the server runs another GG version
+--                     chestLabel, versionWarning (2026-12-16): the chests' bonus label, the colour card's note that the
+--                                        server runs another GG version (the world map keeps the game's base icons: PK, 16 Dec)
 --   Worlds you host:  baseColors, colorResearch, baseGlyphs (World Settings rows until 2026-12-16), dockSpheres
 --   Stand defaults:   standMinFightLevel, standIgnoreLuckyPals (shown as "Fight Lucky Pals", the other way round),
 --                     standRestSanity, standEatFill: choices; the hour lists stay at the stand's panel and in config.lua
@@ -65,7 +65,7 @@ return function(E)
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
     M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight',
-        'placementPulse', 'dockEffect', 'showBaseColors', 'showBaseGlyphs', 'mapGlyph', 'chestLabel', 'versionWarning',
+        'placementPulse', 'dockEffect', 'showBaseColors', 'showBaseGlyphs', 'chestLabel', 'versionWarning',
         'researchColors', 'researchParallax', 'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres',
         'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill', 'bedSnap', 'stuckPals', 'bedCount'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
@@ -140,7 +140,7 @@ return function(E)
             {file = 'assets/settings-upgrade-game.jpg', video = 'assets/settings-upgrade-game.mp4'},
         }},
         -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
-        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'mapGlyph', 'chestLabel', 'versionWarning',
+        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'chestLabel', 'versionWarning',
             'researchColors', 'researchParallax'}},
         -- rules of the world where it is hosted (PK, 2026-12-16); the three were World Settings rows before
         {title = 'modsWorldTitle', keys = {'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres'}},
@@ -149,7 +149,7 @@ return function(E)
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
-        dockEffect = 'modsDock', showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs', mapGlyph = 'modsMapGlyph',
+        dockEffect = 'modsDock', showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs',
         chestLabel = 'modsChestLabel', versionWarning = 'modsVersionWarning',
         researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax',
         baseColors = 'modsBaseColors', colorResearch = 'modsColorResearch', baseGlyphs = 'modsBaseGlyphs',

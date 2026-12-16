@@ -8,8 +8,6 @@ return function(E)
         BP_BuildObject_PalBoxV2_C='/Game/Pal/Blueprint/MapObject/BuildObject/BP_BuildObject_PalBoxV2.BP_BuildObject_PalBoxV2_C',
         WBP_IngameMenu_Mission_C='/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Mission.WBP_IngameMenu_Mission_C',
         WBP_ItemChest_C='/Game/Pal/Blueprint/UI/MapObject/ItemChest/WBP_ItemChest.WBP_ItemChest_C',
-        -- the world map's base icons: each base's glyph in their place (src/map_glyph.lua)
-        WBP_Map_IconCamp_C='/Game/Pal/Blueprint/UI/UserInterface/Map/WBP_Map_IconCamp.WBP_Map_IconCamp_C',
         PalGameInstance='/Script/Pal.PalGameInstance',
         PalMasterDataTableAccess_BaseCampLevelData='/Script/Pal.PalMasterDataTableAccess_BaseCampLevelData',
         PalMapObjectItemChestModel='/Script/Pal.PalMapObjectItemChestModel',

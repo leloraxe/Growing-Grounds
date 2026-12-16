@@ -446,7 +446,7 @@ do
     -- PK, 16 Dec 2026: every setting but the six bonuses, in the tab's order
     local keys=table.concat(Mod.KEYS,',')
     assert(keys=='standPanel,standBreaks,upgradeAnimation,upgradeRibbon,upgradeWave,upgradeEffectHeight,placementPulse,dockEffect,'
-        ..'showBaseColors,showBaseGlyphs,mapGlyph,chestLabel,versionWarning,researchColors,researchParallax,baseColors,colorResearch,'
+        ..'showBaseColors,showBaseGlyphs,chestLabel,versionWarning,researchColors,researchParallax,baseColors,colorResearch,'
         ..'baseGlyphs,dockSpheres,standMinFightLevel,standIgnoreLuckyPals,standRestSanity,standEatFill,bedSnap,stuckPals,bedCount',keys)
     -- every key the shipped config.lua has, and every line of it the tab leaves alone is one of the bonuses or the way back
     local shipped=load(SHIPPED,'=config.lua','t',{})()
@@ -496,9 +496,9 @@ do
     assert(note.text=='Growing Grounds 0.2.5-beta: your display choices, and the rules of the worlds you host (a dedicated server reads its own config.lua). A base\'s own stand settings win.','the note in the tips box: '..tostring(note.text))
     -- PK, 16 Dec 2026: every setting but the six bonuses, in six parts
     assert(titles(box)=='Monitoring Stand,Effects,Base looks,Worlds you host,Monitoring Stand defaults,Base care (from the next start)','six titles: '..titles(box))
-    local rows=rowsOf(box);assert(#rows==26,'twenty-six rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
+    local rows=rowsOf(box);assert(#rows==25,'twenty-five rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
     local order={'Base settings panel','Work hours and break groups','Upgrade celebration','Rising glow','Ground wave','Glow height','Pulse when a Palbox','Sphere docking effect','Show base colours','Show base glyphs',
-        'Base glyph as its world map icon','Bonus slots on the chest screen','Note when the server runs another version',"Research lab in each work's colour",'Research lab background in motion',
+        'Bonus slots on the chest screen','Note when the server runs another version',"Research lab in each work's colour",'Research lab background in motion',
         'Base colours','Colour research','Base glyphs','Thrown sphere shown in the Palbox','Fight wild Pals from level','Fight Lucky Pals','Rest below SAN','Eat until % full',
         'Sleepy Pals laid on their bed','Stuck base Pals freed','Beds counted only for Pals that sleep'}
     for i,r in ipairs(rows) do
@@ -507,13 +507,13 @@ do
     end
     local want={[1]=true,[2]=true,[3]=true,[4]=true,[5]=false,[7]=false}
     for i,on in pairs(want) do assert(switchOf(rows[i]).CurrentIsOn==on,'row '..i..' shows the live config') end
-    for _,i in ipairs({9,10,11,12,13,14,15,16,17,18,19,21,24,25,26}) do assert(switchOf(rows[i]).CurrentIsOn==true,'row '..i..' is on when the config has no line') end
+    for _,i in ipairs({9,10,11,12,13,14,15,16,17,18,20,23,24,25}) do assert(switchOf(rows[i]).CurrentIsOn==true,'row '..i..' is on when the config has no line') end
     -- the numbers: choices of steps, on the default when the config has no line; Fight Lucky Pals on (the game fights them)
     local function picks(r) return table.concat(r.selections,'|') end
     assert(picks(rows[6])=='1 m|2 m|3 m|4 m|6 m|8 m|10 m|12 m|15 m|20 m' and rows[6].WBP_OptionSettings_ListContentLR.Current==4,'glow height: '..picks(rows[6]))
-    assert(picks(rows[20]):find('^1|5|10|15|') and picks(rows[20]):find('|95|99$') and rows[20].WBP_OptionSettings_ListContentLR.Current==0,'fight level: '..picks(rows[20]))
-    assert(picks(rows[22]):find('^Off|5|10|') and rows[22].WBP_OptionSettings_ListContentLR.Current==6,'SAN: '..picks(rows[22]))
-    assert(picks(rows[23]):find('^50 %%|55 %%') and rows[23].WBP_OptionSettings_ListContentLR.Current==0,'eat fill: '..picks(rows[23]))
+    assert(picks(rows[19]):find('^1|5|10|15|') and picks(rows[19]):find('|95|99$') and rows[19].WBP_OptionSettings_ListContentLR.Current==0,'fight level: '..picks(rows[19]))
+    assert(picks(rows[21]):find('^Off|5|10|') and rows[21].WBP_OptionSettings_ListContentLR.Current==6,'SAN: '..picks(rows[21]))
+    assert(picks(rows[22]):find('^50 %%|55 %%') and rows[22].WBP_OptionSettings_ListContentLR.Current==0,'eat fill: '..picks(rows[22]))
     -- the docking effect: the last row of Effects, a left/right choice of four words, on the player's own value
     local dock=rows[8];assert(dock.parent==box and rows[9].BP_PalTextBlock_Name.text=='Show base colours','the last row of Effects, above Base looks')
     assert(table.concat(dock.selections,'|')=='Catch success|Catch sparkles|Golden sparkles|Off','four values, in order: '..tostring(dock.selections and table.concat(dock.selections,'|')))
@@ -522,13 +522,13 @@ do
     for _,p in ipairs({MENU_CLICK,MENU_HOVER,MENU..':Construct',SETUP,TAB_CLICK,WINDOW..':NextTab',WINDOW..':PreTab',WINDOW..':BackAction',RESET,APPLY,SWITCH,CHOICE}) do
         assert(E.registers[p]==1,'hooked once: '..p) end
     assert(E.registers[PAGE..':SetDefault']==nil,'Restore to Default is not hooked')
-    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 26 rows')==1)
+    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 25 rows')==1)
     -- 300 ms later the values again, unless something changed
     local r5=rows[5];r5:SetSwitcher(true);dock.WBP_OptionSettings_ListContentLR.Current=0;run(300)
     assert(switchOf(r5).CurrentIsOn==false and dock.WBP_OptionSettings_ListContentLR.Current==2,'settled from the live config')
     E.window,E.rows,E.box=w,rows,box
     noErrors('the window made');noGuesses('the window made')
-    say('PASS: the window made: our panel, tab and twenty-six rows with the game\'s words; the hooks once; only the dumps\' names')
+    say('PASS: the window made: our panel, tab and twenty-five rows with the game\'s words; the hooks once; only the dumps\' names')
 end
 
 -- 4. A hover is not a change; a change marks the Game Settings page; Apply saves the six keys and updates the live table
@@ -612,7 +612,7 @@ do
     assert(Mod.rewrite(off,{showBaseColors=true,showBaseGlyphs=true})==SHIPPED,'and back: the same bytes')
     -- the tab: on from the live config, off when it says so, a line you do not have is on
     put(SHIPPED);start({config={showBaseColors=false}});local w=appear();local rows=rowsOf(ours(w))
-    assert(#rows==26 and switchOf(rows[9]).CurrentIsOn==false and switchOf(rows[10]).CurrentIsOn==true,'colours off, glyphs on, from the live config')
+    assert(#rows==25 and switchOf(rows[9]).CurrentIsOn==false and switchOf(rows[10]).CurrentIsOn==true,'colours off, glyphs on, from the live config')
     assert(rows[9].BP_PalTextBlock_Name.text:find('Show base colours',1,true) and rows[10].BP_PalTextBlock_Name.text:find('Show base glyphs',1,true),'their labels')
     -- Apply: both written, the live table follows at once, said among the switches turned off
     put(SHIPPED);rows[10]:SetSwitcher(false);fire(SWITCH,switchOf(rows[10]));fire(APPLY,w.GameSettings)
@@ -628,17 +628,17 @@ do
     assert(switchOf(rows[9]).CurrentIsOn==true and switchOf(rows[10]).CurrentIsOn==true and get()==older,'on without their lines, nothing written by looking')
     rows[2]:SetSwitcher(false);fire(SWITCH,switchOf(rows[2]));fire(APPLY,w.GameSettings)
     t=get();assert(t:find('    showBaseColors = true,',1,true) and t:find('    showBaseGlyphs = true,',1,true) and assert(load(t,'=t','t',{}))().showBaseGlyphs==true,'added as on: '..t)
-    -- the two research lab switches (moved from Palished, PK 2026-12-15): on in the shipped file, in rows 14 and 15, written and read like the others
+    -- the two research lab switches (moved from Palished, PK 2026-12-15): on in the shipped file, in rows 13 and 14, written and read like the others
     assert(SHIPPED:find('    researchColors = true,\n',1,true) and SHIPPED:find('    researchParallax = true,\n',1,true),'the shipped config.lua names both, on')
     put(SHIPPED);start({config={researchColors=false}});w=appear();rows=rowsOf(ours(w))
-    assert(#rows==26 and switchOf(rows[14]).CurrentIsOn==false and switchOf(rows[15]).CurrentIsOn==true,'lab colours off, background on, from the live config')
+    assert(#rows==25 and switchOf(rows[13]).CurrentIsOn==false and switchOf(rows[14]).CurrentIsOn==true,'lab colours off, background on, from the live config')
     local offr=assert(Mod.rewrite(SHIPPED,{researchColors=false,researchParallax=false}))
     assert(offr:find('    researchColors = false,\n',1,true) and offr:find('    researchParallax = false,\n',1,true) and Mod.rewrite(offr,{researchColors=true,researchParallax=true})==SHIPPED,'both lines rewritten in place and back')
-    put(SHIPPED);rows[15]:SetSwitcher(false);fire(SWITCH,switchOf(rows[15]));fire(APPLY,w.GameSettings)
+    put(SHIPPED);rows[14]:SetSwitcher(false);fire(SWITCH,switchOf(rows[14]));fire(APPLY,w.GameSettings)
     t=get();assert(t:find('    researchParallax = false,\n',1,true) and t:find('    researchColors = false,\n',1,true),'written: '..t)
     assert(GG.config.researchColors==false and GG.config.researchParallax==false and logged('off: researchColors, researchParallax')==1,'the live table follows, said among the switches turned off')
     put(older);start();w=appear();rows=rowsOf(ours(w))
-    assert(switchOf(rows[14]).CurrentIsOn==true and switchOf(rows[15]).CurrentIsOn==true and get()==older,'on without their lines, nothing written by looking')
+    assert(switchOf(rows[13]).CurrentIsOn==true and switchOf(rows[14]).CurrentIsOn==true and get()==older,'on without their lines, nothing written by looking')
     rows[2]:SetSwitcher(false);fire(SWITCH,switchOf(rows[2]));fire(APPLY,w.GameSettings)
     t=get();assert(assert(load(t,'=t','t',{}))().researchColors==true and assert(load(t,'=t','t',{}))().researchParallax==true,'added as on: '..t)
     noErrors('base looks');noGuesses('base looks')
@@ -649,7 +649,7 @@ end
 -- round from its key, base care said to wait for the next start; a number set by hand between two steps is a place of its own.
 do
     put(SHIPPED);start();local w=appear();local rows=rowsOf(ours(w))
-    local height,lucky,san,bed=rows[6],rows[21],rows[22],rows[24]
+    local height,lucky,san,bed=rows[6],rows[20],rows[21],rows[23]
     height.WBP_OptionSettings_ListContentLR.Current=6;fire(CHOICE,height.WBP_OptionSettings_ListContentLR)
     lucky:SetSwitcher(false);fire(SWITCH,switchOf(lucky))
     san.WBP_OptionSettings_ListContentLR.Current=0;fire(CHOICE,san.WBP_OptionSettings_ListContentLR)
@@ -663,8 +663,8 @@ do
     assert(GG.config.bedSnap==false and logged('base care switches take effect at the next start')==1,'base care waits for the next start')
     -- a number set by hand between two steps: its own place in the row, kept when nothing moves
     put((SHIPPED:gsub('standRestSanity = 30','standRestSanity = 33')));start({config={standRestSanity=33}});w=appear();rows=rowsOf(ours(w))
-    local picks=table.concat(rows[22].selections,'|')
-    assert(picks:find('|30|33|35|',1,true) and rows[22].selections[rows[22].WBP_OptionSettings_ListContentLR.Current+1]=='33','33 shown in its place: '..picks)
+    local picks=table.concat(rows[21].selections,'|')
+    assert(picks:find('|30|33|35|',1,true) and rows[21].selections[rows[21].WBP_OptionSettings_ListContentLR.Current+1]=='33','33 shown in its place: '..picks)
     local before=get();fire(APPLY,w.GameSettings);assert(get()==before,'nothing moved: nothing written')
     noErrors('new rows');noGuesses('new rows')
     say('PASS: the rows of 16 Dec: numbers written bare, Fight Lucky Pals inverted, base care at the next start, a hand-set number kept')
@@ -681,7 +681,7 @@ end
 -- 7. A window closed and another made at the same address (the engine reuses memory): the panel is built again in the new one
 do
     put(SHIPPED);start();local w=appear();assert(ours(w))
-    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==26,'the new window has its panel and rows')
+    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==25,'the new window has its panel and rows')
     for _,r in ipairs(rowsOf(ours(w2))) do assert(r.constructs==1 and r.BP_PalTextBlock_Name.text~='default') end
     -- the game builds its pages again: ours again after it, once
     local made=E.created;fire(RESET,w2);run(100);assert(E.created==made,'a ResetInnerSettingWidgets that kept our panel builds nothing twice')
@@ -751,17 +751,17 @@ do
     assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
     assert(imageOf(stand.children[2]).texture.name=='settings-stand-pals' and imageOf(stand.children[2]).visibility==4,'the Pal list shown')
     assert(logged('Mod Settings tab: 4 pictures in, ')==1,'the time it took, said once')
-    assert(#rowsOf(box)==26,'the rows still')
+    assert(#rowsOf(box)==25,'the rows still')
     -- refused by the engine, then absent: an empty box, said once, the rows there
     put(SHIPPED);start({refuse=true})
     w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
     local pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==26 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
+    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==25 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
     os.remove(dir..'/assets/settings-stand-panel.jpg')
     put(SHIPPED);start()
     w=appear();box=ours(w);showOurs(w);for _=1,4 do run(100) end
     pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and #rowsOf(box)==26 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
+    assert(pic.visibility==1 and #rowsOf(box)==25 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
     assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
     shipTo('assets/settings-stand-panel.jpg')
     say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
@@ -825,6 +825,6 @@ do
     box:SetVisibility(1);run(500);E.playFails=true;box:SetVisibility(4);run(500);E.playFails=nil
     assert(E.players[1].state=='closed' and logged('settings-upgrade.mp4 stopped: ')==1 and #errors==0,'a failing player: closed, said, no error out of the timer')
     assert(not glow.resource and glow.texture.name=='settings-upgrade','its still is back')
-    run(500);assert(#rowsOf(box)==26,'the panel lives on')
+    run(500);assert(#rowsOf(box)==25,'the panel lives on')
     say('PASS: each clip is a video over its still: opened once the stills are in, takes the still\'s place at its first frame, pauses while hidden, closes with its window; missing, refused or failing, the still stays')
 end
