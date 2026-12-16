@@ -12,15 +12,17 @@ return function(E)
     local function stringValue(value)
         return type(value)=='string' and value or value:ToString()
     end
+    -- A row's value reads in the player's language when the row names a text (PK, 2026-12-11: "+25 slots").
+    local function shown(spec, value, texts)
+        local shape=spec.displayText and texts[spec.displayText] or spec.display
+        return value==0 and texts.off or (spec.flag and texts.on or shape and string.format(shape,value) or tostring(value))
+    end
     local function paint(row, spec, value)
         local texts=E.texts()
         row.Text_OptionTitle:SetText(FText(texts[spec.title]))
         row:SetToolTipText(FText(texts[spec.tip]))
         if value~=nil then
-            -- A row's value reads in the player's language when the row names a text (PK, 2026-12-11: "+25 slots").
-            local shape=spec.displayText and texts[spec.displayText] or spec.display
-            local display=value==0 and texts.off or (spec.flag and texts.on or shape and string.format(shape,value) or tostring(value))
-            row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value:SetText(FText(display))
+            row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value:SetText(FText(shown(spec,value,texts)))
         end
     end
     local function findChild(panel, path)
@@ -88,6 +90,67 @@ return function(E)
         slot:SetSize({X=size,Y=size})
         column.Slot:SetPosition({X=position.X+size*1.3,Y=position.Y})
     end
+    -- GG's values carry a unit ("+18 slots", "64 boxes", "+18 emplacements") and start where the game's short ones do, so
+    -- they ran over the slider (PK, 2026-12-15: "the text here should probably be offset slighly to the left so if doesnt
+    -- overlap the slider"). Once the rows are laid out, the widest value each row can show in this language is measured,
+    -- and every GG value text moves left by the same amount, just clear of the slider: one column, the game's rows
+    -- untouched. The row's value text and slider sit in one CanvasPanel (WBP_OptionSettings_ListContentSlider); a layout
+    -- other than two slots on the same left anchor moves nothing and says so once.
+    local GAP, FIT_DELAY, FIT_TRIES = 8, 100, 20
+    local function later(ms, fn)
+        if type(ExecuteInGameThreadWithDelay)=='function' then
+            ExecuteInGameThreadWithDelay(ms, function() E.guard('World Settings value column', fn) end)
+        end
+    end
+    local function leftEdge(slot, width)
+        return slot:GetPosition().X - slot:GetAlignment().X * width
+    end
+    -- The shift in canvas units, or nil while a row is not laid out yet (no width), or false for a layout not as expected.
+    function W.valueShift(state)
+        local texts, need = E.texts(), 0
+        for _, spec in ipairs(fields) do
+            local entry = owned[state.rows[spec.key] or '']
+            local row = entry and entry.row
+            if not E.valid(row) then return nil end
+            local box = row.WBP_OptionSettings_ListContentSlider
+            local text, slider = box.BP_PalTextBlock_Value, box.Slider
+            local tslot, sslot = text.Slot, slider.Slot
+            if not (E.valid(tslot) and E.valid(sslot) and tslot:IsA('/Script/UMG.CanvasPanelSlot') and sslot:IsA('/Script/UMG.CanvasPanelSlot'))
+                or tslot:GetAnchors().Minimum.X ~= sslot:GetAnchors().Minimum.X then
+                return false
+            end
+            local sliderLeft = leftEdge(sslot, sslot:GetSize().X)
+            for _, value in ipairs({spec.min, spec.max, state.draft[spec.key]}) do
+                text:SetText(FText(shown(spec, value, texts)))
+                text:ForceLayoutPrepass()
+                local width = text:GetDesiredSize().X
+                if not (width > 0) then paint(row, spec, state.draft[spec.key]); return nil end
+                need = math.max(need, leftEdge(tslot, width) + width + GAP - sliderLeft)
+            end
+            paint(row, spec, state.draft[spec.key])
+        end
+        return math.max(0, need)
+    end
+    local function fitValues(state, tries)
+        if state.fitted or not E.valid(state.menu) or screens[state.menu:GetFullName()] ~= state or state.initializing then
+            state.fitting = false
+            return
+        end
+        local shift = W.valueShift(state)
+        if shift == nil then
+            if tries > 1 then later(FIT_DELAY, function() fitValues(state, tries - 1) end) else state.fitting = false end
+            return
+        end
+        state.fitted, state.fitting = true, false
+        if shift == false then
+            E.log('World Settings: value texts left in place (the row layout is not the one expected)')
+            return
+        end
+        for _, spec in ipairs(fields) do
+            owned[state.rows[spec.key]].row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value:SetRenderTranslation({X = -shift, Y = 0})
+        end
+        E.log(string.format('World Settings: value texts %.0f px left, clear of the sliders', shift))
+    end
     function W.attach(menu, state)
         -- Keep the draft pending even when native assets are not ready yet.
         -- W.refresh retries it after each ordinary reconciliation.
@@ -99,7 +162,7 @@ return function(E)
         for _, spec in ipairs(fields) do
             local row = findChild(panel, state.rows[spec.key])
             if not E.valid(row) then
-                state.positioned = false
+                state.positioned, state.fitted = false, false
                 forgetRow(state.rows[spec.key])
                 row = object('/Script/UMG.Default__WidgetBlueprintLibrary'):Create(menu,class,menu:GetOwningPlayer())
                 assert(E.valid(row), 'Cannot create World Settings row')
@@ -121,6 +184,10 @@ return function(E)
         end
         positionGroup(menu,state,panel)
         state.initializing = false
+        if not state.fitted and not state.fitting then
+            state.fitting = true
+            later(FIT_DELAY, function() fitValues(state, FIT_TRIES) end)
+        end
     end
     function W.setup(menu, world, isNew)
         local name = menu:GetFullName()

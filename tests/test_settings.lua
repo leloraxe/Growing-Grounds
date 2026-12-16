@@ -733,3 +733,103 @@ do
     files=previous
 end
 print('PASS: a file without the Palbox, torch or structure health start level keeps start 1; the shipped config.lua names 1, 5 and 5')
+
+do
+    -- GG's values with a unit ran over the slider (PK, 15 Dec 2026): once the rows are laid out, every GG value text moves
+    -- left by one amount, from the widest value a row can show in this language. Mock layout: the value text at X 0, the
+    -- slider at X 50 (both left anchored), 10 px a character once laid out.
+    local timers, laidOut, CHAR, measured, n = {}, false, 10, {}, 0
+    ExecuteInGameThreadWithDelay = function(_, fn) timers[#timers+1] = fn end
+    local function run() local list = timers; timers = {}; for _, fn in ipairs(list) do fn() end end
+    local anchorX = 0
+    local function slot(x)
+        n = n + 1
+        local s = obj('slot'..n, {})
+        s.IsA = function(_, class) return class == '/Script/UMG.CanvasPanelSlot' end
+        s.GetPosition = function() return {X = x, Y = 0} end
+        s.GetAlignment = function() return {X = 0, Y = 0.5} end
+        s.GetSize = function() return {X = 360, Y = 30} end
+        s.GetAnchors = function() return {Minimum = {X = x == 0 and 0 or anchorX, Y = 0}, Maximum = {X = 0, Y = 0}} end
+        return s
+    end
+    local library = objects['/Script/UMG.Default__WidgetBlueprintLibrary']
+    local nativeCreate = library.Create
+    library.Create = function()
+        nextRow = nextRow + 1
+        local text = obj('value'..nextRow, {Slot = slot(0)})
+        text.SetText = function(self, v) self.text = v end
+        text.ForceLayoutPrepass = function() end
+        text.GetDesiredSize = function(self)
+            measured[self.text] = true
+            return {X = laidOut and #self.text * CHAR or 0, Y = 20}
+        end
+        text.SetRenderTranslation = function(self, v) self.shift = v end
+        return obj('row'..nextRow, {Text_OptionTitle = {SetText = function(self, v) self.text = v end},
+            SetToolTipText = function(self, v) self.tip = v end,
+            WBP_OptionSettings_ListContentSlider = obj('box'..nextRow, {BP_PalTextBlock_Value = text, Slider = obj('bar'..nextRow, {Slot = slot(50)})}),
+            SetupIntValue = function(self, v, min, max) self.value = v; self.min = min; self.max = max end})
+    end
+    local function screen(name)
+        local rows = obj('panel'..name, {children = {}})
+        function rows:GetChildrenCount() return #self.children end
+        function rows:GetChildAt(i) return self.children[i + 1] end
+        function rows:AddChild(row) self.children[#self.children + 1] = row; return {SetPadding = function() end} end
+        return obj('menu'..name, {ScrollBox_DifficultySetting = rows, WorldSettings_BaseCampWorkerNum = obj('native'..name, {OptionType = 1}),
+            GetOwningPlayer = function() end}), rows
+    end
+    local function value(row) return row.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value end
+    local function longest()
+        local most = 0
+        for text in pairs(measured) do most = math.max(most, #text) end
+        return most
+    end
+    logs = {}
+    language = 'en'
+    local V = dofile(root..'src/world_settings.lua')(withUtil(E))
+    local m1, rows1 = screen('fit1')
+    V.setup(m1, a, false)
+    assert(#rows1.children == 16 and #timers == 1, 'one fit pass waits for the rows to be laid out')
+    V.change(rows1.children[3], 30); V.change(rows1.children[3], 40)
+    assert(#timers == 1, 'redrawing the rows does not stack fit passes')
+    run()
+    assert(#timers == 1 and value(rows1.children[1]).shift == nil, 'not laid out yet: nothing moves, the pass comes back')
+    laidOut = true
+    run()
+    local chest = Texts.get('en').chestCapValue
+    assert(measured[string.format(chest, 50)], "the chest row's widest value (its maximum) is measured")
+    local shift = longest() * CHAR + 8 - 50
+    assert(shift > 0, 'English values with a unit need room')
+    for i = 1, 16 do
+        local moved = value(rows1.children[i]).shift
+        assert(moved and moved.X == -shift and moved.Y == 0, 'every GG value text moves by the same amount, row '..i)
+    end
+    assert(value(rows1.children[3]).text == string.format(chest, rows1.children[3].value), 'the measured row shows its own value again')
+    assert(logs[#logs] == string.format('World Settings: value texts %.0f px left, clear of the sliders', shift))
+    assert(#timers == 0, 'one fit per screen')
+    V.change(rows1.children[3], 20); run()
+    assert(#timers == 0 and value(rows1.children[3]).shift.X == -shift, 'a moved slider keeps the column')
+    -- French values are longer: the column moves further.
+    measured, language = {}, 'fr'
+    local m2, rows2 = screen('fit2')
+    V.setup(m2, a, false); run()
+    local french = longest() * CHAR + 8 - 50
+    assert(measured[string.format(Texts.get('fr').chestCapValue, 50)] and french > shift and value(rows2.children[1]).shift.X == -french,
+        'French: '..french..' px')
+    -- Short values fit: nothing moves.
+    measured, language, CHAR = {}, 'en', 1
+    local m3, rows3 = screen('fit3')
+    V.setup(m3, a, false); run()
+    assert(value(rows3.children[3]).shift.X == 0, 'values that fit stay in place')
+    -- A layout not as expected (the slider on another anchor) moves nothing and says so.
+    CHAR, anchorX = 10, 0.5
+    local m4, rows4 = screen('fit4')
+    V.setup(m4, a, false); run()
+    assert(value(rows4.children[3]).shift == nil and logs[#logs] == 'World Settings: value texts left in place (the row layout is not the one expected)')
+    -- A screen closed before the rows are laid out stops its pass.
+    anchorX, laidOut = 0, false
+    local m5, rows5 = screen('fit5')
+    V.setup(m5, a, false); m5.alive = false; run()
+    assert(#timers == 0 and value(rows5.children[3]).shift == nil, 'a closed screen stops its pass')
+    library.Create, ExecuteInGameThreadWithDelay, language = nativeCreate, nil, 'en'
+end
+print('PASS: GG value texts move left as one column, by the widest value a row can show in its language, clear of the sliders')
