@@ -2,32 +2,34 @@
 -- version 2, copied unchanged from Palished: a left-column entry under Controls, a page with one tab for each of PK's mods).
 -- PK's choice, 2026-12-11: the menu is per player ("what each player sees"). Then, 2026-12-16: "All settings and feature,
 -- exept the main one, needs to be 100% on the settings tab": every setting but the six base bonuses (range, chests, Palbox,
--- torches, Pal EXP, structures, which stay in World Settings) has a row here. The rows of the parts "Worlds you host",
--- "Monitoring Stand defaults" and the bed fix and rescue of "Base care" are rules of the world: they act where the world is
--- hosted (solo, a co-op host); a dedicated server reads its own config.lua, and a guest's row changes nothing there. The
--- base's own settings at its stand still win over the stand defaults. The way back (resetToVanilla) stays in config.lua.
+-- torches, Pal EXP, structures, which stay in World Settings) has a row here, in one part per topic (PK, 2026-12-16). The
+-- rows marked "(host)" (HOST: the stand defaults, the dock spheres, the world's colours, research and glyphs, the bed fix and
+-- the rescue) are rules of the world: they act where the world is hosted (solo, a co-op host); a dedicated server reads its
+-- own config.lua, and a guest's row changes nothing there. The base's own settings at its stand still win over the stand
+-- defaults. The way back (resetToVanilla) stays in config.lua.
 --   Monitoring Stand: standPanel         the stand screen's panel with the base's settings (off: the game's own screen)
 --                     standBreaks        the break feature on this screen: the work menu's group column and the
 --                                        panel's work hours, group letters and legend (the base's hours still apply)
---   Effects:          upgradeAnimation   the whole upgrade celebration (boundary bounce, ground wave, glow)
+--   Base upgrade:     upgradeAnimation   the whole upgrade celebration (boundary bounce, ground wave, glow)
 --                     upgradeRibbon      its rising glow; off turns the ground wave off with it
 --                     upgradeWave        its ground wave; shown only while the glow is on
 --                     placementPulse     the ground pulse of a Palbox just placed (independent of the three above)
---                     dockEffect         the effect when a Pal sphere docks (PK, 2026-12-12: "make them configurable by the
+--   Pal spheres:      dockEffect         the effect when a Pal sphere docks (PK, 2026-12-12: "make them configurable by the
 --                                        player in settings, id pick the first one by default, the one where you finish
 --                                        catching a pal"): a left/right choice, the one row that is not a switch. 'catch' (the
 --                                        effect of a catch's end, the default), 'close' (the catch sparkles), 'sparkles' (the
 --                                        golden ones), 'off'. A word not in that list, or none, reads as 'catch'
---   Effects also:     upgradeEffectHeight the glow's height above the ground, a choice of metres
---   Base looks:       showBaseColors     off: every Palbox in the game's own teal on THIS machine (PK, 2026-12-12: "settings to
+--   Base upgrade also: upgradeEffectHeight the glow's height above the ground, a choice of metres
+--   Colours, glyphs:  showBaseColors     off: every Palbox in the game's own teal on THIS machine (PK, 2026-12-12: "settings to
 --                                        disable any cosmetic settings"); the colour card still sets the base's colour
 --                     showBaseGlyphs     off: no base glyph drawn on this machine
---                     researchColors     off: the research lab in the game's gold (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
+--   Research lab:     researchColors     off: the research lab in the game's gold (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
 --                     researchParallax   off: the lab's background pattern stands still
---                     chestLabel, versionWarning (2026-12-16): the chests' bonus label, the colour card's note that the
---                                        server runs another GG version (the world map keeps the game's base icons: PK, 16 Dec)
---   Worlds you host:  baseColors, colorResearch, baseGlyphs (World Settings rows until 2026-12-16), dockSpheres
---   Stand defaults:   standMinFightLevel, standIgnoreLuckyPals (shown as "Fight Lucky Pals", the other way round),
+--   Chests:           chestLabel (2026-12-16): the chests' bonus label. Colours and glyphs also: versionWarning, the colour
+--                                        card's note that the server runs another GG version (the world map keeps the game's
+--                                        base icons: PK, 16 Dec); baseColors, colorResearch, baseGlyphs (host; World Settings
+--                                        rows until 2026-12-16). Pal spheres also: dockSpheres (host)
+--   Monitoring Stand also: standMinFightLevel, standIgnoreLuckyPals (shown as "Fight Lucky Pals", the other way round),
 --                     standRestSanity, standEatFill: choices; the hour lists stay at the stand's panel and in config.lua
 --   Base care:        bedSnap, stuckPals (where the world is hosted, from the next start), bedCount (this machine, next start)
 --                                        Display only, like every row here: they never stop this machine from serving what the
@@ -64,10 +66,10 @@ return function(E)
     local STEP, IDLE = 100, 500 -- ms between steps while pictures or videos come in; once they are in, or our tab is not shown
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
-    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight',
-        'placementPulse', 'dockEffect', 'showBaseColors', 'showBaseGlyphs', 'chestLabel', 'versionWarning',
-        'researchColors', 'researchParallax', 'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres',
-        'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill', 'bedSnap', 'stuckPals', 'bedCount'}
+    M.KEYS = {'standPanel', 'standBreaks', 'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill',
+        'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
+        'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
+        'researchColors', 'researchParallax', 'chestLabel', 'bedSnap', 'stuckPals', 'bedCount'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
@@ -120,41 +122,44 @@ return function(E)
     end
     local function indexOf(list, v) for i, w in ipairs(list) do if w == v then return i - 1 end end; return 0 end
     local SECTIONS = {
-        -- pictures: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"), two of one size per
-        -- section, 350 x 220 (PK, 2026-12-12: "make both gif the same sizing ... Sizing also for the monitoring stand");
-        -- tools/settings_pictures.py cuts them. The stand's panel beside the Pal list with its group letters (PK's captures of
-        -- 2026-12-11), in the rows' order.
-        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks'}, pictures = {
+        -- One part per topic (PK, 2026-12-16: "if its stand monitor related all stand monitor relatele shoudl be
+        -- togheter"); before, the parts followed who a row was for, and the stand came in two places. A row that only acts
+        -- where the world is hosted says so after its label (HOST below).
+        -- pictures: above the part's rows, centred (PK, 2026-12-11: "the picture in the settings"), 350 x 220 each, two in a
+        -- row or one alone (PK, 2026-12-12: "make both gif the same sizing"; 2026-12-16: "some visual would be nice to have
+        -- in the settings"); tools/settings_pictures.py cuts them from real captures.
+        -- The stand: its panel beside the Pal list with its group letters (PK's captures of 2026-12-11); then the four
+        -- values each new stand starts with in a world you host (the base's own, set at its stand, win).
+        {title = 'modsStandTitle', keys = {'standPanel', 'standBreaks', 'standMinFightLevel', 'standIgnoreLuckyPals',
+            'standRestSanity', 'standEatFill'}, pictures = {
             {file = 'assets/settings-stand-panel.jpg'}, {file = 'assets/settings-stand-pals.jpg'}}},
-        -- the celebration itself: the blue glow rising at the base's edge, a frame of the mod's public upgrade animation
-        -- (assets/showcase/growing-grounds-upgrade-web.gif, frame 118); PK wanted the circle shown
-        -- (2026-12-11: "let me do a recording for the palbox upgrade"), and his recording had the edge out of view
-        -- clip: then 3.5 s of that animation, playing while the tab shows (PK, 2026-12-11: "put the gif ... like 3 to 4
-        -- seconds of it"): frames 96 to 164, one in two, 10 a second, from the still above.
-        -- Beside it, 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second; PK: "with
-        -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
-        -- screen closing, the level 25 badge.
-        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight',
-            'placementPulse', 'dockEffect'}, pictures = {
+        -- The upgrade celebration: the blue glow rising at the base's edge (the mod's public upgrade animation, frames 96 to
+        -- 164, one in two, from frame 118), and 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s:
+        -- Base Upgrade pressed, the screen closing, the level 25 badge); each a clip, playing while the tab shows.
+        {title = 'modsUpgradeTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight',
+            'placementPulse'}, pictures = {
             {file = 'assets/settings-upgrade.jpg', video = 'assets/settings-upgrade.mp4'},
             {file = 'assets/settings-upgrade-game.jpg', video = 'assets/settings-upgrade-game.mp4'},
         }},
-        -- The four parts below have pictures since PK, 2026-12-16: "some visual would be nice to have in the settings".
-        -- What this machine draws (src/colors.lua, src/glyph.lua, src/lab_colors.lua): a base in its colour under its
-        -- glyph, the research trees in their works' colours.
-        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'chestLabel', 'versionWarning',
-            'researchColors', 'researchParallax'}, pictures = {
-            {file = 'assets/settings-base-look.jpg'}, {file = 'assets/settings-lab-colours.jpg'}}},
-        -- rules of the world where it is hosted (PK, 2026-12-16); the three were World Settings rows before: the colour
-        -- card with its locked colours, and the docked spheres' close-up of the page's clip
-        {title = 'modsWorldTitle', keys = {'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres'}, pictures = {
-            {file = 'assets/settings-colour-card.jpg'}, {file = 'assets/settings-dock.jpg', video = 'assets/settings-dock.mp4'}}},
-        -- the stand's own column, where each base changes these four
-        {title = 'modsStandDefaultsTitle', keys = {'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill'},
-            pictures = {{file = 'assets/settings-stand-defaults.jpg'}}},
+        -- A sphere at the Palbox: the docking effect, and the thrown sphere shown in the dock (the page's clip's close-up)
+        {title = 'modsSpheresTitle', keys = {'dockEffect', 'dockSpheres'}, pictures = {
+            {file = 'assets/settings-dock.jpg', video = 'assets/settings-dock.mp4'}}},
+        -- What this machine draws, then the world's own switches (World Settings rows until 2026-12-16), then the colour
+        -- card's note: a base in its colour under its glyph, the colour card with its locked colours.
+        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs',
+            'versionWarning'}, pictures = {
+            {file = 'assets/settings-base-look.jpg'}, {file = 'assets/settings-colour-card.jpg'}}},
+        -- the research trees in their works' colours (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
+        {title = 'modsLabTitle', keys = {'researchColors', 'researchParallax'}, pictures = {{file = 'assets/settings-lab-colours.jpg'}}},
+        {title = 'modsChestsTitle', keys = {'chestLabel'}},
         -- Palished's bed count card: the work came from Palished
         {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}, pictures = {{file = 'assets/settings-bed-count.jpg'}}},
     }
+    -- The rows that act only where the world is hosted (solo, a co-op host; a dedicated server reads its config.lua):
+    -- their label ends with the host mark, " (host)" in English.
+    local HOST = {standMinFightLevel = true, standIgnoreLuckyPals = true, standRestSanity = true, standEatFill = true,
+        dockSpheres = true, baseColors = true, colorResearch = true, baseGlyphs = true, bedSnap = true, stuckPals = true}
+    M.HOST = HOST
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
         dockEffect = 'modsDock', showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs',
@@ -529,7 +534,7 @@ return function(E)
                 local slot = box:AddChildToVerticalBox(row)
                 if valid(sample) then slot:SetPadding(sample.Slot.Padding) end
                 row:SetInteractable(true)
-                row.BP_PalTextBlock_Name:SetText(FText(texts[LABELS[key]]))
+                row.BP_PalTextBlock_Name:SetText(FText(texts[LABELS[key]] .. (HOST[key] and (' ' .. texts.modsHostMark) or '')))
                 local r = {key = key, row = row, choices = CHOICES[key] and {} or nil} -- a choice's words: fill(p)
                 p.rows[#p.rows + 1] = r
                 p.byKey[key] = r

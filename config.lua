@@ -56,7 +56,7 @@ return {
     -- Base level where the structure health bonus begins (1..34; default 5). Nothing up to this level, then
     -- an even climb to the cap at level 35. 1 gives the rule of 0.2.4 (+10% per level from level 1).
     structureStartLevel = 5,
-    -- Monitoring Stand (server; the four single values are also the tab's "Monitoring Stand defaults", the hour lists are
+    -- Monitoring Stand (server; the four single values are also rows of the tab's "Monitoring Stand", marked "(host)"; the hour lists are
     -- set at each stand). Base Pals obey their stand. The values below are the SERVER'S DEFAULTS:
     -- players set each base at its stand, the server keeps that per base, and a value a player set for a
     -- base wins over the one here. A setting nobody has changed at a base uses these. Every default below keeps the
@@ -82,7 +82,7 @@ return {
     -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal
     -- in a group in the stand's menu (last column); a new Pal is in group A. Example: A = {3}, B = {4}.
     standGroupBreakHours = {A = {}, B = {}, C = {}, D = {}, E = {}, F = {}},
-    -- Base colours (server and every player; the tab's "Base colours", in its part "Worlds you host"; a World Settings row
+    -- Base colours (server and every player; the tab's "Base colours (host)", in its part "Base colours and glyphs"; a World Settings row
     -- until 16 Dec 2026, a world's saved line of it read no more). Each colour is a research at the end of a lab tree; once a
     -- guild has it, any of its bases can wear it (a card beside the base menu): Palbox glow, boundary and level-up glow.
     -- false adds no research to the lab and shows every base in the game's own teal. The lab keeps a finished
@@ -135,7 +135,7 @@ return {
     -- sparkles, 'sparkles' = golden sparkles, 'off' = none. Any other word, or no line, means 'catch'.
     dockEffect = 'catch',
     -- Base looks, what YOU see (each player's own choice, on your own machine; also in Settings > Mod Settings > Growing Grounds >
-    -- Base looks; a line you do not have means true). Display only: they never stop this machine from serving what the server
+    -- Base colours and glyphs, Research lab, Chests; a line you do not have means true). Display only: they never stop this machine from serving what the server
     -- or a guest asks of it. The size, height, brightness and facing of a glyph are the BASE's: set at its Palbox, seen by all.
     -- false: every Palbox in the game's own teal on your machine (the colour card still sets the base's colour).
     showBaseColors = true,

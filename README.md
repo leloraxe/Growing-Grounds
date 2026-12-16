@@ -173,7 +173,7 @@ Update the server and every client together. See [release notes](publishing/rele
   bands (the icons a little brighter at each level), lines, header, texts, nodes, scrollbar
   and background, a grid of the work's icons that drifts slowly and follows the scroll,
   the empty strip under the last band taken out of the scroll, and the "Research in progress"
-  bar in the colour of what is being researched, with a badge of its icon and level. Two rows in Mod Settings > Growing Grounds > Base looks,
+  bar in the colour of what is being researched, with a badge of its icon and level. Two rows in Mod Settings > Growing Grounds > Research lab,
   both on by default: "Research lab in each work's colour" and "Research lab background in
   motion"; they follow at the next time you open the lab, and off gives the game's gold back.
   They change what you see on your own screen only.

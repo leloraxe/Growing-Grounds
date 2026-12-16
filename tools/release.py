@@ -44,7 +44,6 @@ RUNTIME = [
     'assets/settings-colour-card.jpg',
     'assets/settings-dock.jpg',
     'assets/settings-dock.mp4',
-    'assets/settings-stand-defaults.jpg',
     'assets/settings-bed-count.jpg',
     'assets/chest-bonus.png',
     'assets/palbox-bonus.png',

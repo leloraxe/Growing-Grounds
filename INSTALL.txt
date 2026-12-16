@@ -261,10 +261,10 @@ Configuration
   structures: World Settings) and resetToVanilla is also a row of the Growing Grounds tab in
   Settings > Mod Settings (the stand's hour lists excepted: set them at each stand); the
   game's own "apply?" question saves them here. A dedicated server has no Settings window:
-  edit its config.lua. Rows for the worlds you host (colours, glyphs, dock spheres, stand
-  defaults, base care) act where the world is hosted: on a guest they change nothing there.
+  edit its config.lua. A row marked "(host)" acts only where the world is hosted (solo or
+  co-op host): on a guest it changes nothing there.
 - researchColors=true, researchParallax=true: what you see in the research lab, on your own game
-  only (also rows of Settings > Mod Settings > Growing Grounds > Base looks). researchColors: each
+  only (also rows of Settings > Mod Settings > Growing Grounds > Research lab). researchColors: each
   tree, its levels, nodes, lines, texts and background in the colour of its work, the Lv.8 band
   included, and the "Research in progress" bar in the colour of what is being researched; false
   gives the game's gold back. researchParallax: the lab's background pattern drifts slowly and

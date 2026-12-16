@@ -8,15 +8,14 @@ Sources:
   - the glow: the public upgrade animation (assets/showcase/growing-grounds-upgrade-web.gif), frames 96 to 164, one in two
   - the game: PK's recording ~/Videos/Screencasts/Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second
   - the stand: PK's two captures of 2026-12-11 (.local/stand-shots-20261211/, not in git), the panel and the Pal list
-  - Base looks (PK, 2026-12-16: "some visual would be nice to have in the settings"): a test copy's base in pink under
+  - Colours and glyphs, research lab (PK, 2026-12-16: "some visual would be nice to have in the settings"): a test copy's base in pink under
     its glyph (.local/colorful-base-20261212/probe/shots/size-base.png) and the research trees in their works' colours
     (.local/lab-colours-in-gg-20261215.png)
-  - Worlds you host: the colour card of the page (assets/showcase/glance/base-look-card.jpg) and the docked spheres'
+  - the colour card of the page (assets/showcase/glance/base-look-card.jpg) and the docked spheres'
     close-up from the page's clip (assets/showcase/refresh/growing-grounds-dock-spheres.webp, frames 47 to 106)
-  - Monitoring Stand defaults: PK's stand screen of 2026-12-15 (.local/eat-fill-20261215/pk-stand-screen-20261215.webp)
   - Base care: Palished's bed count card (../Palished/assets/showcase/card-bed-count.png), the work moved here from it
 Writes into assets/; prints what it wrote. Names given on the command line (stand, glow, game, looks, world,
-defaults, care) cut only those; none cuts them all.
+care) cut only those; none cuts them all.
 """
 import glob
 import os
@@ -120,18 +119,12 @@ def world():
     clip("settings-dock", frames, still=1)
 
 
-def defaults():
-    # 1071 x 885: this base's column, its four values and the work hours' first row
-    print(save(fit(Image.open(LOCAL / "eat-fill-20261215/pk-stand-screen-20261215.webp"), (548, 152, 464, 292)),
-               "assets/settings-stand-defaults.jpg", 90))
-
-
 def care():
     print(save(fit(Image.open(ROOT.parent.parent / "Palished/assets/showcase/card-bed-count.png"), (67, 0, 1145, 720)),
                "assets/settings-bed-count.jpg", 90))
 
 
 if __name__ == "__main__":
-    parts = {"stand": stand, "glow": glow, "game": game, "looks": looks, "world": world, "defaults": defaults, "care": care}
+    parts = {"stand": stand, "glow": glow, "game": game, "looks": looks, "world": world, "care": care}
     for name in sys.argv[1:] or list(parts):
         parts[name]()
