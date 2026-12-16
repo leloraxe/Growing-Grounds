@@ -14,7 +14,7 @@
       "**Open your Palworld folder.** In Steam, right-click Palworld, then **Manage**, then **Browse local files**.",
       "**Get UE4SS, once for all your mods.** Mods already work in your game? Skip this step. If not, download **UE4SS-Palworld.zip** from [UE4SS for Palworld 4.0.0](https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open `Pal` › `Binaries` › `Win64`, and unzip it there. You now see `dwmapi.dll` and a `ue4ss` folder.",
       "**Drop the `BaseRangeGrowth` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**",
-      "**Start Palworld.** Open your world's World Settings: the Growing Grounds rows are there."
+      "**Start Palworld.** The six base bonuses are in your world's World Settings; everything else is in Settings, **Mod Settings**, **Growing Grounds**."
     ],
     "notes": [
       "**Only ONE UE4SS.** Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the `BaseRangeGrowth` folder in `Mods` › `NativeMods` › `UE4SS` › `Mods`. We have not tested that one yet.",
@@ -52,11 +52,15 @@
       },
       {
         "name": "A Monitoring Stand with rules",
-        "text": "break hours, break groups, rest on low SAN, and which wild Pals to fight."
+        "text": "break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight."
+      },
+      {
+        "name": "Base care",
+        "text": "sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep."
       },
       {
         "name": "Base colours",
-        "text": "research 17 colours in the lab, then paint your Palbox and border."
+        "text": "research 17 colours in the lab (3 more are free), then paint your Palbox and border."
       },
       {
         "name": "A sphere in the dock",
@@ -67,11 +71,15 @@
         "text": "a sign over your Palbox, earned by deeds, seen from far away."
       },
       {
+        "name": "A lab in colour",
+        "text": "each research tree, its levels, nodes and background in the colour of its work."
+      },
+      {
         "name": "An upgrade you can see",
         "text": "a wave crosses your base and its border steps out."
       }
     ],
-    "closing": "Every feature can be turned off: **World Settings** or **config.lua** for your world, and Settings, **Mod Settings**, **Growing Grounds** for what you see."
+    "closing": "Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds** (or in **config.lua** on a dedicated server). The six base bonuses are set per world in **World Settings**."
   },
   "sections": [
     {
@@ -181,7 +189,7 @@
     },
     {
       "title": "Your world, your rules",
-      "text": "Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Colours and glyphs have their own World Settings rows. What only you see, like the stand panel and the effects, is in Settings, Mod Settings, Growing Grounds.",
+      "text": "Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Everything else, colours and glyphs included, is in Settings, Mod Settings, Growing Grounds: what only you see, and the rules of the worlds you host.",
       "media": [
         {
           "image": "refresh/growing-grounds-settings-list.png",

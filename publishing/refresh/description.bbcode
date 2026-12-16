@@ -13,7 +13,7 @@ You need [b]Palworld 1.1 on Steam[/b] and a free mod loader, [b]UE4SS for Palwor
 [*][b]Open your Palworld folder.[/b] In Steam, right-click Palworld, then [b]Manage[/b], then [b]Browse local files[/b].
 [*][b]Get UE4SS, once for all your mods.[/b] Mods already work in your game? Skip this step. If not, download [b]UE4SS-Palworld.zip[/b] from [url=https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0]UE4SS for Palworld 4.0.0[/url], open Pal › Binaries › Win64, and unzip it there. You now see dwmapi.dll and a ue4ss folder.
 [*][b]Drop the BaseRangeGrowth folder into Pal › Binaries › Win64 › ue4ss › Mods.[/b]
-[*][b]Start Palworld.[/b] Open your world's World Settings: the Growing Grounds rows are there.
+[*][b]Start Palworld.[/b] The six base bonuses are in your world's World Settings; everything else is in Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b].
 [/list]
 
 [b]Only ONE UE4SS.[/b] Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the BaseRangeGrowth folder in Mods › NativeMods › UE4SS › Mods. We have not tested that one yet.
@@ -33,13 +33,15 @@ You need [b]Palworld 1.1 on Steam[/b] and a free mod loader, [b]UE4SS for Palwor
 [*][b]Torches that last:[/b] torches in your base burn up to 4.5 times longer.
 [*][b]Walls that hold:[/b] what you build in your base gets up to 4.5 times its HP.
 [*][b]Pals that learn on the job:[/b] base Pals earn up to +150% EXP.
-[*][b]A Monitoring Stand with rules:[/b] break hours, break groups, rest on low SAN, and which wild Pals to fight.
-[*][b]Base colours:[/b] research 17 colours in the lab, then paint your Palbox and border.
+[*][b]A Monitoring Stand with rules:[/b] break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
+[*][b]Base care:[/b] sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
+[*][b]Base colours:[/b] research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 [*][b]A sphere in the dock:[/b] throw a Pal Sphere at your Palbox and it stays in the dock.
 [*][b]Base glyphs:[/b] a sign over your Palbox, earned by deeds, seen from far away.
+[*][b]A lab in colour:[/b] each research tree, its levels, nodes and background in the colour of its work.
 [*][b]An upgrade you can see:[/b] a wave crosses your base and its border steps out.
 [/list]
-Every feature can be turned off: [b]World Settings[/b] or [b]config.lua[/b] for your world, and Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b] for what you see.
+Every feature can be turned off in Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b] (or in [b]config.lua[/b] on a dedicated server). The six base bonuses are set per world in [b]World Settings[/b].
 
 [size=4][color=#1ee8c2][b]Bigger bases[/b][/color][/size]
 
@@ -107,7 +109,7 @@ When your base levels up, a wave of light runs over the ground from the Palbox t
 
 [size=4][color=#1ee8c2][b]Your world, your rules[/b][/color][/size]
 
-Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Colours and glyphs have their own World Settings rows. What only you see, like the stand panel and the effects, is in Settings, Mod Settings, Growing Grounds.
+Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Everything else, colours and glyphs included, is in Settings, Mod Settings, Growing Grounds: what only you see, and the rules of the worlds you host.
 
 [center][img]../../assets/showcase/refresh/growing-grounds-settings-list.png[/img][/center]
 
