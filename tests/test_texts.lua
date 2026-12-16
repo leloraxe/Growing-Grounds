@@ -2,7 +2,7 @@ local root = assert(arg[1], 'pass the mod root with trailing slash')
 local Texts = dofile(root .. 'src/texts.lua')
 
 local cultures = {'en','ja','de','es','es-MX','fr','id','it','ko','pl','pt-BR','ru','th','tr','vi','zh-Hans','zh-Hant'}
-local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standEatFill','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse','modsDock','modsDockCatch','modsDockClose','modsDockSparkles','modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax','baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip','on'}
+local keys = {'rangeRow','chestRow','rangeGrowthTitle','rangeGrowthTip','rangeCapTitle','rangeCapTip','chestCapTitle','chestCapTip','palboxRow','palboxCapTitle','palboxCapTip','palboxStartTitle','palboxStartTip','torchRow','torchCapTitle','torchCapTip','palExpRow','palExpCapTitle','palExpCapTip','structureRow','structureCapTitle','structureCapTip','chestBonus','off','chestCapValue','palboxBoxesValue','chestStartTitle','chestStartTip','palExpStartTitle','palExpStartTip','palboxStartLevelTitle','palboxStartLevelTip','torchStartTitle','torchStartTip','structureStartTitle','structureStartTip','standGroupTip','standPanelTitle','standFightLevel','standFightLucky','standRestSanity','standEatFill','standWorkHours','standGroupAll','standLegend','modsNote','modsStandTitle','modsEffectsTitle','modsStandPanel','modsBreaks','modsCelebration','modsGlow','modsWave','modsPulse','modsDock','modsDockCatch','modsDockClose','modsDockSparkles','modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax','modsEffectHeight','modsMapBadge','modsChestLabel','modsVersionWarning','modsWorldTitle','modsDockSpheres','modsStandDefaultsTitle','modsCareTitle','modsBedSnap','modsStuckPals','modsBedCount','modsBaseColors','modsColorResearch','modsBaseGlyphs','on'}
 
 local function same(a, b, what)
     assert(#a == #b, what .. ': ' .. #a .. ' items, expected ' .. #b)
@@ -368,7 +368,9 @@ do
     -- PK, 2026-12-12: the docking effect is a choice of four; its first value is the one at the end of a catch
     assert(en.modsDock == 'Sphere docking effect' and en.modsDockCatch == 'Catch success' and en.modsDockClose == 'Catch sparkles')
     assert(en.modsDockSparkles == 'Golden sparkles' and en.off == 'Off', 'the four value names: the fourth is the mod\'s Off')
-    assert(has(en.modsNote, 'your own game only') and has(en.modsNote, 'still apply on the server'))
+    -- PK, 16 Dec 2026: every setting but the six bonuses is in the tab, so the note names the worlds you host too
+    assert(has(en.modsNote, 'your display choices') and has(en.modsNote, 'worlds you host') and has(en.modsNote, 'config.lua'))
+    for _, culture in ipairs(cultures) do assert(has(Texts.get(culture).modsNote, 'config.lua'), culture .. ' names config.lua') end
     for _, culture in ipairs(cultures) do
         local texts = Texts.get(culture)
         for _, key in ipairs(mods) do
@@ -388,15 +390,21 @@ do
     print('PASS: the Mod Settings tab has its thirteen texts in all 17 cultures, one line each, the four docking names apart, the stand under the game\'s own name')
 end
 
--- The cosmetic switches (PK, 2026-12-12; the two research lab rows moved from Palished, 15 Dec; their 16 translations are machine ones, not checked): four rows in Mod Settings under "Base looks", three in World Settings (colours, colour research since 13 Dec, glyphs), and the On word
--- the World Settings rows show beside Off; in every culture, one line, each its own words.
+-- The tab's rows beyond the first thirteen texts (PK, 2026-12-12: the looks; 15 Dec: the research lab rows from Palished; 16 Dec:
+-- every setting but the six bonuses, the three World Settings switches among them). Their 16 translations are Claude's, not
+-- checked by a speaker. In every culture: one line, each its own words, none left in English, and the On word.
 do
-    local rows = {'modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax'}
-    local world = {'baseColorsTitle','baseColorsTip','colorResearchTitle','colorResearchTip','baseGlyphsTitle','baseGlyphsTip'}
+    -- every row of the tab added on 16 Dec 2026 too (PK: "All settings and feature, exept the main one, needs to be 100% on
+    -- the settings tab"): the three World Settings switches, without their "Growing Grounds:" now that the tab names the mod
+    local rows = {'modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax',
+        'modsEffectHeight','modsMapBadge','modsChestLabel','modsVersionWarning','modsWorldTitle','modsDockSpheres',
+        'modsStandDefaultsTitle','modsCareTitle','modsBedSnap','modsStuckPals','modsBedCount',
+        'modsBaseColors','modsColorResearch','modsBaseGlyphs'}
     local en = Texts.get('en')
     assert(en.modsLooksTitle == 'Base looks' and en.modsShowColors == 'Show base colours' and en.modsShowGlyphs == 'Show base glyphs'
         and en.modsResearchColors == "Research lab in each work's colour" and en.modsResearchParallax == 'Research lab background in motion')
-    assert(en.colorResearchTitle == 'Growing Grounds: Colour research' and en.baseColorsTitle == 'Growing Grounds: Base colours' and en.baseGlyphsTitle == 'Growing Grounds: Base glyphs' and en.on == 'On')
+    assert(en.modsColorResearch == 'Colour research' and en.modsBaseColors == 'Base colours' and en.modsBaseGlyphs == 'Base glyphs' and en.on == 'On')
+    assert(en.modsWorldTitle == 'Worlds you host' and en.modsStandDefaultsTitle == 'Monitoring Stand defaults' and en.modsCareTitle == 'Base care (from the next start)')
     for _, culture in ipairs(cultures) do
         local texts = Texts.get(culture)
         local seen = {}
@@ -408,14 +416,9 @@ do
             seen[text] = true
             if culture ~= 'en' then assert(text ~= en[key], culture .. '.' .. key .. ' is still the English text') end
         end
-        for _, key in ipairs(world) do
-            local text = texts[key]
-            assert(type(text) == 'string' and text ~= '' and not text:find('\n'), culture .. '.' .. key .. ' is missing or not one line')
-            if culture ~= 'en' then assert(text ~= en[key], culture .. '.' .. key .. ' is still the English text') end
-        end
-        assert(has(texts.baseColorsTitle, 'Growing Grounds') and has(texts.baseGlyphsTitle, 'Growing Grounds') and has(texts.colorResearchTitle, 'Growing Grounds'), culture .. ' lost the mod name')
+        assert(not has(texts.modsBaseColors, 'Growing Grounds'), culture .. ': the tab already names the mod')
         assert(texts.on ~= '' and texts.on ~= texts.off, culture .. ' needs an On that is not its Off')
         if culture ~= 'en' then assert(texts.on ~= en.on, culture .. '.on is still English') end
     end
-    print('PASS: the cosmetic switches have their texts in all 17 cultures, one line each, none left in English')
+    print('PASS: the tab\'s other rows have their texts in all 17 cultures, one line each, none left in English')
 end

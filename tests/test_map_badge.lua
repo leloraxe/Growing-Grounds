@@ -64,7 +64,8 @@ local icons = {}
 local boxes = {}
 local glyphOf, colourOf = {}, {}
 local texture = {}
-local E = {valid = valid, log = function(m) logs[#logs + 1] = m end,
+local config = {}
+local E = {config = config, valid = valid, log = function(m) logs[#logs + 1] = m end,
     guard = function(_, fn) local ok, err = pcall(fn); assert(ok, err) end,
     runtime = {dedicatedServer = function() return dedicated end},
     objects = {all = function(name) assert(name == 'WBP_Map_IconCamp_C'); return icons end,
@@ -149,6 +150,14 @@ assert(picture.state.Visibility == 1, 'glyphs off on this machine: hidden')
 on = true
 B.refresh()
 assert(picture.state.Visibility == 3)
+-- the player's own switch (config.lua mapBadge, the Mod Settings tab): hidden while off, back when on
+config.mapBadge = false
+B.refresh()
+assert(picture.state.Visibility == 1, 'mapBadge off: hidden')
+config.mapBadge = true
+B.refresh()
+assert(picture.state.Visibility == 3, 'mapBadge on again: shown')
+config.mapBadge = nil
 dedicated = true
 count = #made
 icons = {icon({A = 1, B = 2, C = 3, D = 4})}
@@ -193,4 +202,4 @@ icons = {icon({A = 1, B = 2, C = 3, D = 4})}
 boxes = {}
 B.refresh()
 assert(#icons[1].canvas.children == 0, 'another world: nothing kept')
-print('PASS: no badge for a base never seen, none with glyphs off, nothing on a dedicated server; a stretched icon\'s badge at its share of the box')
+print('PASS: no badge for a base never seen, none with glyphs or mapBadge off, nothing on a dedicated server; a stretched icon\'s badge at its share of the box')

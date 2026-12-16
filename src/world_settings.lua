@@ -15,7 +15,7 @@ return function(E)
     -- A row's value reads in the player's language when the row names a text (PK, 2026-12-11: "+25 slots").
     local function shown(spec, value, texts)
         local shape=spec.displayText and texts[spec.displayText] or spec.display
-        return value==0 and texts.off or (spec.flag and texts.on or shape and string.format(shape,value) or tostring(value))
+        return value==0 and texts.off or (shape and string.format(shape,value) or tostring(value))
     end
     local function paint(row, spec, value)
         local texts=E.texts()
@@ -202,7 +202,7 @@ return function(E)
         screens[name] = state
         W.attach(menu,state)
         E.log(state.initializing and 'World Settings: waiting for native widgets'
-            or 'World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level, structure health cap/start level and base colours/glyphs sliders ready')
+            or 'World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level and structure health cap/start level sliders ready')
     end
     function W.change(row, value)
         local entry = owned[row:GetFullName()]

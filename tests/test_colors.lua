@@ -1663,6 +1663,12 @@ text Faces you]]
         reopen(370);assert(title():find('^Base Color: '), 'the same version: no line')
         serverVersion = nil
         reopen(380);assert(title():find('^Base Color: '), 'nothing tells: no line')
+        -- the player's switch (config.lua versionWarning, the Mod Settings tab): off, no line and nothing asked
+        serverVersion = '0.2.6-beta'; ui.config.versionWarning = false
+        local before = asked
+        reopen(385);assert(title():find('^Base Color: '), 'versionWarning off: no line')
+        assert(asked == before, 'nor the server asked')
+        ui.config.versionWarning = nil
         -- the game's own opening call is an opening too
         serverVersion = '0.2.6-beta'
         UV.installHooks()

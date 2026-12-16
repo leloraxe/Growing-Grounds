@@ -220,9 +220,12 @@ Configuration
 - standBreaks=true: the break feature on your game: the break-group column in the stand's work
   menu and the work hours of the stand panel. false hides both; the base's hours still apply.
   false: no column (the groups still apply). A line you do not have means true.
-  standPanel, standBreaks, upgradeAnimation, upgradeRibbon, upgradeWave, placementPulse
-  and dockEffect are also the rows of the Growing Grounds tab in Settings > Mod Settings;
-  the game's own "apply?" question saves them here.
+  Every line of this file but the six bonuses (range, chests, Palbox, torches, Pal EXP,
+  structures: World Settings) and resetToVanilla is also a row of the Growing Grounds tab in
+  Settings > Mod Settings (the stand's hour lists excepted: set them at each stand); the
+  game's own "apply?" question saves them here. A dedicated server has no Settings window:
+  edit its config.lua. Rows for the worlds you host (colours, glyphs, dock spheres, stand
+  defaults, base care) act where the world is hosted: on a guest they change nothing there.
 - researchColors=true, researchParallax=true: what you see in the research lab, on your own game
   only (also rows of Settings > Mod Settings > Growing Grounds > Base looks). researchColors: each
   tree, its levels, nodes, lines, texts and background in the colour of its work, the Lv.8 band
@@ -239,12 +242,13 @@ Configuration
   colour only while the mod runs. A colour research asks a Pal with work level 8 in its
   tree's work (600,000 to 20,000,000 of it, by colour), two themed materials and Ancient
   Civilization items (a first guess, may change). A line you do not have means true.
-- colorResearch=true: the lock on the colours (also the "Colour research" row of World Settings;
-  this line is the value of a world that has none saved, and the one a dedicated server and a
-  guest follow). true: each colour is a research of the lab, as above. false: every colour is
+- colorResearch=true: the lock on the colours (also the "Colour research" row of Settings >
+  Mod Settings > Growing Grounds; the host's line decides for its worlds, a dedicated server's
+  for its own; it was a World Settings row until 0.2.7, and a world's saved line of it is not
+  read any more). true: each colour is a research of the lab, as above. false: every colour is
   free to pick on the colour card and the 17 colour researches are taken out of the lab. The
-  lab is read when a world loads, so it takes effect from the next world load, and a world that
-  has it On always loads with the researches. Turning it off forgets the colour research in
+  lab is read when a world loads, so it takes effect from the next world load; while it is on,
+  a world always loads with the researches. Turning it off forgets the colour research in
   progress at the next save; the colours a guild finished come back when it is on again
   (color-costs.txt beside config.lua keeps them: keep that file). If the game cannot take the researches out, UE4SS.log says "colour researches could not
   be taken out of the lab; restart the game": the colours are free all the same, and the lab
@@ -264,6 +268,16 @@ Configuration
 - upgradeWave=true: enables the Palbox-to-boundary ground wave.
 - upgradeEffectHeight=600: rise height in centimetres (clamped to 100..2000).
 - placementPulse=true: one ground pulse to the boundary when you place a Palbox.
+- mapBadge=true, chestLabel=true, versionWarning=true: on your own game, the base's glyph on its
+  world map icon, the "+10 slots" line of a chest's screen, and the colour card's note that the
+  server runs another Growing Grounds version. false hides each. A line you do not have means true.
+- bedSnap=true, stuckPals=true, bedCount=true: base care, moved from Palished. bedSnap lays a
+  Pal that falls asleep before its bed on that bed; stuckPals puts a base Pal stuck under a
+  floor, under the map or in the pile at the Palbox back on the ground (both where the world is
+  hosted); bedCount leaves Pals that never sleep (Insomnia, Dark Pals) out of the base panel's
+  bed count (on your own game). While Palished or Palatable runs one of them in the same Mods
+  folder, Growing Grounds leaves it to that mod. They take effect at the game's next start. A
+  line you do not have means true.
 
 
 Local/co-op hosts can change the range gain/cap, chest cap and start level, Palbox

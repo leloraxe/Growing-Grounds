@@ -6,7 +6,7 @@ local Range = {}
 -- The one source of the setting maxima: clamps, sliders and the preview decoder derive from it.
 Range.limits = {growthPercentPerLevel=20,maxRangeBonusPercent=300, maxChestBonusSlots=50, maxPalboxBoxes=96,
     maxTorchBonusPercent=1000, maxPalExpBonusPercent=350, maxStructureHealthBonusPercent=1000,
-    startLevel=34, flag=1}
+    startLevel=34}
 -- Any whole number of chest slots since 2026-12-10 (PK: 25 slots, one per level from level 10).
 Range.chestSlotStep = 1
 
@@ -39,17 +39,9 @@ local definitions = {
         format='%d', display='+%g%%', title='structureCapTitle', tip='structureCapTip'},
     {key='structureStartLevel', default=5, min=1, limit='startLevel', step=1,
         format='%d', display='Lv %d', title='structureStartTitle', tip='structureStartTip'},
-    -- The two cosmetic switches of a world (PK, 2026-12-12): 0 or 1, shown as Off / On. config.lua's true / false is the value
-    -- of a world that has no line of its own (a boolean there reads as 1 / 0).
-    {key='baseColors', default=1, min=0, limit='flag', step=1, flag=true,
-        format='%d', title='baseColorsTitle', tip='baseColorsTip'},
-    -- The colour lock (PK, 2026-12-13: "have an option in the world settings to desactivated the lock, which also effectivly
-    -- remove them from the research facility"): 1 = each colour is a research of the lab, 0 = every colour is free to pick and
-    -- the colour researches are not in the lab.
-    {key='colorResearch', default=1, min=0, limit='flag', step=1, flag=true,
-        format='%d', title='colorResearchTitle', tip='colorResearchTip'},
-    {key='baseGlyphs', default=1, min=0, limit='flag', step=1, flag=true,
-        format='%d', title='baseGlyphsTitle', tip='baseGlyphsTip'},
+    -- Base colours, Colour research and Base glyphs were the list's last three rows until 2026-12-16; PK then put every
+    -- setting but these bonuses in the Mod Settings tab (src/mods_settings.lua), and a world's saved line of theirs is
+    -- read no more (src/settings.lua reads only the keys above).
 }
 local byKey = {}
 for _, spec in ipairs(definitions) do byKey[spec.key] = spec end
@@ -121,9 +113,6 @@ function Range.settings(settings)
     -- A whole number from its definition's minimum to its limit; anything unreadable takes the default.
     local function whole(key)
         local spec, value = byKey[key], settings[key]
-        if spec.flag then
-            if value == true then value = 1 elseif value == false then value = 0 end
-        end
         if not finite(value) then value = spec.default end
         return math.floor(math.max(spec.min, math.min(limits[spec.limit], value)) + 0.5)
     end
@@ -132,8 +121,7 @@ function Range.settings(settings)
         palboxStartLevel=whole('palboxStartLevel'),
         maxTorchBonusPercent=torch, torchStartLevel=whole('torchStartLevel'),
         maxPalExpBonusPercent=exp, palExpStartLevel=whole('palExpStartLevel'),
-        maxStructureHealthBonusPercent=structure, structureStartLevel=whole('structureStartLevel'),
-        baseColors=whole('baseColors'), colorResearch=whole('colorResearch'), baseGlyphs=whole('baseGlyphs')}
+        maxStructureHealthBonusPercent=structure, structureStartLevel=whole('structureStartLevel')}
 end
 
 -- The game's level table: maxLevel is its size; 35 in Palworld 1.0.

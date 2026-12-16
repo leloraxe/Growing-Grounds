@@ -46,28 +46,10 @@ env.worldId = function()
     return env.settings.key(type(value)=='string' and value or value:ToString())
 end
 env.policy = function() return env.settings.get(env.worldId()) end
--- A world's on/off switch (World Settings "Base colours" / "Colour research" / "Base glyphs"): the saved line of the selected world, else config.lua's
--- (src/settings.lua merges them). Read from a file, so the answer is kept for a second.
--- Only the machine that owns the bases reads it (dedicated server, host, solo). A guest's local world-settings.ini belongs to
--- some other world of its own: on a guest the server's switch is the records themselves (an Off server serves none), and here
--- config.lua answers, as it did before the world switches existed.
-do
-    local at, cached
-    env.worldOn = function(key)
-        if env.runtime and env.runtime.isGuest and env.runtime.isGuest() then return Config[key] ~= false end
-        local now = os.time()
-        if at ~= now then
-            at = now
-            local ok, policy = pcall(env.policy)
-            cached = ok and policy or {}
-        end
-        local v = cached[key]
-        if v == nil then return Config[key] ~= false end
-        return v ~= 0
-    end
-    -- The next worldOn reads the selected world again: the map pre-hook calls it, a new load having changed the answer.
-    env.worldOnForget = function() at = nil end
-end
+-- The base colours, colour research and base glyphs switches: config.lua's, which the Mod Settings tab writes (PK, 16 Dec 2026:
+-- every setting but the six bonuses in the tab; World Settings rows saved per world until then, a line a world still has is
+-- read no more). Read live, so a change in the tab counts at once where it can (the lab's rows: from the next load).
+env.worldOn = function(key) return Config[key] ~= false end
 env.boundary = dofile(root .. 'src/boundary.lua')(env,dofile(root .. 'src/motion.lua'))
 local Runtime = dofile(root .. 'src/runtime.lua')(env)
 env.runtime=Runtime
@@ -240,42 +222,28 @@ guard('lab band', LabBand.install)
 guard('lab colours', LabColors.install)
 -- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
 -- (probe, 12 Dec), and a world that loads WITHOUT a row drops its finished colour at the next save (seen in game). So:
---  * Added (mod start, every map pre-hook, every second) while config.lua's baseColors is on and the best-known world's
---    "Colour research" (World Settings, PK 13 Dec) is On or not known (env.worldOn: the selected world's saved line, else
---    config.lua's; a guest: config.lua's). Unknown never means taken out.
---  * Taken out (src/colors.lua removeRows) only from the map pre-hook, only when the world about to load is KNOWN to have
---    "Colour research" Off: its id read fresh from the game (no cached answer), its saved line (else config.lua's) Off, and
---    this machine not a guest (a guest follows config.lua and never removes: the server's switch is what its lab shows).
---    Known gap: joining a server from the title, the pre-hook cannot tell a guest yet (no server clock), so a last local
---    world with the lock Off takes the rows out; the 1 s loop adds them back once the guest is known (config.lua decides).
+--  * Added (mod start, every map pre-hook, every second) while config.lua's baseColors and colorResearch are on (PK, 13 Dec:
+--    the "Colour research" switch also takes the researches out of the lab; a World Settings row until 16 Dec, now the Mod
+--    Settings tab's, which writes config.lua).
+--  * Taken out (src/colors.lua removeRows) only from the map pre-hook, when colorResearch is off and this machine is not a
+--    guest (a guest never removes: the server's switch is what its lab shows). Joining a server from the title, the pre-hook
+--    cannot tell a guest yet (no server clock): a guest with colorResearch off takes them out there, as it never added them.
 --    Never inside a Blueprint hook, no row wrapper kept between calls (JEU.md). A failure is said once by removeRows; the
 --    colours are still free (src/colors.lua), only the lab keeps the researches until the game restarts.
 --  * The lab's Lv.8 label follows the rows and a guild lab that lists a colour (src/lab_band.lua).
--- The 1 s loop never ends: a later world may have the lock On again, or an add may not have read back yet.
+-- The 1 s loop never ends: the tab may turn the lock On again, or an add may not have read back yet.
 local function colourRows()
     if Config.baseColors == false then return true end   -- off: nothing to add
     if not env.worldOn('colorResearch') then return true end   -- the world has no colour research: none to add
     return env.colors.addRows()
 end
--- The world about to load: its "Colour research" read fresh (never the 1 s cache) and its id; nil when the world is not known.
-local function loadingResearch()
-    local ok, id = pcall(env.worldId)
-    if not ok or not id then return nil end
-    local okPolicy, policy = pcall(env.settings.get, id)
-    if not okPolicy or type(policy) ~= 'table' then return nil end
-    local v = policy.colorResearch
-    if v == nil then return Config.colorResearch ~= false, id end
-    return v ~= 0, id
-end
 local function mapLoad()
-    env.worldOnForget()   -- the load changes the selected world: the next worldOn reads it again
     if Config.baseColors ~= false then
         local okGuest, guest = pcall(env.runtime.isGuest)
-        local research, id = loadingResearch()
-        local remove = okGuest and not guest and research == false
-        log('base colours: map load, world ' .. tostring(id) .. ', Colour research '
-            .. (research == nil and ((Config.colorResearch ~= false and 'On' or 'Off') .. ' (world not known: config.lua)') or research and 'On' or 'Off')
-            .. ((okGuest and guest) and ' (a guest: config.lua decides)' or (not okGuest and ' (guest unknown)' or ''))
+        local research = Config.colorResearch ~= false
+        local remove = okGuest and not guest and not research
+        log('base colours: map load, Colour research ' .. (research and 'On' or 'Off')
+            .. ((okGuest and guest) and ' (a guest: its lab follows the server)' or (not okGuest and ' (guest unknown)' or ''))
             .. (remove and ': the colour researches are taken out of the lab' or ''))
         if remove then
             env.colors.removeRows()

@@ -17,11 +17,9 @@ do
     local defaults=Range.settings()
     local Texts=dofile(root..'src/texts.lua')
     local fields=Range.settingFields()
-    assert(#fields==16,'thirteen numeric world settings and the three switches (colours, colour research, glyphs)')
+    assert(#fields==13,'thirteen numeric world settings (the three switches moved to the Mod Settings tab, PK 16 Dec 2026)')
     for _,spec in ipairs(fields) do
-        -- a switch is true / false in config.lua and 1 / 0 here
         local configured=shipped[spec.key]
-        if spec.flag then configured=configured==true and 1 or configured==false and 0 end
         assert(configured==spec.default and defaults[spec.key]==spec.default,
             'editable config and runtime defaults disagree for '..spec.key)
         assert(spec.default>=spec.min and spec.default<=spec.max)
@@ -978,7 +976,7 @@ do
     for i,spec in ipairs(Range.settingFields()) do keys[i]=spec.key end
     assert(table.concat(keys,',')=='growthPercentPerLevel,maxRangeBonusPercent,maxChestBonusSlots,chestStartLevel,'..
         'startingPalboxBoxes,maxPalboxBoxes,palboxStartLevel,maxTorchBonusPercent,torchStartLevel,'..
-        'maxPalExpBonusPercent,palExpStartLevel,maxStructureHealthBonusPercent,structureStartLevel,baseColors,colorResearch,baseGlyphs','menu order')
+        'maxPalExpBonusPercent,palExpStartLevel,maxStructureHealthBonusPercent,structureStartLevel','menu order')
 end
 assert(Range.settings().maxPalExpBonusPercent==150)
 assert(Range.settings({maxPalExpBonusPercent=0}).maxPalExpBonusPercent==0,'0 switches the Pal EXP bonus off')
@@ -1102,27 +1100,13 @@ do
         and order.structureStartLevel==order.maxStructureHealthBonusPercent+1 and order.chestStartLevel==order.maxChestBonusSlots+1
         and order.palExpStartLevel==order.maxPalExpBonusPercent+1)
 end
--- The cosmetic switches of a world (PK, 2026-12-12): 0 / 1 fields after the numeric rows, on by default, a config.lua boolean read as 1 / 0.
+-- Base colours, Colour research and Base glyphs were World Settings rows (0 / 1) from 12 to 16 Dec 2026; PK then put them in the
+-- Mod Settings tab: no field of the world names them, and a world's settings carry none of them.
 do
-    local order={}
-    for i,spec in ipairs(Range.settingFields()) do order[spec.key]=i end
-    assert(order.baseColors==14 and order.colorResearch==15 and order.baseGlyphs==16,'the three switches close the list: colours, their research, glyphs')
-    local one=Range.settingFields()[14]
-    local lock=Range.settingFields()[15]
-    assert(lock.key=='colorResearch' and lock.flag and lock.min==0 and lock.max==1 and lock.step==1 and lock.default==1 and lock.format=='%d','the colour lock is a 0..1 slider, on by default')
-    assert(one.flag and one.min==0 and one.max==1 and one.step==1 and one.default==1 and one.format=='%d','a 0..1 slider with step 1, on by default')
-    local d=Range.settings()
-    assert(d.baseColors==1 and d.baseGlyphs==1 and d.colorResearch==1,'on without any line')
-    local off=Range.settings({baseColors=false,baseGlyphs=false,colorResearch=false})
-    assert(off.baseColors==0 and off.baseGlyphs==0 and off.colorResearch==0,'config.lua false reads as 0')
-    local on=Range.settings({baseColors=true,baseGlyphs=true,colorResearch=true})
-    assert(on.baseColors==1 and on.baseGlyphs==1 and on.colorResearch==1,'true reads as 1')
-    assert(Range.settings({colorResearch='yes'}).colorResearch==1 and Range.settings({colorResearch=-2}).colorResearch==0 and Range.settings({colorResearch=0.4}).colorResearch==0,'the colour lock: a bad value is the default, a number is held to 0..1')
-    for what,v in pairs({['a word']='yes',['a table']={},['nan']=0/0,['infinity']=math.huge}) do
-        assert(Range.settings({baseColors=v}).baseColors==1,what..' reads as the default, on')
-    end
-    assert(Range.settings({baseGlyphs=-3}).baseGlyphs==0 and Range.settings({baseGlyphs=7}).baseGlyphs==1 and Range.settings({baseGlyphs=0.4}).baseGlyphs==0,'a number is held to 0..1')
-    assert(Range.settings(Range.settings({baseColors=false})).baseColors==0,'its own result reads back the same')
+    for _,spec in ipairs(Range.settingFields()) do assert(not spec.flag and spec.key~='baseColors' and spec.key~='colorResearch' and spec.key~='baseGlyphs',spec.key) end
+    local d=Range.settings({baseColors=false,colorResearch=false,baseGlyphs=false})
+    assert(d.baseColors==nil and d.colorResearch==nil and d.baseGlyphs==nil,'a world\'s settings carry none of the three')
+    assert(Range.limits.flag==nil,'no 0..1 limit left')
 end
-print('PASS: base colours, colour research and base glyphs: 0/1 fields, on by default, a config.lua boolean is 1 or 0')
+print('PASS: base colours, colour research and base glyphs are not world settings any more')
 print('PASS: Palbox, torch and structure health start levels: start 1 is the old schedule, 5/5/1 give nothing then an even climb, bad input')

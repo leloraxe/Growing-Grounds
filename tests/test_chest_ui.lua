@@ -106,7 +106,8 @@ local queue={}
 ExecuteInGameThreadWithDelay=function(_,fn) queue[#queue+1]=fn end
 local function tick() local q=queue;queue={};for _,fn in ipairs(q) do fn() end end
 local onServer=false
-local E={runtime={dedicatedServer=function() return onServer end},valid=function(o) return o and o:IsValid() end,texts=function() return texts.get(culture) end,
+local config={}
+local E={config=config,runtime={dedicatedServer=function() return onServer end},valid=function(o) return o and o:IsValid() end,texts=function() return texts.get(culture) end,
     log=function(s) logs[#logs+1]=s end,guard=function(_,fn) local ok,err=pcall(fn);if not ok then errors[#errors+1]=err end;return ok end,
     objects={find=function(s)
         if s=='/Script/Pal.PalMapObjectItemChestParameterComponent' then return nativeClass end
@@ -194,6 +195,10 @@ end
 guildSettings.GuildChestSlotNum=54;view.TargetContainer.total=54;C.check();assert(label.visibility==1,'no extra slots hides the annotation')
 view.TargetContainer.total=53;C.check();assert(label.visibility==1,'incoherent shrink is not a negative bonus')
 view.TargetContainer.total=64;C.check()
+assert(label.visibility==4,'the label shows')
+-- the player's switch (config.lua chestLabel, the Mod Settings tab): hidden at the next check, back when on
+config.chestLabel=false;C.check();assert(label.visibility==1,'chestLabel off: hidden')
+config.chestLabel=nil;C.check();assert(label.visibility==4,'chestLabel on again: shown')
 local beforeDestroyed=writes
 screen.alive=false;C.check();assert(label.visibility==1 and writes==beforeDestroyed,'destroyed screen is forgotten')
 local failed,fview,fparent,fgrid,fheader=chest('Failed',10,20)

@@ -1,5 +1,8 @@
 return {
-    -- Host/server defaults. Local worlds can override these in World Settings.
+    -- Every line below the six bonuses (range, chests, Palbox, torches, Pal EXP, structures) is also a row of Settings >
+    -- Mod Settings > Growing Grounds, which writes this file (PK, 16 Dec 2026). A dedicated server has no Settings
+    -- window: it reads this file only. The way back (resetToVanilla) is here only.
+    -- The six bonuses: host/server defaults. Local worlds can override these in World Settings.
     -- Independent radius gain per base upgrade (0..20%; default 4).
     -- Zero disables range growth without changing the cap below.
     growthPercentPerLevel = 4,
@@ -53,7 +56,8 @@ return {
     -- Base level where the structure health bonus begins (1..34; default 5). Nothing up to this level, then
     -- an even climb to the cap at level 35. 1 gives the rule of 0.2.4 (+10% per level from level 1).
     structureStartLevel = 5,
-    -- Monitoring Stand (server). Base Pals obey their stand. The values below are the SERVER'S DEFAULTS:
+    -- Monitoring Stand (server; the four single values are also the tab's "Monitoring Stand defaults", the hour lists are
+    -- set at each stand). Base Pals obey their stand. The values below are the SERVER'S DEFAULTS:
     -- players set each base at its stand, the server keeps that per base, and a value a player set for a
     -- base wins over the one here. A setting nobody has changed at a base uses these. Every default below keeps the
     -- game's own behaviour, apart from the SAN rest, which starts at 30 (the game's own SAN warning).
@@ -78,14 +82,14 @@ return {
     -- Monitoring Stand, A to D at the High Quality one, A to F at the Ancient one. Players put each Pal
     -- in a group in the stand's menu (last column); a new Pal is in group A. Example: A = {3}, B = {4}.
     standGroupBreakHours = {A = {}, B = {}, C = {}, D = {}, E = {}, F = {}},
-    -- Base colours (server and every player; in World Settings this is the "Base colours" row, and this line is the value of a
-    -- world that has none saved). Each colour is a research at the end of a lab tree; once a guild has
-    -- it, any of its bases can wear it (a card beside the base menu): Palbox glow, boundary and level-up glow.
+    -- Base colours (server and every player; the tab's "Base colours", in its part "Worlds you host"; a World Settings row
+    -- until 16 Dec 2026, a world's saved line of it read no more). Each colour is a research at the end of a lab tree; once a
+    -- guild has it, any of its bases can wear it (a card beside the base menu): Palbox glow, boundary and level-up glow.
     -- false adds no research to the lab and shows every base in the game's own teal. The lab keeps a finished
     -- colour only while the mod runs: saved once without it, the research is gone.
     baseColors = true,
-    -- Colour research (the "Colour research" row of World Settings, this line being the value of a world that has none saved
-    -- and the one a dedicated server and a guest follow). true: each colour is a research at the end of a lab tree, as above.
+    -- Colour research (the tab's "Colour research"; a World Settings row until 16 Dec 2026). The host's value decides for its
+    -- worlds, a dedicated server's for its own. true: each colour is a research at the end of a lab tree, as above.
     -- false: every colour is free to pick on the colour card and the 17 colour researches are not in the lab (Plum and Rose
     -- are free either way). The lab is read when a world loads, so a change takes effect from the next load; the rows
     -- leave the lab (the game drops what it no longer knows) and a colour research in progress is forgotten at the next
@@ -96,8 +100,7 @@ return {
     -- Dock spheres (server and every player). A guild member throws a Pal sphere at their own Palbox: it is used up and
     -- every player sees that sphere in the dock. false shows the game's own dock sphere everywhere.
     dockSpheres = true,
-    -- Base glyphs (server and every player; the "Base glyphs" row of World Settings, this line being the value of a world that
-    -- has none saved). A picture hangs over each base's Palbox, tinted with the base's colour, its size, height, brightness and
+    -- Base glyphs (server and every player; the tab's "Base glyphs"; a World Settings row until 16 Dec 2026). A picture hangs over each base's Palbox, tinted with the base's colour, its size, height, brightness and
     -- facing set in the colour card (the base's own, seen by everyone); a guild earns glyphs by deeds (a second player, a tower
     -- boss, a solo arena rank) and each base picks one there.
     -- false: no glyphs, no records, none drawn. Needs baseColors.
@@ -138,6 +141,12 @@ return {
     showBaseColors = true,
     -- false: no base glyph drawn on your machine.
     showBaseGlyphs = true,
+    -- false: no glyph on the bases' icons of the world map, on your machine.
+    mapBadge = true,
+    -- false: a chest's screen does not say how many slots its base level added ("+10 slots"), on your machine.
+    chestLabel = true,
+    -- false: the colour card does not say when the server runs another Growing Grounds version than yours.
+    versionWarning = true,
     -- false: the research lab in the game's gold (on: each tree, its levels, nodes, lines, texts and background in its work's
     -- colour, the research bar in the colour of what is being researched; the Lv.8 band of the colours too).
     researchColors = true,
@@ -152,6 +161,6 @@ return {
     -- ground). Where the world is hosted.
     stuckPals = true,
     -- false: the base panel counts beds for every Pal (on: Pals that never sleep, Insomnia and Dark Pals, need no bed).
-    -- On your machine.
+    -- On your machine. The three take effect from the game's next start.
     bedCount = true,
 }

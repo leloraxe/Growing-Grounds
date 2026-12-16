@@ -19,7 +19,7 @@
 - **A lab in colour:** each research tree, its levels, nodes and background in the colour of its work.
 - **An upgrade you can see:** a wave crosses your base and its border steps out.
 
-Every feature can be turned off: **World Settings** or **config.lua** for your world, and Settings, **Mod Settings**, **Growing Grounds** for what you see.
+Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds** (or in **config.lua** on a dedicated server). The six base bonuses are set per world in **World Settings**.
 
 ## Bigger bases
 
@@ -87,7 +87,7 @@ When your base levels up, a wave of light runs over the ground from the Palbox t
 
 ## Your world, your rules
 
-Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Colours and glyphs have their own World Settings rows. What only you see, like the stand panel and the effects, is in Settings, Mod Settings, Growing Grounds.
+Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Everything else, colours and glyphs included, is in Settings, Mod Settings, Growing Grounds: what only you see, and the rules of the worlds you host.
 
 ![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](assets/showcase/refresh/growing-grounds-settings-list.png)
 

@@ -5,7 +5,7 @@
 --    lab lists GG's colours, each colour whose work reached its 0.2.6 cost (OLD) and is under its cost now was finished then
 --    (a research never passes its cost): its WorkAmount is set to the new cost. A colour in progress keeps its work and goes
 --    on to the new cost (its materials were paid at the start).
---  * Colour research Off, then On (World Settings): Off takes the rows out of the lab, and a world saved without a row
+--  * Colour research Off, then On (Mod Settings tab, World Settings before 16 Dec): Off takes the rows out of the lab, and a world saved without a row
 --    forgets that colour (server copy, 13 Dec 16:18: Red and Blue finished, a run Off, then On: both back to 0). So while the
 --    lab lists the colours, the ones each guild finished are written down, and one listed again unfinished is finished again:
 --    in the vanilla game a finished research never goes back, so Off then On is a pause, not a loss.

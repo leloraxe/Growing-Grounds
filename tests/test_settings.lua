@@ -84,8 +84,8 @@ local Texts=dofile(root..'src/texts.lua')
 local language='en'
 E.texts=function() return Texts.get(language) end
 local W=dofile(root..'src/world_settings.lua')(withUtil(E))
-W.setup(menu,a,false);assert(#panel.children==16,'World Settings shows sixteen rows: thirteen sliders and the three switches')
-assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level, structure health cap/start level and base colours/glyphs sliders ready',tostring(logs[#logs]))
+W.setup(menu,a,false);assert(#panel.children==13,'World Settings shows thirteen rows: the bonuses (the three switches are in the Mod Settings tab since 16 Dec 2026)')
+assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level and structure health cap/start level sliders ready',tostring(logs[#logs]))
 assert(panel.children[2].Text_OptionTitle.text=='Growing Grounds: Maximum range bonus')
 assert(panel.children[2].tip==Texts.get('en').rangeCapTip)
 assert(panel.children[3].Text_OptionTitle.text=='Growing Grounds: Maximum bonus chest slots')
@@ -96,7 +96,7 @@ assert(store.get(a).maxChestBonusSlots==18,'chest slider changes only its draft'
 assert(menu.IsEditedSettingFlag and menu.IsEditedInCustomSetting)
 assert(store.get(a).maxRangeBonusPercent==100,'drag is draft only')
 W.saved(outer,false);assert(store.get(a).maxRangeBonusPercent==100,'native save failure must not commit')
-W.setup(menu,a,false);assert(#panel.children==16 and panel.children[2].value==100,'cancel/reopen discards draft without duplicates')
+W.setup(menu,a,false);assert(#panel.children==13 and panel.children[2].value==100,'cancel/reopen discards draft without duplicates')
 assert(panel.children[3].value==18,'cancel discards chest draft')
 assert(panel.children[2].min==0 and panel.children[2].max==300)
 assert(panel.children[2].OverrideSliderStepValue==1 and panel.children[3].OverrideSliderStepValue==1)
@@ -132,43 +132,20 @@ do -- a dedicated server never loads the settings screen: no hook path is looked
 end
 print('PASS: native menu draft/confirm/failure/cancel, no duplicate rows, correct world and new-world identity')
 
--- The world's cosmetic switches (PK, 2026-12-12): two 0/1 rows closing the list, shown Off / On, saved per world, and the value of
--- a world with no line is config.lua's baseColors / baseGlyphs (true / false), as for every other setting.
+-- Base colours, Colour research and Base glyphs left World Settings for the Mod Settings tab (PK, 16 Dec 2026): no row of theirs,
+-- and a line a world saved for them before is read no more and dropped at the world's next save.
 do
-    local texts=Texts.get('en')
     W.setup(menu,a,false)
-    local colors,research,glyphs=panel.children[14],panel.children[15],panel.children[16]
-    assert(colors.Text_OptionTitle.text==texts.baseColorsTitle and glyphs.Text_OptionTitle.text==texts.baseGlyphsTitle,'their titles')
-    assert(colors.tip==texts.baseColorsTip and glyphs.tip==texts.baseGlyphsTip,'their tips')
-    assert(research.Text_OptionTitle.text==texts.colorResearchTitle and research.tip==texts.colorResearchTip,'the colour research row sits between them')
-    assert(research.min==0 and research.max==1 and research.OverrideSliderStepValue==1 and research.value==1
-        and research.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='On','a 0..1 switch, on by default, shown On')
-    assert(colors.min==0 and colors.max==1 and colors.OverrideSliderStepValue==1 and glyphs.max==1,'integer sliders 0..1, one step')
-    assert(colors.value==1 and glyphs.value==1 and colors.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='On','on by default, shown On')
-    W.change(glyphs,0)
-    assert(glyphs.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='Off' and colors.value==1,'moved to 0: shown Off')
-    W.change(colors,0.4)
-    assert(colors.value==0 and colors.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='Off','a fraction snaps to a whole step')
-    assert(store.get(a).baseColors==1 and store.get(a).baseGlyphs==1,'a draft is not saved')
-    W.change(research,0)
-    assert(research.WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='Off' and store.get(a).colorResearch==1,'colour research moved to 0: shown Off, not saved yet')
-    W.saved(outer,true)
-    assert(store.get(a).baseColors==0 and store.get(a).baseGlyphs==0 and store.get(a).colorResearch==0,'saved for this world')
-    assert(files['world-settings.ini']:find('baseColors=0\ncolorResearch=0\nbaseGlyphs=0',1,true),'written as the last three lines of the section')
-    local fresh=factory('',Range,defaults,fs)
-    assert(fresh.get(a).baseColors==0 and fresh.get(b).baseColors==1 and fresh.get(nil).baseGlyphs==1,'read back; another world and none keep the default')
-    W.setup(menu,a,false)
-    assert(panel.children[14].value==0 and panel.children[14].WBP_OptionSettings_ListContentSlider.BP_PalTextBlock_Value.text=='Off','reopened: Off')
-    -- no line in the world's section: config.lua's value, true or false (or none: on)
-    files['world-settings.ini']='['..a..']\ngrowthPercentPerLevel=5\nbaseGlyphs=0\n'
-    local falls=factory('',Range,{baseColors=false,baseGlyphs=true,colorResearch=false},fs)
-    assert(falls.get(a).baseColors==0 and falls.get(a).baseGlyphs==0 and falls.get(a).colorResearch==0,'a line of the world wins; a missing one follows config.lua')
-    files['world-settings.ini']='['..a..']\ngrowthPercentPerLevel=5\ncolorResearch=1\n'
-    local lock=factory('',Range,{colorResearch=false},fs)
-    assert(lock.get(a).colorResearch==1 and lock.get(b).colorResearch==0,'the colour research line of the world wins over config.lua; another world follows it')
-    assert(falls.get(b).baseColors==0 and falls.get(b).baseGlyphs==1 and falls.get(nil).baseColors==0,'a world with no section follows config.lua')
-    assert(factory('',Range,{},fs).get(b).baseColors==1,'no config.lua line: on')
-    print('PASS: base colours and base glyphs rows: Off/On, per world, written and read back, config.lua for a world with no line')
+    for _,row in ipairs(panel.children) do
+        local title=row.Text_OptionTitle.text
+        assert(not title:find('colour',1,true) and not title:find('glyph',1,true),'no switch row left: '..title)
+    end
+    files['world-settings.ini']='['..a..']\ngrowthPercentPerLevel=5\nbaseColors=0\ncolorResearch=0\nbaseGlyphs=0\n'
+    local old=factory('',Range,{},fs)
+    assert(old.get(a).growthPercentPerLevel==5 and old.get(a).baseColors==nil and old.get(a).colorResearch==nil and old.get(a).baseGlyphs==nil,'an old line is not read')
+    old.save(a,{growthPercentPerLevel=6})
+    assert(not files['world-settings.ini']:find('baseColors',1,true) and not files['world-settings.ini']:find('colorResearch',1,true),'and dropped at the next save')
+    print('PASS: the three switches are not World Settings rows any more; a world\'s old line of theirs is not read and goes at its next save')
 end
 
 -- Old totals migrate once; a different world's save must not change their meaning.
@@ -202,7 +179,7 @@ local text=files['world-settings.ini']
 assert(text:find('growthPercentPerLevel',1,true),'the rate is persisted with its cap')
 assert(text:find('['..b..']\ngrowthPercentPerLevel=0\nmaxRangeBonusPercent=100\nmaxChestBonusSlots=24\nchestStartLevel=1\n',1,true),'the world that was off is written off, its chest rule kept')
 assert(text:find('['..a..']\ngrowthPercentPerLevel=5\nmaxRangeBonusPercent=80\nmaxChestBonusSlots=12\n',1,true))
-assert(lines(text)==1+3*17,'one comment line and seventeen lines per section, got '..lines(text))
+assert(lines(text)==1+3*14,'one comment line and fourteen lines per section (its name and the thirteen bonuses), got '..lines(text))
 old=factory('',Range,{maxRangeBonusPercent=250,maxChestBonusSlots=20},fs)
 assert(old.get(b).growthPercentPerLevel==0,'a world that was off stays off after the rewrite, whatever the default')
 assert(old.get(a).maxRangeBonusPercent==80 and old.get(third).maxRangeBonusPercent==40)
@@ -311,8 +288,8 @@ print('PASS: native post-notification rewrites, keyboard/mouse repaint, unowned 
 -- The slider maxima are the shared limits, not copies of them.
 -- The cleanup test above closed the menu; reopen it, which builds a fresh row group.
 menu.alive=true;W.setup(menu,a,false)
--- The fresh group is the last sixteen rows of the panel; k counts from 1 within it.
-local function nth(k) return panel.children[#panel.children-16+k] end
+-- The fresh group is the last thirteen rows of the panel; k counts from 1 within it.
+local function nth(k) return panel.children[#panel.children-13+k] end
 local rows={nth(2),nth(3),nth(5),nth(6)}
 local torchRow=nth(8)
 local expRow=nth(10)
@@ -467,7 +444,7 @@ do
     language='en'
     W.setup(menu,a,false)
     assert(range.Text_OptionTitle.text=='Growing Grounds: Maximum range bonus' and chest.tip==Texts.get('en').chestCapTip)
-    assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level, structure health cap/start level and base colours/glyphs sliders ready','the log stays in English')
+    assert(logs[#logs]=='World Settings: range growth/cap, chest cap/start level, Palbox start/total/start level, torch cap/start level, Pal EXP cap/start level and structure health cap/start level sliders ready','the log stays in English')
 end
 print('PASS: World Settings rows, tooltips and Off follow the game language')
 
@@ -539,16 +516,16 @@ local menu3=obj('menu3',{ScrollBox_DifficultySetting=ordered,WorldSettings_BaseC
     WorldSettings_MaxBuildingLimitNum=building,GetOwningPlayer=function() end})
 local before=E.settings.get(a).growthPercentPerLevel
 W.setup(menu3,a,false)
-assert(#ordered.children==21)
+assert(#ordered.children==18)
 assert(ordered.children[1]==worker and ordered.children[2]==building and ordered.children[3]==caution)
 assert(ordered.children[4]==random and ordered.children[5]==travel,'native rows keep their places')
 local titles={'rangeGrowthTitle','rangeCapTitle','chestCapTitle','chestStartTitle','palboxStartTitle','palboxCapTitle',
     'palboxStartLevelTitle','torchCapTitle','torchStartTitle','palExpCapTitle','palExpStartTitle','structureCapTitle',
-    'structureStartTitle','baseColorsTitle','colorResearchTitle','baseGlyphsTitle'}
+    'structureStartTitle'}
 for i,key in ipairs(titles) do
     assert(ordered.children[5+i].Text_OptionTitle.text==Texts.get(language)[key],'row '..(5+i)..' is '..key)
 end
-assert(ordered.adds==21,'each native row added once, by the game: none taken out and added back')
+assert(ordered.adds==18,'each native row added once, by the game: none taken out and added back')
 assert(random.pending==12345 and travel.pending==false and building.pending==444)
 assert(random.Slot.Padding.Left==31 and random.Slot.Padding.Bottom==12 and random.Slot.HorizontalAlignment==2)
 assert(travel.Slot.VerticalAlignment==1)
@@ -573,7 +550,7 @@ for _,missing in ipairs({'panel','example','class'}) do
     assert(#latePanel.children==0)
     delayed.alive=true
     W.refresh()
-    assert(#latePanel.children==16,'late '..missing..' retries without reopening the menu')
+    assert(#latePanel.children==13,'late '..missing..' retries without reopening the menu')
     local count=#latePanel.children
     W.refresh();assert(#latePanel.children==count,'reconciliation does not duplicate rows')
 end
@@ -582,7 +559,7 @@ print('PASS: late panel/example/class complete setup through ordinary reconcilia
 local removed=ordered.children[7]
 removed:RemoveFromParent()
 W.change(ordered.children[6],7)
-assert(#ordered.children==21 and ordered.children[7]~=removed)
+assert(#ordered.children==18 and ordered.children[7]~=removed)
 assert(ordered.children[7].Text_OptionTitle.text==Texts.get(language).rangeCapTitle,
     'a recreated setting returns to its place in the group')
 assert(ordered.children[4]==random and ordered.children[5]==travel,
@@ -606,10 +583,10 @@ do
     local expected='; Growing Grounds per-world settings. Keep when updating.\n\n'
         ..'['..a..']\ngrowthPercentPerLevel=0.125\nmaxRangeBonusPercent=57.3\n'
         ..'maxChestBonusSlots=42\nchestStartLevel=1\nstartingPalboxBoxes=8\nmaxPalboxBoxes=64\npalboxStartLevel=1\nmaxTorchBonusPercent=350\ntorchStartLevel=5\nmaxPalExpBonusPercent=150\npalExpStartLevel=10\n'
-        ..'maxStructureHealthBonusPercent=350\nstructureStartLevel=5\nbaseColors=1\ncolorResearch=1\nbaseGlyphs=1\n\n'
+        ..'maxStructureHealthBonusPercent=350\nstructureStartLevel=5\n\n'
         ..'['..b..']\ngrowthPercentPerLevel=4\nmaxRangeBonusPercent=100\n'
         ..'maxChestBonusSlots=25\nchestStartLevel=10\nstartingPalboxBoxes=32\nmaxPalboxBoxes=64\npalboxStartLevel=1\nmaxTorchBonusPercent=350\ntorchStartLevel=5\nmaxPalExpBonusPercent=150\npalExpStartLevel=10\n'
-        ..'maxStructureHealthBonusPercent=350\nstructureStartLevel=5\nbaseColors=1\ncolorResearch=1\nbaseGlyphs=1\n'
+        ..'maxStructureHealthBonusPercent=350\nstructureStartLevel=5\n'
     assert(files['world-settings.ini']==expected,'canonical serialization changed bytes')
     files['world-settings.ini']=expected..'unknownSetting=999\n'
     local loaded=factory('',Range,current,fs)
@@ -788,7 +765,7 @@ do
     local V = dofile(root..'src/world_settings.lua')(withUtil(E))
     local m1, rows1 = screen('fit1')
     V.setup(m1, a, false)
-    assert(#rows1.children == 16 and #timers == 1, 'one fit pass waits for the rows to be laid out')
+    assert(#rows1.children == 13 and #timers == 1, 'one fit pass waits for the rows to be laid out')
     V.change(rows1.children[3], 30); V.change(rows1.children[3], 40)
     assert(#timers == 1, 'redrawing the rows does not stack fit passes')
     run()
@@ -799,7 +776,7 @@ do
     assert(measured[string.format(chest, 50)], "the chest row's widest value (its maximum) is measured")
     local shift = longest() * CHAR + 8 - 50
     assert(shift > 0, 'English values with a unit need room')
-    for i = 1, 16 do
+    for i = 1, 13 do
         local moved = value(rows1.children[i]).shift
         assert(moved and moved.X == -shift and moved.Y == 0, 'every GG value text moves by the same amount, row '..i)
     end

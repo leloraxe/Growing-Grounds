@@ -134,6 +134,8 @@ return function(E)
     local function update(screen,opening,wait)
         local key=screen:GetFullName()
         local record=attached[key]
+        -- the player's switch (config.lua chestLabel, the Mod Settings tab's "Chest bonus label", PK 16 Dec 2026): read live
+        if E.config.chestLabel==false then hide(record);return end
         if not opening and not screen:IsActivated() then hide(record);return end
         local native,bonus,view=C.values(screen)
         if not native then hide(record);return end

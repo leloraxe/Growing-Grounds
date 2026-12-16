@@ -1,7 +1,11 @@
 -- Growing Grounds' tab in the shared "Mod Settings" menu of the game's Settings window (Scripts/mods_tab.lua, contract
 -- version 2, copied unchanged from Palished: a left-column entry under Controls, a page with one tab for each of PK's mods).
--- PK's choice, 2026-12-11: the menu is per player ("what each player sees"), so this tab holds display choices only and a
--- row never changes a rule of the server or of a base (those stay in config.lua, World Settings and the stand's own panel):
+-- PK's choice, 2026-12-11: the menu is per player ("what each player sees"). Then, 2026-12-16: "All settings and feature,
+-- exept the main one, needs to be 100% on the settings tab": every setting but the six base bonuses (range, chests, Palbox,
+-- torches, Pal EXP, structures, which stay in World Settings) has a row here. The rows of the parts "Worlds you host",
+-- "Monitoring Stand defaults" and the bed fix and rescue of "Base care" are rules of the world: they act where the world is
+-- hosted (solo, a co-op host); a dedicated server reads its own config.lua, and a guest's row changes nothing there. The
+-- base's own settings at its stand still win over the stand defaults. The way back (resetToVanilla) stays in config.lua.
 --   Monitoring Stand: standPanel         the stand screen's panel with the base's settings (off: the game's own screen)
 --                     standBreaks        the break feature on this screen: the work menu's group column and the
 --                                        panel's work hours, group letters and legend (the base's hours still apply)
@@ -14,14 +18,21 @@
 --                                        catching a pal"): a left/right choice, the one row that is not a switch. 'catch' (the
 --                                        effect of a catch's end, the default), 'close' (the catch sparkles), 'sparkles' (the
 --                                        golden ones), 'off'. A word not in that list, or none, reads as 'catch'
+--   Effects also:     upgradeEffectHeight the glow's height above the ground, a choice of metres
 --   Base looks:       showBaseColors     off: every Palbox in the game's own teal on THIS machine (PK, 2026-12-12: "settings to
 --                                        disable any cosmetic settings"); the colour card still sets the base's colour
 --                     showBaseGlyphs     off: no base glyph drawn on this machine
 --                     researchColors     off: the research lab in the game's gold (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
 --                     researchParallax   off: the lab's background pattern stands still
+--                     mapBadge, chestLabel, versionWarning (2026-12-16): the glyph badge on the world map, the chests' bonus
+--                                        label, the colour card's note that the server runs another GG version
+--   Worlds you host:  baseColors, colorResearch, baseGlyphs (World Settings rows until 2026-12-16), dockSpheres
+--   Stand defaults:   standMinFightLevel, standIgnoreLuckyPals (shown as "Fight Lucky Pals", the other way round),
+--                     standRestSanity, standEatFill: choices; the hour lists stay at the stand's panel and in config.lua
+--   Base care:        bedSnap, stuckPals (where the world is hosted, from the next start), bedCount (this machine, next start)
 --                                        Display only, like every row here: they never stop this machine from serving what the
 --                                        server or a guest asks of it (a host who hides them still gives them to guests). The
---                                        whole world's switches are World Settings' "Base colours" and "Base glyphs"; the glyph's
+--                                        host's switches are "Base colours" and "Base glyphs" below; the glyph's
 --                                        own size, height, brightness and facing are the BASE's, set in the colour card.
 -- Values live in the player's own config.lua (kept across updates). The two stand keys are new in 0.2.5-beta and absent
 -- from older files: absent means on; dockEffect is newer still: absent means 'catch'; the base looks switches (the two base, the two research lab) are newer again: absent means on. Applying (the game's own "apply?"
@@ -53,22 +64,61 @@ return function(E)
     local STEP, IDLE = 100, 500 -- ms between steps while pictures or videos come in; once they are in, or our tab is not shown
     local UTILITY = '/Script/Pal.Default__PalUtility'
     local NAME = 'Growing Grounds'
-    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect',
-        'showBaseColors', 'showBaseGlyphs', 'researchColors', 'researchParallax'}
+    M.KEYS = {'standPanel', 'standBreaks', 'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight',
+        'placementPulse', 'dockEffect', 'showBaseColors', 'showBaseGlyphs', 'mapBadge', 'chestLabel', 'versionWarning',
+        'researchColors', 'researchParallax', 'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres',
+        'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill', 'bedSnap', 'stuckPals', 'bedCount'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
     local DOCK_TEXTS = {catch = 'modsDockCatch', close = 'modsDockClose', sparkles = 'modsDockSparkles', off = 'off'}
-    local CHOICES = {dockEffect = M.DOCK_EFFECTS} -- the keys whose row is a left/right choice, not a switch
+    local function steps(from, to, by) local t = {}; for v = from, to, by do t[#t + 1] = v end; return t end
+    local function withLast(t, v) if t[#t] ~= v then t[#t + 1] = v end; return t end
+    -- The keys whose row is a left/right choice, not a switch: their values in the row's order, the default, the range a
+    -- number of config.lua may take, and how a value reads. A number is read as the stand and the glow read it (rounded down,
+    -- kept in its range; anything else is the default), and one set by hand between two steps is kept, as an extra place in
+    -- its row.
+    local CHOICES = {
+        dockEffect = {values = M.DOCK_EFFECTS, default = 'catch', word = function(v, t) return t[DOCK_TEXTS[v]] end},
+        upgradeEffectHeight = {values = {100, 200, 300, 400, 600, 800, 1000, 1200, 1500, 2000}, default = 600, min = 100,
+            max = 2000, word = function(v) return string.format('%g m', v / 100) end},
+        standMinFightLevel = {values = withLast(steps(1, 1, 1), 5), default = 1, min = 1, max = 99, word = tostring},
+        standRestSanity = {values = steps(0, 95, 5), default = 30, min = 0, max = 95,
+            word = function(v, t) return v == 0 and t.off or tostring(v) end},
+        standEatFill = {values = steps(50, 95, 5), default = 50, min = 50, max = 95, word = function(v) return v .. ' %' end},
+    }
+    for v = 10, 95, 5 do CHOICES.standMinFightLevel.values[#CHOICES.standMinFightLevel.values + 1] = v end
+    withLast(CHOICES.standMinFightLevel.values, 99)
+    -- Switches whose config value is the other way round from the row (the row says what the stand's panel says), and the
+    -- switches whose config default is false.
+    local INVERTED = {standIgnoreLuckyPals = true}
+    local OFF_BY_DEFAULT = {standIgnoreLuckyPals = true}
     -- A config value as the choice it stands for: a word not in the list, or none (an older config.lua), is the default.
-    function M.dockEffect(v)
-        for _, word in ipairs(M.DOCK_EFFECTS) do if v == word then return v end end
-        return M.DOCK_EFFECTS[1]
+    function M.choice(key, v)
+        local c = CHOICES[key]
+        if c.min then
+            if type(v) ~= 'number' or v ~= v then return c.default end
+            return math.max(c.min, math.min(c.max, math.floor(v)))
+        end
+        for _, word in ipairs(c.values) do if v == word then return v end end
+        return c.default
     end
-    local function dockIndex(v) -- 0-based, as the game's choice row counts
-        v = M.dockEffect(v)
-        for i, word in ipairs(M.DOCK_EFFECTS) do if word == v then return i - 1 end end
+    function M.dockEffect(v) return M.choice('dockEffect', v) end
+    -- A row's values: the key's list, with the configured number in its place when it is not one of the steps.
+    local function valuesOf(key, configured)
+        local list = {}
+        for i, v in ipairs(CHOICES[key].values) do list[i] = v end
+        if CHOICES[key].min then
+            local at = #list + 1
+            for i, v in ipairs(list) do
+                if v == configured then at = nil; break end
+                if v > configured then at = i; break end
+            end
+            if at then table.insert(list, at, configured) end
+        end
+        return list
     end
+    local function indexOf(list, v) for i, w in ipairs(list) do if w == v then return i - 1 end end; return 0 end
     local SECTIONS = {
         -- pictures: above the section's rows, centred (PK, 2026-12-11: "the picture in the settings"), two of one size per
         -- section, 350 x 220 (PK, 2026-12-12: "make both gif the same sizing ... Sizing also for the monitoring stand");
@@ -84,17 +134,28 @@ return function(E)
         -- Beside it, 4 s of PK's own recording (Screencast_20261211_173318.webm, 2.8 s to 6.8 s, 10 a second; PK: "with
         -- the webm i provided you, make a gif that last 4secondes beside the one you did"): Base Upgrade pressed, the
         -- screen closing, the level 25 badge.
-        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'placementPulse', 'dockEffect'}, pictures = {
+        {title = 'modsEffectsTitle', keys = {'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight',
+            'placementPulse', 'dockEffect'}, pictures = {
             {file = 'assets/settings-upgrade.jpg', video = 'assets/settings-upgrade.mp4'},
             {file = 'assets/settings-upgrade-game.jpg', video = 'assets/settings-upgrade-game.mp4'},
         }},
         -- what this machine draws of the base's colour and glyph (src/colors.lua, src/glyph.lua): no pictures, two switches
-        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'researchColors', 'researchParallax'}},
+        {title = 'modsLooksTitle', keys = {'showBaseColors', 'showBaseGlyphs', 'mapBadge', 'chestLabel', 'versionWarning',
+            'researchColors', 'researchParallax'}},
+        -- rules of the world where it is hosted (PK, 2026-12-16); the three were World Settings rows before
+        {title = 'modsWorldTitle', keys = {'baseColors', 'colorResearch', 'baseGlyphs', 'dockSpheres'}},
+        {title = 'modsStandDefaultsTitle', keys = {'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill'}},
+        {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}},
     }
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
-        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', placementPulse = 'modsPulse', dockEffect = 'modsDock',
-        showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs',
-        researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax'}
+        upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
+        dockEffect = 'modsDock', showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs', mapBadge = 'modsMapBadge',
+        chestLabel = 'modsChestLabel', versionWarning = 'modsVersionWarning',
+        researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax',
+        baseColors = 'modsBaseColors', colorResearch = 'modsColorResearch', baseGlyphs = 'modsBaseGlyphs',
+        dockSpheres = 'modsDockSpheres', standMinFightLevel = 'standFightLevel', standIgnoreLuckyPals = 'standFightLucky',
+        standRestSanity = 'standRestSanity', standEatFill = 'standEatFill',
+        bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
@@ -129,8 +190,8 @@ return function(E)
             if v ~= nil then
                 wanted[name] = true
                 if CHOICES[name] then
-                    if M.dockEffect(v) ~= v then return nil, name .. ' is not one of ' .. table.concat(CHOICES[name], ', ') end
-                    literal[name] = "'" .. v .. "'"
+                    if M.choice(name, v) ~= v then return nil, name .. ' is not one of its choices' end
+                    literal[name] = CHOICES[name].min and tostring(v) or "'" .. v .. "'"
                 else
                     if v ~= true and v ~= false then return nil, name .. ' is not true or false' end
                     literal[name] = tostring(v)
@@ -160,7 +221,9 @@ return function(E)
                 end
                 if depth == 1 and name and wanted[name] then
                     if at[name] then return nil, name .. ' is there twice' end
-                    if CHOICES[name] then
+                    if CHOICES[name] and CHOICES[name].min then
+                        if not value:match('^%-?%d+%.?%d*$') then return nil, name .. ' is not a number' end
+                    elseif CHOICES[name] then
                         if not (value:match("^'[%w_]*'$") or value:match('^"[%w_]*"$')) then return nil, name .. ' is not a word in quotes' end
                     elseif value ~= 'true' and value ~= 'false' then return nil, name .. ' is not true or false' end
                     at[name] = {i = i, head = head, mid = mid, tail = tail}
@@ -254,13 +317,16 @@ return function(E)
     end
     -- A row's value as its control holds it now: ON/OFF, or for a choice the word it shows.
     local function value(row)
-        if row.choices then return M.DOCK_EFFECTS[row.row.WBP_OptionSettings_ListContentLR.Current + 1] or M.DOCK_EFFECTS[1] end
-        return row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true
+        if row.choices then return row.values[row.row.WBP_OptionSettings_ListContentLR.Current + 1] or CHOICES[row.key].default end
+        local on = row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true
+        if INVERTED[row.key] then return not on end
+        return on
     end
     local function control(row) return row.choices and row.row.WBP_OptionSettings_ListContentLR or row.row.WBP_OptionSettings_ListContentSwitch end
     -- What the live config says for a row, in the same form as value(row).
     local function configured(key)
-        if CHOICES[key] then return M.dockEffect(E.config[key]) end
+        if CHOICES[key] then return M.choice(key, E.config[key]) end
+        if OFF_BY_DEFAULT[key] then return E.config[key] == true or E.config[key] == 1 end -- as src/stand.lua reads it
         return E.config[key] ~= false
     end
     -- A clip is one video (H.264 MP4, 10 frames a second, starting on its still; tools/settings_pictures.py: 0.3 MB for
@@ -374,9 +440,19 @@ return function(E)
     end
     local function fill(p)
         p.filling = true
+        local texts = E.texts()
         for _, row in ipairs(p.rows) do
-            if row.choices then row.row:SetSelecter_String(row.choices, dockIndex(E.config[row.key]))
-            else row.row:SetSwitcher(configured(row.key)) end
+            if row.choices then
+                -- the row's places again: a number set by hand since is a place of its own
+                row.values = valuesOf(row.key, configured(row.key))
+                row.choices = {}
+                for i, v in ipairs(row.values) do row.choices[i] = CHOICES[row.key].word(v, texts) end
+                row.row:SetSelecter_String(row.choices, indexOf(row.values, configured(row.key)))
+            else
+                local on = configured(row.key)
+                if INVERTED[row.key] then on = not on end
+                row.row:SetSwitcher(on)
+            end
         end
         p.filling = false
         for _, row in ipairs(p.rows) do row.shown = value(row) end -- what the controls show now: a hover is not a change
@@ -446,12 +522,7 @@ return function(E)
                 if valid(sample) then slot:SetPadding(sample.Slot.Padding) end
                 row:SetInteractable(true)
                 row.BP_PalTextBlock_Name:SetText(FText(texts[LABELS[key]]))
-                local choices
-                if CHOICES[key] then -- the words the player reads, in the order of the values
-                    choices = {}
-                    for i, word in ipairs(CHOICES[key]) do choices[i] = texts[DOCK_TEXTS[word]] end
-                end
-                local r = {key = key, row = row, choices = choices}
+                local r = {key = key, row = row, choices = CHOICES[key] and {} or nil} -- a choice's words: fill(p)
                 p.rows[#p.rows + 1] = r
                 p.byKey[key] = r
             end
@@ -503,21 +574,24 @@ return function(E)
                 if valid(q.owner) and valid(page) and valid(q.owner.GameSettings) and q.owner.GameSettings:GetAddress() == page:GetAddress() then p = q end
             end
             if not p then return end
-            local values, same = {}, true
+            local values, moved = {}, {}
             for _, row in ipairs(p.rows) do
                 values[row.key] = value(row)
-                if configured(row.key) ~= values[row.key] then same = false end
+                if configured(row.key) ~= values[row.key] then moved[row.key] = true end
             end
-            if same then return end -- the game applied something else
+            if not next(moved) then return end -- the game applied something else
             local ok, why = M.save(values)
             if not ok then E.log('Mod Settings tab: config.lua not saved (' .. tostring(why) .. '); nothing changed'); return end
-            local off = {}
+            local off = {} -- the switches the player sees off (Fight Lucky Pals is off when standIgnoreLuckyPals is true)
             for _, name in ipairs(M.KEYS) do
                 E.config[name] = values[name]
-                if values[name] == false then off[#off + 1] = name end
+                if not CHOICES[name] and values[name] == (INVERTED[name] == true) then off[#off + 1] = name end
             end
             E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', '))
                 .. '; dock effect: ' .. tostring(values.dockEffect))
+            if moved.bedSnap or moved.stuckPals or moved.bedCount then
+                E.log('Mod Settings tab: base care switches take effect at the next start of the game')
+            end
         end)
     end
 

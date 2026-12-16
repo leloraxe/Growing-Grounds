@@ -168,7 +168,7 @@ return function(E)
     local function words()
         return E.colorTexts(E.culture and read(E.culture) or 'en')
     end
-    -- A world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
+    -- The switch (config.lua's, which the Mod Settings tab writes; E.worldOn is main.lua's; on a guest the server's switch is its records).
     local function colorsOn()
         if E.worldOn then return E.worldOn('baseColors') end
         return E.config.baseColors ~= false
@@ -189,10 +189,11 @@ return function(E)
     end
     -- The line for a server that runs another Growing Grounds than this machine (src/version_record.lua), read when the card
     -- opens: its version and this one's, or this one's alone when the server is older than the version record. nil when the
-    -- versions are the same or nothing tells (no version record module).
+    -- versions are the same or nothing tells (no version record module), or the player turned it off (config.lua
+    -- versionWarning, the Mod Settings tab, PK 16 Dec 2026).
     local function versionNote(palbox)
         local V = E.versionRecord
-        if not V then return end
+        if not V or E.config.versionWarning == false then return end
         local server = read(function() return V.serverOf(palbox) end)
         local t = words()
         if server == false then return string.format(t.versionOlder, E.version) end

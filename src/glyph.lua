@@ -22,8 +22,8 @@
 --  * Close up, a glyph fades (PK, 2026-12-13): by this machine's camera, on this machine only (G.alpha, G.fadePass). The fade
 --    and the base's opacity multiply into the tint's alpha; the brightness stays the tint's colour.
 --  * Each player's two switches (config.lua showBaseGlyphs, Settings > Mod Settings) only decide whether THIS machine draws
---    glyphs: they never stop it serving records. The world's switches (World Settings, src/settings.lua; config.lua is the
---    value of a world with none saved) are baseGlyphs and baseColors: glyphs need both.
+--    glyphs: they never stop it serving records. The host's switches (config.lua, set in the Mod Settings tab; World
+--    Settings rows until 16 Dec 2026) are baseGlyphs and baseColors: glyphs need both.
 return function(E)
     local G = {}
     local WIRE = E.preview.wire   -- every op and record Z of GG, in src/preview.lua
@@ -133,7 +133,7 @@ return function(E)
     local util = E.util
     local read, int, u32, signed, guid = util.read, util.int, util.u32, util.signed, util.guid
     local once = util.newOnce()
-    -- A world's switch (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
+    -- The switches (config.lua's, which the Mod Settings tab writes; E.worldOn is main.lua's; on a guest the server's switch is its records).
     local function worldOn(key)
         if E.worldOn then return E.worldOn(key) end
         return E.config[key] ~= false

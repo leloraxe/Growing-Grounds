@@ -8,7 +8,8 @@
 --  * A client holds the records of the Palboxes in its reach only: what a pass reads is kept for the session (seen), so a base
 --    out of reach keeps the badge it had when last seen, and a base not seen since the game started has none. A Palbox in
 --    reach that carries GG's colour record and no glyph record clears its base's badge.
---  * Every machine but a dedicated server; this machine's glyph switch (G.enabled: the world's and the player's) hides them.
+--  * Every machine but a dedicated server; this machine's glyph switch (G.enabled: the host's and the player's) hides them, and
+--    so does the player's own config.lua mapBadge (the Mod Settings tab's "Glyph on the world map", PK 16 Dec 2026).
 --  * Placed from the icon image's own slot, read when the badge is made (its size and place in the icon's canvas): it follows
 --    the game's layout rather than numbers written here. The game's base icon fills its canvas (a stretched slot, seen in a
 --    test copy 16 Dec): the badge then takes the same share of the icon's box through anchors and offsets, so it needs no
@@ -166,7 +167,7 @@ return function(E)
         local icons, names = E.objects.all(CLASS)
         local live = {}
         if #icons > 0 then
-            local on = E.glyph and read(E.glyph.enabled)
+            local on = E.config.mapBadge ~= false and E.glyph and read(E.glyph.enabled)
             local palboxes = on and (read(function() return E.preview.palboxes() end) or {}) or {}
             for i, icon in ipairs(icons) do
                 local name = names and names[i] or fullName(icon)

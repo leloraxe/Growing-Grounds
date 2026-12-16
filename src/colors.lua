@@ -16,8 +16,8 @@
 --    there, since its reader refuses X above 17.
 --  * Every machine but a dedicated server: paints each Palbox that carries a record (glow textures, screen tint, dock
 --    sphere glow, the build-mode boundary curtain) and tints GG's own level-up effects (E.colors.tint, src/ribbon.lua).
---    Switches: the world's (PK, 2026-12-12; World Settings "Base colours", config.lua baseColors when the world has no
---    line) decides whether colours exist at all (served, shown, asked for); the world's "Colour research" (PK, 2026-12-13: "an
+--    Switches: "Base colours" (PK, 2026-12-12; config.lua baseColors, set in the Mod Settings tab since 16 Dec, a World
+--    Settings row before) decides whether colours exist at all (served, shown, asked for); "Colour research" (PK, 2026-12-13: "an
 --    option in the world settings to desactivated the lock, which also effectivly remove them from the research facility") decides
 --    whether each colour must be researched: Off, the server serves the mask of every colour to every guild and accepts any
 --    colour (a record of that mask is what a 0.2.6 client already reads as "all researched"), and the 17 rows leave the lab
@@ -472,13 +472,13 @@ return function(E)
     C.chosen = chosen
 
     -- Server: guilds, labs, records ---------------------------------------------------------------------
-    -- The world's switches (World Settings; E.worldOn is main.lua's: the world's line, else config.lua's; on a guest config.lua's only, the server's switch being its records).
+    -- The switches (config.lua's, which the Mod Settings tab writes; E.worldOn is main.lua's; on a guest the server's switch is its records).
     local function worldOn(key)
         if E.worldOn then return E.worldOn(key) end
         return E.config[key] ~= false
     end
     local function enabled() return worldOn('baseColors') and not E.config.resetToVanilla end
-    -- The colour lock off (World Settings "Colour research"): every colour is free to pick. Asked each time, never kept.
+    -- The colour lock off ("Colour research", the Mod Settings tab): every colour is free to pick. Asked each time, never kept.
     -- ALL is every researched colour's bit (the free ones carry none): the 0.2.6 "all researched" mask, unchanged.
     local ALL = (1 << RESEARCHED) - 1
     local function free() return not worldOn('colorResearch') end
