@@ -141,8 +141,8 @@ return {
     showBaseColors = true,
     -- false: no base glyph drawn on your machine.
     showBaseGlyphs = true,
-    -- false: no glyph on the bases' icons of the world map, on your machine.
-    mapBadge = true,
+    -- false: the world map shows the game's own base icons on your machine (on: a base with a glyph shows it in their place).
+    mapGlyph = true,
     -- false: a chest's screen does not say how many slots its base level added ("+10 slots"), on your machine.
     chestLabel = true,
     -- false: the colour card does not say when the server runs another Growing Grounds version than yours.

@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,mapBadge=0,mapBadgeForget=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,mapGlyph=0,mapGlyphForget=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local order,mapHooks,watchError={},{},false
     local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
@@ -97,7 +97,7 @@ local function run()
                 assert(env.labBand and counters.labBand==0,'the lab colours see the lab band, which is not installed yet')
                 return {install=function() assert(counters.labBand==1,'installed after the lab band');counters.labColors=counters.labColors+1 end}
             end
-            if name=='map_badge' then return {refresh=count('mapBadge'),forget=count('mapBadgeForget')} end
+            if name=='map_glyph' then return {refresh=count('mapGlyph'),forget=count('mapGlyphForget')} end
             if name=='color_ui' then
                 assert(env.colors and env.stand,'the picker reads the colours and the stand\'s base keys')
                 return {refresh=count('colorPicker'),installHooks=count('colorHooks')}
@@ -151,7 +151,7 @@ local function run()
     assert(loops[1000],'the Monitoring Stand loop runs every second')
     loops[1000]();assert(counters.stand==1 and counters.standUI==1 and counters.standPanel==1,'its loop refreshes the stand, its menu and its screen')
     assert(counters.colorPaint==1 and counters.colorPicker==1,'the same loop paints the Palboxes and keeps the colour picker')
-    assert(counters.mapBadge==1,'and puts the bases\' glyphs on their map icons')
+    assert(counters.mapGlyph==1,'and puts the bases\' glyphs on their map icons')
     assert(counters.dockTick==1 and counters.dockDress==1,'the same loop looks for thrown spheres and dresses the docks')
     assert(table.concat(order,',')=='tick,dress,glyph,paint','the dock is dressed, then the glyphs drawn, before the colours paint')
     assert(counters.glyphDraw==1,'the same loop draws the base glyphs')
@@ -177,7 +177,7 @@ local function run()
     assert(#mapHooks>=1 and counters.dockForget==0,'a map hook is set for the dock sphere')
     assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
     do local real=print;print=function() end;local ok,err=pcall(function() for _,callback in ipairs(mapHooks) do callback() end end);print=real;assert(ok,err) end
-    assert(counters.dockForget==1 and counters.glyphForget==1 and counters.mapBadgeForget==1,'a world change makes the dock sphere, the glyphs and the map badges forget every address')
+    assert(counters.dockForget==1 and counters.glyphForget==1 and counters.mapGlyphForget==1,'a world change makes the dock sphere, the glyphs and the map glyphs forget every address')
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
     assert(counters.structureOnModel==1,'the glyphs are handed the structure walk (Structure.onModel), once at load')
     -- The lab's colour rows (PK, 13 Dec: a "Colour research" switch that also takes the researches out of the lab; a World Settings

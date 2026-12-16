@@ -446,7 +446,7 @@ do
     -- PK, 16 Dec 2026: every setting but the six bonuses, in the tab's order
     local keys=table.concat(Mod.KEYS,',')
     assert(keys=='standPanel,standBreaks,upgradeAnimation,upgradeRibbon,upgradeWave,upgradeEffectHeight,placementPulse,dockEffect,'
-        ..'showBaseColors,showBaseGlyphs,mapBadge,chestLabel,versionWarning,researchColors,researchParallax,baseColors,colorResearch,'
+        ..'showBaseColors,showBaseGlyphs,mapGlyph,chestLabel,versionWarning,researchColors,researchParallax,baseColors,colorResearch,'
         ..'baseGlyphs,dockSpheres,standMinFightLevel,standIgnoreLuckyPals,standRestSanity,standEatFill,bedSnap,stuckPals,bedCount',keys)
     -- every key the shipped config.lua has, and every line of it the tab leaves alone is one of the bonuses or the way back
     local shipped=load(SHIPPED,'=config.lua','t',{})()
@@ -498,7 +498,7 @@ do
     assert(titles(box)=='Monitoring Stand,Effects,Base looks,Worlds you host,Monitoring Stand defaults,Base care (from the next start)','six titles: '..titles(box))
     local rows=rowsOf(box);assert(#rows==26,'twenty-six rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
     local order={'Base settings panel','Work hours and break groups','Upgrade celebration','Rising glow','Ground wave','Glow height','Pulse when a Palbox','Sphere docking effect','Show base colours','Show base glyphs',
-        'Base glyph on the world map','Bonus slots on the chest screen','Note when the server runs another version',"Research lab in each work's colour",'Research lab background in motion',
+        'Base glyph as its world map icon','Bonus slots on the chest screen','Note when the server runs another version',"Research lab in each work's colour",'Research lab background in motion',
         'Base colours','Colour research','Base glyphs','Thrown sphere shown in the Palbox','Fight wild Pals from level','Fight Lucky Pals','Rest below SAN','Eat until % full',
         'Sleepy Pals laid on their bed','Stuck base Pals freed','Beds counted only for Pals that sleep'}
     for i,r in ipairs(rows) do
