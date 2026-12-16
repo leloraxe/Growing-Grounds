@@ -19,15 +19,22 @@ def build(asset_base=None, sync_readme=False):
     accent = data.get("accent")
 
     def rich(value, kind):
-        """**bold** in a text, written for each format."""
-        parts = re.split(r"\*\*(.+?)\*\*", value)
+        """**bold**, `code` and [text](url) in a text, written for each format (Nexus's BBCode and plain text keep a
+        code word bare; plain text gives a link's address in brackets)."""
         out = []
-        for i, part in enumerate(parts):
-            if kind == "html":
-                part = html.escape(part)
-            if i % 2:
-                part = {"md": f"**{part}**", "html": f"<strong>{part}</strong>", "bb": f"[b]{part}[/b]"}.get(kind, part)
-            out.append(part)
+        for i, part in enumerate(re.split(r"(\*\*.+?\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\))", value)):
+            if not i % 2:
+                out.append(html.escape(part) if kind == "html" else part)
+            elif part.startswith("**"):
+                inner = rich(part[2:-2], kind)
+                out.append({"md": f"**{inner}**", "html": f"<strong>{inner}</strong>", "bb": f"[b]{inner}[/b]"}.get(kind, inner))
+            elif part.startswith("`"):
+                word = part[1:-1]
+                out.append({"md": part, "html": f"<code>{html.escape(word)}</code>"}.get(kind, word))
+            else:
+                text, url = re.match(r"\[([^\]]+)\]\(([^)]+)\)", part).groups()
+                out.append({"md": part, "html": f'<a href="{html.escape(url, quote=True)}">{html.escape(text)}</a>',
+                            "bb": f"[url={url}]{text}[/url]"}.get(kind, f"{text} ({url})"))
         return "".join(out)
 
     def paragraph(value):
@@ -102,6 +109,21 @@ def build(asset_base=None, sync_readme=False):
         plain.append(intro)
     else:
         paragraph(data["intro"])
+    how = data.get("how_to_install")
+    if how:
+        # PK, 2026-12-15: "put them upfront with clear instructions like your talking to a 6 years old", "make a UI
+        # design with visual instruction": the install card, then the same steps in words, before the features.
+        heading(how["title"])
+        picture(how["image"], how["alt"])
+        paragraph(how["intro"])
+        steps = how["steps"]
+        readme.append("\n".join(f"{n}. {rich(s, 'md')}" for n, s in enumerate(steps, 1)))
+        md.append(readme[-1])
+        web.append("<ol>" + "".join(f"<li>{rich(s, 'html')}</li>" for s in steps) + "</ol>")
+        bb.append("[list=1]\n" + "\n".join(f"[*]{rich(s, 'bb')}" for s in steps) + "\n[/list]")
+        plain.append("\n".join(f"{n}. {rich(s, 'txt')}" for n, s in enumerate(steps, 1)))
+        for note in how["notes"]:
+            paragraph(note)
     if data.get("glance"):
         glance(data["glance"])
     for section in data["sections"]:
@@ -178,15 +200,45 @@ def build(asset_base=None, sync_readme=False):
     (DEST/"gallery.json").write_text(json.dumps({"state":data["state"],"images":gallery},indent=2)+"\n")
     word_count=sum(len(data.get(k,"").split()) for k in ["intro","install","feedback","credits"])
     word_count+=len(data.get("remove",{}).get("text","").split())
+    if how:
+        word_count+=sum(len(t.split()) for t in [how["intro"]]+how["steps"]+how["notes"])
     word_count+=sum(len((s.get("lead","")+" "+s.get("text","")).split()) for s in data["sections"])
     if data.get("glance"):
         word_count+=sum(len((i["name"]+" "+i["text"]).split()) for i in data["glance"]["items"])+len(data["glance"]["closing"].split())
     print(json.dumps({"copy_words":word_count,"images":len(gallery),"state":"local draft"}))
 
 
+RAW="https://raw.githubusercontent.com/leloraxe/Growing-Grounds/{}/assets/showcase"
+
+
+def publish(commit):
+    """The five page files the sites take (publishing/description.*), images cited raw at `commit`, which must hold
+    them and be pushed before a site loads the page. CurseForge's HTML takes the GIF beside each WebP that has one
+    (Nexus shows a GIF as a still black frame, so its BBCode keeps the WebP). The drafts go back to local paths after."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise SystemExit("--publish takes a full 40-character commit hash")
+    base=RAW.format(commit)
+    build(base)
+    web=(DEST/"description.html").read_text()
+    curse=web
+    for still in sorted(set(re.findall(re.escape(base)+r"/([^\"]+?\.webp)\"",web))):
+        if (ROOT/"assets/showcase"/still).with_suffix(".gif").exists():
+            curse=curse.replace(f"{base}/{still}\"",f"{base}/{still[:-5]}.gif\"")
+    out=ROOT/"publishing"
+    for name,text in [("description.bbcode",(DEST/"description.bbcode").read_text()),("description.html",web),
+                      ("description-curseforge.html",curse),("description.md",(DEST/"description.md").read_text()),
+                      ("description.txt",(DEST/"description.txt").read_text())]:
+        (out/name).write_text(text)
+    build()
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--asset-base",help="Optional already-published image base URL; default uses local relative files.")
     parser.add_argument("--sync-readme",action="store_true",help="Update the README introduction, preserving install and technical sections.")
+    parser.add_argument("--publish",metavar="COMMIT",help="Write publishing/description.* with images raw at this pushed commit.")
     args=parser.parse_args()
-    build(args.asset_base,args.sync_readme)
+    if args.publish:
+        publish(args.publish)
+    else:
+        build(args.asset_base,args.sync_readme)

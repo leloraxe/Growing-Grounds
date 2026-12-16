@@ -2,6 +2,26 @@
 
 Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.
 
+How to install
+
+[Image: install/install-growing-grounds.png — How to install Growing Grounds: five steps and where each file goes]
+
+You need Palworld 1.1 on Steam and a free mod loader, UE4SS for Palworld 4.0.0. It is not in this download.
+
+1. Close Palworld.
+2. Open your Palworld folder. In Steam, right-click Palworld, then Manage, then Browse local files.
+3. Get UE4SS, once for all your mods. Mods already work in your game? Skip this step. If not, download UE4SS-Palworld.zip from UE4SS for Palworld 4.0.0 (https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open Pal › Binaries › Win64, and unzip it there. You now see dwmapi.dll and a ue4ss folder.
+4. Drop the BaseRangeGrowth folder into Pal › Binaries › Win64 › ue4ss › Mods.
+5. Start Palworld. Open your world's World Settings: the Growing Grounds rows are there.
+
+Only ONE UE4SS. Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the BaseRangeGrowth folder in Mods › NativeMods › UE4SS › Mods. We have not tested that one yet.
+
+Playing together? The server (or the host) AND every player need it, the same version.
+
+To remove it: close Palworld and delete the BaseRangeGrowth folder. Want the normal chest and Palbox sizes back first? See "Going back" below.
+
+Stuck? Tell us on Nexus, CurseForge or GitHub: every report helps.
+
 At a glance
 
 - Bigger bases: your base's range grows with every upgrade, up to twice as wide.
@@ -62,7 +82,7 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 
 Base colours
 
-Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal is always free.
+Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal, Plum and Rose are always free. The lab itself takes each work's colour too, its Lv.8 band included.
 
 [Image: glance/base-look-card.jpg — In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.]
 
@@ -74,7 +94,7 @@ Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in th
 
 Base glyphs
 
-A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp is free, the guild knot comes with a second member, each tower boss you beat gives its crest, and each solo arena rank its own. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
+A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp, star, leaf, heart and bolt are free, the guild knot comes with a second member or a second base, each tower boss you beat gives its crest, each solo arena rank its own, and many more deeds open one each, from finding a cave to beating an alpha at night. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
 [Image: glance/glyph-fly.webp — In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.]
 
@@ -90,10 +110,20 @@ Every number above is a default. Change it in World Settings, even the base leve
 
 Getting started
 
-Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files, and on the server stand-state.txt, base-look.txt, base-glyph.txt and dock-sphere.txt; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.0.5 and tested on Linux through Proton. Playing on Windows? A quick comment saying it works (or not) helps everyone.
+Install it on the server or host and on every player's game, with a UE4SS loader for Palworld. Use the same version everywhere. When updating, keep your config.lua and world-settings files, and on the server stand-state.txt, base-look.txt, base-glyph.txt and dock-sphere.txt; a world set up before 0.2.5 keeps its chest and Pal EXP rules. Made for Palworld 1.1 and tested on Linux through Proton. Playing on Windows? A quick comment saying it works (or not) helps everyone.
 
 Installation: https://github.com/leloraxe/Growing-Grounds/blob/main/INSTALL.txt
 Known issues: https://github.com/leloraxe/Growing-Grounds#testing-and-current-limits
+
+Going back to the game's sizes
+
+Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and every player's Palbox shows the game's 32 boxes again, save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+
+More from LeLorax
+
+- Palished - QoL Fixes (Missed Spheres Return and Ammo Slot): https://www.nexusmods.com/palworld/mods/6048
+- Beryl - LOD Optimization for Performance: https://www.nexusmods.com/palworld/mods/6089
+- Reprisal - Boss Raids: https://www.nexusmods.com/palworld/mods/6183
 
 Share your experience
 

@@ -4,6 +4,26 @@
 
 **Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.**
 
+## How to install
+
+![How to install Growing Grounds: five steps and where each file goes](assets/showcase/install/install-growing-grounds.png)
+
+You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4.0.0**. It is not in this download.
+
+1. **Close Palworld.**
+2. **Open your Palworld folder.** In Steam, right-click Palworld, then **Manage**, then **Browse local files**.
+3. **Get UE4SS, once for all your mods.** Mods already work in your game? Skip this step. If not, download **UE4SS-Palworld.zip** from [UE4SS for Palworld 4.0.0](https://github.com/Okaetsu/RE-UE4SS/releases/tag/palworld-4.0.0), open `Pal` › `Binaries` › `Win64`, and unzip it there. You now see `dwmapi.dll` and a `ue4ss` folder.
+4. **Drop the `BaseRangeGrowth` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**
+5. **Start Palworld.** Open your world's World Settings: the Growing Grounds rows are there.
+
+**Only ONE UE4SS.** Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the `BaseRangeGrowth` folder in `Mods` › `NativeMods` › `UE4SS` › `Mods`. We have not tested that one yet.
+
+**Playing together?** The server (or the host) AND every player need it, the same version.
+
+**To remove it:** close Palworld and delete the `BaseRangeGrowth` folder. Want the normal chest and Palbox sizes back first? See "Going back" below.
+
+**Stuck?** Tell us on Nexus, CurseForge or GitHub: every report helps.
+
 ## At a glance
 
 - **Bigger bases:** your base's range grows with every upgrade, up to twice as wide.
