@@ -115,11 +115,14 @@ old key automatically. Choose a higher cap explicitly if you want more room.
 Existing `growthPercentPerLevel` values are used again, independently of the
 cap, within 0–20%. `0` keeps range growth off; a missing value defaults to 4%.
 
-See [INSTALL.txt](INSTALL.txt) for configuration and removal. Before removing the mod,
-`resetToVanilla = true` on the server brings bases, chests, feed boxes and each player's
-Palbox back to the game's sizes; its "Remove/reset" part has every step.
+See [INSTALL.txt](INSTALL.txt) for configuration and removal. Before removing the mod, see
+[Going back to the game's sizes](#going-back-to-the-games-sizes).
 Use your existing loader installation; the mod does not bundle UE4SS or require
 PalSchema. Steam Workshop deployment of this mod remains unverified.
+
+## Going back to the game's sizes
+
+Before removing the mod, set `resetToVanilla = true` in the server's `config.lua`, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's `UE4SS.log` until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. [INSTALL.txt](INSTALL.txt) has every step in its "Remove/reset" part.
 
 ## What changes in 0.2.7-beta
 
