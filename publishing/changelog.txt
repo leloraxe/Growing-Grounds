@@ -1,3 +1,16 @@
+Growing Grounds 0.2.9-beta — base care follows Palished's update
+
+- Base care follows Palished: once your Palished no longer runs the Pal beds, the stuck-Pal rescue or the bed count (its update hands them to Growing Grounds), Growing Grounds runs them itself, even when Palished's kept config.lua still lists them and its old files are still in its folder. While a Palished that runs them is installed, Growing Grounds still leaves them to it, so two mods never act on one Pal.
+- Update Growing Grounds and Palished together. With Growing Grounds 0.2.8 beside the Palished that hands them over, sleepy Pals are not laid on their bed and stuck Pals are not freed until Growing Grounds is updated.
+- Update the server and every client together. Keep config.lua, world-settings.ini, base-look.txt, base-glyph.txt, dock-sphere.txt and stand-state.txt. Nothing else changes from 0.2.8-beta.
+Seen: the hand-over rule read against Palished 1.6.0-beta's own files (it still runs all three, so Growing Grounds leaves them to it).
+Not seen: Growing Grounds' own beds, rescue and bed count at work in a game; a second player; physical Windows and Workshop installation.
+
+We'd love your comments, experiences and bug reports so we can investigate and improve Growing Grounds:
+https://www.nexusmods.com/palworld/mods/6047?tab=posts
+https://www.curseforge.com/palworld/lua-code-mods/growing-grounds
+https://github.com/leloraxe/Growing-Grounds/issues
+
 Growing Grounds 0.2.8-beta — every setting in one tab, base care, smoother
 
 - Smoother: no more small hitch every second before a world is loaded. Until the game built its base menu (on the title screen and the world list), the base colour card looked for that menu once a second, and each look cost 14 to 18 ms: a small stutter every second, gone with base colours off. The card now looks once, then every 30 seconds, and hooks the menu the moment the game builds it. Measured in a solo test copy on Palworld 1.1: 14 to 18 ms every second before; one look of 28 ms, then 0.3 ms, after. Thanks to the player who reported it on Nexus and found that base colours were the key.

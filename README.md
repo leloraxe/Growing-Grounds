@@ -145,6 +145,15 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 
 Before removing the mod, set `resetToVanilla = true` in the server's `config.lua`, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's `UE4SS.log` until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. [INSTALL.txt](INSTALL.txt) has every step in its "Remove/reset" part.
 
+## What changes in 0.2.9-beta
+
+- **Base care follows Palished's update:** once Palished no longer runs the Pal beds, the
+  stuck-Pal rescue or the bed count, Growing Grounds runs them itself, even when Palished's
+  kept `config.lua` still lists them. While a Palished that runs them is installed, Growing
+  Grounds still leaves them to it.
+- Update Growing Grounds and Palished together, and the server and every client together.
+  See [release notes](publishing/release-0.2.9-beta.txt).
+
 ## What changes in 0.2.8-beta
 
 - **Every setting in one place:** Settings, Mod Settings, Growing Grounds holds every
