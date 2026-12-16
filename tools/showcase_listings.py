@@ -208,9 +208,37 @@ def build(asset_base=None, sync_readme=False):
     print(json.dumps({"copy_words":word_count,"images":len(gallery),"state":"local draft"}))
 
 
+RAW="https://raw.githubusercontent.com/leloraxe/Growing-Grounds/{}/assets/showcase"
+
+
+def publish(commit):
+    """The five page files the sites take (publishing/description.*), images cited raw at `commit`, which must hold
+    them and be pushed before a site loads the page. CurseForge's HTML takes the GIF beside each WebP that has one
+    (Nexus shows a GIF as a still black frame, so its BBCode keeps the WebP). The drafts go back to local paths after."""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise SystemExit("--publish takes a full 40-character commit hash")
+    base=RAW.format(commit)
+    build(base)
+    web=(DEST/"description.html").read_text()
+    curse=web
+    for still in sorted(set(re.findall(re.escape(base)+r"/([^\"]+?\.webp)\"",web))):
+        if (ROOT/"assets/showcase"/still).with_suffix(".gif").exists():
+            curse=curse.replace(f"{base}/{still}\"",f"{base}/{still[:-5]}.gif\"")
+    out=ROOT/"publishing"
+    for name,text in [("description.bbcode",(DEST/"description.bbcode").read_text()),("description.html",web),
+                      ("description-curseforge.html",curse),("description.md",(DEST/"description.md").read_text()),
+                      ("description.txt",(DEST/"description.txt").read_text())]:
+        (out/name).write_text(text)
+    build()
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--asset-base",help="Optional already-published image base URL; default uses local relative files.")
     parser.add_argument("--sync-readme",action="store_true",help="Update the README introduction, preserving install and technical sections.")
+    parser.add_argument("--publish",metavar="COMMIT",help="Write publishing/description.* with images raw at this pushed commit.")
     args=parser.parse_args()
-    build(args.asset_base,args.sync_readme)
+    if args.publish:
+        publish(args.publish)
+    else:
+        build(args.asset_base,args.sync_readme)
