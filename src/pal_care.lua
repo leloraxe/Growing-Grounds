@@ -7,9 +7,11 @@
 --    with a screen.
 -- Each has its config.lua switch (bedSnap, stuckPals, bedCount), on when the line is missing (a config.lua kept from an
 -- older GG). Two mods never both act on one Pal or write one panel: while Palished or Palatable, enabled in the same Mods
--- folder, runs one of them (Palished: its config.lua switch of the same name, on unless false; Palatable: bedSnap and
--- rescue unless its config.lua says { enabled = false }; it has no bed count), GG leaves it to them and says so. Palished
--- and Palatable drop them in their own updates; GG then runs them, with nothing to change here.
+-- folder, runs one of them, GG leaves it to them and says so. Palished runs one while its code still starts it (its
+-- Scripts/server.lua names "server_beds" and "server_rescue", its Scripts/main.lua "bed_count") and its config.lua
+-- switch of the same name is not false: a Palished that handed them to GG runs none, whatever its kept config.lua says
+-- or old module files left by an unzip over the old folder (PK, 16 Dec 2026: "update both mods simultaneously").
+-- Palatable: bedSnap and rescue unless its config.lua says { enabled = false }; it has no bed count.
 return function(E)
     local C = {}
     local valid, log = E.valid, E.log
@@ -80,11 +82,35 @@ return function(E)
         rescue = {Palished = 'stuckPals', Palatable = 'rescue'},
         bedCount = {Palished = 'bedCount'},
     }
+    -- Where Palished's code starts each feature: the file and the module name it starts there.
+    local STARTS = {
+        beds = {file = 'server.lua', module = 'server_beds'},
+        rescue = {file = 'server.lua', module = 'server_rescue'},
+        bedCount = {file = 'main.lua', module = 'bed_count'},
+    }
+    -- Whether Palished's Scripts still start `feature`: its module named in quotes on a line that is not a comment. A
+    -- file that cannot be read counts as starting it (never two mods on one Pal).
+    function C.starts(mods, feature, open)
+        local at = STARTS[feature]
+        local sep = mods:sub(-1)
+        local f = (open or io.open)(mods .. 'Palished' .. sep .. 'Scripts' .. sep .. at.file, 'rb')
+        if not f then return true end
+        local text = f:read('a') or ''
+        f:close()
+        for line in text:gmatch('[^\r\n]+') do
+            if not line:match('^%s*%-%-') and (line:find('"' .. at.module .. '"', 1, true)
+                or line:find("'" .. at.module .. "'", 1, true)) then
+                return true
+            end
+        end
+        return false
+    end
     -- Whether `name`, enabled beside, runs `feature` itself. Its config.lua read as data (an empty environment); a file
     -- that cannot be read, or a line it lacks, counts as on, as both mods' defaults are.
     function C.runs(mods, name, feature, open, load)
         local key = KEYS[feature][name]
         if not key or not C.beside(mods, name, open) then return false end
+        if name == 'Palished' and not C.starts(mods, feature, open) then return false end
         load = load or loadfile
         local chunk = load(mods .. name .. mods:sub(-1) .. 'config.lua', 't', {})
         if not chunk then return true end

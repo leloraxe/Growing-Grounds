@@ -55,6 +55,35 @@ assert(not owner('rescue'), 'a commented line enables nothing')
 reset({[MODS .. 'Palished/enabled.txt'] = '', [MODS .. 'Palished/config.lua'] = 'return { bedSnap = false }',
     [MODS .. 'Palatable/enabled.txt'] = ''})
 assert(owner('beds') == 'Palatable', 'Palished off, Palatable on: Palatable runs it, not GG')
+-- A Palished that handed base care to GG: its code no longer starts the three, whatever its kept config.lua says and
+-- whatever old module files an unzip over the old folder left behind.
+local OLD_SERVER = '-- server_beds.lua and server_rescue.lua\n    local hasBeds, beds = make("server_beds")\n'
+    .. "    local hasRescue, rescue = make('server_rescue')\n"
+local OLD_MAIN = 'start(settings.bedCount, "Bed count", function() require("bed_count")(later) end)\n'
+local KEPT = 'return { bedSnap = true, stuckPals = true, bedCount = true }'
+reset({[MODS .. 'Palished/enabled.txt'] = '', [MODS .. 'Palished/config.lua'] = KEPT,
+    [MODS .. 'Palished/Scripts/server.lua'] = OLD_SERVER, [MODS .. 'Palished/Scripts/main.lua'] = OLD_MAIN})
+assert(owner('beds') == 'Palished' and owner('rescue') == 'Palished' and owner('bedCount') == 'Palished',
+    'Palished 1.6.0: its code starts all three')
+reset({[MODS .. 'Palished/enabled.txt'] = '', [MODS .. 'Palished/config.lua'] = KEPT,
+    [MODS .. 'Palished/Scripts/server.lua'] = '-- the beds ("server_beds") and the rescue moved to Growing Grounds\n',
+    [MODS .. 'Palished/Scripts/main.lua'] = '-- require("bed_count") moved to Growing Grounds\n',
+    [MODS .. 'Palished/Scripts/server_beds.lua'] = 'return {}', [MODS .. 'Palished/Scripts/bed_count.lua'] = 'return {}'})
+assert(not owner('beds') and not owner('rescue') and not owner('bedCount'),
+    'a Palished that no longer starts them: GG runs all three despite the kept config.lua and the left-over files')
+reset({[MODS .. 'Palished/enabled.txt'] = '', [MODS .. 'Palished/config.lua'] = KEPT,
+    [MODS .. 'Palished/Scripts/server.lua'] = "    local hasRescue, rescue = make('server_rescue')\n",
+    [MODS .. 'Palished/Scripts/main.lua'] = ''})
+assert(not owner('beds') and owner('rescue') == 'Palished' and not owner('bedCount'), 'only what its code starts')
+reset({[MODS .. 'Palished/enabled.txt'] = '', [MODS .. 'Palished/Scripts/server.lua'] = '',
+    [MODS .. 'Palished/Scripts/main.lua'] = '', [MODS .. 'Palatable/enabled.txt'] = ''})
+assert(owner('beds') == 'Palatable' and owner('rescue') == 'Palatable' and not owner('bedCount'),
+    'Palished without them, Palatable on: Palatable keeps its two, GG the bed count')
+local WIN = 'C:\\g\\Mods\\'
+files = {[WIN .. 'Palished\\enabled.txt'] = '', [WIN .. 'Palished\\Scripts\\server.lua'] = OLD_SERVER,
+    [WIN .. 'Palished\\Scripts\\main.lua'] = ''}
+assert(C.owner(WIN, 'beds', open, load) == 'Palished' and not C.owner(WIN, 'bedCount', open, load),
+    'Windows paths: the same reading')
 print('PASS: a feature Palished or Palatable runs beside is left to it; GG takes what neither runs')
 
 -- 3. The start: GG's own features a second later, the others' named in one log line.
