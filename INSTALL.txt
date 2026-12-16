@@ -1,4 +1,4 @@
-Growing Grounds 0.2.7-beta — internal mod ID BaseRangeGrowth
+Growing Grounds 0.2.8-beta — internal mod ID BaseRangeGrowth
 
 How to install
 
@@ -50,6 +50,15 @@ Updating from 0.1.1 or older can shrink bases because of the cap and spacing
 limits. Buildings outside the resulting boundary may lose coverage. Keep a backup.
 0.1.3 does not change those gameplay rules. It removes development keyboard
 shortcuts entirely; an old debug=true option is ignored. No test hotkey is needed.
+
+Updating to 0.2.8-beta: every setting but the six base bonuses is now in Settings > Mod Settings >
+Growing Grounds; base care (Pal beds, stuck Pals, bed count) moved here from Palished; Pals eat
+their fill at the Monitoring Stand; no more small hitch every second before a world loads; a
+lighter building walk on big servers; a lighter download. FOR HOSTS: the World Settings rows
+Base colours, Colour research and Base glyphs are gone and their saved lines are not read: one
+you turned off there is on again until you turn it off in Mod Settings (or config.lua on a
+dedicated server). Keep the same files as for 0.2.7; a missing config.lua line means on, or the
+game's own value. UPDATE THE SERVER AND EVERY CLIENT TOGETHER.
 
 Updating to 0.2.7-beta: made for Palworld 1.1 (tested with v1.1.0.106683 and UE4SS for
 Palworld 4.0.0). The research lab in each work's colour, 22 more glyphs (38 in all), Plum

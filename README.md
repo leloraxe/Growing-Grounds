@@ -145,6 +145,24 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 
 Before removing the mod, set `resetToVanilla = true` in the server's `config.lua`, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's `UE4SS.log` until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. [INSTALL.txt](INSTALL.txt) has every step in its "Remove/reset" part.
 
+## What changes in 0.2.8-beta
+
+- **Every setting in one place:** Settings, Mod Settings, Growing Grounds holds every
+  setting but the six base bonuses, which stay per world in World Settings. **For hosts:**
+  the World Settings rows Base colours, Colour research and Base glyphs are gone and their
+  saved lines are not read: one you turned off there is on again until you turn it off in
+  Mod Settings (or `config.lua` on a dedicated server).
+- **Base care, moved from Palished:** sleepy Pals laid on their bed, stuck base Pals put
+  back on the ground, the bed count leaving out Pals that never sleep. While Palished or
+  Palatable runs one of them, Growing Grounds leaves it to that mod.
+- **Pals eat their fill** at the Monitoring Stand, from the game's 50 % up to 95 %.
+- **Smoother:** no more small hitch every second before a world is loaded, and a lighter
+  building walk on servers with many buildings.
+- The colour card: bigger squares, glyphs in pages, a note when the server runs another
+  version. A lighter download (5.6 to about 2.9 MB).
+
+Update the server and every client together. See [release notes](publishing/release-0.2.8-beta.txt).
+
 ## What changes in 0.2.7-beta
 
 - **Made for Palworld 1.1.** Tested with Palworld v1.1.0.106683 and UE4SS for Palworld
