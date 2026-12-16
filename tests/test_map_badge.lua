@@ -65,7 +65,7 @@ local E = {valid = valid, log = function(m) logs[#logs + 1] = m end,
         find = function(path) if path == '/Script/UMG.Image' then return IMAGE end end},
     preview = {palboxes = function() return boxes end},
     glyph = {enabled = function() return on end, of = function(p) return glyphOf[p] end,
-        icon = function(shape) return texture[shape] end},
+        icon = function(shape) return texture[shape] end, fit = function(shape) return shape == 21 and 0.82 or 1 end},
     colors = {of = function(p) return colourOf[p] end, linear = function(i) return {i / 10, 0.5, 1} end}}
 E.util = dofile(root .. 'src/util.lua')(E)
 E.widgets = dofile(root .. 'src/widgets.lua')(E)
@@ -120,6 +120,16 @@ assert(picture.state.Visibility == 1, 'no picture yet: hidden')
 texture[9] = tex('tower_viking')
 B.refresh()
 assert(picture.state.Visibility == 3 and picture.state.Texture == texture[9])
+-- (16 Dec) a game picture fills its square: the badge draws it at its share (G.fit), on the same centre; back to 1 after
+local side = 64 * 0.55
+glyphOf[boxA], texture[21] = 21, tex('claws')
+B.refresh()
+assert(math.abs(picture.Slot.state.Size.X - side * 0.82) < 1e-9 and math.abs(shadow.Slot.state.Size.Y - side * 0.82) < 1e-9,
+    'the claws at 0.82 of the badge, picture and shadow')
+assert(math.abs(picture.Slot.state.Position.X - 19.2) < 1e-9 and picture.Slot.state.Alignment.X == 0.5, 'centred where it was')
+glyphOf[boxA] = 9
+B.refresh()
+assert(picture.Slot.state.Size.X == side and picture.state.Texture == texture[9], 'a share of 1: the full badge again')
 print('PASS: out of reach the badge stays as last seen; a new glyph or colour sets it again; Off or a picture not in yet hides it')
 
 -- A base never seen this session: none. The glyph switch off: all hidden. A dedicated server: nothing at all.

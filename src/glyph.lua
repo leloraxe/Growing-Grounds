@@ -36,14 +36,14 @@ return function(E)
     -- The glyphs. The order is sent over the network as X and written in no file (the file keeps the id): append only once released.
     local LIST = {
         {id = 'camp', deed = 'free'},
-        {id = 'guild', game = 'T_prt_option_symbol', deed = 'guild'},
-        {id = 'tower_grass', game = 'T_prt_bossbattle_symbol_0', deed = 'tower', key = 'GrassBoss'},
-        {id = 'tower_forest', game = 'T_prt_bossbattle_symbol_1', deed = 'tower', key = 'ForestBoss'},
-        {id = 'tower_desert', game = 'T_prt_bossbattle_symbol_2', deed = 'tower', key = 'DesertBoss'},
-        {id = 'tower_electric', game = 'T_prt_bossbattle_symbol_3', deed = 'tower', key = 'ElectricBoss'},
-        {id = 'tower_snow', game = 'T_prt_bossbattle_symbol_4', deed = 'tower', key = 'SnowBoss'},
-        {id = 'tower_sakurajima', game = 'T_prt_bossbattle_symbol_5', deed = 'tower', key = 'SakurajimaBoss'},
-        {id = 'tower_viking', game = 'T_prt_bossbattle_symbol_6', deed = 'tower', key = 'VikingBoss'},
+        {id = 'guild', game = 'T_prt_option_symbol', fit = 0.77, deed = 'guild'},
+        {id = 'tower_grass', game = 'T_prt_bossbattle_symbol_0', fit = 0.77, deed = 'tower', key = 'GrassBoss'},
+        {id = 'tower_forest', game = 'T_prt_bossbattle_symbol_1', fit = 0.77, deed = 'tower', key = 'ForestBoss'},
+        {id = 'tower_desert', game = 'T_prt_bossbattle_symbol_2', fit = 0.77, deed = 'tower', key = 'DesertBoss'},
+        {id = 'tower_electric', game = 'T_prt_bossbattle_symbol_3', fit = 0.77, deed = 'tower', key = 'ElectricBoss'},
+        {id = 'tower_snow', game = 'T_prt_bossbattle_symbol_4', fit = 0.77, deed = 'tower', key = 'SnowBoss'},
+        {id = 'tower_sakurajima', game = 'T_prt_bossbattle_symbol_5', fit = 0.77, deed = 'tower', key = 'SakurajimaBoss'},
+        {id = 'tower_viking', game = 'T_prt_bossbattle_symbol_6', fit = 0.77, deed = 'tower', key = 'VikingBoss'},
         {id = 'arena_bronze', deed = 'arena', rank = 0, name = 'bronze'},
         {id = 'arena_silver', deed = 'arena', rank = 1, name = 'silver'},
         {id = 'arena_gold', deed = 'arena', rank = 2, name = 'gold'},
@@ -56,19 +56,19 @@ return function(E)
         -- count), by its key's lowercase text: exact (key), containing (contains), one of (keys), or any key.
         {id = 'swords', deed = 'record', map = 'FindAreaFlag', contains = 'arena'},
         {id = 'wreath', deed = 'tower', key = 'WorldTreeBoss'},
-        {id = 'skull', game = 'SkillIcon/T_icon_skill_pal_PoisonMaster', deed = 'record', map = 'RaidBossDefeatCount', count = true},
-        {id = 'shield', game = 'SkillIcon/T_icon_skill_pal_ResistExplosion', deed = 'raided'},
-        {id = 'claws', game = 'SkillIcon/T_icon_skill_pal_AttackCombat', deed = 'carry', item = 'PredatorCrystal'},
-        {id = 'strike', game = 'SkillIcon/T_icon_skill_pal_001', deed = 'record', map = 'NormalBossDefeatFlag'},
-        {id = 'swirl', game = 'SkillIcon/T_icon_skill_pal_AllDifferentElement', deed = 'record', map = 'FindAreaFlag', contains = 'undergroundcave'},
-        {id = 'chest', game = 'SkillIcon/T_icon_skill_pal_Picking', deed = 'record', map = 'ItemPickupObtainForInstanceFlag'},
+        {id = 'skull', game = 'SkillIcon/T_icon_skill_pal_PoisonMaster', fit = 0.82, deed = 'record', map = 'RaidBossDefeatCount', count = true},
+        {id = 'shield', game = 'SkillIcon/T_icon_skill_pal_ResistExplosion', fit = 0.82, deed = 'raided'},
+        {id = 'claws', game = 'SkillIcon/T_icon_skill_pal_AttackCombat', fit = 0.82, deed = 'carry', item = 'PredatorCrystal'},
+        {id = 'strike', game = 'SkillIcon/T_icon_skill_pal_001', fit = 0.82, deed = 'record', map = 'NormalBossDefeatFlag'},
+        {id = 'swirl', game = 'SkillIcon/T_icon_skill_pal_AllDifferentElement', fit = 0.82, deed = 'record', map = 'FindAreaFlag', contains = 'undergroundcave'},
+        {id = 'chest', game = 'SkillIcon/T_icon_skill_pal_Picking', fit = 0.82, deed = 'record', map = 'ItemPickupObtainForInstanceFlag'},
         {id = 'keyhole', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'chained'},
-        {id = 'nest', game = 'SkillIcon/T_icon_skill_pal_GetEgg', deed = 'building', build = 'BreedFarm'},
-        {id = 'wheat', game = 'SkillIcon/T_icon_skill_pal_Harvest', deed = 'building', build = 'FarmBlockV2_wheet'},
-        {id = 'revive', game = 'SkillIcon/T_icon_skill_pal_Revive', deed = 'carry', item = 'PalRevive'},
-        {id = 'handshake', game = 'SkillIcon/T_icon_skill_pal_002', deed = 'record', map = 'NpcItemTradeFlag'},
-        {id = 'moon_eye', game = 'SkillIcon/T_icon_skill_pal_NightVision', deed = 'record', map = 'NormalBossDefeatFlag', keys = 'night'},
-        {id = 'beam_star', game = 'SkillIcon/T_icon_skill_pal_WeaponMaster_Laser', deed = 'record', map = 'RelicObtainForInstanceFlag_SphereHoming'},
+        {id = 'nest', game = 'SkillIcon/T_icon_skill_pal_GetEgg', fit = 0.82, deed = 'building', build = 'BreedFarm'},
+        {id = 'wheat', game = 'SkillIcon/T_icon_skill_pal_Harvest', fit = 0.82, deed = 'building', build = 'FarmBlockV2_wheet'},
+        {id = 'revive', game = 'SkillIcon/T_icon_skill_pal_Revive', fit = 0.82, deed = 'carry', item = 'PalRevive'},
+        {id = 'handshake', game = 'SkillIcon/T_icon_skill_pal_002', fit = 0.82, deed = 'record', map = 'NpcItemTradeFlag'},
+        {id = 'moon_eye', game = 'SkillIcon/T_icon_skill_pal_NightVision', fit = 0.82, deed = 'record', map = 'NormalBossDefeatFlag', keys = 'night'},
+        {id = 'beam_star', game = 'SkillIcon/T_icon_skill_pal_WeaponMaster_Laser', fit = 0.82, deed = 'record', map = 'RelicObtainForInstanceFlag_SphereHoming'},
         {id = 'snowflake', deed = 'record', map = 'FindAreaFlag', contains = 'frost'},
         {id = 'star', deed = 'free'},
         {id = 'bulb', deed = 'research'},
@@ -148,7 +148,11 @@ return function(E)
     -- A glyph whose picture the game already has, white with alpha (its `game` field, under /Game/Pal/Texture/UI/InGame/;
     -- PK, 16 Dec 2026: use what Palworld exposes instead of shipping copies): the world glyph, the card and the map badge
     -- all draw that texture, loaded with LoadAsset. GG's own processed copies of these 20 (white fill, soft glow) are in
-    -- git at 99de0df (assets/glyphs and assets/glyphs/card), no longer shipped.
+    -- git at 99de0df (assets/glyphs and assets/glyphs/card), no longer shipped. GG's pictures leave a margin (the drawing
+    -- spans about 0.73 of the square); the game's fill theirs to the edge, so each is drawn at its `fit` of the square,
+    -- the share that gives it the size its GG copy had, within 3 % (PK, 16 Dec: "match them"): 0.77 for the guild knot and
+    -- the crests, 0.82 for the skill icons, one share a family so a change within it swaps the picture on the same actor.
+    -- G.fit: that share, 1 for the others.
     local GAME_ROOT = '/Game/Pal/Texture/UI/InGame/'
     local gameOf = {}
     for _, g in ipairs(LIST) do
@@ -158,6 +162,7 @@ return function(E)
         end
     end
     function G.gamePath(id) return gameOf[id] end
+    function G.fit(shape) return (int(shape) and LIST[shape] and LIST[shape].fit) or 1 end
 
     -- The look of a base's glyph: metres across, metres from the Palbox to its centre, percent of the approved brightness, and
     -- whether it faces the player. The steps are the card's sliders (jumps, not a smooth line; PK, 2026-12-12). Size: bigger by
@@ -1060,13 +1065,18 @@ return function(E)
             return granted
         end
         look = G.metrics(look)
+        -- the square the picture is drawn on: the look's size at the picture's share (G.fit), on the same centre; the fade
+        -- still counts in the look's size, as for every glyph
+        local drawn = {}
+        for k, v in pairs(look) do drawn[k] = v end
+        drawn.size = look.size * G.fit(shape)
         local tint = tintOf(palbox, look.brightness)
         local key = tintKey(tint)
         if p.actor and not (actorLive(p) and p.mid and E.valid(p.mid) and read(function() return p.mid:GetFullName() end) == p.midName) then
             destroy(p)   -- gone or renamed: made again below
         end
         -- the size and the way it faces are made into the actor: a new one (only when the base's look changed)
-        if p.actor and (p.look.size ~= look.size or p.look.face ~= look.face) then destroy(p) end
+        if p.actor and (p.look.size ~= look.size or p.look.drawn ~= drawn.size or p.look.face ~= look.face) then destroy(p) end
         local texture = (textureOf(LIST[shape].id, context, nil, nil, allow))
         if not texture then return end   -- not imported yet: a glyph already drawn keeps its picture, none is made without one
         if not p.actor then
@@ -1082,7 +1092,7 @@ return function(E)
                 local over = read(function() return above(palbox, look) end)
                 fade = over and fadeAt(distance(cam, over), look.size) or 1
             end
-            local ok, actor, mid, at, faces = pcall(build, palbox, texture, faded(tint, product(fade, look.opacity)), material, classes, look)
+            local ok, actor, mid, at, faces = pcall(build, palbox, texture, faded(tint, product(fade, look.opacity)), material, classes, drawn)
             if not ok then
                 once('build ' .. tostring(actor), 'base glyph: drawing a glyph failed: ' .. tostring(actor) .. '; tried again next second')
                 return
@@ -1095,7 +1105,7 @@ return function(E)
                 return
             end
             p.actor, p.actorName, p.mid, p.midName = actor, actorName, mid, midName
-            p.shape, p.tint, p.at, p.look = shape, key, at, {size = look.size, face = look.face}   -- face as asked: a fallback is not retried each second
+            p.shape, p.tint, p.at, p.look = shape, key, at, {size = look.size, drawn = drawn.size, face = look.face}   -- face as asked: a fallback is not retried each second
             p.color, p.fade, p.opacity = tint, fade, look.opacity
             once('drawn ' .. shape, 'base glyph: a Palbox now shows ' .. LIST[shape].id)
             if faces then once('faces', 'base glyph: a glyph made as a billboard (it faces the player)') end

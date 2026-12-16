@@ -273,14 +273,14 @@ return function(E)
         local f = overlay:AddChildToOverlay(frame); f:SetHorizontalAlignment(Fill); f:SetVerticalAlignment(Fill)
         local s = overlay:AddChildToOverlay(swatch); s:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
         s:SetHorizontalAlignment(Fill); s:SetVerticalAlignment(Fill)
-        local image
+        local image, imageSlot
         if withImage then
             -- Collapsed by paint until the 1 s timer has set a picture: an Image without one draws a plain white box.
             image = native(S, 'Image')
             read(function() image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)
-            local i = overlay:AddChildToOverlay(image)
-            i:SetHorizontalAlignment(Fill); i:SetVerticalAlignment(Fill)
-            i:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
+            imageSlot = overlay:AddChildToOverlay(image)
+            imageSlot:SetHorizontalAlignment(Fill); imageSlot:SetVerticalAlignment(Fill)
+            imageSlot:SetPadding({Left = 2, Top = 2, Right = 2, Bottom = 2})
         end
         local lock
         if lockable then
@@ -291,7 +291,7 @@ return function(E)
             l:SetHorizontalAlignment(Right); l:SetVerticalAlignment(Bottom)
             l:SetPadding({Left = 0, Top = 0, Right = 1, Bottom = 1})
         end
-        return {swatch = swatch, frame = frame, image = image, lock = lock}, m.sized(S, overlay, CELL, CELL)
+        return {swatch = swatch, frame = frame, image = image, imageSlot = imageSlot, lock = lock}, m.sized(S, overlay, CELL, CELL)
     end
     -- One row of a grid under `parent`: the cells of `order` (indices, in display order) from place `first`, at most COLUMNS;
     -- make(index) gives (item, cell box).
@@ -962,6 +962,11 @@ return function(E)
                     if read(function() item.image:SetBrushFromTexture(texture, false); return true end) then
                         item.iconName = name
                         read(function() item.image.Brush.ImageSize = {X = SWATCH, Y = SWATCH} end)   -- the slot sizes it anyway
+                        -- a game picture fills its square: drawn at its share (E.glyph.fit), centred, as big as GG's own
+                        local inset = 2 + SWATCH * (1 - (E.glyph.fit and E.glyph.fit(i) or 1)) / 2
+                        if item.imageSlot then
+                            read(function() item.imageSlot:SetPadding({Left = inset, Top = inset, Right = inset, Bottom = inset}) end)
+                        end
                     end
                 end
             end

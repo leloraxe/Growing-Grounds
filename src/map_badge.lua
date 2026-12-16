@@ -61,7 +61,7 @@ return function(E)
         local left, top = at.X - align.X * size.X, at.Y - align.Y * size.Y
         local side = math.min(size.X, size.Y) * SHARE
         local S = {screen = icon}
-        local parts = {}
+        local parts, slots = {}, {}
         for i, shift in ipairs({1.5, 0}) do
             local w = m.native(S, 'Image')
             w:SetVisibility(K.Collapsed)   -- until its picture is set; then HitTestInvisible, so the icon keeps its click
@@ -71,10 +71,10 @@ return function(E)
             s:SetSize({X = side, Y = side})
             s:SetPosition({X = left + AT * size.X + shift, Y = top + AT * size.Y + shift})
             read(function() s:SetZOrder(100 + i) end)
-            parts[i] = w
+            parts[i], slots[i] = w, s
         end
         parts[1]:SetColorAndOpacity(SHADOW)
-        return {icon = icon, shadow = parts[1], picture = parts[2], side = side}
+        return {icon = icon, shadow = parts[1], picture = parts[2], slots = slots, side = side}
     end
 
     local function hide(b)
@@ -103,9 +103,12 @@ return function(E)
         local textureName = fullName(texture)
         if not textureName then hide(b); return end   -- its picture is not in yet: the next pass
         if b.textureName ~= textureName then
-            for _, w in ipairs({b.shadow, b.picture}) do
+            -- a game picture fills its square: drawn at its share (E.glyph.fit), on the same centre, as big as GG's own
+            local side = b.side * (E.glyph.fit and E.glyph.fit(look.shape) or 1)
+            for i, w in ipairs({b.shadow, b.picture}) do
                 read(function() w:SetBrushFromTexture(texture, false) end)
-                read(function() w.Brush.ImageSize = {X = b.side, Y = b.side} end)
+                read(function() w.Brush.ImageSize = {X = side, Y = side} end)
+                if b.slots and b.slots[i] then read(function() b.slots[i]:SetSize({X = side, Y = side}) end) end
             end
             b.textureName = textureName
         end

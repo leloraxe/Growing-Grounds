@@ -23,6 +23,9 @@ local function valid(o) return o and o:IsValid() end
 local serial = 1000
 -- tower_grass draws the game's crest since 16 Dec 2026 (src/glyph.lua, `game`)
 local TOWER_GRASS = '/Game/Pal/Texture/UI/InGame/T_prt_bossbattle_symbol_0.T_prt_bossbattle_symbol_0'
+-- the crests fill their square: drawn on CREST of the look's size (src/glyph.lua, `fit`), the size of GG's own copies
+local CREST = 0.77
+local function near(a, b) return math.abs(a - b) < 1e-6 end
 local function obj(name, t)
     t = t or {}
     t.alive = true
@@ -710,7 +713,9 @@ do
     local a = W.actors[1]
     assert(a.at.X == 100 and a.at.Y == 200 and a.at.Z == 3800, 'over the Palbox: +35 m (the default)')
     assert(a.mobility == 2 and a.quad.sections == 1 and #a.quad.verts == 4 and #a.quad.tris == 12, 'one quad, both faces')
-    assert(a.quad.verts[3].Y == 800 and a.quad.verts[3].Z == 800, '16 m wide (the default)')
+    -- the tower crest is the game's picture, which fills its square: drawn on 0.77 of it (G.fit), so it shows as big as GG's own
+    assert(G.fit(3) == 0.77 and G.fit(1) == 1 and G.fit(0) == 1 and G.fit(99) == 1, 'a game picture\'s share; 1 for the others')
+    assert(near(a.quad.verts[3].Y, 800 * CREST) and near(a.quad.verts[3].Z, 800 * CREST), '16 m wide (the default), at its share')
     assert(a.quad.shadow == false and a.quad.collision == 0 and a.spinner.RotationRate.Yaw == 20 and a.spinner.RotationRate.Pitch == 0)
     local back, tint = a.mid.params.BackColor, a.mid.params.TintColorAndOpacity
     assert(back.R == 0 and back.G == 0 and back.B == 0 and back.A == 0, 'BackColor is transparent black, never the tint')
@@ -1106,7 +1111,7 @@ do
     W.colorOf[box] = 5
     G.drawPass()
     local a = W.actors[1]
-    assert(W.spawned == 1 and a.at.Z == 3800 and a.billboard and a.billboard.Elements[1].BaseSizeX == 800 and not a.spinner, 'the default look: faces the player, 16 m, 35 m up')
+    assert(W.spawned == 1 and a.at.Z == 3800 and a.billboard and near(a.billboard.Elements[1].BaseSizeX, 800 * CREST) and not a.spinner, 'the default look: faces the player, 16 m, 35 m up')
     -- height: in place
     W.setRecord(box, xOf(3, {height = 45}), 7)
     G.drawPass()
@@ -1122,7 +1127,7 @@ do
     W.setRecord(box, xOf(3, {height = 45, brightness = 60, size = 18}), 7)
     G.drawPass()
     local b = W.actors[2]
-    assert(W.spawned == 2 and a.destroys == 1 and not a.alive and b.billboard.Elements[1].BaseSizeX == 900, 'size: rebuilt at 18 m across')
+    assert(W.spawned == 2 and a.destroys == 1 and not a.alive and near(b.billboard.Elements[1].BaseSizeX, 900 * CREST), 'size: rebuilt at 18 m across')
     assert(b.at.Z == 300 + 4500 and math.abs(b.mid.params.TintColorAndOpacity.R - 0.48) < 1e-9, 'at the height and brightness asked')
     G.drawPass(); G.drawPass()
     assert(W.spawned == 2 and b.moves == 0 and b.destroys == 0, 'nothing is done when nothing changed')
@@ -1130,13 +1135,13 @@ do
     W.setRecord(box, xOf(3, {size = 20, height = 10, face = false}), 7)
     G.drawPass()
     local c = W.actors[3]
-    assert(W.spawned == 3 and b.destroys == 1 and c.at.Z == 300 + 1600 and c.quad.verts[3].Y == 1000, 'the bottom edge stays 6 m over the Palbox; face off: the quad and its spinner')
+    assert(W.spawned == 3 and b.destroys == 1 and c.at.Z == 300 + 1600 and near(c.quad.verts[3].Y, 1000 * CREST), 'the bottom edge stays 6 m over the Palbox; face off: the quad and its spinner')
     assert(c.spinner and not c.billboard, 'the slow turn')
     -- the record's look is the BASE's: two Palboxes, two looks
     local other = W.addBox('box2', {xOf(4, {size = 12, face = true}), 7})
     G.drawPass()
     local d = W.actors[4]
-    assert(W.spawned == 4 and d.billboard.Elements[1].BaseSizeX == 600 and c.alive and c.quad.verts[3].Y == 1000, 'each Palbox is drawn with its own record\'s look')
+    assert(W.spawned == 4 and near(d.billboard.Elements[1].BaseSizeX, 600 * CREST) and c.alive and near(c.quad.verts[3].Y, 1000 * CREST), 'each Palbox is drawn with its own record\'s look')
     -- a look carried by Off (no glyph): nothing drawn
     W.setRecord(other, xOf(0, {size = 12}), 7)
     G.drawPass()
@@ -1175,7 +1180,7 @@ do
     local a = W.actors[1]
     assert(W.spawned == 1 and a.billboard and not a.quad and not a.spinner, 'a billboard, no quad, no spinner')
     local bb = a.billboard
-    assert(#bb.Elements == 1 and bb.adds == 1 and bb.Elements[1].BaseSizeX == 800 and bb.Elements[1].BaseSizeY == 800 and bb.Elements[1].screen == false, 'one element, 800 half-width for 16 m, world size')
+    assert(#bb.Elements == 1 and bb.adds == 1 and near(bb.Elements[1].BaseSizeX, 800 * CREST) and near(bb.Elements[1].BaseSizeY, 800 * CREST) and bb.Elements[1].screen == false, 'one element, 800 half-width for 16 m, world size')
     assert(bb.Elements[1].curves[1] == nil and bb.Elements[1].curves[2] == nil, 'no curves')
     assert(bb.shadow == false and bb.collision == 0 and a.mobility == 2 and a.at.Z == 3800, 'no shadow, no collision, over the Palbox')
     local p, tint = a.mid.params, a.mid.params.TintColorAndOpacity
@@ -1191,12 +1196,12 @@ do
     W.setRecord(box, xOf(3, {brightness = 40, height = 20, size = 20}), 7)
     G.drawPass()
     local b = W.actors[2]
-    assert(W.spawned == 2 and not a.alive and b.billboard.Elements[1].BaseSizeX == 1000 and b.at.Z == 300 + 2000, 'size: a new billboard, 1000 half-width, the floor lifts it to 16 m')
+    assert(W.spawned == 2 and not a.alive and near(b.billboard.Elements[1].BaseSizeX, 1000 * CREST) and b.at.Z == 300 + 2000, 'size: a new billboard, 1000 half-width, the floor lifts it to 16 m')
     -- face-you off: the quad and the spinner again
     W.setRecord(box, xOf(3, {brightness = 40, height = 20, face = false}), 7)
     G.drawPass()
     local c = W.actors[3]
-    assert(W.spawned == 3 and not b.alive and c.quad and c.spinner and not c.billboard and c.quad.verts[3].Y == 800, 'off: the slow turn again')
+    assert(W.spawned == 3 and not b.alive and c.quad and c.spinner and not c.billboard and near(c.quad.verts[3].Y, 800 * CREST), 'off: the slow turn again')
     W.setRecord(box, xOf(3, {brightness = 40, height = 20, face = true}), 7)
     G.drawPass()
     assert(W.spawned == 4 and not c.alive and W.actors[4].billboard, 'on again: a billboard')
@@ -1700,7 +1705,8 @@ do
     W.setRecord(box, later.X, later.Y)
     W.setBand(box, G.bandRecord(30, 7 | (1 << 29)))
     G.drawPass()
-    assert(W.spawned == 1 and a.mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/SkillIcon/T_icon_skill_pal_NightVision.T_icon_skill_pal_NightVision' and G.of(box) == 30, 'a new glyph drawn')
+    -- a skill icon is drawn at another share than a crest (G.fit): a new actor at its size
+    assert(W.spawned == 2 and not a.alive and W.actors[2].mid.params.SlateUI.path == '/Game/Pal/Texture/UI/InGame/SkillIcon/T_icon_skill_pal_NightVision.T_icon_skill_pal_NightVision' and G.of(box) == 30, 'a new glyph drawn')
     -- a 0.2.6 server writes only the 0.2.6 record: read that one
     files = {}
     local O = machine({server = false})

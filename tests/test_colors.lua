@@ -799,7 +799,7 @@ do
         of = function() if glyphRecord then return glyphRecord.shape, glyphRecord.mask, glyphRecord.look, glyphRecord.band end end,
         server = function() return glyphServer end, FREE = Real.FREE, LEGACY_SHAPES = Real.LEGACY_SHAPES,
         unlocked = function(mask, shape) return shape == 0 or (mask >> (shape - 1)) & 1 == 1 end,
-        encode = function(fp, shape) return {A = 0x47475322, B = fp, C = shape, D = 0} end,
+        encode = function(fp, shape) return {A = 0x47475322, B = fp, C = shape, D = 0} end, fit = Real.fit,
         icon = function(i, _, noImport)
             iconCalls = iconCalls + 1
             if importing and not icons[i] then
@@ -1030,6 +1030,13 @@ do
     assert(iconCalls == 16, 'the picture already set is not asked again: 16 asks, not ' .. iconCalls)
     assert(iconOf(1).state.BrushFromTexture == icons[1] and iconOf(1).state.Visibility == 4, 'the camp picture is set and shown')
     assert(iconOf(2).state.Visibility == 1, 'a picture not imported yet stays collapsed')
+    -- (16 Dec) a game picture fills its square: its cell draws it inset to its share (0.77 for the guild knot), the camp's
+    -- own picture at the full cell, so both show as big
+    icons[2] = {GetFullName = function() return 'Texture guild' end}
+    U.refresh(102.7)
+    local inset = G(2).imageSlot.state.Padding
+    assert(math.abs(inset.Left - (2 + 50 * 0.23 / 2)) < 1e-9 and inset.Top == inset.Left and inset.Right == inset.Left and inset.Bottom == inset.Left, 'the guild knot inset to 0.77: ' .. tostring(inset.Left))
+    assert(G(1).imageSlot.state.Padding.Left == 2, 'the camp at the full cell, inside the frame\'s 2')
     local l = C.linear(2)
     assert(math.abs(iconOf(1).state.ColorAndOpacity.R - l[1]) < 1e-9 and iconOf(1).state.ColorAndOpacity.A == 1, 'in the base colour')
     iconCalls = 0
@@ -1152,7 +1159,7 @@ do
         icons[17] = {GetFullName = function() return 'Texture swords' end}
         iconCalls = 0
         U.refresh(366)
-        assert(iconCalls == 21 + 16, 'the 21 new cells\' pictures asked, and the first page\'s still missing: ' .. iconCalls)
+        assert(iconCalls == 21 + 15, 'the 21 new cells\' pictures asked, and the first page\'s still missing (camp and guild set): ' .. iconCalls)
         assert(iconOf(17).state.BrushFromTexture == icons[17] and lockOf(17).state.BrushFromTexture, 'a later page: its picture and lock set')
         -- a new opening: the page with the base's glyph (the guild, on the first)
         screen.IsActivated = function() return false end
