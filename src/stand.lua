@@ -54,6 +54,9 @@ return function(E)
     local WORK_TYPES = 14                       -- EPalWorkSuitability 1..14: every work type
     local REST_MARGIN = 30                      -- a resting Pal works again at threshold + 30
     local EAT_TOP, EAT_ITEMS = 95, 99           -- eat their fill: the highest share; the item limit of a raised meal
+    -- The game's own share: a base Pal's meal ends at half its stomach (and at least 80 points), or after 10 items
+    -- (PK, 15 Dec 2026: the row starts "at palworld default"). A share of 50 or less is the game's rule, untouched.
+    local EAT_GAME = 50
     local GROUPS = {'A', 'B', 'C', 'D', 'E', 'F'}
     local STATE = (E.root or '') .. 'stand-state.txt'
 
@@ -83,7 +86,7 @@ return function(E)
         local san = config.standRestSanity
         s.restSanity = (type(san) == 'number' and san == san) and math.max(0, math.min(95, math.floor(san))) or 30
         local fill = config.standEatFill
-        s.eatFill = (type(fill) == 'number' and fill == fill) and math.max(0, math.min(EAT_TOP, math.floor(fill))) or 0
+        s.eatFill = (type(fill) == 'number' and fill == fill) and math.max(EAT_GAME, math.min(EAT_TOP, math.floor(fill))) or EAT_GAME
         s.groupHours = {}
         local groups = type(config.standGroupBreakHours) == 'table' and config.standGroupBreakHours or {}
         for _, g in ipairs(GROUPS) do s.groupHours[g] = hours(groups[g]) end
@@ -246,7 +249,7 @@ return function(E)
     -- RecoverSatietyTo now, already as high).
     function X.eatTarget(fill, max, own)
         fill, max = int(fill), tonumber(max)
-        if not fill or fill <= 0 or not max or max ~= max or max <= 0 then return nil end
+        if not fill or fill <= EAT_GAME or not max or max ~= max or max <= 0 then return nil end
         local target = max * math.min(fill, EAT_TOP) / 100
         if type(own) == 'number' and own >= target then return nil end
         return target
@@ -690,7 +693,7 @@ return function(E)
             if b.minFightLevel ~= nil then s.minFightLevel = b.minFightLevel end
             if b.ignoreLucky ~= nil then s.ignoreLucky = b.ignoreLucky end
             if b.restSanity ~= nil then s.restSanity = b.restSanity end
-            if b.eatFill ~= nil then s.eatFill = b.eatFill end
+            if b.eatFill ~= nil then s.eatFill = math.max(EAT_GAME, b.eatFill) end
             if b.breakHours ~= nil then s.breakHours = X.hourSet(X.mask(b.breakHours)) end
             for _, g in ipairs(GROUPS) do
                 if b.groupHours[g] ~= nil then s.groupHours[g] = X.hourSet(X.mask(b.groupHours[g])) end
@@ -763,7 +766,7 @@ return function(E)
             list[k + 1] = {X = X.mask(s.groupHours[GROUPS[2 * k - 1]]), Y = X.mask(s.groupHours[GROUPS[2 * k]]),
                 Z = RECORDS + k * REVISIONS + rev}
         end
-        list[5] = {X = s.eatFill or 0, Y = 0, Z = RECORDS + 4 * REVISIONS + rev}
+        list[5] = {X = s.eatFill or EAT_GAME, Y = 0, Z = RECORDS + 4 * REVISIONS + rev}
         return list
     end
     -- k (0 head, 1..3 groups, 4 meals) and the revision when a location is one of these records, else nil.
@@ -778,7 +781,7 @@ return function(E)
     -- The settings a base's locations tell, {minFightLevel, ignoreLucky, restSanity, eatFill, breakHours, groupHours,
     -- tier, revision}; any other location in the list is skipped. nil plus a word while a record is missing
     -- ('head' for the head), the revisions differ ('revisions') or a value cannot be read. The meals record may be
-    -- absent (a 0.2.7 server): then eatFill is 0, the game's rule, and meals is false (the panel hides the row).
+    -- absent (a 0.2.7 server): then eatFill is 50, the game's rule, and meals is false (the panel hides the row).
     function X.readRecords(list)
         local found = {}
         for _, at in ipairs(list or {}) do
@@ -799,11 +802,11 @@ return function(E)
         local s = {minFightLevel = x & 0x7F, ignoreLucky = ((x >> 7) & 1) == 1, restSanity = (x >> 8) & 0x7F,
             tier = (x >> 15) & 3, breakHours = X.hourSet(found[0].y), groupHours = {}, revision = found[0].rev}
         if x >> 17 ~= 0 or s.minFightLevel < 1 or s.minFightLevel > 99 or s.restSanity > 95 or s.tier < 1 then return nil, 'head' end
-        s.eatFill, s.meals = 0, found[4] ~= nil
+        s.eatFill, s.meals = EAT_GAME, found[4] ~= nil
         if found[4] then
             if found[4].rev ~= found[0].rev then return nil, 'revisions' end
             if found[4].x > EAT_TOP or found[4].y ~= 0 then return nil, 'meals' end
-            s.eatFill = found[4].x
+            s.eatFill = math.max(EAT_GAME, found[4].x)   -- a server before 50 sent 0 for the game's rule
         end
         for k = 1, 3 do
             s.groupHours[GROUPS[2 * k - 1]] = X.hourSet(found[k].x)
@@ -1080,7 +1083,7 @@ return function(E)
                     local fill = not E.config.resetToVanilla and s.eatFill or 0
                     for _, w in ipairs(workers(base)) do
                         live[w.id] = true
-                        if fill > 0 then
+                        if fill > EAT_GAME then
                             local name = read(function() return w.param:GetFullName() end)
                             local max = read(function() return w.param:GetMaxFullStomach() end)
                             if name and max then
@@ -1106,7 +1109,7 @@ return function(E)
                     end
                     note('work', key, offCount > 0 and string.format('%d Pal(s) on a break or resting', offCount) or 'Pals at work', now)
                     if not E.config.resetToVanilla then
-                        note('eat', key, fill > 0 and string.format('Pals eat until %d%% full', fill) or 'Pals eat as the game does', now)
+                        note('eat', key, fill > EAT_GAME and string.format('Pals eat until %d%% full', fill) or 'Pals eat as the game does', now)
                     end
                     if not E.config.resetToVanilla then
                         note('groups', key, string.format('stand tier %d, groups A to %s, %d Pal(s) marked',

@@ -973,8 +973,9 @@ print('PASS: the stand hook routes glyph requests after the colours')
 -- Eat their fill: a base's share raises the meals of its own Pals only, never below the game's, and nothing else.
 do
     local s0=X.settings({})
-    assert(s0.eatFill==0,'default: the game\'s rule')
-    assert(X.settings({standEatFill=120}).eatFill==95 and X.settings({standEatFill=-3}).eatFill==0 and X.settings({standEatFill='x'}).eatFill==0,'eat fill 0..95')
+    assert(s0.eatFill==50,'default: the game\'s rule, 50')
+    assert(X.settings({standEatFill=120}).eatFill==95 and X.settings({standEatFill=-3}).eatFill==50 and X.settings({standEatFill=0}).eatFill==50 and X.settings({standEatFill='x'}).eatFill==50,'eat fill 50..95')
+    assert(X.eatTarget(50,280,80)==nil and X.eatTarget(51,200,80)==102,'50 is the game\'s rule; above it raises the meal')
     assert(X.eatTarget(0,380,80)==nil and X.eatTarget(90,380,80)==342,'off: nothing; 90 % of 380: 342 points')
     assert(X.eatTarget(90,380,400)==nil and X.eatTarget(30,100,80)==nil,'never lower than the meal\'s own value')
     assert(X.eatTarget(100,100,80)==95 and X.eatTarget(90,nil,80)==nil and X.eatTarget(90,0,80)==nil and X.eatTarget(90,0/0,80)==nil,'capped at 95 %; a stomach unread: nothing')
@@ -988,7 +989,7 @@ do
     assert(#recs==5 and recs[5].X==90 and recs[5].Y==0 and recs[5].Z==12000000+4*128+5,'the meals record')
     assert(X.readRecords(recs).eatFill==90,'read back')
     local old={recs[1],recs[2],recs[3],recs[4]}
-    assert(X.readRecords(old).eatFill==0,'a 0.2.7 server (four records): the game\'s rule')
+    assert(X.readRecords(old).eatFill==50,'a 0.2.7 server (four records): the game\'s rule')
     local torn={recs[1],recs[2],recs[3],recs[4],{X=90,Y=0,Z=recs[5].Z+1}}
     local r,why=X.readRecords(torn);assert(r==nil and why=='revisions','the meals record at another revision: wait')
     r,why=X.readRecords({recs[1],recs[2],recs[3],recs[4],{X=96,Y=0,Z=recs[5].Z}});assert(r==nil and why=='meals','a share past 95: refused')

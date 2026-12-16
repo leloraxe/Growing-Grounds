@@ -296,7 +296,7 @@ return function(E)
         S.items.rest, restBox = slider(S, 'restSanity', 0, 95)
         S.items.restLine = row(S, texts.standRestSanity, restBox, 4)
         local eatBox
-        S.items.eat, eatBox = slider(S, 'eatFill', 0, 95)
+        S.items.eat, eatBox = slider(S, 'eatFill', 50, 95)   -- 50 = the game's own rule (src/stand.lua, EAT_GAME)
         S.items.eatLine = row(S, texts.standEatFill, eatBox, 4)
         -- Work hours: "All" then the letters, the group cells beside the label.
         local strip = native(S, 'HorizontalBox')
@@ -359,7 +359,7 @@ return function(E)
         local level, rest = view(S, s, 'minFightLevel', nil, now), view(S, s, 'restSanity', nil, now)
         set(S, 'level', level, function(v) S.items.level:SetValueInt(v, 1, 99) end)
         set(S, 'rest', rest, function(v) S.items.rest:SetValueInt(v, 0, 95) end)
-        set(S, 'eat', view(S, s, 'eatFill', nil, now), function(v) S.items.eat:SetValueInt(v, 0, 95) end)
+        set(S, 'eat', view(S, s, 'eatFill', nil, now), function(v) S.items.eat:SetValueInt(math.max(50, v), 50, 95) end)
         local lucky = not view(S, s, 'ignoreLucky', nil, now)
         set(S, 'lucky', lucky, function(v) S.items.lucky:SetCheckedState(v) end)
         -- Rest below SAN only where the best stand is the iron one or the ancient one.

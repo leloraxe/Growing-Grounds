@@ -264,7 +264,7 @@ tick()
 assert(#loadCalls==2,'the next tick loads the slider and the cell')
 assert(hooks[cellPath..clicked] and hooks[sliderPath..released],'the control hooks go in from the timer')
 local function slider(i)return created.sliders[i]end
-assert(#created.sliders==3 and slider(1).value==12 and slider(2).value==40 and slider(3).value==0,'values come from the records')
+assert(#created.sliders==3 and slider(1).value==12 and slider(2).value==40 and slider(3).value==50,'values come from the records; no eat share = the game\'s rule, 50')
 assert(slider(1).Slider.Slot.v.Size.X==408-220 and slider(1).ProgressBar.Slot.v.Size.X==380-220 and slider(1).Slider.parent.Slot.v.Size.X==380-220,'the bars are narrowed to the column')
 -- No step size: the game's SetValueInt puts it back to 1 at every paint, and a mouse drag ignores it.
 assert(slider(2).Slider.v.StepSize==nil,'no step size of ours')

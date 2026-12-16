@@ -202,11 +202,10 @@ Configuration
   standRestSanity=30: from the High Quality stand, a Pal under this SAN stops
   working until it is back to this + 30, 100 at most (0..95; 30 is the game's own SAN warning;
   0 turns it off).
-  standEatFill=0: every stand, a hungry Pal eats until this share of its stomach is
-  full, then goes back to work (0..95). 0 is the game's own rule: a meal ends at 80
-  stomach points and at least half full, or after 10 items, so the Pal soon comes back
-  to eat. A share only raises that end: at or under the game's own (about half for most
-  Pals) it changes nothing. Players set it per base on the stand's screen ("Eat until %
+  standEatFill=50: every stand, a hungry Pal eats until this share of its stomach is
+  full, then goes back to work (50..95). 50 is the game's own rule: a meal ends at half
+  the stomach and at least 80 points, or after 10 items, so the Pal soon comes back to
+  eat. A share above 50 raises that end; 50 or less changes nothing. Players set it per base on the stand's screen ("Eat until %
   full"); a server still on 0.2.7 does not show that row.
   standGroupBreakHours: break hours per group, so the base never stops all at once.
   Groups by stand: A to C at the Monitoring Stand, A to D at the High Quality one,
