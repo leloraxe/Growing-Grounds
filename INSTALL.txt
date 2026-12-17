@@ -51,9 +51,9 @@ limits. Buildings outside the resulting boundary may lose coverage. Keep a backu
 0.1.3 does not change those gameplay rules. It removes development keyboard
 shortcuts entirely; an old debug=true option is ignored. No test hotkey is needed.
 
-Updating to 0.2.9-beta: base care (Pal beds, stuck Pals, bed count) now follows Palished's
-update: once Palished no longer runs one of them, Growing Grounds runs it, even with Palished's
-old config.lua kept. Update Growing Grounds and Palished together. Keep the same files as for
+Updating to 0.2.9-beta: base care (Pal beds, stuck Pals, bed count) follows Palished 1.7.0-beta,
+which no longer runs them: beside it, Growing Grounds runs them, even with Palished's old
+config.lua kept. Update Growing Grounds and Palished together. Keep the same files as for
 0.2.8. UPDATE THE SERVER AND EVERY CLIENT TOGETHER.
 
 Updating to 0.2.8-beta: every setting but the six base bonuses is now in Settings > Mod Settings >

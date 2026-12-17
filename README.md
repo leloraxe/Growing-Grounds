@@ -147,10 +147,10 @@ Before removing the mod, set `resetToVanilla = true` in the server's `config.lua
 
 ## What changes in 0.2.9-beta
 
-- **Base care follows Palished's update:** once Palished no longer runs the Pal beds, the
-  stuck-Pal rescue or the bed count, Growing Grounds runs them itself, even when Palished's
-  kept `config.lua` still lists them. While a Palished that runs them is installed, Growing
-  Grounds still leaves them to it.
+- **Base care follows Palished 1.7.0:** Palished 1.7.0-beta no longer runs the Pal beds, the
+  stuck-Pal rescue or the bed count; beside it, Growing Grounds runs them itself, even when
+  Palished's kept `config.lua` still lists them. Beside an older Palished that runs them,
+  Growing Grounds still leaves them to it.
 - Update Growing Grounds and Palished together, and the server and every client together.
   See [release notes](publishing/release-0.2.9-beta.txt).
 
