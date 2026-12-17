@@ -89,8 +89,11 @@ local LabColors = dofile(root .. 'src/lab_colors.lua')(env)
 -- each left to Palished or Palatable while one of them runs it.
 local PalCare = dofile(root .. 'src/pal_care.lua')(env)
 guard('base care start', function() PalCare.start(Config, root) end)
--- Base timers (taken over from Palished, PK 2026-12-16): eggs, workbench queues and expeditions under the base panel.
+-- Base timers (taken over from Palished, PK 2026-12-16): eggs, workbench queues and expeditions; in a base inside the
+-- base card, outside a base under the quest tracker.
 local BaseTimers = dofile(root .. 'src/base_timers.lua')(env)
+-- The base card (PK 2026-12-16): the game's base panel in one style, with needs, the timers and work in it.
+BaseTimers.card = dofile(root .. 'src/base_card.lua')(env, BaseTimers)
 guard('base timers start', function() BaseTimers.start(root, PalCare.beside) end)
 -- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
 -- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map

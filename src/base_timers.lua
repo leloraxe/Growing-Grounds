@@ -3,7 +3,8 @@
 -- stack of the HUD, under the game's base panel: eggs hatching in incubators, workbench queues and expeditions, soonest
 -- first, with the game's own remaining times. Outside a base the game hides its base panel and the list moves up under the
 -- quest tracker; with nothing running it is hidden. On every machine with a screen, from what this machine's game holds:
--- nothing is sent, nothing is saved, nothing but the list's own widgets is written. config.lua baseTimers = false hides it.
+-- nothing is sent, nothing is saved, nothing but the list's own widgets is written. In a base the timers are a section of
+-- the base card (src/base_card.lua, PK 16 Dec 2026), this list only outside. config.lua basePanel = false hides both.
 --
 -- What the game holds (seen in a solo test copy on Palworld 1.1, 16 Dec 2026; .local/from-palished-20261216/ for the probes):
 --  * Every work is a PalWorkProgress (40 in PK's world, found in 1 ms). Its OwnerMapObjectConcreteModelId is the InstanceId
@@ -236,6 +237,8 @@ return function(E)
         end
         return find(read(function() return owner.WidgetTree.RootWidget end), 0)
     end
+    M.text, M.named = text, named -- shared with the base card (src/base_card.lua)
+    M.BAND = {R = 0.17, G = 0.32, B = 0.38, A = 0.3} -- the game's band colour, flat (below)
     local refused = {} -- canvas full name -> true once its reason is logged
     local function build(canvas, name)
         local stack, panel = named(canvas, 'VerticalBox'), named(canvas, 'WBP_IngameMenu_Task_Simple')
@@ -285,7 +288,7 @@ return function(E)
         if baseFrom then picture(back, baseFrom); layer(back, 25)
         else back:SetColorAndOpacity({R = 0, G = 0, B = 0, A = 0.45}); layer(back, 0) end
         local band = native('Image', 'Band')
-        band:SetColorAndOpacity({R = 0.17, G = 0.32, B = 0.38, A = 0.3})
+        band:SetColorAndOpacity(M.BAND)
         layer(band, 0, 22)
         read(function() band:SetBrushSize({X = WIDTH, Y = 22}) end)
         local list = native('VerticalBox', 'List')
@@ -326,11 +329,15 @@ return function(E)
         if E.runtime.dedicatedServer() ~= false then return end
         local inWorld = E.objects.tracked('PalTimeManager')
         if not inWorld or #inWorld == 0 then D = nil; return end
-        local on = E.config.baseTimers ~= false
+        local on = E.config.basePanel ~= false
         local canvas, name = liveCanvas()
         if not canvas then D = nil; return end
         if D and (D.name ~= name or not valid(D.box)) then D = nil end
-        if not on then if D then show(false) end; return end
+        if not on then
+            if D then show(false) end
+            if M.card then M.card.update(canvas, {}, false) end
+            return
+        end
         if not D and not build(canvas, name) then return end
         local now, every = os.time(), false
         if now - lastSearch >= M.SEARCH_S then
@@ -338,8 +345,11 @@ return function(E)
             local guild = read(function() return guid(canvas:GetOwningPlayer().PlayerState.GuildBelongTo:GetId()) end)
             search(guild)
         end
-        local rows = M.rows(M.items(every))
-        if #rows == 0 then show(false); return end
+        local items = M.items(every)
+        local rows = M.rows(items)
+        -- In a base the card (src/base_card.lua) shows the timers in the base panel; this list is for outside a base.
+        local inCard = M.card and M.card.update(canvas, items, true)
+        if inCard or #rows == 0 then show(false); return end
         local t = E.texts()
         D.shownTitle = D.shownTitle or {}
         set(D.title, D.shownTitle, 'text', t.timersTitle)
@@ -359,6 +369,7 @@ return function(E)
     -- A world being left: its widgets and objects are forgotten (stale handles read valid again in the next world).
     function M.forget()
         D, found, lastSearch, lastLook = nil, {at = nil}, -math.huge, -math.huge
+        if M.card then M.card.forget() end
     end
     return M
 end

@@ -448,7 +448,7 @@ do
     assert(keys=='standPanel,standBreaks,standMinFightLevel,standIgnoreLuckyPals,standRestSanity,standEatFill,'
         ..'upgradeAnimation,upgradeRibbon,upgradeWave,upgradeEffectHeight,placementPulse,dockEffect,dockSpheres,'
         ..'showBaseColors,showBaseGlyphs,baseColors,colorResearch,baseGlyphs,versionWarning,researchColors,researchParallax,'
-        ..'chestLabel,bedSnap,stuckPals,bedCount,baseTimers',keys)
+        ..'chestLabel,bedSnap,stuckPals,bedCount,basePanel',keys)
     -- every key the shipped config.lua has, and every line of it the tab leaves alone is one of the bonuses or the way back
     local shipped=load(SHIPPED,'=config.lua','t',{})()
     for _,k in ipairs(Mod.KEYS) do assert(shipped[k]~=nil,'the shipped config.lua names '..k) end
@@ -497,14 +497,14 @@ do
     assert(note.text=='Growing Grounds 0.2.5-beta: your display choices, and the rules of the worlds you host (a dedicated server reads its own config.lua). A base\'s own stand settings win.','the note in the tips box: '..tostring(note.text))
     -- PK, 16 Dec 2026: every setting but the six bonuses, in seven parts, one per topic ("all stand monitor related shoudl be
     -- togheter")
-    assert(titles(box)=='Monitoring Stand,Base upgrade,Pal spheres,Base colours and glyphs,Research lab,Chests,Base care (from the next start),Base timers','eight titles: '..titles(box))
+    assert(titles(box)=='Monitoring Stand,Base upgrade,Pal spheres,Base colours and glyphs,Research lab,Chests,Base care (from the next start),Base panel','eight titles: '..titles(box))
     local rows=rowsOf(box);assert(#rows==26,'twenty-six rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
     local order={'Base settings panel','Work hours and break groups','Fight wild Pals from level (host)','Fight Lucky Pals (host)','Rest below SAN (host)','Eat until % full (host)',
         'Upgrade celebration','Rising glow','Ground wave','Glow height','Pulse when a Palbox','Sphere docking effect','Thrown sphere shown in the Palbox (host)',
         'Show base colours','Show base glyphs','Base colours (host)','Colour research (host)','Base glyphs (host)','Note when the server runs another version',
         "Research lab in each work's colour",'Research lab background in motion','Bonus slots on the chest screen',
         'Sleepy Pals laid on their bed (host)','Stuck base Pals freed (host)','Beds counted only for Pals that sleep',
-        'Timers list under the base panel'}
+        'Needs, timers and work in the base panel'}
     -- the host mark on the ten rows that act only where the world is hosted, on no other
     for i,r in ipairs(rows) do
         local marked=r.BP_PalTextBlock_Name.text:find(' (host)',1,true)~=nil
@@ -712,7 +712,7 @@ end
 -- 9. The words follow the game's language
 do
     put(SHIPPED);start({language='fr'});local w=appear();local box=ours(w)
-    assert(titles(box)=='Poste de surveillance,Amélioration de la base,Sphères,Couleurs et glyphes des bases,Laboratoire de recherche,Coffres,Soins de la base (au prochain démarrage),Minuteurs de la base' and byLabel(box,'Couleurs des bases (hôte)') and byLabel(box,'Panneau des réglages') and byLabel(box,'Afficher les couleurs des bases') and byLabel(box,'Afficher les glyphes des bases'),'French titles and labels')
+    assert(titles(box)=='Poste de surveillance,Amélioration de la base,Sphères,Couleurs et glyphes des bases,Laboratoire de recherche,Coffres,Soins de la base (au prochain démarrage),Panneau de la base' and byLabel(box,'Couleurs des bases (hôte)') and byLabel(box,'Panneau des réglages') and byLabel(box,'Afficher les couleurs des bases') and byLabel(box,'Afficher les glyphes des bases'),'French titles and labels')
     local dockRow=byLabel(box,"Effet de l'arrimage");assert(dockRow and table.concat(dockRow.selections,'|')=='Capture réussie|Étincelles de capture|Étincelles dorées|Désactivé','French docking row and its four words')
     local height=byLabel(box,'Hauteur de la lueur');assert(height and table.concat(height.selections,'|'):find('^1 m|2 m'),'the height in metres')
     local san=byLabel(box,'Repos sous la SAN');assert(san and san.selections[1]=='Désactivé','SAN 0 reads as the French Off')

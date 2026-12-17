@@ -115,6 +115,10 @@ local function run()
                 assert(env.config==config and env.version and env.texts==noop and env.runtime,'the Mod Settings tab reads the live config, the version, the texts and the runtime')
                 return {install=count('modsSettings')}
             end
+            if name=='base_card' then
+                assert(env.texts and env.objects,'the base card reads the texts and the base models')
+                return {update=function() return false end,forget=function() end}
+            end
             if name=='base_timers' then
                 assert(env.config==config and env.runtime and env.texts,'the base timers read the live config, the runtime and the texts')
                 return {tick=count('timersTick'),forget=count('timersForget'),start=function(dir,beside)

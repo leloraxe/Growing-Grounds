@@ -1,0 +1,232 @@
+-- Base card (src/base_card.lua): needs and work from the base's Pals, then the card drawn on a fake engine inside the game's
+-- base panel, the game's blocks kept out of sight and put back when it is switched off. Run: lua tests/test_base_card.lua ./
+local root = arg[1] or './'
+local Texts = dofile(root .. 'src/texts.lua')
+
+-- A fake engine -------------------------------------------------------------------------------------------------------
+local logs, constructed = {}, {}
+local function obj(t)
+    t = t or {}; t.alive = true
+    function t:IsValid() return self.alive end
+    function t:HasAnyFlags() return false end
+    if not t.GetFullName then function t:GetFullName() return self.full or ('Obj ' .. tostring(self)) end end
+    return t
+end
+local function slot(child)
+    local s = {child = child, IsValid = function() return true end}
+    setmetatable(s, {__index = function(_, k) return function(self, v) self[k .. 'Value'] = v end end})
+    return s
+end
+local function widget(class, name)
+    local w = obj({class = class, name = name, children = {}, visibility = 4})
+    function w:GetFName() local n = self.name; return {ToString = function() return n end} end
+    function w:SetVisibility(v) self.visibility = v end
+    function w:SetText(t) self.text = t.value end
+    function w:GetText() local s = self.text or ''; return {ToString = function() return s end} end
+    function w:SetFont(f) self.font = f end
+    function w:SetColorAndOpacity(c) self.color = c end
+    function w:SetShadowOffset() end
+    function w:SetShadowColorAndOpacity() end
+    function w:SetBrushSize() end
+    function w:GetChildrenCount() return #self.children end
+    function w:GetChildAt(i) return self.children[i + 1] end
+    function w:AddChild(c)
+        assert(c.parent == nil, (c.name or '?') .. ' already has a parent')
+        self.children[#self.children + 1] = c; c.parent = self; c.Slot = slot(c); return c.Slot
+    end
+    function w:RemoveFromParent()
+        local p = self.parent
+        if not p then return end
+        for i, c in ipairs(p.children) do if c == self then table.remove(p.children, i); break end end
+        self.parent = nil
+    end
+    for _, m in ipairs({'AddChildToVerticalBox', 'AddChildToHorizontalBox', 'AddChildToOverlay'}) do
+        w[m] = function(self, c) return self:AddChild(c) end
+    end
+    return w
+end
+_G.FName = function(s) return s end
+_G.FText = function(s) return {value = s} end
+_G.StaticFindObject = function(path)
+    if path == '/Script/Pal.Default__PalUIUtility' then return {} end -- GetWorkSickName not callable here: the mod's word
+    return {path = path}
+end
+_G.StaticConstructObject = function(class, outer, name)
+    local w = widget(class.path:match('UMG%.(%w+)'), name); constructed[#constructed + 1] = w
+    return w
+end
+_G.FindAllOf = function() return {} end
+local function guid(n) return {A = n, B = 0, C = 0, D = 0} end
+local GUILD = 7
+
+-- The game's base panel: its simple-info box with the Pal Work Mode block, the Pal rows and the "+N"
+local function gameBlock(name, kids)
+    local w = widget('CanvasPanel', name)
+    for _, k in ipairs(kids or {}) do w:AddChild(k) end
+    return w
+end
+local function panelOf()
+    local p = widget('WBP_IngameMenu_Task_Simple_C', 'WBP_IngameMenu_Task_Simple'); p.full = 'Panel A'
+    p.visible = true
+    function p:IsVisible() return self.visible end
+    local label = widget('TextBlock', 'TextBlock_WorkModeLabel'); label.text = 'Pal Work Mode'
+    p.Text_WorkHardType = widget('TextBlock', 'Text_WorkHardType'); p.Text_WorkHardType.text = 'Normal Work'
+    p.CanvasPanel_Order = gameBlock('CanvasPanel_Order', {gameBlock('HorizontalBox_WorkMode', {label, p.Text_WorkHardType})})
+    p.CanvasPanel_WorkerInfo = gameBlock('CanvasPanel_WorkerInfo')
+    p.Canvas_RemainPalNum = gameBlock('Canvas_RemainPalNum')
+    p.VerticalBox_SimpleInfoToggle_01 = widget('VerticalBox', 'VerticalBox_SimpleInfoToggle_01')
+    for i, n in ipairs({'CanvasPanel_Order', 'CanvasPanel_WorkerInfo', 'Canvas_RemainPalNum'}) do
+        p.VerticalBox_SimpleInfoToggle_01:AddChild(p[n])
+        p[n].Slot.Padding = {Left = 0, Top = i, Right = 0, Bottom = 0}
+        p[n].Slot.Size = {SizeRule = 0, Value = 1}; p[n].Slot.HorizontalAlignment = 0; p[n].Slot.VerticalAlignment = 0
+    end
+    p.Text_TaskDetail_Base_1 = obj({Font = 'row font', ColorAndOpacity = 'white'})
+    p.Text_BedInsufficient = obj({Font = 'warn font', ColorAndOpacity = 'red'})
+    local title = widget('TextBlock', 'Text_TaskTitle'); title.Font = 'title font'
+    p.WidgetTree = {RootWidget = gameBlock('CanvasPanel_0', {p.VerticalBox_SimpleInfoToggle_01, gameBlock('TaskDetailCanvas', {title})})}
+    return p
+end
+local panel = panelOf()
+local canvas = obj({WidgetTree = {}, WBP_IngameMenu_Task_Simple = panel})
+local pawn = obj({}); function pawn:K2_GetActorLocation() return {X = 0, Y = 0, Z = 0} end
+function canvas:GetOwningPlayer()
+    return {Pawn = pawn, PlayerState = {GuildBelongTo = {GetId = function() return guid(GUILD) end}}}
+end
+function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
+
+-- The base's Pals
+local function pal(name, s)
+    local p = obj(s); p.full = 'Param ' .. name
+    function p:GetWorkerSick() return self.sick or 0 end
+    function p:GetPhysicalHealth() return self.health or 0 end
+    function p:GetHungerType() return self.hunger or 0 end
+    function p:GetSanityValue() return self.san or 100 end
+    function p:IsSleeping() return self.asleep == true end
+    function p:GetCurrentWorkSuitability() return self.job or 0 end
+    local h = obj({palName = name}); function h:TryGetIndividualParameter() return p end
+    return p, {Handle = h}
+end
+local frog, s1 = pal('Croajiro Noct', {job = 2})
+local bushi, s2 = pal('Bushi Noct', {job = 6, hunger = 1})
+local spider, s3 = pal('Tarantriss', {san = 31})
+local goat, s4 = pal('Caprity', {asleep = true})
+local cow, s5 = pal('Mozzarina', {san = 44})
+local function baseModel(x, group, slots)
+    local b = obj({WorkerDirector = {CharacterContainer = {SlotArray = slots}}})
+    function b:GetTransform() return {Translation = {X = x, Y = 0, Z = 0}} end
+    function b:GetGroupIdBelongTo() return guid(group) end
+    return b
+end
+local here = baseModel(500, GUILD, {s1, s2, s3, s4, s5})
+local theirs = baseModel(100, 9, {}) -- nearer, another guild's: never this card's
+local bases = {theirs, here}
+
+-- The game's Pal row bound for a name: counts its binds
+local binds, unbinds = 0, 0
+local function rowWidget()
+    local r = obj({Text_PalName = widget('TextBlock', 'Text_PalName')})
+    function r:BindFromHandle(h) binds = binds + 1; self.Text_PalName.text = h.palName end
+    function r:Unbind() unbinds = unbinds + 1 end
+    return r
+end
+local E = {config = {}, log = function(m) logs[#logs + 1] = m end, root = root}
+E.valid = function(o) return o ~= nil and type(o) == 'table' and o.IsValid ~= nil and o:IsValid() end
+E.util = {read = function(fn) local ok, v = pcall(fn); if ok then return v end end,
+    guid = function(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end}
+E.objects = {all = function(name) assert(name == 'PalBaseCampModel'); return bases end,
+    find = function() return {Create = function(_, owner, class) assert(class == 'row class'); return rowWidget() end} end}
+E.widgets = {load = function(path) assert(path:find('WBP_IngameMenu_Task_SimpleList_C', 1, true)); return 'row class' end}
+local language = 'en'
+E.texts = function() return Texts.get(language) end
+local clock = 1000
+os.time = function() return clock end
+local T = dofile(root .. 'src/base_timers.lua')(E)
+local C = dofile(root .. 'src/base_card.lua')(E, T)
+
+-- 1. Needs and work, without the engine ---------------------------------------------------------------------------------
+local function states(list) local out = {} for i, s in ipairs(list) do out[i] = s end return out end
+local needs = C.needs(states({{san = 80}, {hunger = 1}, {san = 31}, {sick = 3}, {health = 1}, {san = 44}}))
+local got = {}
+for i, n in ipairs(needs) do got[i] = n.reason .. (n.value and (':' .. n.value) or '') end
+assert(table.concat(got, ',') == 'sick:3,injured,hungry,more:2', table.concat(got, ','))
+needs = C.needs(states({{san = 44}, {san = 31}, {san = 49.9}, {san = 50}}), 9)
+got = {}
+for i, n in ipairs(needs) do got[i] = n.reason .. ':' .. n.value end
+assert(table.concat(got, ',') == 'san:31,san:44,san:49', 'lowest SAN first, 50 is no need: ' .. table.concat(got, ','))
+assert(#C.needs({{san = 100}, {}}) == 0)
+local w = C.work({{job = 2}, {job = 0}, {asleep = true, job = 3}, {}})
+assert(w.working == 1 and w.idle == 2 and w.asleep == 1, 'asleep before working; no work is idle')
+print('PASS: needs worst first (sick, injured, hungry, then the lowest SAN under 50), four rows at most; work, idle and asleep counted')
+
+-- 2. The card in the panel ------------------------------------------------------------------------------------------------
+local toggle = panel.VerticalBox_SimpleInfoToggle_01
+local function names(box) local t = {} for i, c in ipairs(box.children) do t[i] = c.name:match('^GG_Card_%x+_(%a+)$') or c.name end return table.concat(t, ',') end
+local function section(key) for _, c in ipairs(toggle.children) do if c.name:find(key .. '$') then return c end end end
+local function read(key)
+    local s = section(key)
+    local head = s.children[1].children[2] -- band overlay > (band, title line)
+    local out = {head.children[1].text .. '|' .. (head.children[2].text or '')}
+    for _, row in ipairs(s.children[2].children) do
+        if row.visibility ~= 1 then out[#out + 1] = row.children[1].text .. '|' .. row.children[2].text end
+    end
+    return table.concat(out, ',')
+end
+local items = {{kind = 'egg', ready = true}, {kind = 'egg', seconds = 695}}
+assert(C.update(canvas, items, true) == true, 'the card shows while the panel is on screen')
+assert(names(toggle) == 'Needs,Timers,Work,Holder', 'our three sections, then the holder: ' .. names(toggle))
+local holder = toggle.children[4]
+assert(holder.visibility == 1 and names(holder) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'the game\'s blocks out of sight')
+assert(read('Needs') == 'Needs you|3,Bushi Noct|Hungry,Tarantriss|Low SAN (31),Mozzarina|Low SAN (44)', read('Needs'))
+assert(read('Timers') == 'Base timers|,Egg|Ready,Egg|11:35', read('Timers'))
+assert(read('Work') == 'Pal Work Mode|Normal Work,Working|2,Idle|2,Asleep|1', 'the game\'s label and mode: ' .. read('Work'))
+assert(section('Needs').children[2].children[1].children[2].font == 'warn font', 'a need in the game\'s warning look')
+assert(section('Needs').children[1].children[2].children[1].font == 'title font', 'titles in the missions\' look')
+assert(binds == 3 and unbinds == 3, 'three names read, each row unbound: ' .. binds)
+-- a second later: nothing made again, names kept
+local made = #constructed
+bushi.hunger = 0; spider.san = 60; cow.san = 60; panel.Text_WorkHardType.text = 'Work Hard'
+clock = clock + 1; C.update(canvas, {}, true)
+assert(#constructed == made and binds == 3, 'nothing made, no name read again')
+assert(read('Needs') == 'Needs you|,All 5 Pals are fine|', read('Needs'))
+assert(section('Timers').visibility == 1, 'no timer: the section is hidden')
+assert(read('Work'):find('^Pal Work Mode|Work Hard,'), 'the mode followed: ' .. read('Work'))
+-- a sick Pal: the mod's word when the game's name cannot be read, said once
+frog.sick = 2; C.update(canvas, {}, true); C.update(canvas, {}, true)
+assert(read('Needs') == 'Needs you|1,Croajiro Noct|Sick', read('Needs'))
+local said = 0
+for _, m in ipairs(logs) do if m:find('sickness name not read', 1, true) then said = said + 1 end end
+assert(said == 1, 'said once')
+-- the panel off screen (outside a base): the card says so, the timers list takes over
+panel.visible = false
+assert(C.update(canvas, items, true) == false)
+panel.visible = true
+-- the player's language
+language = 'fr'; C.update(canvas, {}, true)
+assert(read('Needs') == 'Besoin de toi|1,Croajiro Noct|Malade', read('Needs'))
+language = 'en'
+print('PASS: the card in the panel: needs by name in the game\'s warning look, the timers, the game\'s work mode with the counts; the game\'s blocks kept out of sight')
+
+-- 3. Switched off: the game's blocks back in their order and slots; on again: built again -------------------------------
+C.update(canvas, {}, false)
+assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', names(toggle))
+assert(toggle.children[2].Slot.SetPaddingValue.Top == 2 and toggle.children[3].Slot.SetSizeValue.SizeRule == 0, 'their slots as they were')
+C.update(canvas, {}, false)
+assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'off twice: nothing moves')
+C.update(canvas, {}, true)
+assert(names(toggle) == 'Needs,Timers,Work,Holder', 'on again: ' .. names(toggle))
+-- a new world: forgotten, built in the new panel
+C.forget()
+panel = panelOf(); canvas.WBP_IngameMenu_Task_Simple = panel; function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
+toggle = panel.VerticalBox_SimpleInfoToggle_01
+C.update(canvas, {}, true)
+assert(names(toggle) == 'Needs,Timers,Work,Holder', 'built in the new panel')
+-- a panel of another shape: the game's is kept, said once
+C.forget()
+panel = panelOf(); panel.Canvas_RemainPalNum = nil; canvas.WBP_IngameMenu_Task_Simple = panel
+toggle = panel.VerticalBox_SimpleInfoToggle_01
+assert(C.update(canvas, {}, true) == false and C.update(canvas, {}, true) == false)
+assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'nothing moved')
+said = 0
+for _, m in ipairs(logs) do if m:find('not as expected', 1, true) then said = said + 1 end end
+assert(said == 1, 'said once')
+print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone')

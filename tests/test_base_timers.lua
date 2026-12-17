@@ -226,9 +226,9 @@ clock = clock + 10; T.tick()
 assert(list().visibility == 1 and #constructed == made, 'nothing runs: hidden, nothing made')
 -- the switch off: hidden at once, on again: shown
 w1.remain, w1.bInProgress = 300, true
-E.config.baseTimers = false; clock = clock + 10; T.tick()
+E.config.basePanel = false; clock = clock + 10; T.tick()
 assert(list().visibility == 1, 'off: hidden')
-E.config.baseTimers = nil; T.tick()
+E.config.basePanel = nil; T.tick()
 assert(list().visibility == 3 and shown() == 'Egg|5:00', 'on again: ' .. shown())
 -- the player's language, followed at once
 language = 'fr'; T.tick()
