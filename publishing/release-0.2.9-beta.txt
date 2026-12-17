@@ -1,10 +1,11 @@
-Growing Grounds 0.2.9-beta — base care follows Palished 1.7.0
+Growing Grounds 0.2.9-beta — base timers; base care follows Palished 1.7.0
 
+- New: base timers. Under the base panel, a small list shows the eggs hatching in your incubators, your workbench queues and your expeditions, soonest first, with the game's own times; hatched eggs waiting in their incubators share one row. Outside a base it sits under the quest tracker; with nothing running it is hidden. It only reads what your game already knows: nothing is sent or saved. Turn it off in Settings, Mod Settings, Growing Grounds, Base timers. With Expedition Timer On-Screen HUD enabled, the expeditions are left to that mod.
 - Base care follows Palished: Palished 1.7.0-beta no longer runs the Pal beds, the stuck-Pal rescue or the bed count; beside it, Growing Grounds runs them itself, even when Palished's kept config.lua still lists them and its old files are still in its folder. While an older Palished that runs them is installed, Growing Grounds still leaves them to it, so two mods never act on one Pal.
 - Update Growing Grounds and Palished together. With Growing Grounds 0.2.8 beside Palished 1.7.0-beta, sleepy Pals are not laid on their bed and stuck Pals are not freed until Growing Grounds is updated.
-- Update the server and every client together. Keep config.lua, world-settings.ini, base-look.txt, base-glyph.txt, dock-sphere.txt and stand-state.txt. Nothing else changes from 0.2.8-beta.
-Seen: the hand-over rule read against Palished's own files: 1.6.0-beta still runs all three, so Growing Grounds leaves them to it; 1.7.0-beta runs none, so Growing Grounds takes them, with a config.lua kept from 1.6.0.
-Not seen: Growing Grounds' own beds, rescue and bed count at work in a game; a second player; physical Windows and Workshop installation.
+- Update the server and every client together. Keep config.lua, world-settings.ini, base-look.txt, base-glyph.txt, dock-sphere.txt and stand-state.txt.
+Seen: in a solo test copy of a real world, the list under the base panel with the base's hatched eggs ("Egg ×10 Ready"), and under the quest tracker away from the base; the hand-over rule read against Palished's own files: 1.6.0-beta still runs all three, so Growing Grounds leaves them to it; 1.7.0-beta runs none, so Growing Grounds takes them, with a config.lua kept from 1.6.0.
+Not seen: a base timer counting down in game (an egg hatching, a workbench queue, an expedition under way: their times are the game's own, read and tested, not watched on screen); a far base, or a guest on a dedicated server; Growing Grounds' own beds, rescue and bed count at work in a game; a second player; physical Windows and Workshop installation.
 
 We'd love your comments, experiences and bug reports so we can investigate and improve Growing Grounds:
 https://www.nexusmods.com/palworld/mods/6047?tab=posts

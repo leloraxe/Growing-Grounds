@@ -34,6 +34,7 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 - **Pals that learn on the job:** base Pals earn up to +150% EXP.
 - **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
 - **Base care:** sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
+- **Base timers:** eggs hatching, workbench queues and expeditions, soonest first, under the base panel.
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
@@ -83,6 +84,15 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 ![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](assets/showcase/refresh/growing-grounds-stand-panel.png)
 
 ![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](assets/showcase/refresh/growing-grounds-stand-pals.png)
+
+## Base timers
+
+Under the base panel, a small list counts down what your bases are making: eggs hatching in incubators, workbench
+queues and expeditions, soonest first, with the game's own times. Hatched eggs waiting in their incubators share one
+row. Outside a base the list sits under the quest tracker; with nothing running it is hidden. It only reads what your
+game already knows, and each player can turn it off in Mod Settings.
+
+![In game: under the base panel, the list "Base timers" with the row "Egg ×10, Ready".](assets/showcase/base-timers.png)
 
 ## Base colours
 
@@ -147,6 +157,8 @@ Before removing the mod, set `resetToVanilla = true` in the server's `config.lua
 
 ## What changes in 0.2.9-beta
 
+- **Base timers:** eggs hatching, workbench queues and expeditions, soonest first, in a small
+  list under the base panel (under the quest tracker outside a base). Turn it off in Mod Settings.
 - **Base care follows Palished 1.7.0:** Palished 1.7.0-beta no longer runs the Pal beds, the
   stuck-Pal rescue or the bed count; beside it, Growing Grounds runs them itself, even when
   Palished's kept `config.lua` still lists them. Beside an older Palished that runs them,
@@ -295,7 +307,7 @@ Monitoring Stand (server): `standMinFightLevel`, `standIgnoreLuckyPals`, `standB
 `standRestSanity`, `standEatFill`, `standGroupBreakHours`.
 Base look: `baseColors`, `dockSpheres`, `dockEffect` (your own display choice).
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,
-`upgradeEffectHeight` (centimetres), `placementPulse`.
+`upgradeEffectHeight` (centimetres), `placementPulse`, `baseTimers`.
 
 There are no mod keyboard shortcuts or hot reload. An old `debug=true` setting
 is ignored. Animations start automatically after a qualifying base upgrade.
