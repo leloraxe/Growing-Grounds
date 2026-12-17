@@ -17,7 +17,7 @@ RUNTIME = [
     'src/motion.lua', 'src/boundary.lua', 'src/ring.lua', 'src/ribbon.lua', 'src/wave.lua',
     'src/texts.lua', 'src/language.lua',
     'src/colors.lua', 'src/color_costs.lua', 'src/color_texts.lua', 'src/color_ui.lua', 'src/dock_sphere.lua', 'src/glyph.lua', 'src/lab_band.lua', 'src/lab_colors.lua', 'src/version_record.lua',
-    'src/pal_care.lua', 'src/pal_beds.lua', 'src/pal_rescue.lua', 'src/bed_count.lua',
+    'src/pal_care.lua', 'src/pal_beds.lua', 'src/pal_rescue.lua', 'src/bed_count.lua', 'src/base_timers.lua',
     'assets/colors/palbox-base.png', 'assets/colors/palbox-screen.png', 'assets/colors/palbox-sphere.png',
     'assets/colors/prism-base.jpg', 'assets/colors/prism-screen.jpg', 'assets/colors/prism-sphere.jpg',
     'assets/glyphs/camp.png', 'assets/glyphs/arena_bronze.png', 'assets/glyphs/arena_silver.png',

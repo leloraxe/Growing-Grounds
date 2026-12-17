@@ -89,6 +89,9 @@ local LabColors = dofile(root .. 'src/lab_colors.lua')(env)
 -- each left to Palished or Palatable while one of them runs it.
 local PalCare = dofile(root .. 'src/pal_care.lua')(env)
 guard('base care start', function() PalCare.start(Config, root) end)
+-- Base timers (taken over from Palished, PK 2026-12-16): eggs, workbench queues and expeditions under the base panel.
+local BaseTimers = dofile(root .. 'src/base_timers.lua')(env)
+guard('base timers start', function() BaseTimers.start(root, PalCare.beside) end)
 -- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
 -- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map
 -- pre-hook asks again). Never on a dedicated server, which draws nothing.
@@ -265,6 +268,9 @@ if type(RegisterLoadMapPreHook) == 'function' then
     guard('base glyph map hook', function()
         RegisterLoadMapPreHook(function() warmed = false; guard('base glyph forget', env.glyph.forget) end)
     end)
+    guard('base timers map hook', function()
+        RegisterLoadMapPreHook(function() guard('base timers forget', BaseTimers.forget) end)
+    end)
 end
 -- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its
 -- game effect) the moment its record changes. It searches nothing, and does nothing on a dedicated server (no dock to dress).
@@ -294,6 +300,7 @@ LoopInGameThreadWithDelay(1000,function()
     guard('base colour paint', function() env.colors.paintPass(walk, firstSight) end)
     guard('first sight', firstSight.close)
     guard('base colour picker', ColorUI.refresh)
+    guard('base timers', BaseTimers.tick)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v' .. VERSION .. ' loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))

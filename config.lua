@@ -161,4 +161,7 @@ return {
     -- false: the base panel counts beds for every Pal (on: Pals that never sleep, Insomnia and Dark Pals, need no bed).
     -- On your machine. The three take effect from the game's next start.
     bedCount = true,
+    -- false: no base timers list (on: under the base panel, or under the quest tracker outside a base, eggs hatching,
+    -- workbench queues and expeditions, soonest first; hidden when nothing runs). On your machine.
+    baseTimers = true,
 }

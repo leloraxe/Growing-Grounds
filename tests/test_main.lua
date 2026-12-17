@@ -4,7 +4,8 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={timersStart=0,timersTick=0,timersForget=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local careBeside=function() return false end
     local order,mapHooks,watchError={},{},false
     local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
     local served={}   -- what each record serve was handed: the refresh's bases and Palboxes
@@ -114,8 +115,15 @@ local function run()
                 assert(env.config==config and env.version and env.texts==noop and env.runtime,'the Mod Settings tab reads the live config, the version, the texts and the runtime')
                 return {install=count('modsSettings')}
             end
+            if name=='base_timers' then
+                assert(env.config==config and env.runtime and env.texts,'the base timers read the live config, the runtime and the texts')
+                return {tick=count('timersTick'),forget=count('timersForget'),start=function(dir,beside)
+                    assert(dir==root and beside==careBeside,'the base timers look for the other expedition timer beside GG, by base care\'s rule')
+                    counters.timersStart=counters.timersStart+1
+                end}
+            end
             if name=='pal_care' then
-                return {start=function(cfg,dir)
+                return {beside=careBeside,start=function(cfg,dir)
                     assert(cfg==config and dir==root,'base care starts from the live config and the mod folder')
                     counters.palCare=(counters.palCare or 0)+1
                 end}
@@ -144,12 +152,14 @@ local function run()
     assert(counters.labBand==1,'the lab band label is installed once at load')
     assert(counters.labColors==1,'the lab colours are installed once at load, after the lab band')
     assert(counters.palCare==1,'base care (moved from Palished) starts once at load')
+    assert(counters.timersStart==1,'the base timers start once at load')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
     -- The Monitoring Stand looks every second, on the game thread, on its own loop.
     assert(loops[1000],'the Monitoring Stand loop runs every second')
     loops[1000]();assert(counters.stand==1 and counters.standUI==1 and counters.standPanel==1,'its loop refreshes the stand, its menu and its screen')
     assert(counters.colorPaint==1 and counters.colorPicker==1,'the same loop paints the Palboxes and keeps the colour picker')
+    assert(counters.timersTick==1,'the same loop keeps the base timers')
     assert(counters.dockTick==1 and counters.dockDress==1,'the same loop looks for thrown spheres and dresses the docks')
     assert(table.concat(order,',')=='tick,dress,glyph,paint','the dock is dressed, then the glyphs drawn, before the colours paint')
     assert(counters.glyphDraw==1,'the same loop draws the base glyphs')
@@ -176,6 +186,7 @@ local function run()
     assert(counters.colorRows==1,'the colour rows are tried at load, before any world')
     do local real=print;print=function() end;local ok,err=pcall(function() for _,callback in ipairs(mapHooks) do callback() end end);print=real;assert(ok,err) end
     assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
+    assert(counters.timersForget==1,'and the base timers forget their widgets and works')
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
     assert(counters.structureOnModel==1,'the glyphs are handed the structure walk (Structure.onModel), once at load')
     -- The lab's colour rows (PK, 13 Dec: a "Colour research" switch that also takes the researches out of the lab; a World Settings

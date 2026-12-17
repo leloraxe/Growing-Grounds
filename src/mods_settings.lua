@@ -32,6 +32,7 @@
 --   Monitoring Stand also: standMinFightLevel, standIgnoreLuckyPals (shown as "Fight Lucky Pals", the other way round),
 --                     standRestSanity, standEatFill: choices; the hour lists stay at the stand's panel and in config.lua
 --   Base care:        bedSnap, stuckPals (where the world is hosted, from the next start), bedCount (this machine, next start)
+--   Base timers:      baseTimers (this machine, at once): the list under the base panel
 --                                        Display only, like every row here: they never stop this machine from serving what the
 --                                        server or a guest asks of it (a host who hides them still gives them to guests). The
 --                                        host's switches are "Base colours" and "Base glyphs" below; the glyph's
@@ -69,7 +70,7 @@ return function(E)
     M.KEYS = {'standPanel', 'standBreaks', 'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill',
         'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
         'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
-        'researchColors', 'researchParallax', 'chestLabel', 'bedSnap', 'stuckPals', 'bedCount'}
+        'researchColors', 'researchParallax', 'chestLabel', 'bedSnap', 'stuckPals', 'bedCount', 'baseTimers'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
@@ -154,6 +155,8 @@ return function(E)
         {title = 'modsChestsTitle', keys = {'chestLabel'}},
         -- Palished's bed count card: the work came from Palished
         {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}, pictures = {{file = 'assets/settings-bed-count.jpg'}}},
+        -- the list under the base panel (src/base_timers.lua, taken over from Palished, PK 2026-12-16): read live
+        {title = 'timersTitle', keys = {'baseTimers'}},
     }
     -- The rows that act only where the world is hosted (solo, a co-op host; a dedicated server reads its config.lua):
     -- their label ends with the host mark, " (host)" in English.
@@ -168,7 +171,7 @@ return function(E)
         baseColors = 'modsBaseColors', colorResearch = 'modsColorResearch', baseGlyphs = 'modsBaseGlyphs',
         dockSpheres = 'modsDockSpheres', standMinFightLevel = 'standFightLevel', standIgnoreLuckyPals = 'standFightLucky',
         standRestSanity = 'standRestSanity', standEatFill = 'standEatFill',
-        bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount'}
+        bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount', baseTimers = 'modsBaseTimers'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
