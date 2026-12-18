@@ -60,9 +60,10 @@ From base level 11, every chest, Feed Box and Cold Food Box in your base gets on
 
 A base chest remembers every kind of item it has held, even once a build, a workbench or the lab has used it up.
 Quick-sort your inventory in the base (**R** in the inventory, **Easy Bulk Storage**, **Stow**) and those items go back
-to the chest that remembers them, even an empty one at the far end of the base. Take the last of an item out by hand, or
-set the chest's filter to shut it out, and the chest forgets it. Your exclusion list is kept; eggs, weapons and armour
-stay with you, and a chest locked by another player or closed to your guild role is never filled. The host keeps what
+to the chest that remembers them, even an empty one at the far end of the base. A chest follows its filter: it only
+remembers what its filter lets in, and forgets an item when you take the last of it out by hand or set the
+filter to shut it out. Your exclusion list is kept; eggs, weapons and armour
+stay with you, and a chest locked by another player or by a password, or closed to your guild role, is never filled. The host keeps what
 each chest remembers in `chest-memory.txt`; turn it off with **Chests remember their items** in Mod Settings.
 
 ## More Palbox boxes
