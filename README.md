@@ -28,6 +28,7 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 
 - **Bigger bases:** your base's range grows with every upgrade, up to twice as wide.
 - **Roomier chests:** up to 25 extra slots in chests and food boxes.
+- **Smart chests:** a base chest remembers what it held; quick-sort at the base and those items go back to it, even once it ran empty.
 - **More Palbox boxes:** from 32 boxes up to 64.
 - **Torches that last:** torches in your base burn up to 4.5 times longer.
 - **Walls that hold:** what you build in your base gets up to 4.5 times its HP.
@@ -54,6 +55,15 @@ Each base upgrade widens your base's range by 4%, up to twice as wide. The game'
 From base level 11, every chest, Feed Box and Cold Food Box in your base gets one more slot per level, up to 25 extra. A slot in use is never taken away.
 
 ![In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with "+10 slots" in its title bar.](assets/showcase/growing-grounds-chest-empty.png)
+
+## Smart chests
+
+A base chest remembers every kind of item it has held, even once a build, a workbench or the lab has used it up.
+Quick-sort your inventory in the base (**R** in the inventory, **Easy Bulk Storage**, **Stow**) and those items go back
+to the chest that remembers them, even an empty one at the far end of the base. Take the last of an item out by hand, or
+set the chest's filter to shut it out, and the chest forgets it. Your exclusion list is kept; eggs, weapons and armour
+stay with you, and a chest locked by another player or closed to your guild role is never filled. The host keeps what
+each chest remembers in `chest-memory.txt`; turn it off with **Chests remember their items** in Mod Settings.
 
 ## More Palbox boxes
 
@@ -87,14 +97,15 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 
 ## Base card
 
-In a base, the base panel reads as one card in the game's own look. Under Base Info, **Needs you** names the Pals that
-are sick, injured, hungry or low on SAN, worst first, or says they are all fine. **Base timers** counts down eggs
-hatching in incubators, workbench queues and expeditions, soonest first, with the game's own times. **Pal Work Mode**
-shows the mode with how many Pals work, idle and sleep, and the game's missions stay below. Outside a base the timers
+In a base, the base panel reads as one card in the game's own look. Under Base Info come the game's missions, moved up,
+then **Needs you** names the Pals that are sick, injured, hungry or low on SAN, each with its picture, worst first, or
+says they are all fine. **Base timers** counts down eggs hatching in incubators, workbench queues and expeditions,
+soonest first, with the game's own times. **Pal Work Mode** shows the mode with how many Pals work, idle and sleep.
+Outside a base the timers
 sit under the quest tracker; with nothing running they are hidden. It only reads what your game already knows, and each
 player can turn it off in Mod Settings to get the game's own panel back.
 
-![In game, left: the base card with "Needs you" (two hungry Pals by name), "Base timers" (Egg ×10, Ready), "Pal Work Mode" (Working 3, Idle 1, Asleep 5) and the missions. Right, away from the base: the timers alone under the quest tracker.](assets/showcase/base-card.png)
+![In game, left: the base card with the missions under "Base Info", "Needs you" (three Pals with their pictures: two injured, one low on SAN), "Base timers" (Egg ×10, Ready) and "Pal Work Mode" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker.](assets/showcase/base-card.png)
 
 ## Base colours
 
@@ -138,7 +149,7 @@ together.
    A manual loader normally uses `Pal/Binaries/Win64/ue4ss/Mods/`.
    An existing Workshop loader uses `Mods/NativeMods/UE4SS/Mods/`.
 3. Preserve your `config.lua` preferences, any `world-settings.ini` / `.bak`
-   files and the server's `stand-state.txt` when updating. Add new options from the supplied default config as needed.
+   files and the server's `stand-state.txt` and `chest-memory.txt` when updating. Add new options from the supplied default config as needed.
 4. Restart the server and clients. Allow up to five seconds for the initial row.
 
 **Older configurations:** `maxRangePercent=200` is read as a **+100% bonus**,
@@ -159,10 +170,13 @@ Before removing the mod, set `resetToVanilla = true` in the server's `config.lua
 
 ## What changes in 0.2.9-beta
 
-- **Base card:** the base panel as one card: the Pals that need you (in place of the game's
-  list of five Pals), eggs, workbench queues and expeditions counting down, and how many Pals
+- **Base card:** the base panel as one card: the game's missions under Base Info, the Pals
+  that need you with their pictures (in place of the game's list of five Pals), eggs, workbench queues and expeditions counting down, and how many Pals
   work, idle and sleep. Outside a base the timers sit under the quest tracker. Turn it off in
   Mod Settings to get the game's own panel back.
+- **Smart chests:** a base chest remembers what it held; quick-sorting at the base (R, Stow)
+  sends those items back to it, even once it ran empty. Taking the last out by hand makes it
+  forget. The host keeps `chest-memory.txt`.
 - **Base care follows Palished 1.7.0:** Palished 1.7.0-beta no longer runs the Pal beds, the
   stuck-Pal rescue or the bed count; beside it, Growing Grounds runs them itself, even when
   Palished's kept `config.lua` still lists them. Beside an older Palished that runs them,
@@ -310,6 +324,7 @@ Gameplay options: `growthPercentPerLevel`, `maxRangeBonusPercent`, `maxChestBonu
 Monitoring Stand (server): `standMinFightLevel`, `standIgnoreLuckyPals`, `standBreakHours`,
 `standRestSanity`, `standEatFill`, `standGroupBreakHours`.
 Base look: `baseColors`, `dockSpheres`, `dockEffect` (your own display choice).
+Chests: `chestMemory` (host), `chestLabel`.
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,
 `upgradeEffectHeight` (centimetres), `placementPulse`, `basePanel`.
 

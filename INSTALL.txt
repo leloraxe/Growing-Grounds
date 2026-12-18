@@ -42,7 +42,8 @@ Install or update
    server's stand-state.txt (each base's stand settings and groups, and the work
    lists of Pals on a break), base-look.txt (each base's colour), base-glyph.txt
    (each base's glyph and its look, and the glyphs each guild has earned) and
-   dock-sphere.txt (each base's dock sphere).
+   dock-sphere.txt (each base's dock sphere) and chest-memory.txt (what each base chest
+   remembers holding).
    Add new defaults as needed. Never replace your sidecar with another player's.
 5. Restart host/server and clients. Allow up to five seconds for the initial UI.
 
@@ -51,7 +52,9 @@ limits. Buildings outside the resulting boundary may lose coverage. Keep a backu
 0.1.3 does not change those gameplay rules. It removes development keyboard
 shortcuts entirely; an old debug=true option is ignored. No test hotkey is needed.
 
-Updating to 0.2.9-beta: new base card in the base panel (Mod Settings, Base panel);
+Updating to 0.2.9-beta: new base card in the base panel (Mod Settings, Base panel); smart
+chests: a base chest remembers what it held and the quick sort (R, Stow) sends it back there,
+kept by the host in its new chest-memory.txt (Mod Settings, Chests);
 base care (Pal beds, stuck Pals, bed count) follows Palished 1.7.0-beta,
 which no longer runs them: beside it, Growing Grounds runs them, even with Palished's old
 config.lua kept. Update Growing Grounds and Palished together. Keep the same files as for
@@ -311,6 +314,11 @@ Configuration
 - upgradeWave=true: enables the Palbox-to-boundary ground wave.
 - upgradeEffectHeight=600: rise height in centimetres (clamped to 100..2000).
 - placementPulse=true: one ground pulse to the boundary when you place a Palbox.
+- chestMemory=true: where the world is hosted, base chests remember every kind of item they
+  held, even used up by a build, a workbench or the lab, and the quick sort (R, Easy Bulk Storage,
+  Stow) sends those items back to them; taking the last out by hand, or the chest's filter shutting
+  it out, makes a chest forget. Kept in chest-memory.txt beside config.lua. false: the game's
+  quick sort alone.
 - chestLabel=true, versionWarning=true: on your own game, the "+10 slots" line of a chest's
   screen, and the colour card's note that the server runs another Growing Grounds version. false
   hides each. A line you do not have means true.
