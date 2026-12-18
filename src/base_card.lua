@@ -1,7 +1,8 @@
 -- Base card (PK, 16 Dec 2026: "its just weird, like nothing is consistence or connecting. also the Pal work mode could have
 -- more details", then of the concept: "this design looks better, far better ... it needs the aesthetic of palworld").
--- The game's base panel, one style throughout: its own header (Base Info, Pals, beds) and missions stay; between them, in
--- the look of the missions section (a band, the title 8 units in, rows of a name on the left and a value on the right):
+-- The game's base panel, one style throughout: its own header (Base Info, Pals, beds), then its missions, moved up from
+-- under the card (PK, 18 Dec 2026: "move current base missions under Base Info"), then in their look (a band, the title
+-- 8 units in, rows of a name on the left and a value on the right):
 --   Needs you  the base's Pals that are hungry, sick, injured or low on SAN, worst first, by their name; else "All N Pals fine"
 --   Base timers  eggs, workbench queues and expeditions (src/base_timers.lua)
 --   Work       the game's Pal Work Mode with its mode, then how many Pals work, idle and sleep
@@ -15,6 +16,9 @@
 --  * A Pal's name in the player's language: a game Pal row (WBP_IngameMenu_Task_SimpleList_C) of our own, never shown,
 --    bound to the Pal (BindFromHandle) fills its Text_PalName ("Croajiro Noct"). Read once a Pal, then the row is unbound.
 --  * The panel's own texts are its variables: Text_WorkHardType ("Normal Work"); the "Pal Work Mode" label is found in its tree.
+--  * Its tree: VerticalBox_0 holds CanvasPanel_BaseInfo (a blur behind VerticalBox_All: CampName, then the simple-info box
+--    the card lives in), then the missions (Overlay_SimpleInfoToggle_01), then the supplies (CanvasPanel_Resource, mostly
+--    collapsed). The missions block goes into VerticalBox_All in front of the simple-info box, and back after the base box.
 --  * A Pal's picture (PK, 18 Dec 2026: "put their icon on the left, small"): the game's own, the one Palished's minimap
 --    shows: T_<id>_icon_normal in /Game/Pal/Texture/PalIcon/Normal/ (11 in its Yakushima folder), the id the Pal's
 --    CharacterID without a capitals prefix ("BOSS_Anubis": Anubis). None for humans: their row keeps the name alone.
@@ -179,6 +183,50 @@ return function(E, T)
         if props.h then read(function() s:SetHorizontalAlignment(props.h) end) end
         if props.v then read(function() s:SetVerticalAlignment(props.v) end) end
     end
+    local function full(w) return valid(w) and read(function() return w:GetFullName() end) or nil end
+    local function kind(w) return valid(w) and read(function() return w:GetClass():GetFName():ToString() end) or nil end
+    -- The child after w in its vertical box, or nil.
+    local function nextOf(box, w)
+        local n, key, hit = read(function() return box:GetChildrenCount() end) or 0, full(w), false
+        for i = 0, n - 1 do
+            local c = read(function() return box:GetChildAt(i) end)
+            if hit then return c end
+            hit = full(c) == key
+        end
+    end
+    -- w put in a vertical box in front of `before`, one of its children (nil: at the end): that one and those after it
+    -- taken out and put back with their slots (UMG has no insert outside the editor).
+    local function insert(box, w, props, before)
+        local moved, on, key = {}, false, full(before)
+        local n = key and read(function() return box:GetChildrenCount() end) or 0
+        for i = 0, n - 1 do
+            local c = read(function() return box:GetChildAt(i) end)
+            on = on or full(c) == key
+            if on then moved[#moved + 1] = {c, slotOf(c)} end
+        end
+        for _, m in ipairs(moved) do m[1]:RemoveFromParent() end
+        put(box, w, props)
+        for _, m in ipairs(moved) do put(box, m[1], m[2]) end
+    end
+    -- The missions moved under the base's name; nil when the panel is not as known, the missions then left in place.
+    local function moveMissions(panel, toggle)
+        local all = read(function() return panel.VerticalBox_All end)
+        local missions = read(function() return panel.Overlay_SimpleInfoToggle_01 end)
+        local outer = valid(missions) and read(function() return missions:GetParent() end)
+        if not (kind(all) == 'VerticalBox' and kind(outer) == 'VerticalBox'
+            and full(read(function() return toggle:GetParent() end)) == full(all)) then return end
+        local m = {widget = missions, outer = outer, props = slotOf(missions), after = nextOf(outer, missions)}
+        missions:RemoveFromParent()
+        insert(all, missions, {pad = {Left = 0, Top = 4, Right = 0, Bottom = 0}}, toggle)
+        return m
+    end
+    local function returnMissions(m)
+        if not (m and valid(m.widget) and valid(m.outer)) then return end
+        read(function() m.widget:RemoveFromParent() end)
+        local after = m.after
+        if after and full(read(function() return after:GetParent() end)) ~= full(m.outer) then after = nil end
+        insert(m.outer, m.widget, m.props, after)
+    end
     local refused = {}
     local function build(canvas, panel, name)
         local toggle = read(function() return panel.VerticalBox_SimpleInfoToggle_01 end)
@@ -251,6 +299,7 @@ return function(E, T)
         end
         toggle:AddChildToVerticalBox(k.holder)
         for _, w in ipairs(game) do k.holder:AddChildToVerticalBox(w) end
+        k.missions = moveMissions(panel, toggle)
         -- the game's "Pal Work Mode" label: the first text of its block that is not the mode itself
         local function label(x, depth)
             if not valid(x) or depth > 8 then return end
@@ -266,7 +315,8 @@ return function(E, T)
         k.workLabel = label(game[1], 0)
         K = k
         local said = k.workLabel and read(function() return k.workLabel:GetText():ToString() end)
-        E.log('Base card: built in the base panel (needs, timers, work; the game\'s Pal rows kept out of sight); work title '
+        E.log('Base card: built in the base panel (needs, timers, work; the game\'s Pal rows kept out of sight); missions '
+            .. (k.missions and 'moved under Base Info' or 'left in place, the panel is not as known') .. '; work title '
             .. (said and ('"' .. said .. '"') or 'the mod\'s'))
         return k
     end
@@ -280,6 +330,7 @@ return function(E, T)
         for i, w in ipairs(k.game) do
             if valid(w) then read(function() w:RemoveFromParent() end); put(k.toggle, w, k.props[i]) end
         end
+        returnMissions(k.missions)
         E.log('Base card: off, the game\'s base panel is back')
     end
     C.restore = restore

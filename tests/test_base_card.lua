@@ -20,6 +20,8 @@ end
 local function widget(class, name)
     local w = obj({class = class, name = name, children = {}, visibility = 4})
     function w:GetFName() local n = self.name; return {ToString = function() return n end} end
+    function w:GetClass() local c = self.class; return {GetFName = function() return {ToString = function() return c end} end} end
+    function w:GetParent() return self.parent end
     function w:SetVisibility(v) self.visibility = v end
     function w:SetText(t) self.text = t.value end
     function w:GetText() local s = self.text or ''; return {ToString = function() return s end} end
@@ -84,7 +86,18 @@ local function panelOf()
     p.Text_TaskDetail_Base_1 = obj({Font = 'row font', ColorAndOpacity = 'white'})
     p.Text_BedInsufficient = obj({Font = 'warn font', ColorAndOpacity = 'red'})
     local title = widget('TextBlock', 'Text_TaskTitle'); title.Font = 'title font'
-    p.WidgetTree = {RootWidget = gameBlock('CanvasPanel_0', {p.VerticalBox_SimpleInfoToggle_01, gameBlock('TaskDetailCanvas', {title})})}
+    -- the base box (its name, then the simple-info box), then the missions, then the supplies
+    p.VerticalBox_All = widget('VerticalBox', 'VerticalBox_All')
+    p.VerticalBox_All:AddChild(gameBlock('CampName'))
+    p.VerticalBox_All:AddChild(p.VerticalBox_SimpleInfoToggle_01)
+    p.Overlay_SimpleInfoToggle_01 = gameBlock('Overlay_SimpleInfoToggle_01', {gameBlock('CanvasPanel_Mission', {title})})
+    local outer = widget('VerticalBox', 'VerticalBox_0')
+    for _, w in ipairs({gameBlock('CanvasPanel_BaseInfo', {p.VerticalBox_All}), p.Overlay_SimpleInfoToggle_01, gameBlock('CanvasPanel_Resource')}) do
+        outer:AddChild(w)
+    end
+    p.Overlay_SimpleInfoToggle_01.Slot.Padding = {Left = 0, Top = 14, Right = 0, Bottom = 0}
+    p.WidgetTree = {RootWidget = gameBlock('CanvasPanel_0', {outer})}
+    p.outer = outer
     return p
 end
 local panel = panelOf()
@@ -202,6 +215,9 @@ end
 local items = {{kind = 'egg', ready = true}, {kind = 'egg', seconds = 695}}
 assert(C.update(canvas, items, true) == true, 'the card shows while the panel is on screen')
 assert(names(toggle) == 'Needs,Timers,Work,Holder', 'our three sections, then the holder: ' .. names(toggle))
+assert(names(panel.VerticalBox_All) == 'CampName,Overlay_SimpleInfoToggle_01,VerticalBox_SimpleInfoToggle_01', 'the missions under the base\'s name: ' .. names(panel.VerticalBox_All))
+assert(names(panel.outer) == 'CanvasPanel_BaseInfo,CanvasPanel_Resource', names(panel.outer))
+assert(panel.VerticalBox_All.children[2].Slot.SetPaddingValue.Top == 4, 'the missions 4 units under the name, as the card\'s sections')
 local holder = toggle.children[4]
 assert(holder.visibility == 1 and names(holder) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'the game\'s blocks out of sight')
 assert(read('Needs') == 'Needs you|3,Bushi Noct|Hungry,Tarantriss|Low SAN (31),Mozzarina|Low SAN (44)', read('Needs'))
@@ -249,6 +265,9 @@ print('PASS: the card in the panel: needs by name with the Pal\'s picture in the
 C.update(canvas, {}, false)
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', names(toggle))
 assert(toggle.children[2].Slot.SetPaddingValue.Top == 2 and toggle.children[3].Slot.SetSizeValue.SizeRule == 0, 'their slots as they were')
+assert(names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', 'the base box as it was: ' .. names(panel.VerticalBox_All))
+assert(names(panel.outer) == 'CanvasPanel_BaseInfo,Overlay_SimpleInfoToggle_01,CanvasPanel_Resource', 'the missions back after the base box: ' .. names(panel.outer))
+assert(panel.outer.children[2].Slot.SetPaddingValue.Top == 14, 'with their slot')
 C.update(canvas, {}, false)
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'off twice: nothing moves')
 C.update(canvas, {}, true)
@@ -268,4 +287,11 @@ assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainP
 said = 0
 for _, m in ipairs(logs) do if m:find('not as expected', 1, true) then said = said + 1 end end
 assert(said == 1, 'said once')
-print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone')
+-- a panel whose missions are not in a vertical box: the card is built, the missions left alone, said in the build line
+C.forget()
+panel = panelOf(); panel.outer.class = 'CanvasPanel'; canvas.WBP_IngameMenu_Task_Simple = panel
+function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
+toggle = panel.VerticalBox_SimpleInfoToggle_01
+assert(C.update(canvas, {}, true) == true and names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', names(panel.VerticalBox_All))
+assert(logs[#logs]:find('missions left in place', 1, true), logs[#logs])
+print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone; the missions moved under Base Info and back, left alone when not where known')
