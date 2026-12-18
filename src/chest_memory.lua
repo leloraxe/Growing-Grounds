@@ -3,8 +3,8 @@
 -- said chest ... its like a hot cache remembering what was there before it got emptied into a build or a workbench or the
 -- research lab or more. Then again, manual removal for the smart thing is = to no more in the smart cache"; one switch,
 -- on: "One switch, on").
--- A base chest remembers every kind of item it has held. When a player quick-sorts the inventory into the base, each
--- remembered item goes back to its chest; the game places the rest as it always does. A chest forgets an item when a
+-- A base chest remembers every kind of item it has held that its filter lets in. When a player quick-sorts the inventory
+-- into the base, each remembered item goes back to its chest; the game places the rest as it always does. A chest forgets an item when a
 -- player takes it all out by hand, or when the chest's own filter (the game's) no longer lets it in. What builds,
 -- workbenches, the research lab and Pals use up is never forgotten. Rules of the world: they act where the world is hosted
 -- (solo, a co-op host, a dedicated server), switched by config.lua chestMemory (Mod Settings, Chests, host row).
@@ -18,36 +18,47 @@ return function(E)
     local chests = {}  -- chest id -> {base, items = {[item id] = order}, filter (as last read), missing (full scans)}
     local order = 0    -- when an item was first remembered, across chests: the newest home wins a tie
     local dirty = false
+    local changes = 0  -- counts the changes, so the game's side can tell how long ago the last one was
+    local function touch() dirty = true; changes = changes + 1 end
+    local odd = {}     -- the odd names already logged
 
-    -- A chest of a base seen with these items in it: each one it did not yet remember is remembered now.
+    -- A chest of a base seen with these items in it: each one it did not yet remember is remembered now. A name with a
+    -- space, comma, tab or newline is never learned: the file is read back on those (said once).
     function M.learn(id, items, base)
         local c = chests[id]
         if not c then c = {items = {}, missing = 0}; chests[id] = c end
-        if base and c.base ~= base then c.base = base; dirty = true end
+        if base and c.base ~= base then c.base = base; touch() end
         c.missing = 0
         for _, item in ipairs(items) do
-            if not c.items[item] then order = order + 1; c.items[item] = order; dirty = true end
+            if item:find('[%s,]') or item == '' then
+                if not odd[item] then
+                    odd[item] = true
+                    if E.log then E.log('Smart chests: the item name "' .. item .. '" has a space or comma: never remembered') end
+                end
+            elseif not c.items[item] then order = order + 1; c.items[item] = order; touch() end
         end
     end
     -- A player took the last of an item out by hand, or the chest's filter shuts it out: the chest forgets it.
     function M.forget(id, item)
         local c = chests[id]
-        if c and c.items[item] then c.items[item] = nil; dirty = true; return true end
+        if c and c.items[item] then c.items[item] = nil; touch(); return true end
         return false
     end
-    -- The chest's filter as read now (any text that changes with it) and the items in it now: a filter changed since the
-    -- last read makes the chest forget what it no longer holds (PK: when "the chest change its filters from the actual
-    -- game"). The first read only notes it. Returns how many items were forgotten.
-    function M.filterSeen(id, filter, present)
+    -- The chest's filter as read now (any text that changes with it), and lets(item): true when the filter lets the item
+    -- in, false when it shuts it out, nil when that cannot be told. A filter changed since the last read makes the chest
+    -- forget each remembered item the new filter shuts out, held or not (PK: when "the chest change its filters from the
+    -- actual game"); a filter loosened keeps the rest, and an item that cannot be told is kept. The first read only notes
+    -- it. Returns how many items were forgotten.
+    function M.filterSeen(id, filter, lets)
         local c = chests[id]
         if not c or c.filter == filter then return 0 end
         local gone = 0
         if c.filter ~= nil then
             for item in pairs(c.items) do
-                if not present[item] then c.items[item] = nil; gone = gone + 1 end
+                if lets(item) == false then c.items[item] = nil; gone = gone + 1 end
             end
         end
-        c.filter = filter; dirty = true
+        c.filter = filter; touch()
         return gone
     end
     function M.remembers(id, item)
@@ -87,7 +98,7 @@ return function(E)
             if seen[id] then c.missing = 0
             elseif c.base and bases[c.base] then
                 c.missing = c.missing + 1
-                if c.missing >= M.GONE_SCANS then chests[id] = nil; dirty = true end
+                if c.missing >= M.GONE_SCANS then chests[id] = nil; touch() end
             end
         end
     end
@@ -145,5 +156,6 @@ return function(E)
         return true
     end
     function M.dirty() return dirty end
+    function M.changes() return changes end
     return M
 end

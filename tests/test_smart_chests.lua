@@ -22,7 +22,25 @@ local function g(a, d) return {A = a, B = 0, C = 0, D = d or 0} end
 local function arr(list)
     return {ForEach = function(_, fn) for i, v in ipairs(list) do fn(i, {get = function() return v end}) end end, list = list}
 end
-local MAX = {PalSphere = 20, Coal = 9999, Wood = 9999, Stone = 9999, Sulfur = 9999, PalEgg = 1, Sword = 1}
+local MAX = {PalSphere = 20, Coal = 9999, Wood = 9999, Stone = 9999, Sulfur = 9999, Fiber = 9999, PalEgg = 1, Sword = 1}
+-- Values as the game gives them: a struct a function returns holds plain Lua tables whose elements are wrapped values
+-- (userdata: get() is the value), and an FName is userdata with ToString. Real userdata, so type() says so.
+local function userdata(methods) local u = io.tmpfile(); debug.setmetatable(u, {__index = methods}); return u end
+local function fname(s) return userdata({ToString = function() return s end}) end
+local function wrapped(v) return userdata({get = function() return v end}) end
+local function names(list) local out = {}; for i, s in ipairs(list) do out[i] = wrapped(fname(s)) end; return out end
+-- the game's item categories (GetItemFilterPreferenceIdsForStaticItems), a call counted, a read made to fail on demand
+local CATS = {PalSphere = {'PalSphere'}, Coal = {'Ore'}, Wood = {'Wood'}, Stone = {'Stone'}, Sulfur = {'Ore'}, Fiber = {'MaterialOther'},
+    PalEgg = {'Palegg'}, Sword = {'Weapon'}}
+local catCalls, catFail = {}, {}
+local itemUtility = {GetItemFilterPreferenceIdsForStaticItems = function(_, context, wanted)
+    assert(context ~= nil and #wanted == 1, 'one item a call, with a world context')
+    local item = wanted[1]
+    catCalls[item] = (catCalls[item] or 0) + 1
+    if catFail[item] == 'error' then error('not read') end
+    if catFail[item] == 'empty' then return {} end
+    return names(CATS[item])
+end}
 local function slot(item, count, extra)
     local s = {ItemId = {StaticId = item or 'None', DynamicId = {LocalIdInCreatedWorld = g(extra and extra.dynamic or 0)}},
         StackCount = count or 0, CorruptionProgressValue = extra and extra.rot or 0}
@@ -51,8 +69,12 @@ local function container(id, slots, filter)
     function c:Get(i) return self.slots[i + 1] end
     function c:GetId() return {ID = self.id} end
     function c:GetFilterSettings()
-        local f = self.filter
-        return {ActiveMode = f.mode, CategoryFilterPreference = {FilterOffList = arr(f.off)}, IndividualAllowedItemStaticIds = arr(f.by)}
+        local f, fail = self.filter, self.filterFail
+        if fail == 'all' then return nil end
+        return {ActiveMode = fail ~= 'mode' and f.mode or nil,
+            -- a struct a function returns comes as Lua tables, its lists too (no ForEach), as the game gives it
+            CategoryFilterPreference = {FilterOffList = fail ~= 'off' and names(f.off) or nil},
+            IndividualAllowedItemStaticIds = fail ~= 'by' and names(f.by) or nil}
     end
     function c:GetItemStackCount(name)
         local n = 0
@@ -65,8 +87,13 @@ end
 local BASE, OTHER_BASE, GUILD = g(1), g(2), g(7)
 local function chest(id, base, slots, t)
     local c = container(id, slots)
-    local m = {container = c, PrivateLockPlayerUId = (t and t.lock) or g(0)}
+    local m = {container = c, PrivateLockPlayerUId = (t and t.lock) or g(0), lockState = 1}
     function m:IsValid() return true end
+    -- every chest has a password lock module: LockState 1 unlocked, 0 locked
+    function m:GetPasswordLockModule()
+        local me = self
+        return setmetatable({IsValid = function() return true end}, {__index = function(_, k) if k == 'LockState' then return me.lockState end end})
+    end
     function m:GetBaseCampIdBelongTo() return base end
     function m:GetItemContainerModule() return {GetContainer = function() return c end} end
     -- every chest has guild roles; the game allows roles 1 to 3 by default
@@ -105,6 +132,7 @@ local transmitter = {IsValid = function() return true end, GetOwner = function()
 local component = {GetOwner = function() return transmitter end}
 
 local isServer, requests, excluded = true, {}, {}
+local listings = 0
 local S
 local utility = {IsServer = function() return isServer end, GetLocalPlayerController = function() return pc end}
 local baseUtility = {RequestMoveInventoryItemToBaseCamp = function(_, who, base, slots, quick)
@@ -123,11 +151,12 @@ local E = {root = root, fs = fs, config = {}, log = function(m) logs[#logs + 1] 
 E.valid = function(o) return o ~= nil and type(o) == 'table' and o.IsValid ~= nil and o:IsValid() end
 E.util = dofile(root .. 'src/util.lua')(E)
 E.objects = {all = function(name)
-    if name == 'PalMapObjectItemChestModel' then return chests end
+    if name == 'PalMapObjectItemChestModel' then listings = listings + 1; return chests end
     if name == 'PalPlayerState' then return {pc.PlayerState} end
     assert(name == 'PalBaseCampModel', name); return bases
 end, find = function(path)
     if path:find('PalBaseCampUtility', 1, true) then return baseUtility end
+    if path:find('PalItemUtility', 1, true) then return itemUtility end
     return utility
 end}
 S = dofile(root .. 'src/smart_chests.lua')(E)
@@ -137,6 +166,10 @@ local function said(text) for _, m in ipairs(logs) do if m:find(text, 1, true) t
 -- 1. The host learns what base chests hold -------------------------------------------------------------------------------
 isServer = false; S.tick()
 assert(M.count() == 0, 'a guest\'s game reads nothing')
+local before = listings
+S.tick(); S.tick()
+assert(listings == before, 'a guest decided once a world: no chest listed again')
+S.forget() -- a new world: decided again
 isServer = true; S.SAVE_S = 0; S.tick()
 assert(said('Smart chests: 0 chests remembered'), 'the file read once')
 assert(M.remembers('102:0:0:0', 'PalSphere') and M.remembers('101:0:0:0', 'Coal'), 'what the chests hold')
@@ -213,6 +246,140 @@ assert(main.slots[1].StackCount == 3, 'off: the game alone')
 E.config.chestMemory = nil
 print('PASS: a quick-stacked stack goes to the chest that remembers it, as much as fits, its rot kept; never another guild\'s base, a locked chest, one closed to the player\'s guild role, an egg or a weapon')
 
+-- 3b. What a chest does not let a stack into, and a write that fails -------------------------------------------------------
+local only0 = arr({{ContainerId = {ID = g(900)}, SlotIndex = 0}})
+local SPHERE = '102:0:0:0'
+local function reset(count) sphereChest.container.slots = {slot('PalSphere', 5)}; main.slots[1] = slot('PalSphere', count or 8) end
+local function untouched(what) assert(main.slots[1].StackCount == 8 and sphereChest.container.slots[1].StackCount == 5, what) end
+-- a password lock: locked (0) or not read, the chest is left to the game; unlocked (1), it is filled
+reset(); sphereChest.lockState = 0
+S.onQuickStack(component, only0, BASE); untouched('a password locked chest is not filled')
+sphereChest.lockState = nil
+S.onQuickStack(component, only0, BASE); untouched('a lock state not read leaves the chest alone')
+sphereChest.lockState = 1
+S.onQuickStack(component, only0, BASE)
+assert(main.slots[1]:IsEmpty() and sphereChest.container.slots[1].StackCount == 13, 'unlocked: filled')
+-- the guild security module not read: refused, since every chest has one
+reset()
+local guardOf = sphereChest.GetGuildSecurityModule
+sphereChest.GetGuildSecurityModule = function() return nil end
+S.onQuickStack(component, only0, BASE); untouched('no security module read: refused')
+sphereChest.GetGuildSecurityModule = guardOf
+-- the chest's filter is followed exactly; back() puts the chest at mode 0 with nothing shut out and holding spheres, read
+local function setFilter(f) sphereChest.container.filter = f end
+local function back()
+    sphereChest.container.filterFail = nil; setFilter({mode = 0, off = {}, by = {}}); reset(); S.tick()
+    assert(M.remembers(SPHERE, 'PalSphere'), 'remembered again')
+end
+local function sent(what) assert(main.slots[1]:IsEmpty() and sphereChest.container.slots[1].StackCount == 13, what) end
+-- mode 0: a category shut out that is not the item's counts for nothing, and so does the individual list
+back(); setFilter({mode = 0, off = {'Ore', 'Weapon'}, by = {'Coal'}})
+S.onQuickStack(component, only0, BASE); sent('mode 0: only the item\'s own categories matter')
+-- mode 0: one of the item's categories shut out: left to the game, forgotten though the chest holds it, never learned back
+back(); setFilter({mode = 0, off = {'PalSphere'}, by = {'PalSphere'}})
+S.onQuickStack(component, only0, BASE); untouched('a category shut out: left to the game')
+assert(not M.remembers(SPHERE, 'PalSphere'), 'a held item the new filter shuts out is forgotten')
+S.tick(); S.tick()
+assert(not M.remembers(SPHERE, 'PalSphere'), 'a held item the filter shuts out is not learned')
+-- mode 1: the item named lets in (the category list means nothing); one not named is shut out and forgotten
+back(); setFilter({mode = 1, off = {'PalSphere'}, by = {'PalSphere'}})
+S.onQuickStack(component, only0, BASE); sent('mode 1: the item is in the list')
+assert(M.remembers(SPHERE, 'PalSphere'), 'a filter that lets it in keeps it')
+back(); setFilter({mode = 1, off = {}, by = {'Coal'}})
+S.onQuickStack(component, only0, BASE); untouched('mode 1: the item is not in the list')
+assert(not M.remembers(SPHERE, 'PalSphere'), 'forgotten')
+-- any other mode lets nothing in, and is no proof the item is shut out: the memory stays
+back(); setFilter({mode = 2, off = {}, by = {'PalSphere'}})
+S.onQuickStack(component, only0, BASE); untouched('another mode: left to the game')
+assert(M.remembers(SPHERE, 'PalSphere'), 'another mode: kept')
+assert(said('PalSphere has a filter that does not let it in'), 'the reason said')
+-- a filter loosened keeps what was used up, and the chest takes the stack home
+back(); sphereChest.container.slots = {slot()}
+setFilter({mode = 1, off = {}, by = {'PalSphere'}}); S.tick()
+setFilter({mode = 0, off = {}, by = {}}); S.tick()
+assert(M.remembers(SPHERE, 'PalSphere'), 'loosened: kept')
+S.onQuickStack(component, only0, BASE)
+assert(main.slots[1]:IsEmpty() and sphereChest.container.slots[1].StackCount == 8, 'and it takes the stack home')
+-- a filter tightened forgets what was used up too (held or not)
+sphereChest.container.slots = {slot()}
+setFilter({mode = 1, off = {}, by = {'Coal'}}); S.tick()
+assert(not M.remembers(SPHERE, 'PalSphere'), 'tightened: forgotten, held or not')
+-- a filter read that fails in any part is no change, and lets nothing in; read again, it counts
+back(); sphereChest.container.slots = {slot()}
+setFilter({mode = 1, off = {}, by = {'PalSphere'}}); S.tick()
+for _, fail in ipairs({'by', 'off', 'mode', 'all'}) do
+    sphereChest.container.filterFail = fail
+    setFilter({mode = 1, off = {}, by = {'Coal'}})      -- the game changed it, the read fails
+    S.onQuickStack(component, only0, BASE)
+    assert(M.remembers(SPHERE, 'PalSphere') and main.slots[1].StackCount == 8 and sphereChest.container.slots[1]:IsEmpty(),
+        'a filter not read (' .. fail .. '): no change, nothing let in')
+    setFilter({mode = 1, off = {}, by = {'PalSphere'}})
+end
+sphereChest.container.filterFail = nil
+S.onQuickStack(component, only0, BASE)                   -- the filter back as it was noted: no change, lets it in
+assert(M.remembers(SPHERE, 'PalSphere') and main.slots[1]:IsEmpty() and sphereChest.container.slots[1].StackCount == 8, 'read again')
+-- the player must be at the base the client names
+reset(); at = {X = 50000, Y = 0, Z = 0}
+S.onQuickStack(component, only0, BASE); untouched('a player far from the base: refused')
+assert(said('the player is not at the base'), 'said')
+at = {X = 1000, Y = 2000, Z = 0}
+-- only the chests that remember the item are planned: a chest that does not remember it is read once, not planned
+local reads = 0
+local num = coalChest.container.Num
+coalChest.container.Num = function(self) reads = reads + 1; return num(self) end
+reset()
+S.onQuickStack(component, only0, BASE)
+coalChest.container.Num = num
+assert(reads == 1 and main.slots[1]:IsEmpty(), 'a chest that does not remember the item: read, never planned (' .. reads .. ')')
+-- a write that fails: the chest is filled first and the player debited only by what it took
+local function trapped(item, count)
+    local t = slot(item, count)
+    local real = t.StackCount
+    t.StackCount = nil
+    return setmetatable(t, {__index = function(_, k) if k == 'StackCount' then return real end end,
+        __newindex = function(self, k, v) if k == 'StackCount' then error('boom') end rawset(self, k, v) end})
+end
+sphereChest.container.slots = {trapped('PalSphere', 5)}; main.slots[1] = slot('PalSphere', 8)
+S.onQuickStack(component, only0, BASE)
+assert(main.slots[1].StackCount == 8 and said('only partly sent home'), 'the chest took nothing: the player keeps the stack')
+sphereChest.container.slots = {slot('PalSphere', 15), trapped()}; main.slots[1] = slot('PalSphere', 30)
+S.onQuickStack(component, only0, BASE)
+assert(sphereChest.container.slots[1].StackCount == 20 and main.slots[1].StackCount == 25,
+    'the second fill failed: the player is debited only the 5 the chest took: ' .. main.slots[1].StackCount)
+reset(3)
+print('PASS: a password locked chest, one whose security module is not read, a filter that does not let the item in (category, individual, other mode, not read), and a player away from the base are left to the game; a filter follows exactly, loosened keeps, tightened forgets, not read is no change; only chests that remember an item are planned; a failed write never loses the stack')
+
+-- 3c. Learning follows the filter; each item's categories are read once ----------------------------------------------------
+-- a chest holding Stone (lets in) and Coal (category Ore, shut out): only Stone is learned
+local mixChest = chest(107, BASE, {slot('Stone', 2), slot('Coal', 4)})
+mixChest.container.filter = {mode = 0, off = {'Ore'}, by = {}}
+table.insert(chests, mixChest); S.tick()
+local MIX = '107:0:0:0'
+assert(M.remembers(MIX, 'Stone') and not M.remembers(MIX, 'Coal'), 'a held item the filter shuts out is not learned')
+-- the filter changes: Stone, held, is shut out and forgotten; Coal is let in and learned
+mixChest.container.filter = {mode = 0, off = {'Stone'}, by = {}}; S.tick()
+assert(not M.remembers(MIX, 'Stone') and M.remembers(MIX, 'Coal'), 'a changed filter forgets the held item it shuts out')
+-- a held item whose categories are not read is not learned, and the read is asked again next time (never kept)
+local FIBER = '106:0:0:0'
+local fiberChest = chest(106, BASE, {slot('Fiber', 3), slot()})
+table.insert(chests, fiberChest)
+catFail.Fiber = 'empty'; S.tick()
+assert(not M.remembers(FIBER, 'Fiber') and catCalls.Fiber == 1, 'empty categories: not learned')
+catFail.Fiber = 'error'; S.tick()
+assert(not M.remembers(FIBER, 'Fiber') and catCalls.Fiber == 2, 'a failed read: not learned, asked again (' .. tostring(catCalls.Fiber) .. ')')
+catFail.Fiber = nil; S.tick()
+assert(M.remembers(FIBER, 'Fiber') and catCalls.Fiber == 3, 'read at last: learned')
+-- kept for the session: no more game calls however often it is read, or sent
+S.tick(); S.tick()
+main.slots[1] = slot('Fiber', 8)
+S.onQuickStack(component, only0, BASE)
+assert(catCalls.Fiber == 3 and main.slots[1]:IsEmpty() and fiberChest.container.slots[1].StackCount == 11,
+    'categories read once an item: ' .. tostring(catCalls.Fiber))
+assert(catCalls.PalSphere == 1 and catCalls.Coal == 1 and catCalls.Stone == 1, 'one call an item for the whole session')
+table.remove(chests); table.remove(chests)
+reset(3)
+print('PASS: a chest learns only what its filter lets in; a changed filter forgets the held items it shuts out; an item\'s categories are read once for the session, a failed or empty read asked again')
+
 -- 4. The player's second request ------------------------------------------------------------------------------------------
 excluded = {'Wood'}
 local game = arr({{ContainerId = {ID = g(900)}, SlotIndex = 3}})     -- the game sent the Stone
@@ -267,3 +434,25 @@ S.forget()
 for _ = 1, M.GONE_SCANS + 1 do S.tick() end
 assert(M.remembers('102:0:0:0', 'PalSphere'), 'kept')
 print('PASS: a world left writes the memory and starts over')
+
+-- 6. Saved soon after a change, the periodic save a backstop ---------------------------------------------------------------
+local clock = os.time() + 1000
+local realTime = os.time
+os.time = function() return clock end
+S.SAVE_S, S.SAVE_SOON_S = 30, 5
+local function saved(text) return (files[root .. 'chest-memory.txt'] or ''):find(text, 1, true) ~= nil end
+M.learn('ZZ', {'Wood'}, 'basez'); S.tick()
+assert(saved('chest ZZ basez Wood'), 'the first change after a long quiet: written at once (backstop)')
+local at0 = clock
+M.learn('ZZ', {'Coal'}, 'basez'); clock = at0 + 1; S.tick()
+clock = at0 + 5; S.tick()
+assert(not saved('Wood,Coal'), 'four seconds after the change: not yet')
+clock = at0 + 6; S.tick()
+assert(saved('Wood,Coal'), 'five seconds after the last change: written')
+S.SAVE_SOON_S = 1000
+M.learn('ZZ', {'Fiber'}, 'basez'); clock = at0 + 7; S.tick()
+assert(not saved('Fiber'), 'not yet')
+clock = at0 + 6 + 30; S.tick()
+assert(saved('Fiber'), 'the periodic save still comes')
+os.time = realTime
+print('PASS: the memory file is written SAVE_SOON_S after the last change; SAVE_S stays the backstop')

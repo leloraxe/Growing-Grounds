@@ -27,19 +27,29 @@ return function(E)
     local Memory = E.chestMemory or dofile(E.root .. 'src/chest_memory.lua')(E)
     S.memory = Memory
     S.SCAN_STEP = 20  -- chests read a second; a full pass then sweeps the gone ones
-    S.SAVE_S = 30     -- the memory file written at most this often
+    S.SAVE_S = 30     -- the memory file written at least this often when it changed (the backstop)
+    S.SAVE_SOON_S = 5 -- and this long after the last change, so a stop or a quit loses little
     S.ANSWER_MS = 300 -- one quick stack a Stow: the game's request and GG's within this are one
     S.RADIUS = 3500   -- a base's radius when its AreaRange is not read (the game's own)
     local SCREEN = '/Game/Pal/Blueprint/UI/UserInterface/MainMenu/InventoryEquipment/WBP_InventoryEquipment.WBP_InventoryEquipment_C'
     local MAIN = 0    -- the player's main inventory (EPalPlayerInventoryType: 45 slots in the test copy)
     local UTILITY, BASE_UTILITY = '/Script/Pal.Default__PalUtility', '/Script/Pal.Default__PalBaseCampUtility'
+    local ITEMS = '/Script/Pal.Default__PalItemUtility'
     local function on() return E.config.chestMemory ~= false end
     local function zero(g) return g == nil or (g.A == 0 and g.B == 0 and g.C == 0 and g.D == 0) end
     local function same(a, b) return a ~= nil and b ~= nil and a.A == b.A and a.B == b.B and a.C == b.C and a.D == b.D end
     local function host(context)
         return read(function() return E.objects.find(UTILITY):IsServer(context) end) == true
     end
-    local function each(array, fn) if array then read(function() array:ForEach(function(i, e) fn(e:get(), i) end) end) end end
+    -- An array's elements: a game array read from a property (ForEach), or a plain Lua table when the array came inside a
+    -- struct a function returned (GetFilterSettings, seen 18 Dec 2026: no ForEach on its lists, the read failed quietly).
+    local function each(array, fn)
+        if type(array) == 'table' and array.ForEach == nil then
+            for i, v in pairs(array) do fn(v, i) end
+        elseif array then
+            read(function() array:ForEach(function(i, e) fn(e:get(), i) end) end)
+        end
+    end
     local function text(v)
         if type(v) ~= 'userdata' and type(v) ~= 'table' then return tostring(v) end
         return read(function() return v:ToString() end) or tostring(v)
@@ -47,15 +57,75 @@ return function(E)
 
     -- Reading a chest ---------------------------------------------------------------------------------------------------
     local known = {}   -- chest (container) id -> its last read: {id, model, container, base, present, list}
-    -- The filter as text: its mode, the categories it shuts out, the items it lets in by name.
+    -- A list's elements as text, or nil when the list or any element cannot be read (a stand-in text would differ read to
+    -- read, and look like a filter change).
+    local function listOf(array)
+        if not array then return nil end
+        local out, bad, ok = {}, false, nil
+        local function add(v)
+            -- inside a returned struct each element is a wrapped value (RemoteUnrealParam, seen 18 Dec 2026): unwrap it
+            if type(v) == 'userdata' then
+                local got = read(function() return v:get() end)
+                if got ~= nil then v = got end
+            end
+            local t = (type(v) == 'number' or type(v) == 'string') and tostring(v)
+                or (type(v) == 'userdata' or type(v) == 'table') and read(function() return v:ToString() end)
+            if t then out[#out + 1] = t else bad = true end
+        end
+        if type(array) == 'table' and array.ForEach == nil then
+            ok = true
+            for _, v in pairs(array) do add(v) end
+        else
+            ok = read(function() array:ForEach(function(_, e) add(e:get()) end); return true end)
+        end
+        if ok ~= true or bad then return nil end
+        return out
+    end
+    -- The filter as text (any text that changes with it), and its rule: mode, the categories it shuts out, the items it
+    -- lets in by name. Both nil when any part cannot be read: that is no change of filter, and it lets nothing in.
+    local function setOf(list)
+        local set = {}
+        for _, v in ipairs(list) do set[v] = true end
+        return set
+    end
     local function filterOf(c)
         local f = read(function() return c:GetFilterSettings() end)
         if not f then return nil end
-        local off, by = {}, {}
-        each(read(function() return f.CategoryFilterPreference.FilterOffList end), function(v) off[#off + 1] = text(v) end)
-        each(read(function() return f.IndividualAllowedItemStaticIds end), function(v) by[#by + 1] = text(v) end)
+        local mode = read(function() return f.ActiveMode end)
+        local off = listOf(read(function() return f.CategoryFilterPreference.FilterOffList end))
+        local by = listOf(read(function() return f.IndividualAllowedItemStaticIds end))
+        if type(mode) ~= 'number' or not off or not by then return nil end
         table.sort(off); table.sort(by)
-        return tostring(read(function() return f.ActiveMode end)) .. ':' .. table.concat(off, ',') .. ':' .. table.concat(by, ',')
+        return mode .. ':' .. table.concat(off, ',') .. ':' .. table.concat(by, ','), {mode = mode, off = setOf(off), by = setOf(by)}
+    end
+    -- An item's categories (a set), as the game's filter names them. One game call an item for the session: the game's
+    -- table does not change. A read that fails or comes back empty is not kept, so the next look asks again. A chest model
+    -- serves as the world context.
+    local cats = {}
+    local function categoriesOf(item, context)
+        if cats[item] then return cats[item] end
+        local list = listOf(read(function()
+            return E.objects.find(ITEMS):GetItemFilterPreferenceIdsForStaticItems(context, {FName(item)})
+        end))
+        if not list or #list == 0 then return nil end
+        cats[item] = setOf(list)
+        return cats[item]
+    end
+    -- Whether a chest's filter lets an item in, as the game's own quick stack decides: mode 0 lets in an item with none of
+    -- its categories shut out, mode 1 one named in the list. true or false; nil when it cannot be told (a part of the
+    -- filter or of the item's categories not read, or a mode this code does not know): that lets nothing in, but is no
+    -- proof the item is shut out, so the memory is not wiped on it.
+    local function lets(x, item)
+        local rule = x.rule
+        if not rule then return nil end
+        if rule.mode == 1 then return rule.by[item] == true end
+        if rule.mode ~= 0 then return nil end
+        local kinds = categoriesOf(item, x.model)
+        if not kinds then return nil end
+        for kind in pairs(kinds) do
+            if rule.off[kind] then return false end
+        end
+        return true
     end
     local function itemOf(slot)
         if not valid(slot) or read(function() return slot:IsEmpty() end) ~= false then return nil end
@@ -74,15 +144,23 @@ return function(E)
             if item and not present[item] then present[item] = true; list[#list + 1] = item end
         end
         local x = {id = guid(cid), model = m, container = c, base = guid(base), present = present, list = list}
+        local filter
+        filter, x.rule = filterOf(c)
         known[x.id] = x
-        Memory.learn(x.id, list, x.base)
-        local filter = filterOf(c)
-        if filter then Memory.filterSeen(x.id, filter, present) end
+        -- only what the filter lets in is learned; a held item it shuts out is not
+        local held = {}
+        for _, item in ipairs(list) do
+            if lets(x, item) == true then held[#held + 1] = item end
+        end
+        Memory.learn(x.id, held, x.base)
+        if filter then Memory.filterSeen(x.id, filter, function(item) return lets(x, item) end) end
         return x
     end
 
     -- The host's scan: a few chests a second; a full pass sweeps the chests gone from their base ---------------------------
     local pass, loaded, lastSave = nil, false, os.time()
+    local isHost = nil -- whether this world is hosted here, decided once a world (S.forget starts it over)
+    local seenChanges, changedAt = 0, 0
     -- The players' own characters (PlayerState.IndividualHandleId), each with its inventory's containers: a move is by
     -- hand only when one of them made it. A Pal a player owns moves with that player's id and its own instance (seen
     -- 18 Dec 2026), so the id alone says nothing.
@@ -111,8 +189,11 @@ return function(E)
         if not on() then return end
         if not screenHooked then hookScreen() end
         if not pass then
+            if isHost == false then return end -- a guest: no chest list to read, ever
             local list = E.objects.all('PalMapObjectItemChestModel')
-            if #list == 0 or not host(list[1]) then return end
+            if #list == 0 then return end
+            if isHost == nil then isHost = host(list[1]) end
+            if not isHost then return end
             if not loaded then
                 loaded = true
                 local n = Memory.load(E.fs)
@@ -135,12 +216,16 @@ return function(E)
             for id in pairs(known) do if not pass.seen[id] then known[id] = nil end end
             pass = nil
         end
-        if Memory.dirty() and os.time() - lastSave >= S.SAVE_S then lastSave = os.time(); Memory.save(E.fs) end
+        if Memory.dirty() then
+            local now = os.time()
+            if Memory.changes() ~= seenChanges then seenChanges = Memory.changes(); changedAt = now end
+            if now - changedAt >= S.SAVE_SOON_S or now - lastSave >= S.SAVE_S then lastSave = now; Memory.save(E.fs) end
+        end
     end
     -- A world left: the file written, the chests forgotten until the next world's first pass.
     function S.forget()
         if Memory.dirty() then Memory.save(E.fs) end
-        known, pass = {}, nil
+        known, pass, isHost = {}, nil, nil
     end
 
     -- A player's hand removal: the chest forgets the item once it has none left ----------------------------------------
@@ -183,13 +268,17 @@ return function(E)
         end
         return maxOf[item] > 1 and maxOf[item] or nil
     end
-    -- A chest this player may fill: not locked by another player, and its guild roles (every chest has them; the
-    -- game allows roles 1 to 3 by default) let the player's role in. A role not read leaves guarded chests alone.
+    -- A chest this player may fill: not locked by another player, not password locked (every chest has the lock module;
+    -- LockState 1 is unlocked, 0 locked), and its guild roles (every chest has them; the game allows roles 1 to 3 by
+    -- default) let the player's role in. A lock or role not read leaves the chest alone.
+    local UNLOCKED = 1
     local function open(x, player, role)
         local lock = read(function() return x.model.PrivateLockPlayerUId end)
         if lock and not zero(lock) and not same(lock, player) then return false end
+        local password = read(function() return x.model:GetPasswordLockModule() end)
+        if valid(password) and read(function() return password.LockState end) ~= UNLOCKED then return false end
         local guard = read(function() return x.model:GetGuildSecurityModule() end)
-        if not valid(guard) then return true end
+        if not valid(guard) then return false end
         return role ~= nil and read(function() return guard:IsRoleAllowed(role) end) == true
     end
     -- What fits of `count` items in the chest: its stacks of the item first, then empty slots.
@@ -211,25 +300,36 @@ return function(E)
         end
         return fills, count - room
     end
-    -- The stack written into the chest and taken off the player's slot, then both containers told.
+    -- The stack written into the chest and taken off the player's slot, then both containers told. The chest is filled
+    -- first and the player's slot debited last, only by what the chest took: a write that fails halfway can leave the
+    -- stack in both places for a moment, never lose it. Returns what the chest took, and the error that stopped it.
     local function put(c, from, fromContainer, item, fills, moved)
         local count = from:GetStackCount()
         local rot = read(function() return from.CorruptionProgressValue end) or 0
         local name = FName(item)
-        if moved >= count then
-            from.ItemId.StaticId = FName('None'); from.StackCount = 0; from.CorruptionProgressValue = 0
-        else
-            from.StackCount = count - moved
-        end
+        local credited, filled, failure = 0, {}, nil
         for _, f in ipairs(fills) do
             local s = f.slot
-            if f.new then
-                s.ItemId.StaticId = name; s.StackCount = f.n; s.CorruptionProgressValue = rot
-            else
-                s.StackCount = s:GetStackCount() + f.n
-                if rot > (read(function() return s.CorruptionProgressValue end) or 0) then s.CorruptionProgressValue = rot end
-            end
+            -- the count is written last: a fill counts once it is whole
+            local ok, err = pcall(function()
+                if f.new then
+                    s.ItemId.StaticId = name; s.CorruptionProgressValue = rot; s.StackCount = f.n
+                else
+                    local was = s:GetStackCount()
+                    if rot > (read(function() return s.CorruptionProgressValue end) or 0) then s.CorruptionProgressValue = rot end
+                    s.StackCount = was + f.n
+                end
+            end)
+            if not ok then failure = err; break end
+            credited = credited + f.n; filled[#filled + 1] = f
         end
+        credited = math.min(credited, moved, count)
+        if credited >= count then
+            from.ItemId.StaticId = FName('None'); from.StackCount = 0; from.CorruptionProgressValue = 0
+        elseif credited > 0 then
+            from.StackCount = count - credited
+        end
+        fills = filled
         -- the container's handler (weight, the base's count), then the slot's own notices: on a guest they come with the
         -- change, on the host only these redraw an open inventory or chest (the grid kept the old stack, 18 Dec 2026)
         local function told(container, s)
@@ -240,6 +340,7 @@ return function(E)
         end
         for _, f in ipairs(fills) do told(c, f.slot) end
         told(fromContainer, from)
+        return credited, failure
     end
     -- The player who asked: the owner of the component's transmitter, else the controller holding that transmitter.
     local function playerOf(component)
@@ -251,6 +352,13 @@ return function(E)
         for _, c in ipairs(FindAllOf('PalPlayerController') or {}) do
             if read(function() return c.Transmitter:GetFullName() end) == name then return c end
         end
+    end
+    -- Whether a base's area holds a point (horizontally): its AreaRange, or the game's own radius when that is not read.
+    local function near(b, at)
+        local l = read(function() return b:GetTransform().Translation end)
+        local r = read(function() return b.AreaRange end)
+        if type(r) ~= 'number' or r <= 0 then r = S.RADIUS end
+        return l ~= nil and (l.X - at.X) ^ 2 + (l.Y - at.Y) ^ 2 <= r * r
     end
     -- A quick stack left to the game alone, said once a reason.
     local told = {}
@@ -277,6 +385,11 @@ return function(E)
         end
         if not valid(model) then return why('its base is not found') end
         if not same(read(function() return model:GetGroupIdBelongTo() end), guild) then return why('the base is not the player\'s guild\'s') end
+        -- the player is at the base: the client names the base, so a stale or forged id must not send stacks from afar
+        local pawn = read(function() return pc.Pawn end)
+        local at = valid(pawn) and read(function() return pawn:K2_GetActorLocation() end)
+        if not at then return why('the player\'s position is not read') end
+        if not near(model, at) then return why('the player is not at the base') end
         local player = read(function() return state.PlayerUId end)
         local role = read(function() return state.GuildBelongTo:GetPlayerRole(player) end)
         -- the base's chests as they are now
@@ -300,22 +413,37 @@ return function(E)
             local max = item and stackable(s, item)
             if not max then return end
             local count = s:GetStackCount()
-            local candidates, byId = {}, {}
+            -- only the chests that remember the item are planned (reading a chest's slots is the cost); one whose filter
+            -- does not let it in is left to the game's own quick stack
+            local candidates, byId, shut = {}, {}, false
             for _, x in ipairs(chests) do
-                local fills, fit = plan(x.container, item, count, max)
-                byId[x.id] = {x = x, fills = fills, fit = fit}
-                candidates[#candidates + 1] = {id = x.id, holds = x.present[item] == true, room = fit > 0}
+                if Memory.remembers(x.id, item) then
+                    if lets(x, item) == true then
+                        local fills, fit = plan(x.container, item, count, max)
+                        byId[x.id] = {x = x, fills = fills, fit = fit}
+                        candidates[#candidates + 1] = {id = x.id, holds = x.present[item] == true, room = fit > 0, accepts = true}
+                    else
+                        shut = true
+                        candidates[#candidates + 1] = {id = x.id, accepts = false}
+                    end
+                end
             end
             local home = Memory.home(item, candidates)
-            if not home then return end
+            if not home then
+                if shut then why('the chest that remembers ' .. item .. ' has a filter that does not let it in') end
+                return
+            end
             local h = byId[home]
-            local ok, err = pcall(put, h.x.container, s, main, item, h.fills, h.fit)
-            if ok then
-                sent = sent + h.fit
-                h.x.present[item] = true
-                kinds[#kinds + 1] = item .. ' x' .. h.fit
+            local ok, credited, err = pcall(put, h.x.container, s, main, item, h.fills, h.fit)
+            if not ok then
+                E.log('Smart chests: ' .. item .. ' could not be sent home: ' .. tostring(credited))
             else
-                E.log('Smart chests: ' .. item .. ' could not be sent home: ' .. tostring(err))
+                if err then E.log('Smart chests: ' .. item .. ' only partly sent home: ' .. tostring(err)) end
+                if credited > 0 then
+                    sent = sent + credited
+                    h.x.present[item] = true
+                    kinds[#kinds + 1] = item .. ' x' .. credited
+                end
             end
         end)
         if sent > 0 then E.log('Smart chests: sent home ' .. table.concat(kinds, ', ')) end
@@ -382,11 +510,7 @@ return function(E)
         local guild = read(function() return pc.PlayerState.GuildBelongTo:GetId() end)
         if not at or not guild then return nil end
         for _, b in ipairs(E.objects.all('PalBaseCampModel')) do
-            local l = read(function() return b:GetTransform().Translation end)
-            local r = read(function() return b.AreaRange end)
-            if type(r) ~= 'number' or r <= 0 then r = S.RADIUS end
-            if l and same(read(function() return b:GetGroupIdBelongTo() end), guild)
-                    and (l.X - at.X) ^ 2 + (l.Y - at.Y) ^ 2 <= r * r then
+            if same(read(function() return b:GetGroupIdBelongTo() end), guild) and near(b, at) then
                 return read(function() return b:GetId() end)
             end
         end

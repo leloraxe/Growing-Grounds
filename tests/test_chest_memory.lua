@@ -30,15 +30,32 @@ assert(table.concat(M.items('A'), ',') == 'Wood,Stone', 'oldest first')
 assert(M.forget('A', 'Wood') == true and not M.remembers('A', 'Wood'), 'taken out by hand: forgotten')
 assert(M.forget('A', 'Wood') == false, 'forgetting twice changes nothing')
 assert(not M.remembers('C', 'Wood'), 'a chest never seen remembers nothing')
--- a filter changed in the game: what the chest no longer holds is forgotten; the first read only notes it
+-- a filter changed in the game: what the new filter shuts out is forgotten, held or not; the first read only notes it
+local function only(...) local set = {}; for _, v in ipairs({...}) do set[v] = true end; return function(item) return set[item] == true end end
+local function all() return true end
 M.learn('F', {'Coal', 'Sulfur', 'Wool'}, 'base1')
-assert(M.filterSeen('F', '0::', {Coal = true, Sulfur = true, Wool = true}) == 0, 'first read: noted')
-M.learn('F', {'Coal'}, 'base1')
-assert(M.filterSeen('F', '0::', {Coal = true}) == 0 and M.remembers('F', 'Sulfur'), 'same filter: used up is kept')
-assert(M.filterSeen('F', '1::Coal', {Coal = true}) == 2, 'filter changed: Sulfur and Wool forgotten')
-assert(M.remembers('F', 'Coal') and not M.remembers('F', 'Wool'), 'what it holds stays')
-assert(M.filterSeen('Q', '0::', {}) == 0, 'a chest never seen: nothing')
+assert(M.filterSeen('F', '0::', only('Coal')) == 0 and M.remembers('F', 'Sulfur'), 'first read: noted, nothing forgotten')
+assert(M.filterSeen('F', '0::', only('Coal')) == 0 and M.remembers('F', 'Sulfur'), 'same filter: kept')
+assert(M.filterSeen('F', '1::Coal', only('Coal')) == 2, 'filter changed: Sulfur and Wool forgotten, held or not')
+assert(M.remembers('F', 'Coal') and not M.remembers('F', 'Wool') and not M.remembers('F', 'Sulfur'), 'what it lets in stays')
+assert(M.filterSeen('Q', '0::', all) == 0, 'a chest never seen: nothing')
 M.forget('F', 'Coal')
+-- a filter loosened keeps the rest; one tightened forgets what it shuts out; an item that cannot be told is kept
+M.learn('L', {'Coal', 'Wood'}, 'base1')
+M.filterSeen('L', '1::Coal', only('Coal'))
+assert(M.filterSeen('L', '0::', all) == 0 and M.remembers('L', 'Coal') and M.remembers('L', 'Wood'), 'loosened: kept')
+assert(M.filterSeen('L', '0:Wood:', function(item) if item == 'Wood' then return nil end return item ~= 'Coal' end) == 1
+    and not M.remembers('L', 'Coal') and M.remembers('L', 'Wood'), 'shut out: forgotten; not told: kept')
+assert(M.filterSeen('L', '1::Ore', only('Ore')) == 1 and not M.remembers('L', 'Wood'), 'shut out again: forgotten')
+-- a name with a space, comma or tab is never learned, said once; the others of the chest are
+local said = {}
+local odd = dofile(root .. 'src/chest_memory.lua')({util = util, root = 'ROOT/', log = function(m) said[#said + 1] = m end})
+odd.learn('C', {'Wood', 'Odd Name', 'a,b', 'tab\tname'}, 'base1'); odd.learn('C', {'Odd Name'}, 'base1')
+assert(odd.remembers('C', 'Wood') and not odd.remembers('C', 'Odd Name') and not odd.remembers('C', 'a,b')
+    and not odd.remembers('C', 'tab\tname'), 'odd names are not learned')
+assert(#said == 3, 'each odd name said once: ' .. #said)
+assert(odd.save(fs) and files['ROOT/chest-memory.txt']:find('\nchest C base1 Wood\n'), files['ROOT/chest-memory.txt'])
+odd.forget('C', 'Wood'); odd.save(fs)
 print('PASS: a chest remembers what it held, used up or not; taken out by hand, or its filter changed, it forgets')
 
 -- 2. Where an item goes home -------------------------------------------------------------------------------------------
@@ -80,15 +97,15 @@ assert(M.save(fs) and not files['ROOT/chest-memory.txt']:find('chest A'), 'a che
 local again = dofile(root .. 'src/chest_memory.lua')({util = util, root = 'ROOT/'})
 assert(again.load(fs) == 1 and again.remembers('B', 'Fiber') and table.concat(again.items('B'), ',') == 'Stone,Fiber')
 assert(not again.dirty(), 'a load is not a change')
-assert(again.filterSeen('B', '0::', {}) == 0 and again.filterSeen('B', '0::', {}) == 0, 'no filter in the file: noted')
+assert(again.filterSeen('B', '0::', all) == 0 and again.filterSeen('B', '0::', all) == 0, 'no filter in the file: noted')
 again.learn('C', {'Coal'}, 'base1')
 assert(again.home('Stone', {chest('B'), chest('C')}) == 'B')
 files['ROOT/chest-memory.txt'] = nil
 assert(again.load(fs) == 0 and again.count() == 0, 'no file: nothing remembered')
 -- the filter as last read is kept, so a change made while the game was off still counts
-M.learn('B', {}, 'base1'); M.filterSeen('B', '0:Food:', {Stone = true, Fiber = true})
+M.learn('B', {}, 'base1'); M.filterSeen('B', '0:Food:', all)
 assert(M.save(fs) and files['ROOT/chest-memory.txt']:find('\nfilter B 0:Food:\n'), files['ROOT/chest-memory.txt'])
 local third = dofile(root .. 'src/chest_memory.lua')({util = util, root = 'ROOT/'})
 third.load(fs)
-assert(third.filterSeen('B', '0::', {}) == 2 and third.count() == 1, 'changed while away: forgotten')
+assert(third.filterSeen('B', '1::Coal', only('Coal')) == 2 and third.count() == 1, 'changed while away: forgotten')
 print('PASS: the memory is kept in chest-memory.txt with each chest\'s base and filter, read back in the same order; no file, no memory')
