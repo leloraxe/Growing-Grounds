@@ -89,7 +89,16 @@ local function panelOf()
     local title = widget('TextBlock', 'Text_TaskTitle'); title.Font = 'title font'
     -- the base box (its name, then the simple-info box), then the missions, then the supplies
     p.VerticalBox_All = widget('VerticalBox', 'VerticalBox_All')
-    p.VerticalBox_All:AddChild(gameBlock('CampName'))
+    -- Base Info: its band, then the counts block (the Pal count inside), placed 24 units down on the CampName canvas
+    local count = widget('TextBlock', 'Text_PalNum')
+    local counts = gameBlock('CanvasPanel_155', {gameBlock('VerticalBox_156', {count})})
+    local camp = gameBlock('CampName', {gameBlock('Overlay_0'), counts})
+    function camp:AddChildToCanvas(c) return self:AddChild(c) end
+    p.VerticalBox_All:AddChild(camp)
+    counts.Slot.at = {X = 0, Y = 24}
+    function counts.Slot:GetPosition() return self.at end
+    function counts.Slot:SetPosition(v) self.at = v end
+    p.camp, p.counts = camp, counts
     p.VerticalBox_All:AddChild(p.VerticalBox_SimpleInfoToggle_01)
     -- under the missions' title, a line with a dot at each end
     local dots = widget('HorizontalBox', 'HorizontalBox_2')
@@ -225,6 +234,10 @@ assert(names(panel.outer) == 'CanvasPanel_BaseInfo,CanvasPanel_Resource', names(
 assert(panel.VerticalBox_All.children[2].Slot.SetPaddingValue.Top == 4, 'the missions 4 units under the name, as the card\'s sections')
 local function seen(box) local t = {}; for _, c in ipairs(box.children) do t[#t + 1] = c.visibility end; return table.concat(t, ',') end
 assert(seen(panel.dots) == '2,4,2', 'the two dots hidden, their place kept; the line stays: ' .. seen(panel.dots))
+local line = panel.camp.children[3]
+assert(line and line.class == 'Image' and line.Slot.SetPositionValue.Y == 24 and line.Slot.SetSizeValue.Y == 1 and line.Slot.SetPositionValue.X == 3 and line.Slot.SetSizeValue.X == 3
+    and line.Slot.SetAnchorsValue.Maximum.X == 1 and line.color.A == 0.16, 'a 1-unit line across Base Info where its counts began')
+assert(panel.counts.Slot.at.Y == 28, 'the counts 4 units lower, as the missions\' first row under its line: ' .. panel.counts.Slot.at.Y)
 local holder = toggle.children[4]
 assert(holder.visibility == 1 and names(holder) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'the game\'s blocks out of sight')
 assert(read('Needs') == 'Needs you|3,Bushi Noct|Hungry,Tarantriss|Low SAN (31),Mozzarina|Low SAN (44)', read('Needs'))
@@ -275,6 +288,7 @@ assert(toggle.children[2].Slot.SetPaddingValue.Top == 2 and toggle.children[3].S
 assert(names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', 'the base box as it was: ' .. names(panel.VerticalBox_All))
 assert(names(panel.outer) == 'CanvasPanel_BaseInfo,Overlay_SimpleInfoToggle_01,CanvasPanel_Resource', 'the missions back after the base box: ' .. names(panel.outer))
 assert(seen(panel.dots) == '4,4,4', 'the dots back: ' .. seen(panel.dots))
+assert(#panel.camp.children == 2 and panel.counts.Slot.at.Y == 24, 'Base Info as the game made it')
 assert(panel.outer.children[2].Slot.SetPaddingValue.Top == 14, 'with their slot')
 C.update(canvas, {}, false)
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'off twice: nothing moves')
@@ -302,4 +316,4 @@ function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
 toggle = panel.VerticalBox_SimpleInfoToggle_01
 assert(C.update(canvas, {}, true) == true and names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', names(panel.VerticalBox_All))
 assert(logs[#logs]:find('missions left in place', 1, true), logs[#logs])
-print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone; the missions moved under Base Info and back, their two dots hidden and back, left alone when not where known')
+print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone; the missions moved under Base Info and back, their two dots hidden and back, a line under Base Info and gone, left alone when not where known')

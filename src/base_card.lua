@@ -29,6 +29,13 @@ return function(E, T)
     C.NEED_ROWS, C.TIMER_ROWS = 4, 4
     C.SAN_LOW = 50 -- SAN under this is a need (the game draws its SAN gauge in red below half)
     C.ICON = 18 -- the Pal's picture before its name, in units (as Palished's minimap)
+    -- The missions' thin line, also under Base Info (PK, 18 Dec 2026: "id like to have it also on the base info. with the
+    -- same spacing"): a plain image in the colour the game's line shows on screen (its picture cannot be read: reading an
+    -- image's Brush froze the game), 1 unit high where Base Info's counts began; the counts move down C.LINE_SHIFT units,
+    -- so their text starts 6 units under the line, as the missions' first row does.
+    C.LINE = {R = 0.558, G = 0.791, B = 0.896, A = 0.16}
+    C.LINE_SHIFT = 4
+    C.LINE_INSET = 3 -- short of each edge, as the missions' line beside its two dots' kept places
     local ROW_CLASS = '/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Task_SimpleList.WBP_IngameMenu_Task_SimpleList_C'
     local GAME = {'CanvasPanel_Order', 'CanvasPanel_WorkerInfo', 'Canvas_RemainPalNum'} -- the game's blocks the card replaces
 
@@ -234,6 +241,37 @@ return function(E, T)
         end
         return hidden
     end
+    -- The line under Base Info's band: {line, counts, at} to undo, nil when the block is not as known (CampName, a canvas
+    -- whose child holds the Pal count, placed on the canvas).
+    local function baseInfoLine(panel, native)
+        local camp, count = T.named(panel, 'CampName'), T.named(panel, 'Text_PalNum')
+        if kind(camp) ~= 'CanvasPanel' or not valid(count) then return end
+        local counts = count
+        for _ = 1, 6 do
+            local up = read(function() return counts:GetParent() end)
+            if not valid(up) or full(up) == full(camp) then break end
+            counts = up
+        end
+        if full(read(function() return counts:GetParent() end)) ~= full(camp) then return end
+        local slot = read(function() return counts.Slot end)
+        local at = slot and read(function() return slot:GetPosition() end)
+        if type(at) ~= 'table' or type(at.Y) ~= 'number' then return end
+        at = {X = at.X, Y = at.Y}
+        local line = native('Image', 'BaseInfoLine')
+        line:SetColorAndOpacity(C.LINE)
+        local s = camp:AddChildToCanvas(line)
+        s:SetAnchors({Minimum = {X = 0, Y = 0}, Maximum = {X = 1, Y = 0}})
+        s:SetAlignment({X = 0, Y = 0})
+        s:SetPosition({X = C.LINE_INSET, Y = at.Y}) -- stretched across: X is the left margin, the size's X the right one
+        s:SetSize({X = C.LINE_INSET, Y = 1})
+        slot:SetPosition({X = at.X, Y = at.Y + C.LINE_SHIFT})
+        return {line = line, counts = counts, at = at}
+    end
+    local function dropLine(l)
+        if not l then return end
+        if valid(l.line) then read(function() l.line:RemoveFromParent() end) end
+        if valid(l.counts) then read(function() l.counts.Slot:SetPosition(l.at) end) end
+    end
     -- The missions moved under the base's name; nil when the panel is not as known, the missions then left in place.
     local function moveMissions(panel, toggle)
         local all = read(function() return panel.VerticalBox_All end)
@@ -330,6 +368,7 @@ return function(E, T)
         toggle:AddChildToVerticalBox(k.holder)
         for _, w in ipairs(game) do k.holder:AddChildToVerticalBox(w) end
         k.missions = moveMissions(panel, toggle)
+        k.line = baseInfoLine(panel, native)
         -- the game's "Pal Work Mode" label: the first text of its block that is not the mode itself
         local function label(x, depth)
             if not valid(x) or depth > 8 then return end
@@ -346,7 +385,8 @@ return function(E, T)
         K = k
         local said = k.workLabel and read(function() return k.workLabel:GetText():ToString() end)
         E.log('Base card: built in the base panel (needs, timers, work; the game\'s Pal rows kept out of sight); missions '
-            .. (k.missions and ('moved under Base Info, ' .. #k.missions.dots .. ' dots hidden') or 'left in place, the panel is not as known') .. '; work title '
+            .. (k.missions and ('moved under Base Info, ' .. #k.missions.dots .. ' dots hidden') or 'left in place, the panel is not as known')
+            .. '; Base Info ' .. (k.line and 'lined' or 'left without a line, not as known') .. '; work title '
             .. (said and ('"' .. said .. '"') or 'the mod\'s'))
         return k
     end
@@ -361,6 +401,7 @@ return function(E, T)
             if valid(w) then read(function() w:RemoveFromParent() end); put(k.toggle, w, k.props[i]) end
         end
         returnMissions(k.missions)
+        dropLine(k.line)
         E.log('Base card: off, the game\'s base panel is back')
     end
     C.restore = restore
