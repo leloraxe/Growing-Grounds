@@ -23,6 +23,7 @@ local function widget(class, name)
     function w:GetClass() local c = self.class; return {GetFName = function() return {ToString = function() return c end} end} end
     function w:GetParent() return self.parent end
     function w:SetVisibility(v) self.visibility = v end
+    function w:GetVisibility() return self.visibility end
     function w:SetText(t) self.text = t.value end
     function w:GetText() local s = self.text or ''; return {ToString = function() return s end} end
     function w:SetFont(f) self.font = f end
@@ -90,7 +91,11 @@ local function panelOf()
     p.VerticalBox_All = widget('VerticalBox', 'VerticalBox_All')
     p.VerticalBox_All:AddChild(gameBlock('CampName'))
     p.VerticalBox_All:AddChild(p.VerticalBox_SimpleInfoToggle_01)
-    p.Overlay_SimpleInfoToggle_01 = gameBlock('Overlay_SimpleInfoToggle_01', {gameBlock('CanvasPanel_Mission', {title})})
+    -- under the missions' title, a line with a dot at each end
+    local dots = widget('HorizontalBox', 'HorizontalBox_2')
+    for _, n in ipairs({'Image_12', 'Image_13', 'Image_14'}) do dots:AddChild(widget('Image', n)) end
+    p.dots = dots
+    p.Overlay_SimpleInfoToggle_01 = gameBlock('Overlay_SimpleInfoToggle_01', {gameBlock('CanvasPanel_Mission', {title, dots})})
     local outer = widget('VerticalBox', 'VerticalBox_0')
     for _, w in ipairs({gameBlock('CanvasPanel_BaseInfo', {p.VerticalBox_All}), p.Overlay_SimpleInfoToggle_01, gameBlock('CanvasPanel_Resource')}) do
         outer:AddChild(w)
@@ -218,6 +223,8 @@ assert(names(toggle) == 'Needs,Timers,Work,Holder', 'our three sections, then th
 assert(names(panel.VerticalBox_All) == 'CampName,Overlay_SimpleInfoToggle_01,VerticalBox_SimpleInfoToggle_01', 'the missions under the base\'s name: ' .. names(panel.VerticalBox_All))
 assert(names(panel.outer) == 'CanvasPanel_BaseInfo,CanvasPanel_Resource', names(panel.outer))
 assert(panel.VerticalBox_All.children[2].Slot.SetPaddingValue.Top == 4, 'the missions 4 units under the name, as the card\'s sections')
+local function seen(box) local t = {}; for _, c in ipairs(box.children) do t[#t + 1] = c.visibility end; return table.concat(t, ',') end
+assert(seen(panel.dots) == '2,4,2', 'the two dots hidden, their place kept; the line stays: ' .. seen(panel.dots))
 local holder = toggle.children[4]
 assert(holder.visibility == 1 and names(holder) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'the game\'s blocks out of sight')
 assert(read('Needs') == 'Needs you|3,Bushi Noct|Hungry,Tarantriss|Low SAN (31),Mozzarina|Low SAN (44)', read('Needs'))
@@ -267,6 +274,7 @@ assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainP
 assert(toggle.children[2].Slot.SetPaddingValue.Top == 2 and toggle.children[3].Slot.SetSizeValue.SizeRule == 0, 'their slots as they were')
 assert(names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', 'the base box as it was: ' .. names(panel.VerticalBox_All))
 assert(names(panel.outer) == 'CanvasPanel_BaseInfo,Overlay_SimpleInfoToggle_01,CanvasPanel_Resource', 'the missions back after the base box: ' .. names(panel.outer))
+assert(seen(panel.dots) == '4,4,4', 'the dots back: ' .. seen(panel.dots))
 assert(panel.outer.children[2].Slot.SetPaddingValue.Top == 14, 'with their slot')
 C.update(canvas, {}, false)
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'off twice: nothing moves')
@@ -294,4 +302,4 @@ function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
 toggle = panel.VerticalBox_SimpleInfoToggle_01
 assert(C.update(canvas, {}, true) == true and names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', names(panel.VerticalBox_All))
 assert(logs[#logs]:find('missions left in place', 1, true), logs[#logs])
-print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone; the missions moved under Base Info and back, left alone when not where known')
+print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone; the missions moved under Base Info and back, their two dots hidden and back, left alone when not where known')

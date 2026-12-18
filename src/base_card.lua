@@ -208,6 +208,32 @@ return function(E, T)
         put(box, w, props)
         for _, m in ipairs(moved) do put(box, m[1], m[2]) end
     end
+    -- The dots at both ends of the line under the missions' title (PK, 18 Dec 2026: "where does dots come from?"): a row
+    -- of three images, dot, line, dot (Image_12, Image_13, Image_14 of HorizontalBox_2, seen in the solo test copy). The
+    -- card's own bands have none: the two dots hidden, their place kept; {widget, visibility} each, to give back.
+    local function hideDots(missions)
+        local function find(x, depth)
+            if not valid(x) or depth > 8 then return end
+            if read(function() return x:GetFName():ToString() end) == 'Image_12' then return x end
+            local count = read(function() return x:GetChildrenCount() end)
+            for i = 0, (type(count) == 'number' and count or 0) - 1 do
+                local hit = find(read(function() return x:GetChildAt(i) end), depth + 1)
+                if hit then return hit end
+            end
+        end
+        local first = find(missions, 0)
+        local row = first and read(function() return first:GetParent() end)
+        if kind(row) ~= 'HorizontalBox' or read(function() return row:GetChildrenCount() end) ~= 3 then return {} end
+        local hidden = {}
+        for _, i in ipairs({0, 2}) do
+            local dot = read(function() return row:GetChildAt(i) end)
+            if kind(dot) == 'Image' then
+                hidden[#hidden + 1] = {widget = dot, visibility = read(function() return dot:GetVisibility() end)}
+                read(function() dot:SetVisibility(2) end)
+            end
+        end
+        return hidden
+    end
     -- The missions moved under the base's name; nil when the panel is not as known, the missions then left in place.
     local function moveMissions(panel, toggle)
         local all = read(function() return panel.VerticalBox_All end)
@@ -218,9 +244,13 @@ return function(E, T)
         local m = {widget = missions, outer = outer, props = slotOf(missions), after = nextOf(outer, missions)}
         missions:RemoveFromParent()
         insert(all, missions, {pad = {Left = 0, Top = 4, Right = 0, Bottom = 0}}, toggle)
+        m.dots = hideDots(missions)
         return m
     end
     local function returnMissions(m)
+        for _, d in ipairs(m and m.dots or {}) do
+            if valid(d.widget) and type(d.visibility) == 'number' then read(function() d.widget:SetVisibility(d.visibility) end) end
+        end
         if not (m and valid(m.widget) and valid(m.outer)) then return end
         read(function() m.widget:RemoveFromParent() end)
         local after = m.after
@@ -316,7 +346,7 @@ return function(E, T)
         K = k
         local said = k.workLabel and read(function() return k.workLabel:GetText():ToString() end)
         E.log('Base card: built in the base panel (needs, timers, work; the game\'s Pal rows kept out of sight); missions '
-            .. (k.missions and 'moved under Base Info' or 'left in place, the panel is not as known') .. '; work title '
+            .. (k.missions and ('moved under Base Info, ' .. #k.missions.dots .. ' dots hidden') or 'left in place, the panel is not as known') .. '; work title '
             .. (said and ('"' .. said .. '"') or 'the mod\'s'))
         return k
     end
