@@ -95,6 +95,10 @@ local BaseTimers = dofile(root .. 'src/base_timers.lua')(env)
 -- The base card (PK 2026-12-16): the game's base panel in one style, with needs, the timers and work in it.
 BaseTimers.card = dofile(root .. 'src/base_card.lua')(env, BaseTimers)
 guard('base timers start', function() BaseTimers.start(root, PalCare.beside) end)
+-- Smart chests (PK 2026-12-16): a base chest remembers what it held; the quick stack (R) sends that home, where the world
+-- is hosted (src/smart_chests.lua, the memory in src/chest_memory.lua).
+local SmartChests = dofile(root .. 'src/smart_chests.lua')(env)
+SmartChests.install(guard)
 -- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
 -- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map
 -- pre-hook asks again). Never on a dedicated server, which draws nothing.
@@ -271,6 +275,9 @@ if type(RegisterLoadMapPreHook) == 'function' then
     guard('base glyph map hook', function()
         RegisterLoadMapPreHook(function() warmed = false; guard('base glyph forget', env.glyph.forget) end)
     end)
+    guard('smart chests map hook', function()
+        RegisterLoadMapPreHook(function() guard('smart chests forget', SmartChests.forget) end)
+    end)
     guard('base timers map hook', function()
         RegisterLoadMapPreHook(function() guard('base timers forget', BaseTimers.forget) end)
     end)
@@ -304,6 +311,7 @@ LoopInGameThreadWithDelay(1000,function()
     guard('first sight', firstSight.close)
     guard('base colour picker', ColorUI.refresh)
     guard('base timers', BaseTimers.tick)
+    guard('smart chests', SmartChests.tick)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v' .. VERSION .. ' loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))
