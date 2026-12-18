@@ -143,6 +143,10 @@ return {
     showBaseGlyphs = true,
     -- false: a chest's screen does not say how many slots its base level added ("+10 slots"), on your machine.
     chestLabel = true,
+    -- false: base chests do not remember what they held (on: a chest remembers every kind of item it has held, even used
+    -- up by a build, a workbench or the lab; quick-sorting your inventory at the base sends those items back to it; taking
+    -- the last of an item out by hand, or the chest's filter shutting it out, makes it forget). Where the world is hosted.
+    chestMemory = true,
     -- false: the colour card does not say when the server runs another Growing Grounds version than yours.
     versionWarning = true,
     -- false: the research lab in the game's gold (on: each tree, its levels, nodes, lines, texts and background in its work's

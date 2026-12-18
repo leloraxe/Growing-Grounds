@@ -25,7 +25,7 @@
 --                     showBaseGlyphs     off: no base glyph drawn on this machine
 --   Research lab:     researchColors     off: the research lab in the game's gold (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
 --                     researchParallax   off: the lab's background pattern stands still
---   Chests:           chestLabel (2026-12-16): the chests' bonus label. Colours and glyphs also: versionWarning, the colour
+--   Chests:           chestLabel (2026-12-16): the chests' bonus label; chestMemory (host): smart chests (src/chest_memory.lua). Colours and glyphs also: versionWarning, the colour
 --                                        card's note that the server runs another GG version (the world map keeps the game's
 --                                        base icons: PK, 16 Dec); baseColors, colorResearch, baseGlyphs (host; World Settings
 --                                        rows until 2026-12-16). Pal spheres also: dockSpheres (host)
@@ -70,7 +70,7 @@ return function(E)
     M.KEYS = {'standPanel', 'standBreaks', 'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill',
         'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
         'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
-        'researchColors', 'researchParallax', 'chestLabel', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel'}
+        'researchColors', 'researchParallax', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
@@ -152,7 +152,7 @@ return function(E)
             {file = 'assets/settings-base-look.jpg'}, {file = 'assets/settings-colour-card.jpg'}}},
         -- the research trees in their works' colours (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
         {title = 'modsLabTitle', keys = {'researchColors', 'researchParallax'}, pictures = {{file = 'assets/settings-lab-colours.jpg'}}},
-        {title = 'modsChestsTitle', keys = {'chestLabel'}},
+        {title = 'modsChestsTitle', keys = {'chestLabel', 'chestMemory'}},
         -- Palished's bed count card: the work came from Palished
         {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}, pictures = {{file = 'assets/settings-bed-count.jpg'}}},
         -- the base card and its timers (src/base_card.lua, src/base_timers.lua, PK 2026-12-16): read live
@@ -161,12 +161,13 @@ return function(E)
     -- The rows that act only where the world is hosted (solo, a co-op host; a dedicated server reads its config.lua):
     -- their label ends with the host mark, " (host)" in English.
     local HOST = {standMinFightLevel = true, standIgnoreLuckyPals = true, standRestSanity = true, standEatFill = true,
-        dockSpheres = true, baseColors = true, colorResearch = true, baseGlyphs = true, bedSnap = true, stuckPals = true}
+        dockSpheres = true, baseColors = true, colorResearch = true, baseGlyphs = true, bedSnap = true, stuckPals = true,
+        chestMemory = true}
     M.HOST = HOST
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
         dockEffect = 'modsDock', showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs',
-        chestLabel = 'modsChestLabel', versionWarning = 'modsVersionWarning',
+        chestLabel = 'modsChestLabel', chestMemory = 'modsChestMemory', versionWarning = 'modsVersionWarning',
         researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax',
         baseColors = 'modsBaseColors', colorResearch = 'modsColorResearch', baseGlyphs = 'modsBaseGlyphs',
         dockSpheres = 'modsDockSpheres', standMinFightLevel = 'standFightLevel', standIgnoreLuckyPals = 'standFightLucky',
