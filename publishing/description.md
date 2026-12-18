@@ -1,10 +1,10 @@
-![Growing Grounds, the ultimate base upgrade mod: eight tiles light up in turn, one per feature, from base range to the base glyph.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/banner/growing-grounds-banner-glance.webp)
+![Growing Grounds, the ultimate base upgrade mod: eight tiles light up in turn, one per feature, from base range to the base glyph.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/banner/growing-grounds-banner-glance.webp)
 
 **Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.**
 
 ## How to install
 
-![How to install Growing Grounds: five steps and where each file goes](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/install/install-growing-grounds.png)
+![How to install Growing Grounds: five steps and where each file goes](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/install/install-growing-grounds.png)
 
 You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4.0.0**. It is not in this download.
 
@@ -26,11 +26,13 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 
 - **Bigger bases:** your base's range grows with every upgrade, up to twice as wide.
 - **Roomier chests:** up to 25 extra slots in chests and food boxes.
+- **Smart chests:** quick-sorting sends items back to the chest that held them, even once it ran empty.
 - **More Palbox boxes:** from 32 boxes up to 64.
 - **Torches that last:** torches in your base burn up to 4.5 times longer.
 - **Walls that hold:** what you build in your base gets up to 4.5 times its HP.
 - **Pals that learn on the job:** base Pals earn up to +150% EXP.
 - **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
+- **Base card:** the Pals that need you, egg, workbench and expedition timers, and who works, in one card.
 - **Base care:** sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
@@ -44,25 +46,29 @@ Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds
 
 Each base upgrade widens your base's range by 4%, up to twice as wide. The game's own upgrade screen shows what the next level brings.
 
-![In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-base-upgrade.gif)
+![In game: the Base Level 24 screen lists the next bonuses (range, chest slots, Palbox boxes, torch time, structure HP, Pal EXP), the base is upgraded, and Base Level 25 appears over the base.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/refresh/growing-grounds-base-upgrade.gif)
 
 ## Roomier chests
 
 From base level 11, every chest, Feed Box and Cold Food Box in your base gets one more slot per level, up to 25 extra. A slot in use is never taken away.
 
-![In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with "+10 slots" in its title bar.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-chest-empty.png)
+![In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with "+10 slots" in its title bar.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/growing-grounds-chest-empty.png)
+
+## Smart chests
+
+A base chest remembers every kind of item it has held, even once a build, a workbench or the lab has used it up. Quick-sort your inventory in the base (**R** in the inventory, **Easy Bulk Storage**, **Stow**) and those items go back to the chest that remembers them, even an empty one at the far end of the base. A chest follows its filter: it only remembers what its filter lets in, and forgets an item when you take the last of it out by hand or set the filter to shut it out. Your exclusion list is kept; eggs, weapons and armour stay with you, and a chest locked by another player or by a password, or closed to your guild role, is never filled. Turn it off with **Chests remember their items** in Mod Settings.
 
 ## More Palbox boxes
 
 Your Palbox starts at 32 boxes and gains boxes with your base's level, up to 64. Boxes with Pals in them are kept.
 
-![In game: the Palbox open on Box 50, past the game's 32 boxes, with the base's Pals below.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-beta-palbox.png)
+![In game: the Palbox open on Box 50, past the game's 32 boxes, with the base's Pals below.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/growing-grounds-beta-palbox.png)
 
 ## Torches that last
 
 From base level 6, torches in your base burn a little longer at every upgrade, up to 4.5 times as long.
 
-![In game: the Base Level Reward list, with Torch Burn Time going up at the next level.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-torch-rewards.png)
+![In game: the Base Level Reward list, with Torch Burn Time going up at the next level.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/growing-grounds-torch-rewards.png)
 
 ## Walls that hold
 
@@ -72,33 +78,39 @@ From base level 6, everything you build in your base gets more HP at every upgra
 
 From base level 11, the Pals working at your base earn more EXP, up to +150%. Only base Pals: never you, never your party.
 
-![In game: the Base Level Reward list at level 24: Base Pal EXP, range, chest slots, Palbox boxes, torch time and structure health, each with its next value.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/growing-grounds-grid-24.png)
+![In game: the Base Level Reward list at level 24: Base Pal EXP, range, chest slots, Palbox boxes, torch time and structure health, each with its next value.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/growing-grounds-grid-24.png)
 
 ## A Monitoring Stand with rules
 
 At the Monitoring Stand, give your base break hours and split your Pals into break groups, so the work never stops all at once. From the High Quality stand, Pals with low SAN take a rest. You also choose which wild Pals your base fights; raids are always fought.
 
-![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-stand-panel.png)
+![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/refresh/growing-grounds-stand-panel.png)
 
-![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-stand-pals.png)
+![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/refresh/growing-grounds-stand-pals.png)
+
+## Base card
+
+In a base, the base panel reads as one card in the game's own look. Under Base Info come the game's missions, then **Needs you** names the Pals that are sick, injured, hungry or low on SAN, each with its picture, worst first. **Base timers** counts down eggs hatching, workbench queues and expeditions, soonest first, with the game's own times, and **Pal Work Mode** shows how many Pals work, idle and sleep. Away from your base the timers sit under the quest tracker. It only reads what your game already knows; each player can turn it off in Mod Settings.
+
+![In game, left: the base card with the missions under "Base Info", "Needs you" (three Pals with their pictures: two injured, one low on SAN), "Base timers" (Egg ×10, Ready) and "Pal Work Mode" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/base-card.png)
 
 ## Base colours
 
 Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal, Plum and Rose are always free. The lab itself takes each work's colour too, its Lv.8 band included.
 
-![In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/glance/base-look-card.jpg)
+![In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/glance/base-look-card.jpg)
 
 ## A sphere in the dock
 
 Throw a Pal Sphere at your own Palbox and it takes the place of the sphere in the dock, for every player to see. The sphere is used up. Pick the docking effect you like in Mod Settings.
 
-![In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-dock-spheres.gif)
+![In game: a Pal sphere is thrown at the Palbox and docks with a burst, then a close-up of the dock as green, yellow and red spheres click in.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/refresh/growing-grounds-dock-spheres.gif)
 
 ## Base glyphs
 
 A glowing sign hangs over your Palbox in your base's colour, so you know where your base is from far away. Your guild earns glyphs by deeds: the camp, star, leaf, heart and bolt are free, the guild knot comes with a second member or a second base, each tower boss you beat gives its crest, each solo arena rank its own, and many more deeds open one each, from finding a cave to beating an alpha at night. At your Palbox, pick the glyph, its size (10 to 30 m), its height (10 to 80 m), its brightness, its opacity, and whether it faces you or turns slowly; every player sees it. Up close it fades, so it never blocks your view.
 
-![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/glance/glyph-fly.gif)
+![In game: from far away, a yellow glyph marks the base over the trees; the view flies in and stops with the whole glyph in frame.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/glance/glyph-fly.gif)
 
 ## An upgrade you can see
 
@@ -108,7 +120,7 @@ When your base levels up, a wave of light runs over the ground from the Palbox t
 
 Every number above is a default. Change it in World Settings, even the base level each bonus starts at, or in config.lua on a dedicated server. Everything else, colours and glyphs included, is in Settings, Mod Settings, Growing Grounds: what only you see, and the rules of the worlds you host.
 
-![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/3803de24f200914411b4f9f730214199dd2fb456/assets/showcase/refresh/growing-grounds-settings-list.png)
+![The game's World Settings list with Growing Grounds' rows: range bonus per base upgrade, maximum range bonus, bonus chest slots, Palbox boxes, then more rows fading out.](https://raw.githubusercontent.com/leloraxe/Growing-Grounds/ae18af2b5b4638e1676ce17e719490bb8a17127a/assets/showcase/refresh/growing-grounds-settings-list.png)
 
 ## Getting started
 
