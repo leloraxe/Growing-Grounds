@@ -15,12 +15,16 @@
 --  * A Pal's name in the player's language: a game Pal row (WBP_IngameMenu_Task_SimpleList_C) of our own, never shown,
 --    bound to the Pal (BindFromHandle) fills its Text_PalName ("Croajiro Noct"). Read once a Pal, then the row is unbound.
 --  * The panel's own texts are its variables: Text_WorkHardType ("Normal Work"); the "Pal Work Mode" label is found in its tree.
+--  * A Pal's picture (PK, 18 Dec 2026: "put their icon on the left, small"): the game's own, the one Palished's minimap
+--    shows: T_<id>_icon_normal in /Game/Pal/Texture/PalIcon/Normal/ (11 in its Yakushima folder), the id the Pal's
+--    CharacterID without a capitals prefix ("BOSS_Anubis": Anubis). None for humans: their row keeps the name alone.
 return function(E, T)
     local C = {}
     local valid, read, guid = E.valid, E.util.read, E.util.guid
     local Widgets = E.widgets or dofile(E.root .. 'src/widgets.lua')(E)
     C.NEED_ROWS, C.TIMER_ROWS = 4, 4
     C.SAN_LOW = 50 -- SAN under this is a need (the game draws its SAN gauge in red below half)
+    C.ICON = 18 -- the Pal's picture before its name, in units (as Palished's minimap)
     local ROW_CLASS = '/Game/Pal/Blueprint/UI/UserInterface/IngameMenu/Task/WBP_IngameMenu_Task_SimpleList.WBP_IngameMenu_Task_SimpleList_C'
     local GAME = {'CanvasPanel_Order', 'CanvasPanel_WorkerInfo', 'Canvas_RemainPalNum'} -- the game's blocks the card replaces
 
@@ -51,6 +55,16 @@ return function(E, T)
             list[cap] = {reason = 'more', value = more}
         end
         return list
+    end
+    -- Where the game keeps a Pal's picture, by its CharacterID; nil while it reads None (a Pal being spawned).
+    function C.iconPaths(id)
+        if type(id) ~= 'string' or id == '' or id == 'None' then return nil end
+        local name = 'T_' .. id:gsub('^%u+_', '') .. '_icon_normal'
+        local out = {}
+        for i, folder in ipairs({'/Game/Pal/Texture/PalIcon/Normal/', '/Game/Pal/Texture/PalIcon/Normal/Yakushima/'}) do
+            out[i] = folder .. name .. '.' .. name
+        end
+        return out
     end
     -- How many Pals work, idle and sleep.
     function C.work(pals)
@@ -117,6 +131,20 @@ return function(E, T)
         if key and name and name ~= '' then names[key] = name end
         return name or '?'
     end
+    -- A Pal's picture and its name, or nil: the path found is kept by the Pal's kind, a kind with none is said once.
+    local iconPath, iconMissed = {}, {}
+    local function iconOf(p)
+        local id = read(function() return p.param.SaveParameter.CharacterID:ToString() end)
+        local paths = C.iconPaths(id)
+        if not paths or iconMissed[id] then return nil end
+        if iconPath[id] then return Widgets.load(iconPath[id]) end
+        for _, path in ipairs(paths) do
+            local tex, name = Widgets.load(path)
+            if tex then iconPath[id] = path; return tex, name end
+        end
+        iconMissed[id] = true
+        E.log('Base card: no picture in the game files for ' .. id .. '; its row shows the name alone')
+    end
     -- The game's name of a sickness, when its call gives it; else the mod's word.
     local sickNames, sickTold = {}, false
     local function sickName(panel, sick, t)
@@ -173,7 +201,7 @@ return function(E, T)
         local k = {panel = panel, name = name, toggle = toggle, game = game, props = {}, sections = {}}
         for i, w in ipairs(game) do k.props[i] = slotOf(w) end
         -- A section: the band with its title and a value on the right, then its rows.
-        local function section(key, count, valueFrom)
+        local function section(key, count, valueFrom, icons)
             local box = native('VerticalBox', key)
             local head = native('Overlay', key .. 'Head')
             local band = native('Image', key .. 'Band')
@@ -193,13 +221,20 @@ return function(E, T)
             local rows = {}
             for i = 1, count do
                 local row = native('HorizontalBox', key .. 'Row' .. i)
+                local icon = icons and native('Image', key .. 'Icon' .. i)
+                if icon then
+                    read(function() icon:SetBrushSize({X = C.ICON, Y = C.ICON}) end)
+                    local z = row:AddChildToHorizontalBox(icon); z:SetVerticalAlignment(2)
+                    z:SetPadding({Left = 0, Top = 0, Right = 4, Bottom = 0})
+                    icon:SetVisibility(1)
+                end
                 local label = T.text(canvas, rowFrom, tag .. key .. 'Label' .. i)
                 local value = T.text(canvas, valueFrom or rowFrom, tag .. key .. 'Value' .. i)
                 local x = row:AddChildToHorizontalBox(label); x:SetSize({SizeRule = 1, Value = 1}); x:SetVerticalAlignment(2)
                 local y = row:AddChildToHorizontalBox(value); y:SetHorizontalAlignment(3); y:SetVerticalAlignment(2)
                 list:AddChildToVerticalBox(row):SetPadding({Left = 0, Top = 1, Right = 0, Bottom = 1})
                 row:SetVisibility(1)
-                rows[i] = {line = row, label = label, value = value, shown = {}}
+                rows[i] = {line = row, icon = icon, label = label, value = value, shown = {}}
             end
             local s = {box = box, title = title, right = right, rows = rows, shown = {}, visible = true}
             k.sections[key] = s
@@ -208,7 +243,7 @@ return function(E, T)
         k.holder = native('VerticalBox', 'Holder') -- the game's blocks, out of sight
         k.holder:SetVisibility(1)
         for _, w in ipairs(game) do w:RemoveFromParent() end
-        k.needs = section('Needs', C.NEED_ROWS, valid(warnFrom) and warnFrom or nil)
+        k.needs = section('Needs', C.NEED_ROWS, valid(warnFrom) and warnFrom or nil, true)
         k.timers = section('Timers', C.TIMER_ROWS)
         k.work = section('Work', 3)
         for _, key in ipairs({'Needs', 'Timers', 'Work'}) do
@@ -251,6 +286,17 @@ return function(E, T)
     local function set(w, cache, key, value)
         if cache[key] ~= value then cache[key] = value; w:SetText(FText(value)) end
     end
+    -- A row's picture: line.icon shown; line.gap, its place kept empty (a name without one, "N more"); else no place.
+    local function picture(r, line)
+        local tex = line.icon
+        if tex and r.shown.icon ~= line.iconName then
+            r.shown.icon = line.iconName
+            read(function() r.icon:SetBrushFromTexture(tex, false) end)
+            read(function() r.icon:SetBrushSize({X = C.ICON, Y = C.ICON}) end)
+        end
+        local v = tex and 3 or line.gap and 2 or 1
+        if r.shown.iconVis ~= v then r.shown.iconVis = v; r.icon:SetVisibility(v) end
+    end
     local function fill(s, title, right, lines)
         set(s.title, s.shown, 'title', title)
         set(s.right, s.shown, 'right', right or '')
@@ -259,6 +305,7 @@ return function(E, T)
             if line then
                 set(r.label, r.shown, 'label', line[1])
                 set(r.value, r.shown, 'value', line[2] or '')
+                if r.icon then picture(r, line) end
                 if not r.on then r.on = true; r.line:SetVisibility(3) end
             elseif r.on then
                 r.on = false; r.line:SetVisibility(1)
@@ -286,11 +333,12 @@ return function(E, T)
         -- Needs you
         local needs, lines = C.needs(list), {}
         for i, n in ipairs(needs) do
-            if n.reason == 'more' then lines[i] = {string.format(t.timersMore, n.value), ''}
+            if n.reason == 'more' then lines[i] = {string.format(t.timersMore, n.value), '', gap = true}
             else
                 local why = n.reason == 'sick' and sickName(panel, n.value, t) or n.reason == 'injured' and t.cardInjured
                     or n.reason == 'hungry' and t.cardHungry or string.format(t.cardSan, n.value)
-                lines[i] = {nameOf(panel, n.pal), why}
+                local tex, texName = iconOf(n.pal)
+                lines[i] = {nameOf(panel, n.pal), why, icon = tex, iconName = texName, gap = true}
             end
         end
         if #lines == 0 then lines[1] = {string.format(t.cardAllFine, #list), ''} end

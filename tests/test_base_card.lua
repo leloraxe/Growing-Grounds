@@ -28,6 +28,7 @@ local function widget(class, name)
     function w:SetShadowOffset() end
     function w:SetShadowColorAndOpacity() end
     function w:SetBrushSize() end
+    function w:SetBrushFromTexture(tex) self.texture = tex end
     function w:GetChildrenCount() return #self.children end
     function w:GetChildAt(i) return self.children[i + 1] end
     function w:AddChild(c)
@@ -97,6 +98,7 @@ function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
 -- The base's Pals
 local function pal(name, s)
     local p = obj(s); p.full = 'Param ' .. name
+    p.SaveParameter = {CharacterID = {ToString = function() return p.id end}}
     function p:GetWorkerSick() return self.sick or 0 end
     function p:GetPhysicalHealth() return self.health or 0 end
     function p:GetHungerType() return self.hunger or 0 end
@@ -106,11 +108,11 @@ local function pal(name, s)
     local h = obj({palName = name}); function h:TryGetIndividualParameter() return p end
     return p, {Handle = h}
 end
-local frog, s1 = pal('Croajiro Noct', {job = 2})
-local bushi, s2 = pal('Bushi Noct', {job = 6, hunger = 1})
-local spider, s3 = pal('Tarantriss', {san = 31})
-local goat, s4 = pal('Caprity', {asleep = true})
-local cow, s5 = pal('Mozzarina', {san = 44})
+local frog, s1 = pal('Croajiro Noct', {job = 2, id = 'KendoFrog_Dark'})
+local bushi, s2 = pal('Bushi Noct', {job = 6, hunger = 1, id = 'BOSS_Ronin_Dark'})
+local spider, s3 = pal('Tarantriss', {san = 31, id = 'YakushimaMonster001'})
+local goat, s4 = pal('Caprity', {asleep = true, id = 'SheepBall'})
+local cow, s5 = pal('Mozzarina', {san = 44, id = 'None'})
 local function baseModel(x, group, slots)
     local b = obj({WorkerDirector = {CharacterContainer = {SlotArray = slots}}})
     function b:GetTransform() return {Translation = {X = x, Y = 0, Z = 0}} end
@@ -135,7 +137,16 @@ E.util = {read = function(fn) local ok, v = pcall(fn); if ok then return v end e
     guid = function(g) return table.concat({g.A, g.B, g.C, g.D}, ':') end}
 E.objects = {all = function(name) assert(name == 'PalBaseCampModel'); return bases end,
     find = function() return {Create = function(_, owner, class) assert(class == 'row class'); return rowWidget() end} end}
-E.widgets = {load = function(path) assert(path:find('WBP_IngameMenu_Task_SimpleList_C', 1, true)); return 'row class' end}
+-- The game files: the row's class and the Pals' pictures there are; each picture load counted
+local FILES, pictureLoads = {}, 0
+for _, f in ipairs({'Normal/T_KendoFrog_Dark_icon_normal', 'Normal/T_Ronin_Dark_icon_normal', 'Normal/Yakushima/T_YakushimaMonster001_icon_normal'}) do
+    FILES['/Game/Pal/Texture/PalIcon/' .. f .. '.' .. f:match('[^/]+$')] = true
+end
+E.widgets = {load = function(path)
+    if path:find('WBP_IngameMenu_Task_SimpleList_C', 1, true) then return 'row class' end
+    pictureLoads = pictureLoads + 1
+    if FILES[path] then return {picture = path:match('%.T_(.-)_icon_normal$')}, path end
+end}
 local language = 'en'
 E.texts = function() return Texts.get(language) end
 local clock = 1000
@@ -154,9 +165,14 @@ got = {}
 for i, n in ipairs(needs) do got[i] = n.reason .. ':' .. n.value end
 assert(table.concat(got, ',') == 'san:31,san:44,san:49', 'lowest SAN first, 50 is no need: ' .. table.concat(got, ','))
 assert(#C.needs({{san = 100}, {}}) == 0)
+local paths = C.iconPaths('BOSS_Anubis')
+assert(paths[1] == '/Game/Pal/Texture/PalIcon/Normal/T_Anubis_icon_normal.T_Anubis_icon_normal', paths[1])
+assert(paths[2] == '/Game/Pal/Texture/PalIcon/Normal/Yakushima/T_Anubis_icon_normal.T_Anubis_icon_normal', paths[2])
+assert(C.iconPaths('KendoFrog_Dark')[1]:find('/T_KendoFrog_Dark_icon_normal.', 1, true), 'a Dark Pal keeps its name')
+assert(C.iconPaths('None') == nil and C.iconPaths('') == nil and C.iconPaths(nil) == nil, 'no id: no path')
 local w = C.work({{job = 2}, {job = 0}, {asleep = true, job = 3}, {}})
 assert(w.working == 1 and w.idle == 2 and w.asleep == 1, 'asleep before working; no work is idle')
-print('PASS: needs worst first (sick, injured, hungry, then the lowest SAN under 50), four rows at most; work, idle and asleep counted')
+print('PASS: needs worst first (sick, injured, hungry, then the lowest SAN under 50), four rows at most; work, idle and asleep counted; a Pal\'s picture path from its id')
 
 -- 2. The card in the panel ------------------------------------------------------------------------------------------------
 local toggle = panel.VerticalBox_SimpleInfoToggle_01
@@ -167,7 +183,19 @@ local function read(key)
     local head = s.children[1].children[2] -- band overlay > (band, title line)
     local out = {head.children[1].text .. '|' .. (head.children[2].text or '')}
     for _, row in ipairs(s.children[2].children) do
-        if row.visibility ~= 1 then out[#out + 1] = row.children[1].text .. '|' .. row.children[2].text end
+        local n = #row.children -- a picture first in Needs, then the name and the value
+        if row.visibility ~= 1 then out[#out + 1] = row.children[n - 1].text .. '|' .. row.children[n].text end
+    end
+    return table.concat(out, ',')
+end
+-- The pictures of the Needs rows shown: the Pal's, "gap" (its place kept), "none" (no place); hidden rows left out.
+local function pictures()
+    local out = {}
+    for _, row in ipairs(section('Needs').children[2].children) do
+        local icon = row.children[1]
+        if row.visibility ~= 1 then
+            out[#out + 1] = icon.visibility == 3 and icon.texture.picture or icon.visibility == 2 and 'gap' or 'none'
+        end
     end
     return table.concat(out, ',')
 end
@@ -179,7 +207,9 @@ assert(holder.visibility == 1 and names(holder) == 'CanvasPanel_Order,CanvasPane
 assert(read('Needs') == 'Needs you|3,Bushi Noct|Hungry,Tarantriss|Low SAN (31),Mozzarina|Low SAN (44)', read('Needs'))
 assert(read('Timers') == 'Base timers|,Egg|Ready,Egg|11:35', read('Timers'))
 assert(read('Work') == 'Pal Work Mode|Normal Work,Working|2,Idle|2,Asleep|1', 'the game\'s label and mode: ' .. read('Work'))
-assert(section('Needs').children[2].children[1].children[2].font == 'warn font', 'a need in the game\'s warning look')
+assert(section('Needs').children[2].children[1].children[3].font == 'warn font', 'a need in the game\'s warning look')
+assert(pictures() == 'Ronin_Dark,YakushimaMonster001,gap', 'each Pal\'s picture, the Yakushima folder tried; no id yet, a gap: ' .. pictures())
+assert(pictureLoads == 3, 'Ronin, then Yakushima in Normal and its own folder; nothing for None: ' .. pictureLoads)
 assert(section('Needs').children[1].children[2].children[1].font == 'title font', 'titles in the missions\' look')
 assert(binds == 3 and unbinds == 3, 'three names read, each row unbound: ' .. binds)
 -- a second later: nothing made again, names kept
@@ -188,12 +218,21 @@ bushi.hunger = 0; spider.san = 60; cow.san = 60; panel.Text_WorkHardType.text = 
 clock = clock + 1; C.update(canvas, {}, true)
 assert(#constructed == made and binds == 3, 'nothing made, no name read again')
 assert(read('Needs') == 'Needs you|,All 5 Pals are fine|', read('Needs'))
+assert(pictures() == 'none', 'all fine: no picture place')
+-- a Pal whose kind has no picture (a human): its place kept empty, said once, not looked for again
+cow.san = 40; cow.id = 'Human_Guard'; C.update(canvas, {}, true); local loads = pictureLoads; C.update(canvas, {}, true)
+assert(pictures() == 'gap' and pictureLoads == loads, 'no picture: a gap, not looked for again: ' .. pictures())
+local said = 0
+for _, m in ipairs(logs) do if m:find('no picture in the game files for Human_Guard', 1, true) then said = said + 1 end end
+assert(said == 1, 'said once')
+cow.san = 60
 assert(section('Timers').visibility == 1, 'no timer: the section is hidden')
 assert(read('Work'):find('^Pal Work Mode|Work Hard,'), 'the mode followed: ' .. read('Work'))
 -- a sick Pal: the mod's word when the game's name cannot be read, said once
 frog.sick = 2; C.update(canvas, {}, true); C.update(canvas, {}, true)
 assert(read('Needs') == 'Needs you|1,Croajiro Noct|Sick', read('Needs'))
-local said = 0
+assert(pictures() == 'KendoFrog_Dark', 'the row\'s picture followed its Pal: ' .. pictures())
+said = 0
 for _, m in ipairs(logs) do if m:find('sickness name not read', 1, true) then said = said + 1 end end
 assert(said == 1, 'said once')
 -- the panel off screen (outside a base): the card says so, the timers list takes over
@@ -204,7 +243,7 @@ panel.visible = true
 language = 'fr'; C.update(canvas, {}, true)
 assert(read('Needs') == 'Besoin de toi|1,Croajiro Noct|Malade', read('Needs'))
 language = 'en'
-print('PASS: the card in the panel: needs by name in the game\'s warning look, the timers, the game\'s work mode with the counts; the game\'s blocks kept out of sight')
+print('PASS: the card in the panel: needs by name with the Pal\'s picture in the game\'s warning look, the timers, the game\'s work mode with the counts; the game\'s blocks kept out of sight')
 
 -- 3. Switched off: the game's blocks back in their order and slots; on again: built again -------------------------------
 C.update(canvas, {}, false)
