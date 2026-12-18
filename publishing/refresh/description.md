@@ -26,11 +26,13 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 
 - **Bigger bases:** your base's range grows with every upgrade, up to twice as wide.
 - **Roomier chests:** up to 25 extra slots in chests and food boxes.
+- **Smart chests:** quick-sorting sends items back to the chest that held them, even once it ran empty.
 - **More Palbox boxes:** from 32 boxes up to 64.
 - **Torches that last:** torches in your base burn up to 4.5 times longer.
 - **Walls that hold:** what you build in your base gets up to 4.5 times its HP.
 - **Pals that learn on the job:** base Pals earn up to +150% EXP.
 - **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
+- **Base card:** the Pals that need you, egg, workbench and expedition timers, and who works, in one card.
 - **Base care:** sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
@@ -51,6 +53,10 @@ Each base upgrade widens your base's range by 4%, up to twice as wide. The game'
 From base level 11, every chest, Feed Box and Cold Food Box in your base gets one more slot per level, up to 25 extra. A slot in use is never taken away.
 
 ![In game: an empty Metal Chest in a level 19 base, 24 slots and 10 more, with "+10 slots" in its title bar.](../../assets/showcase/growing-grounds-chest-empty.png)
+
+## Smart chests
+
+A base chest remembers every kind of item it has held, even once a build, a workbench or the lab has used it up. Quick-sort your inventory in the base (**R** in the inventory, **Easy Bulk Storage**, **Stow**) and those items go back to the chest that remembers them, even an empty one at the far end of the base. A chest follows its filter: it only remembers what its filter lets in, and forgets an item when you take the last of it out by hand or set the filter to shut it out. Your exclusion list is kept; eggs, weapons and armour stay with you, and a chest locked by another player or by a password, or closed to your guild role, is never filled. Turn it off with **Chests remember their items** in Mod Settings.
 
 ## More Palbox boxes
 
@@ -81,6 +87,12 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 ![In game: the Monitoring Stand with the base's rules beside the work paces: wild Pal level to fight from, Lucky Pals, rest below SAN, and the work hours of group A with a break at 12 and 13, while the base list shows Pals on a short break.](../../assets/showcase/refresh/growing-grounds-stand-panel.png)
 
 ![In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row.](../../assets/showcase/refresh/growing-grounds-stand-pals.png)
+
+## Base card
+
+In a base, the base panel reads as one card in the game's own look. Under Base Info come the game's missions, then **Needs you** names the Pals that are sick, injured, hungry or low on SAN, each with its picture, worst first. **Base timers** counts down eggs hatching, workbench queues and expeditions, soonest first, with the game's own times, and **Pal Work Mode** shows how many Pals work, idle and sleep. Away from your base the timers sit under the quest tracker. It only reads what your game already knows; each player can turn it off in Mod Settings.
+
+![In game, left: the base card with the missions under "Base Info", "Needs you" (three Pals with their pictures: two injured, one low on SAN), "Base timers" (Egg ×10, Ready) and "Pal Work Mode" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker.](../../assets/showcase/base-card.png)
 
 ## Base colours
 

@@ -35,6 +35,10 @@
         "text": "up to 25 extra slots in chests and food boxes."
       },
       {
+        "name": "Smart chests",
+        "text": "quick-sorting sends items back to the chest that held them, even once it ran empty."
+      },
+      {
         "name": "More Palbox boxes",
         "text": "from 32 boxes up to 64."
       },
@@ -53,6 +57,10 @@
       {
         "name": "A Monitoring Stand with rules",
         "text": "break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight."
+      },
+      {
+        "name": "Base card",
+        "text": "the Pals that need you, egg, workbench and expedition timers, and who works, in one card."
       },
       {
         "name": "Base care",
@@ -104,6 +112,10 @@
       ]
     },
     {
+      "title": "Smart chests",
+      "text": "A base chest remembers every kind of item it has held, even once a build, a workbench or the lab has used it up. Quick-sort your inventory in the base (**R** in the inventory, **Easy Bulk Storage**, **Stow**) and those items go back to the chest that remembers them, even an empty one at the far end of the base. A chest follows its filter: it only remembers what its filter lets in, and forgets an item when you take the last of it out by hand or set the filter to shut it out. Your exclusion list is kept; eggs, weapons and armour stay with you, and a chest locked by another player or by a password, or closed to your guild role, is never filled. Turn it off with **Chests remember their items** in Mod Settings."
+    },
+    {
       "title": "More Palbox boxes",
       "text": "Your Palbox starts at 32 boxes and gains boxes with your base's level, up to 64. Boxes with Pals in them are kept.",
       "media": [
@@ -148,6 +160,16 @@
         {
           "image": "refresh/growing-grounds-stand-pals.png",
           "alt": "In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row."
+        }
+      ]
+    },
+    {
+      "title": "Base card",
+      "text": "In a base, the base panel reads as one card in the game's own look. Under Base Info come the game's missions, then **Needs you** names the Pals that are sick, injured, hungry or low on SAN, each with its picture, worst first. **Base timers** counts down eggs hatching, workbench queues and expeditions, soonest first, with the game's own times, and **Pal Work Mode** shows how many Pals work, idle and sleep. Away from your base the timers sit under the quest tracker. It only reads what your game already knows; each player can turn it off in Mod Settings.",
+      "media": [
+        {
+          "image": "base-card.png",
+          "alt": "In game, left: the base card with the missions under \"Base Info\", \"Needs you\" (three Pals with their pictures: two injured, one low on SAN), \"Base timers\" (Egg ×10, Ready) and \"Pal Work Mode\" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker."
         }
       ]
     },

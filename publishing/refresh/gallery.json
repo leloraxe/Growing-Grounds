@@ -42,6 +42,11 @@
       "caption": "In game: the Monitoring Stand's list of base Pals, each with its break group letter at the end of its row."
     },
     {
+      "file": "base-card.png",
+      "title": "Base card",
+      "caption": "In game, left: the base card with the missions under \"Base Info\", \"Needs you\" (three Pals with their pictures: two injured, one low on SAN), \"Base timers\" (Egg \u00d710, Ready) and \"Pal Work Mode\" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker."
+    },
+    {
       "file": "glance/base-look-card.jpg",
       "title": "Base colours",
       "caption": "In game: the card beside the base menu: the colour swatches, colours not yet researched greyed with a lock, then the glyph grid and the glyph's size, height, brightness and Faces you."
