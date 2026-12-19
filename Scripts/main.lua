@@ -57,6 +57,10 @@ env.preview=dofile(root .. 'src/preview.lua')(env)
 local UI = dofile(root .. 'src/ui.lua')(env, Runtime)
 env.chestUI=dofile(root .. 'src/chest_ui.lua')(env)
 local WorldSettings = dofile(root .. 'src/world_settings.lua')(env)
+-- Working Pals at a base (a Nexus request, 19 Dec 2026): the game's limit of 50 becomes 100 (src/worker_limit.lua), on every
+-- machine. At load, before any world; then by each refresh, which only reads once the limit is raised.
+local WorkerLimit = dofile(root .. 'src/worker_limit.lua')(env)
+guard('working Pal limit', WorkerLimit.apply)
 local Storage = dofile(root .. 'src/storage.lua')(env)
 local Palbox = dofile(root .. 'src/palbox.lua')(env)
 local Torch = dofile(root .. 'src/torch.lua')(env)
@@ -135,6 +139,7 @@ local function refresh()
     pending = true
     ExecuteInGameThreadWithDelay(0,function()
         local mark = refreshPeak.start()
+        guard('working Pal limit', WorkerLimit.apply)
         guard('runtime refresh', Runtime.refresh)
         guard('first sight lookups', prewarm)
         guard('storage refresh', Storage.refresh)
