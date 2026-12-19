@@ -1,5 +1,5 @@
--- Working Pals at a base: the game's limit of 50 raised to 100 (a Nexus request, 19 Dec 2026: "double the number of
--- working pals at the base").
+-- Working Pals at a base: the game's limit of 50 raised to 150 (a Nexus request, 19 Dec 2026: "double the number of
+-- working pals at the base"; PK then asked for 150).
 --
 -- The limit is one number the game keeps on its option subsystem, OptionWorldStaticSettings.BaseCampWorkerMaxNum.Max:
 --  * the World Settings menu asks for those static settings for its rows (GetOptionWorldStaticSettings in
@@ -12,12 +12,12 @@
 -- The game makes a new option subsystem for each map it loads, from its Blueprint class's default object, where the 50
 -- is kept (seen in game, 19 Dec 2026: the title's subsystem raised, the next one was at 50 again). So the number is
 -- written on the subsystem the moment the game makes it, before a screen reads it, and on that class default, so every
--- later subsystem starts at 100. The refresh looks again, for a subsystem made before GG could be told of it.
+-- later subsystem starts at 150. The refresh looks again, for a subsystem made before GG could be told of it.
 --
 -- On every machine GG runs on: the host or the dedicated server counts the places, a guest draws them. A limit
--- already at 100 or more (another mod's) is left as it is.
+-- already at 150 or more (another mod's) is left as it is.
 return function(E)
-    local L = {LIMIT = 100}
+    local L = {LIMIT = 150}
     -- One object's limit raised: the limit it had, or nil when it was already at L.LIMIT or more.
     local function lift(object)
         local range = object.OptionWorldStaticSettings.BaseCampWorkerMaxNum

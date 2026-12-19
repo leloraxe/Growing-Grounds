@@ -1,4 +1,4 @@
--- The game's working Pal limit raised to 100 (src/worker_limit.lua): the one number the World Settings slider and the
+-- The game's working Pal limit raised to 150 (src/worker_limit.lua): the one number the World Settings slider and the
 -- base capacity both read, written on each option subsystem and on the class default the next one is made from.
 local root = assert(arg[1])
 local logs = {}
@@ -20,18 +20,18 @@ local function holder(max, default, flags, sticky)
 end
 local function fresh() logs, alive = {}, {}; return dofile(root .. 'src/worker_limit.lua')(E) end
 
--- A new subsystem and its class default both go from 50 to 100, said once; the next subsystem is born at 100 and nothing is written.
+-- A new subsystem and its class default both go from 50 to 150, said once; the next subsystem is born at 150 and nothing is written.
 do
     local L = fresh()
     local default, defaultMax = holder(50, nil, 0x10)
     local first, firstMax = holder(50, default)
-    assert(L.LIMIT == 100, 'double the game\'s 50')
-    assert(L.raise(first) == true and firstMax() == 100 and defaultMax() == 100, 'the subsystem and the class default are written')
-    assert(#logs == 1 and logs[1]:find('limit of 50 is now 100', 1, true), 'said once, with both numbers')
+    assert(L.LIMIT == 150, 'three times the game\'s 50')
+    assert(L.raise(first) == true and firstMax() == 150 and defaultMax() == 150, 'the subsystem and the class default are written')
+    assert(#logs == 1 and logs[1]:find('limit of 50 is now 150', 1, true), 'said once, with both numbers')
     local second, secondMax, secondWrites = holder(defaultMax(), default)
-    assert(L.raise(second) == true and secondMax() == 100 and secondWrites() == 0 and #logs == 1, 'the next one starts at 100: a read')
+    assert(L.raise(second) == true and secondMax() == 150 and secondWrites() == 0 and #logs == 1, 'the next one starts at 150: a read')
 end
-print('PASS: a new option subsystem and its class default go from 50 to 100, once')
+print('PASS: a new option subsystem and its class default go from 50 to 150, once')
 
 -- The refresh: every subsystem alive; none yet is no error; done is a read.
 do
@@ -41,10 +41,10 @@ do
     local a, aMax, aWrites = holder(50, default)
     local b, bMax = holder(50, default)
     alive = {a, b}
-    assert(L.apply() == true and aMax() == 100 and bMax() == 100 and defaultMax() == 100 and #logs == 2)
+    assert(L.apply() == true and aMax() == 150 and bMax() == 150 and defaultMax() == 150 and #logs == 2)
     assert(L.apply() == true and aWrites() == 1 and #logs == 2, 'done: a read, not a second write')
     a.OptionWorldStaticSettings.BaseCampWorkerMaxNum.Max = 50
-    assert(L.apply() == true and aMax() == 100 and #logs == 3, 'a limit the game put back is raised and said again')
+    assert(L.apply() == true and aMax() == 150 and #logs == 3, 'a limit the game put back is raised and said again')
 end
 print('PASS: the refresh raises every option subsystem alive, then only reads')
 
@@ -59,13 +59,13 @@ do
     -- A subsystem whose class default cannot be reached is still raised itself.
     local gone = holder(50); gone.alive = false
     local lone, loneMax = holder(50, gone)
-    assert(L.raise(lone) == true and loneMax() == 100 and #logs == 1)
+    assert(L.raise(lone) == true and loneMax() == 150 and #logs == 1)
 end
 print('PASS: a dead object, a class default or an archetype handed over is left alone')
 
--- Another mod's higher limit, or one already at 100, is left as it is.
+-- Another mod's higher limit, or one already at 150, is left as it is.
 do
-    for _, already in ipairs({100, 150}) do
+    for _, already in ipairs({150, 200}) do
         local L = fresh()
         local default, defaultMax, defaultWrites = holder(already, nil, 0x10)
         local s, sMax, sWrites = holder(already, default)
@@ -73,7 +73,7 @@ do
             'left as it is: ' .. already)
     end
 end
-print('PASS: a limit already at 100 or more is left as it is')
+print('PASS: a limit already at 150 or more is left as it is')
 
 -- A write the game does not keep, or a limit that is no whole number, is an error for the guard, never a silent success.
 do
