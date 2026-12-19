@@ -58,7 +58,8 @@ local UI = dofile(root .. 'src/ui.lua')(env, Runtime)
 env.chestUI=dofile(root .. 'src/chest_ui.lua')(env)
 local WorldSettings = dofile(root .. 'src/world_settings.lua')(env)
 -- Working Pals at a base (a Nexus request, 19 Dec 2026): the game's limit of 50 becomes 100 (src/worker_limit.lua), on every
--- machine. At load, before any world; then by each refresh, which only reads once the limit is raised.
+-- machine. At load; the moment the game makes an option subsystem (one a map, below, before a screen reads it); and by
+-- each refresh, which only reads once the limit is raised.
 local WorkerLimit = dofile(root .. 'src/worker_limit.lua')(env)
 guard('working Pal limit', WorkerLimit.apply)
 local Storage = dofile(root .. 'src/storage.lua')(env)
@@ -184,6 +185,7 @@ env.objects.install(function(name,object)
     -- opening, so GG's part is drawn in the frame the game fills the screen.
     if name=='WBP_IngameMenu_Mission_C' then guard('reward row hooks',UI.announced);guard('colour picker hooks',ColorUI.installHooks)
     elseif name=='WBP_ItemChest_C' then guard('chest capacity hooks',env.chestUI.announced) end
+    if name=='PalOptionSubsystem' then guard('working Pal limit', function() WorkerLimit.raise(object) end) end
     if name=='PalBaseCampModel' or name=='PalPlayerState' then refreshIn(500)
     elseif name=='BP_BuildObject_PalBoxV2_C' or name=='WBP_IngameMenu_Mission_C' or name=='WBP_ItemChest_C' then
         refreshIn(100)

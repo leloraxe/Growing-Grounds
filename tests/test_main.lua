@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={workerLimit=0,timersStart=0,timersTick=0,timersForget=0,smartTick=0,smartForget=0,smartInstall=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={workerLimit=0,workerRaise=0,timersStart=0,timersTick=0,timersForget=0,smartTick=0,smartForget=0,smartInstall=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local careBeside=function() return false end
     local order,mapHooks,watchError={},{},false
     local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
@@ -57,7 +57,7 @@ local function run()
                 palboxes=function() counters.palboxes=counters.palboxes+1;return lastBoxes end} end
             if name=='chest_ui' then return {refresh=noop,check=noop,announced=count('chestHooks')} end
             if name=='world_settings' then return {refresh=noop,installHooks=noop} end
-            if name=='worker_limit' then return {apply=count('workerLimit')} end
+            if name=='worker_limit' then return {apply=count('workerLimit'),raise=function(o) assert(o=='the new subsystem','the new object is handed over');counters.workerRaise=counters.workerRaise+1 end} end
             if name=='palbox' then return {refresh=count('palbox')} end
             if name=='storage' then return {refresh=count('storage'),changed=count('changed')} end
             if name=='torch' then return {refresh=count('torch')} end
@@ -323,6 +323,7 @@ local function run()
     created('WBP_ItemChest_C');assert(counters.chestHooks==1,'the chest screen class arrived: its hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)
+    created('PalOptionSubsystem','the new subsystem');assert(counters.workerRaise==1,'a new option subsystem is raised as it is made, not at the next refresh')
     created('PalMapObjectItemChestModel');assert(counters.changed==1)
     created('PalMapObjectPalFoodBoxModel');assert(counters.changed==2,'a new food box model marks storage changed')
     created('PalGroupGuild');assert(counters.changed==3)

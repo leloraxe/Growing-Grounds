@@ -25,6 +25,8 @@ return function(E)
         PalTimeManager='/Script/Pal.PalTimeManager',
         -- Eat their fill: a base Pal's meal under way (src/stand.lua X.eatPass).
         PalAIActionBaseCampRecoverHungry='/Script/Pal.PalAIActionBaseCampRecoverHungry',
+        -- Working Pal limit: the game makes one for each map it loads (src/worker_limit.lua).
+        PalOptionSubsystem='/Script/Pal.PalOptionSubsystem',
     }
     local sets,paths={},{}
     local function current(record)

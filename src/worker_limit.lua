@@ -2,36 +2,51 @@
 -- working pals at the base").
 --
 -- The limit is one number the game keeps on its option subsystem, OptionWorldStaticSettings.BaseCampWorkerMaxNum.Max:
---  * the World Settings menu asks for those static settings when it fills its rows (GetOptionWorldStaticSettings in
+--  * the World Settings menu asks for those static settings for its rows (GetOptionWorldStaticSettings in
 --    WBP_Title_WorldSettings), so the game's own "working Pals" slider ends where that number says;
 --  * a base's capacity counts min(the world's setting, that number): above the level table's 30 it is
 --    ceil(min(setting, Max) x level / last level) (client 1.0.5, GetWorkerCapacityNum; ../SERVEUR.md, "Pals par base").
--- So one write lengthens the slider and lets a base hold what the slider says. The world's own setting is not touched: a
--- world keeps the number its host chose, the game's default included, and GG adds no row and no setting of its own.
+-- The world's own setting is not touched: a world keeps the number its host chose, the game's default included, and GG
+-- adds no row and no setting of its own.
+--
+-- The game makes a new option subsystem for each map it loads, from its Blueprint class's default object, where the 50
+-- is kept (seen in game, 19 Dec 2026: the title's subsystem raised, the next one was at 50 again). So the number is
+-- written on the subsystem the moment the game makes it, before a screen reads it, and on that class default, so every
+-- later subsystem starts at 100. The refresh looks again, for a subsystem made before GG could be told of it.
 --
 -- On every machine GG runs on: the host or the dedicated server counts the places, a guest draws them. A limit
 -- already at 100 or more (another mod's) is left as it is.
 return function(E)
     local L = {LIMIT = 100}
-    local subsystem
-    local function range()
-        if not E.valid(subsystem) then subsystem = FindFirstOf('PalOptionSubsystem') end
-        if not E.valid(subsystem) then return end
-        return subsystem.OptionWorldStaticSettings.BaseCampWorkerMaxNum
-    end
-    -- True once the game's limit is L.LIMIT or more; false while the option subsystem is not there yet. Called at load and
-    -- by every refresh: once done it is one read, and a limit the game put back would be raised again and said again.
-    function L.apply()
-        local r = range()
-        if not r then return false end
-        local max = E.util.int(r.Max)
+    -- One object's limit raised: the limit it had, or nil when it was already at L.LIMIT or more.
+    local function lift(object)
+        local range = object.OptionWorldStaticSettings.BaseCampWorkerMaxNum
+        local max = E.util.int(range.Max)
         assert(max, 'The game\'s working Pal limit cannot be read')
-        if max >= L.LIMIT then return true end
-        r.Max = L.LIMIT
-        assert(E.util.int(range().Max) == L.LIMIT, 'The working Pal limit did not keep the new value')
-        E.log(string.format('working Pals at a base: the game\'s limit of %d is now %d (World Settings slider and base capacity)',
-            max, L.LIMIT))
+        if max >= L.LIMIT then return end
+        range.Max = L.LIMIT
+        assert(E.util.int(object.OptionWorldStaticSettings.BaseCampWorkerMaxNum.Max) == L.LIMIT,
+            'The working Pal limit did not keep the new value')
+        return max
+    end
+    -- An option subsystem the game has made, and the class default its next one is made from. False for anything else
+    -- (a class default object is only ever reached through its subsystem: the native one holds no limit at all).
+    function L.raise(object)
+        if not E.valid(object) or object:HasAnyFlags(0x30) then return false end
+        local was = lift(object)
+        local default = object:GetClass():GetCDO()
+        local wasDefault = E.valid(default) and lift(default) or nil
+        if was or wasDefault then
+            E.log(string.format('working Pals at a base: the game\'s limit of %d is now %d (World Settings slider and base capacity)',
+                was or wasDefault, L.LIMIT))
+        end
         return true
+    end
+    -- Every option subsystem alive (src/objects.lua keeps the set): at load and by each refresh. True once one is seen.
+    function L.apply()
+        local seen = false
+        for _, object in ipairs(E.objects.all('PalOptionSubsystem')) do seen = L.raise(object) or seen end
+        return seen
     end
     return L
 end
