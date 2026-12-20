@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={timersStart=0,timersTick=0,timersForget=0,smartTick=0,smartForget=0,smartInstall=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={timersStart=0,timersTick=0,timersForget=0,smartTick=0,smartForget=0,crowdTick=0,crowdForget=0,smartInstall=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local careBeside=function() return false end
     local order,mapHooks,watchError={},{},false
     local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
@@ -139,6 +139,10 @@ local function run()
                     counters.smartInstall=counters.smartInstall+1
                 end}
             end
+            if name=='crowd_relief' then
+                assert(env.config==config and env.objects and env.runtime and env.util,'crowd relief reads the live config, the tracked objects and the runtime')
+                return {tick=count('crowdTick'),forget=count('crowdForget')}
+            end
             error('unexpected dependency '..path)
         end
     end
@@ -172,6 +176,7 @@ local function run()
     assert(counters.colorPaint==1 and counters.colorPicker==1,'the same loop paints the Palboxes and keeps the colour picker')
     assert(counters.timersTick==1,'the same loop keeps the base timers')
     assert(counters.smartTick==1 and counters.smartInstall==1,'and reads the base chests for smart chests, hooked once')
+    assert(counters.crowdTick==1,'and eases the Pals out of view in a base (crowd relief)')
     assert(counters.dockTick==1 and counters.dockDress==1,'the same loop looks for thrown spheres and dresses the docks')
     assert(table.concat(order,',')=='tick,dress,glyph,paint','the dock is dressed, then the glyphs drawn, before the colours paint')
     assert(counters.glyphDraw==1,'the same loop draws the base glyphs')
@@ -200,6 +205,7 @@ local function run()
     assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
     assert(counters.timersForget==1,'and the base timers forget their widgets and works')
     assert(counters.smartForget==1,'and smart chests write their memory and forget the chests')
+    assert(counters.crowdForget==1,'and crowd relief puts the game\'s values back')
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
     assert(counters.structureOnModel==1,'the glyphs are handed the structure walk (Structure.onModel), once at load')
     -- The lab's colour rows (PK, 13 Dec: a "Colour research" switch that also takes the researches out of the lab; a World Settings

@@ -98,6 +98,9 @@ guard('base timers start', function() BaseTimers.start(root, PalCare.beside) end
 -- Smart chests (PK 2026-12-16): a base chest remembers what it held; the quick stack (R) sends that home, where the world
 -- is hosted (src/smart_chests.lua, the memory in src/chest_memory.lua).
 local SmartChests = dofile(root .. 'src/smart_chests.lua')(env)
+-- Crowd relief (PK 2026-12-19): while the player stands in a base, the Pals they do not see are updated less often
+-- (src/crowd_relief.lua, its values in src/crowd_ladder.lua); the slider is in the Mod Settings tab, per machine.
+local CrowdRelief = dofile(root .. 'src/crowd_relief.lua')(env)
 SmartChests.install(guard)
 -- 'base ready' (src/runtime.lua): the fixed objects a Palbox's first sight uses (the glyph's classes and material, the
 -- rendering library, the teal maps) are looked up in that refresh, under the loading screen, once a world (the map
@@ -281,6 +284,9 @@ if type(RegisterLoadMapPreHook) == 'function' then
     guard('base timers map hook', function()
         RegisterLoadMapPreHook(function() guard('base timers forget', BaseTimers.forget) end)
     end)
+    guard('crowd relief map hook', function()
+        RegisterLoadMapPreHook(function() guard('crowd relief forget', CrowdRelief.forget) end)
+    end)
 end
 -- Dock sphere docking: a light look at the Palboxes the 1 s pass already knows, so a thrown sphere is swapped in (with its
 -- game effect) the moment its record changes. It searches nothing, and does nothing on a dedicated server (no dock to dress).
@@ -312,6 +318,7 @@ LoopInGameThreadWithDelay(1000,function()
     guard('base colour picker', ColorUI.refresh)
     guard('base timers', BaseTimers.tick)
     guard('smart chests', SmartChests.tick)
+    guard('crowd relief', CrowdRelief.tick)
 end)
 ExecuteInGameThreadWithDelay(1000,refresh)
 log('v' .. VERSION .. ' loaded; tracked base changes every 250ms; Palbox wave; range bonus cap up to +300%; server owns gameplay; reset=' .. tostring(Config.resetToVanilla))

@@ -70,12 +70,14 @@ return function(E)
     M.KEYS = {'standPanel', 'standBreaks', 'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill',
         'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
         'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
-        'researchColors', 'researchParallax', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel'}
+        'researchColors', 'researchParallax', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel',
+        'crowdRelief'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
     local DOCK_TEXTS = {catch = 'modsDockCatch', close = 'modsDockClose', sparkles = 'modsDockSparkles', off = 'off'}
     local function steps(from, to, by) local t = {}; for v = from, to, by do t[#t + 1] = v end; return t end
+    local CROWD = dofile(E.root .. 'src/crowd_ladder.lua')
     local function withLast(t, v) if t[#t] ~= v then t[#t + 1] = v end; return t end
     -- The keys whose row is a left/right choice, not a switch: their values in the row's order, the default, the range a
     -- number of config.lua may take, and how a value reads. A number is read as the stand and the glow read it (rounded down,
@@ -89,6 +91,9 @@ return function(E)
         standRestSanity = {values = steps(0, 95, 5), default = 30, min = 0, max = 95,
             word = function(v, t) return v == 0 and t.off or tostring(v) end},
         standEatFill = {values = steps(50, 95, 5), default = 50, min = 50, max = 95, word = function(v) return v .. ' %' end},
+        -- Crowd relief (src/crowd_relief.lua; its steps and default are src/crowd_ladder.lua's): a number like the others,
+        -- but its row is the game's own slider (PK, 19 Dec 2026: "have a slider for it"), 0 being off.
+        crowdRelief = {values = steps(0, CROWD.STEPS, 1), default = CROWD.DEFAULT, min = 0, max = CROWD.STEPS, slider = true, word = tostring},
     }
     for v = 10, 95, 5 do CHOICES.standMinFightLevel.values[#CHOICES.standMinFightLevel.values + 1] = v end
     withLast(CHOICES.standMinFightLevel.values, 99)
@@ -157,6 +162,8 @@ return function(E)
         {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}, pictures = {{file = 'assets/settings-bed-count.jpg'}}},
         -- the base card and its timers (src/base_card.lua, src/base_timers.lua, PK 2026-12-16): read live
         {title = 'modsPanelTitle', keys = {'basePanel'}},
+        -- crowd relief (src/crowd_relief.lua, PK 2026-12-19): one slider, on this machine
+        {title = 'modsCrowdTitle', keys = {'crowdRelief'}},
     }
     -- The rows that act only where the world is hosted (solo, a co-op host; a dedicated server reads its config.lua):
     -- their label ends with the host mark, " (host)" in English.
@@ -172,7 +179,8 @@ return function(E)
         baseColors = 'modsBaseColors', colorResearch = 'modsColorResearch', baseGlyphs = 'modsBaseGlyphs',
         dockSpheres = 'modsDockSpheres', standMinFightLevel = 'standFightLevel', standIgnoreLuckyPals = 'standFightLucky',
         standRestSanity = 'standRestSanity', standEatFill = 'standEatFill',
-        bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount', basePanel = 'modsBasePanel'}
+        bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount', basePanel = 'modsBasePanel',
+        crowdRelief = 'modsCrowdRelief'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
@@ -332,14 +340,21 @@ return function(E)
             if valid(c) and c:GetFName():ToString() == name then return c end
         end
     end
-    -- A row's value as its control holds it now: ON/OFF, or for a choice the word it shows.
+    -- A row's value as its control holds it now: ON/OFF, for a choice the word it shows, for a slider its whole step.
     local function value(row)
+        if row.slider then
+            local v = row.row.WBP_OptionSettings_ListContentSlider.CurrentValue
+            return M.choice(row.key, type(v) == 'number' and v + 0.5 or nil)
+        end
         if row.choices then return row.values[row.row.WBP_OptionSettings_ListContentLR.Current + 1] or CHOICES[row.key].default end
         local on = row.row.WBP_OptionSettings_ListContentSwitch.CurrentIsOn == true
         if INVERTED[row.key] then return not on end
         return on
     end
-    local function control(row) return row.choices and row.row.WBP_OptionSettings_ListContentLR or row.row.WBP_OptionSettings_ListContentSwitch end
+    local function control(row)
+        if row.slider then return row.row.WBP_OptionSettings_ListContentSlider end
+        return row.choices and row.row.WBP_OptionSettings_ListContentLR or row.row.WBP_OptionSettings_ListContentSwitch
+    end
     -- What the live config says for a row, in the same form as value(row).
     local function configured(key)
         if CHOICES[key] then return M.choice(key, E.config[key]) end
@@ -459,7 +474,12 @@ return function(E)
         p.filling = true
         local texts = E.texts()
         for _, row in ipairs(p.rows) do
-            if row.choices then
+            if row.slider then
+                -- the game's slider row, then its whole-number form (the stand panel's sliders: src/widgets.lua)
+                local c, v = CHOICES[row.key], configured(row.key)
+                row.row:SetSlider(v, c.min, c.max, 1, true)
+                row.row.WBP_OptionSettings_ListContentSlider:SetValueInt(v, c.min, c.max)
+            elseif row.choices then
                 -- the row's places again: a number set by hand since is a place of its own
                 row.values = valuesOf(row.key, configured(row.key))
                 row.choices = {}
@@ -539,7 +559,8 @@ return function(E)
                 if valid(sample) then slot:SetPadding(sample.Slot.Padding) end
                 row:SetInteractable(true)
                 row.BP_PalTextBlock_Name:SetText(FText(texts[LABELS[key]] .. (HOST[key] and (' ' .. texts.modsHostMark) or '')))
-                local r = {key = key, row = row, choices = CHOICES[key] and {} or nil} -- a choice's words: fill(p)
+                local slider = CHOICES[key] and CHOICES[key].slider or nil
+                local r = {key = key, row = row, slider = slider, choices = CHOICES[key] and not slider and {} or nil} -- a choice's words: fill(p)
                 p.rows[#p.rows + 1] = r
                 p.byKey[key] = r
             end
@@ -635,6 +656,7 @@ return function(E)
             hook(PAGE .. ':ApplySettings', apply)
             hook(CHANGED, changed)
             hook(CHANGED_LR, changed)
+            hook(K.SLIDER .. K.MOVED, changed) -- the crowd relief slider: the event the stand panel's sliders use
             if not build(owner) then
                 if again then later(500, function() adopt(owner, false) end) else once('Mod Settings tab: the Settings window was not ready') end
             end

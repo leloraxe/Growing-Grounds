@@ -36,6 +36,7 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 - **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
 - **Base care:** sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
 - **Base card:** the base panel as one card: the Pals that need you, eggs, workbench queues and expeditions counting down, and who works.
+- **Crowded bases:** while you stand in a base, the Pals behind you are updated less often, for a smoother game; a slider sets how much.
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
@@ -107,6 +108,15 @@ sit under the quest tracker; with nothing running they are hidden. It only reads
 player can turn it off in Mod Settings to get the game's own panel back.
 
 ![In game, left: the base card with the missions under "Base Info", "Needs you" (three Pals with their pictures: two injured, one low on SAN), "Base timers" (Egg ×10, Ready) and "Pal Work Mode" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker.](assets/showcase/base-card.png)
+
+## Crowded bases
+
+A base full of Pals slows the game down, because the game updates every Pal within 50 m at full rate, even the ones
+behind you. While you stand in a base, Growing Grounds eases the Pals outside your camera's view (behind you, or off to
+the side of the picture): they move and update less often, and take their full rate back as they come into view.
+Everything in the camera's view keeps the game's own values, a Pal hidden by a wall in front of you included. **Ease Pals out of view** in Mod Settings is a slider from 0 to 10: 0 is the game exactly, each step eases
+a little more, and it starts at 3. It is a choice of your own machine; it is off on a dedicated server and where you
+host other players. Tell us what it changes in your base: how many Pals, and your frame rate before and after.
 
 ## Base colours
 
@@ -328,6 +338,7 @@ Base look: `baseColors`, `dockSpheres`, `dockEffect` (your own display choice).
 Chests: `chestMemory` (host), `chestLabel`.
 Visual options: `upgradeAnimation`, `upgradeWave`, `upgradeRibbon`,
 `upgradeEffectHeight` (centimetres), `placementPulse`, `basePanel`.
+Crowded bases: `crowdRelief` (0 to 10, your own machine).
 
 There are no mod keyboard shortcuts or hot reload. An old `debug=true` setting
 is ignored. Animations start automatically after a qualifying base upgrade.
