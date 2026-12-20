@@ -11,7 +11,7 @@ VERSION = '0.2.9-beta'
 RUNTIME = [
     'enabled.txt', 'config.lua', 'Scripts/main.lua', 'Scripts/mods_tab.lua',
     'src/range.lua', 'src/runtime.lua', 'src/ui.lua',
-    'src/settings.lua', 'src/world_settings.lua',
+    'src/settings.lua', 'src/world_settings.lua', 'src/worker_limit.lua',
     'src/storage.lua', 'src/torch.lua', 'src/pal_exp.lua', 'src/structure_health.lua', 'src/stand.lua', 'src/stand_ui.lua', 'src/stand_panel.lua', 'src/widgets.lua', 'src/util.lua', 'src/perf.lua', 'src/mods_settings.lua', 'src/palbox.lua', 'src/chest_ui.lua',
     'src/preview.lua', 'src/objects.lua', 'src/changes.lua',
     'src/motion.lua', 'src/boundary.lua', 'src/ring.lua', 'src/ribbon.lua', 'src/wave.lua',

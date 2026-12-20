@@ -4,7 +4,7 @@ local guardOf
 local function run()
     local loops,hooks,timers={},{},{}
     local loopList={}   -- every loop in registration order: loops[] keeps only the last one of a delay
-    local counters={timersStart=0,timersTick=0,timersForget=0,smartTick=0,smartForget=0,crowdTick=0,crowdForget=0,smartInstall=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
+    local counters={workerLimit=0,workerRaise=0,timersStart=0,timersTick=0,timersForget=0,smartTick=0,smartForget=0,crowdTick=0,crowdForget=0,smartInstall=0,ownBases=0,palboxes=0,runtime=0,ui=0,storage=0,palbox=0,torch=0,pal_exp=0,structure=0,structureChanged=0,structureOnModel=0,changed=0,stand=0,standUI=0,standHook=0,standMenuHooks=0,standPanel=0,standPanelHooks=0,modsSettings=0,colorRows=0,colorRemoved=0,colorServe=0,colorTexts=0,colorPaint=0,colorPicker=0,colorHooks=0,rewardHooks=0,chestHooks=0,dockServe=0,dockTick=0,dockDress=0,dockForget=0,dockWatch=0,labBand=0,labColors=0,glyphServe=0,versionServe=0,glyphDraw=0,glyphForget=0,glyphWarm=0,colorWarm=0,dockWarm=0,recordWarm=0,structureForget=0,peakStart=0,peakDone=0}
     local careBeside=function() return false end
     local order,mapHooks,watchError={},{},false
     local structureLeft,structureSteps=0,0   -- slices the fake structure walk has left, and the steps main.lua ran
@@ -57,6 +57,7 @@ local function run()
                 palboxes=function() counters.palboxes=counters.palboxes+1;return lastBoxes end} end
             if name=='chest_ui' then return {refresh=noop,check=noop,announced=count('chestHooks')} end
             if name=='world_settings' then return {refresh=noop,installHooks=noop} end
+            if name=='worker_limit' then return {apply=count('workerLimit'),raise=function(o) assert(o=='the new subsystem','the new object is handed over');counters.workerRaise=counters.workerRaise+1 end} end
             if name=='palbox' then return {refresh=count('palbox')} end
             if name=='storage' then return {refresh=count('storage'),changed=count('changed')} end
             if name=='torch' then return {refresh=count('torch')} end
@@ -167,6 +168,7 @@ local function run()
     assert(counters.labBand==1,'the lab band label is installed once at load')
     assert(counters.labColors==1,'the lab colours are installed once at load, after the lab band')
     assert(counters.palCare==1,'base care (moved from Palished) starts once at load')
+    assert(counters.workerLimit==1,'the working Pal limit is raised at load, before any world')
     assert(counters.timersStart==1,'the base timers start once at load')
     assert(not requested.backups and processes==0,'legacy config must not load or start the archived backup companion')
     assert(loops[5000],'public reconciliation must still run')
@@ -275,6 +277,7 @@ local function run()
     table.remove(timers[0],1)()
     hooks['/Script/Pal.PalBaseCampModel:OnRep_Level_InGuildProperty']()
     table.remove(timers[0],1)()
+    assert(counters.workerLimit==3,'each refresh looks at the working Pal limit again: the load, then the two refreshes')
     assert(counters.runtime==2 and counters.ui==2 and counters.storage==2 and counters.palbox==2 and counters.torch==2 and counters.pal_exp==2 and counters.structure==2,'an upgrade event refreshes runtime, ui, storage, torch, Pal EXP and structures once each')
     -- (14 Dec, perf audit) the bases and the Palboxes are read once per refresh, and the three record serves get that same read
     assert(counters.ownBases==counters.colorServe and counters.palboxes==counters.colorServe and counters.colorServe>0,'one read of the bases and of the Palboxes per refresh: '..counters.ownBases..' '..counters.palboxes..' '..counters.colorServe)
@@ -326,6 +329,7 @@ local function run()
     created('WBP_ItemChest_C');assert(counters.chestHooks==1,'the chest screen class arrived: its hooks go in')
     -- A constructed chest or food box (Feed Box, Cold Food Box) marks storage changed; other objects do not.
     assert(counters.changed==0)
+    created('PalOptionSubsystem','the new subsystem');assert(counters.workerRaise==1,'a new option subsystem is raised as it is made, not at the next refresh')
     created('PalMapObjectItemChestModel');assert(counters.changed==1)
     created('PalMapObjectPalFoodBoxModel');assert(counters.changed==2,'a new food box model marks storage changed')
     created('PalGroupGuild');assert(counters.changed==3)
