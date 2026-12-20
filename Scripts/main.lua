@@ -1,4 +1,4 @@
--- BaseRangeGrowth 0.2.9-beta: prompt change detection and a Palbox-to-boundary wave.
+-- BaseRangeGrowth 0.2.10-beta: prompt change detection and a Palbox-to-boundary wave.
 local script = debug.getinfo(1, 'S').source:gsub('^@', '')
 local root = assert(script:match('^(.*[/\\])Scripts[/\\]main%.lua$'), 'Cannot resolve mod folder')
 assert(type(ExecuteInGameThreadWithDelay)=='function' and type(LoopInGameThreadWithDelay)=='function',
@@ -23,7 +23,7 @@ local function guard(label, fn)
     return ok, result
 end
 local function valid(object) return object and object:IsValid() end
-local VERSION = '0.2.9-beta'
+local VERSION = '0.2.10-beta'
 local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
 -- The helpers every module shares (src/util.lua): read, guid, find, int, u32, signed, newOnce, openState, writeState.
 env.util=dofile(root..'src/util.lua')(env)

@@ -1,4 +1,4 @@
-Growing Grounds 0.2.9-beta — internal mod ID BaseRangeGrowth
+Growing Grounds 0.2.10-beta — internal mod ID BaseRangeGrowth
 
 How to install
 
@@ -51,6 +51,15 @@ Updating from 0.1.1 or older can shrink bases because of the cap and spacing
 limits. Buildings outside the resulting boundary may lose coverage. Keep a backup.
 0.1.3 does not change those gameplay rules. It removes development keyboard
 shortcuts entirely; an old debug=true option is ignored. No test hotkey is needed.
+
+Updating to 0.2.10-beta: the game's limit of 50 working Pals in a base goes up to 150 (the
+game's own working-Pals slider in World Settings goes further; on a dedicated server,
+BaseCampWorkerMaxNum in PalWorldSettings.ini). Nothing changes until you raise it. KEEP THE
+MOD INSTALLED IN A WORLD SET ABOVE 50: without it the game counts 50 again and removes the
+Pals above its count when a player walks into the base (see "Remove/reset"). New "Crowded
+bases" slider in Mod Settings (Ease Pals out of view, 0 to 10, starts at 3, 0 = off): while
+you stand in a base, the Pals outside your camera's view are updated less often, on your own
+machine. Keep the same files as for 0.2.9. UPDATE THE SERVER AND EVERY CLIENT TOGETHER.
 
 Updating to 0.2.9-beta: new base card in the base panel (Mod Settings, Base panel); smart
 chests: a base chest remembers what it held and the quick sort (R, Stow) sends it back there,
@@ -319,6 +328,10 @@ Configuration
   Stow) sends those items back to them; taking the last out by hand, or the chest's filter shutting
   it out, makes a chest forget. Kept in chest-memory.txt beside config.lua. false: the game's
   quick sort alone.
+- crowdRelief=3: on your own game, a whole number from 0 to 10. While you stand in a base, the
+  Pals outside your camera's view are updated less often, more so at each step, for a smoother
+  frame rate in a crowded base; nothing in view is updated less often than the game does.
+  0: off, the game's own values. Not on a dedicated server, nor where you host other players.
 - chestLabel=true, versionWarning=true: on your own game, the "+10 slots" line of a chest's
   screen, and the colour card's note that the server runs another Growing Grounds version. false
   hides each. A line you do not have means true.
@@ -374,6 +387,11 @@ rebuilds, repeated ground scans during playback or speculative idle scans.
 Remove/reset
 Expanded radii can be saved by the game, and enlarged chests and feeding boxes are:
 deleting the mod alone leaves each one at its enlarged size, with its items in place.
+WORKING PALS ABOVE 50: the reset does not touch the game's working-Pals setting. If the
+world is set above 50, do this before removing the mod: take the extra Pals of each base
+back into the Palbox, then lower the game's working-Pals setting to 50 or less (World
+Settings; BaseCampWorkerMaxNum on a dedicated server) and save. Without the mod the game
+counts 50 again and removes the Pals above its count when a player walks into the base.
 To return the world to its original sizes first, set resetToVanilla=true on the
 SERVER, restart and load the world. Radii go back to the original. Each chest and
 feeding box goes back to its native size; stacks sitting above it are first moved
