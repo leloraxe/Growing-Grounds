@@ -36,13 +36,15 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 - **A Monitoring Stand with rules:** break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
 - **Base card:** the Pals that need you, egg, workbench and expedition timers, and who works, in one card.
 - **Base care:** sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
+- **More working Pals:** the game's limit of 50 working Pals in a base goes up to 150.
+- **Crowded bases:** Pals outside your view are updated less often, for a smoother frame rate in a busy base.
 - **Base colours:** research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - **A sphere in the dock:** throw a Pal Sphere at your Palbox and it stays in the dock.
 - **Base glyphs:** a sign over your Palbox, earned by deeds, seen from far away.
 - **A lab in colour:** each research tree, its levels, nodes and background in the colour of its work.
 - **An upgrade you can see:** a wave crosses your base and its border steps out.
 
-Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds** (or in **config.lua** on a dedicated server). The six base bonuses are set per world in **World Settings**.
+Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds** (or in **config.lua** on a dedicated server). The six base bonuses are set per world in **World Settings**. **More working Pals** changes nothing until you raise the game's own slider.
 
 ## Bigger bases
 
@@ -95,6 +97,14 @@ At the Monitoring Stand, give your base break hours and split your Pals into bre
 In a base, the base panel reads as one card in the game's own look. Under Base Info come the game's missions, then **Needs you** names the Pals that are sick, injured, hungry or low on SAN, each with its picture, worst first. **Base timers** counts down eggs hatching, workbench queues and expeditions, soonest first, with the game's own times, and **Pal Work Mode** shows how many Pals work, idle and sleep. Away from your base the timers sit under the quest tracker. It only reads what your game already knows; each player can turn it off in Mod Settings.
 
 ![In game, left: the base card with the missions under "Base Info", "Needs you" (three Pals with their pictures: two injured, one low on SAN), "Base timers" (Egg ×10, Ready) and "Pal Work Mode" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker.](assets/showcase/base-card.png)
+
+## More working Pals
+
+The game stops at 50 working Pals in a base. With Growing Grounds, the game's own working-Pals slider in World Settings goes up to 150 (on a dedicated server, **BaseCampWorkerMaxNum** in PalWorldSettings.ini, with the mod on the server). Nothing changes until you raise it yourself; how many Pals a base then takes still grows with its level. **Keep the mod installed in a world set above 50:** loaded without it, the game counts 50 again and removes the Pals above its count when a player walks into the base.
+
+## Crowded bases
+
+A base full of Pals slows the game down, because the game updates every Pal within 50 m at full rate, even the ones behind you. While you stand in a base, Growing Grounds eases the Pals outside your camera's view: they move and update less often, and take their full rate back as they come into view. Nothing in view is updated less often than the game does, a Pal hidden by a wall in front of you included. **Ease Pals out of view** in Mod Settings is a slider from 0 to 10: it starts at 3, each step eases a little more, and **0 turns it off** and gives the game's own behaviour back. It is a choice of your own machine; it is off on a dedicated server and where you host other players. Tell us what it changes in your base: how many Pals, and your frame rate before and after.
 
 ## Base colours
 

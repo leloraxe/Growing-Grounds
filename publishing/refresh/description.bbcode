@@ -37,13 +37,15 @@ You need [b]Palworld 1.1 on Steam[/b] and a free mod loader, [b]UE4SS for Palwor
 [*][b]A Monitoring Stand with rules:[/b] break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
 [*][b]Base card:[/b] the Pals that need you, egg, workbench and expedition timers, and who works, in one card.
 [*][b]Base care:[/b] sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
+[*][b]More working Pals:[/b] the game's limit of 50 working Pals in a base goes up to 150.
+[*][b]Crowded bases:[/b] Pals outside your view are updated less often, for a smoother frame rate in a busy base.
 [*][b]Base colours:[/b] research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 [*][b]A sphere in the dock:[/b] throw a Pal Sphere at your Palbox and it stays in the dock.
 [*][b]Base glyphs:[/b] a sign over your Palbox, earned by deeds, seen from far away.
 [*][b]A lab in colour:[/b] each research tree, its levels, nodes and background in the colour of its work.
 [*][b]An upgrade you can see:[/b] a wave crosses your base and its border steps out.
 [/list]
-Every feature can be turned off in Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b] (or in [b]config.lua[/b] on a dedicated server). The six base bonuses are set per world in [b]World Settings[/b].
+Every feature can be turned off in Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b] (or in [b]config.lua[/b] on a dedicated server). The six base bonuses are set per world in [b]World Settings[/b]. [b]More working Pals[/b] changes nothing until you raise the game's own slider.
 
 [size=4][color=#1ee8c2][b]Bigger bases[/b][/color][/size]
 
@@ -97,6 +99,14 @@ In a base, the base panel reads as one card in the game's own look. Under Base I
 
 [center][img]../../assets/showcase/base-card.png[/img][/center]
 
+[size=4][color=#1ee8c2][b]More working Pals[/b][/color][/size]
+
+The game stops at 50 working Pals in a base. With Growing Grounds, the game's own working-Pals slider in World Settings goes up to 150 (on a dedicated server, [b]BaseCampWorkerMaxNum[/b] in PalWorldSettings.ini, with the mod on the server). Nothing changes until you raise it yourself; how many Pals a base then takes still grows with its level. [b]Keep the mod installed in a world set above 50:[/b] loaded without it, the game counts 50 again and removes the Pals above its count when a player walks into the base.
+
+[size=4][color=#1ee8c2][b]Crowded bases[/b][/color][/size]
+
+A base full of Pals slows the game down, because the game updates every Pal within 50 m at full rate, even the ones behind you. While you stand in a base, Growing Grounds eases the Pals outside your camera's view: they move and update less often, and take their full rate back as they come into view. Nothing in view is updated less often than the game does, a Pal hidden by a wall in front of you included. [b]Ease Pals out of view[/b] in Mod Settings is a slider from 0 to 10: it starts at 3, each step eases a little more, and [b]0 turns it off[/b] and gives the game's own behaviour back. It is a choice of your own machine; it is off on a dedicated server and where you host other players. Tell us what it changes in your base: how many Pals, and your frame rate before and after.
+
 [size=4][color=#1ee8c2][b]Base colours[/b][/color][/size]
 
 Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal, Plum and Rose are always free. The lab itself takes each work's colour too, its Lv.8 band included.
@@ -133,7 +143,7 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 
 [size=4][color=#1ee8c2][b]Going back to the game's sizes[/b][/color][/size]
 
-Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step. In a world set above 50 working Pals, first take the extra Pals back into the Palbox and lower the game's working-Pals setting to 50 or less.
 
 [size=4][color=#1ee8c2][b]More from LeLorax[/b][/color][/size]
 
@@ -146,5 +156,7 @@ Before removing the mod, set resetToVanilla = true in the server's config.lua, r
 [size=4][color=#1ee8c2][b]Share your experience[/b][/color][/size]
 
 We'd love to see what you build! Share your base, leave a comment, or [url=https://www.nexusmods.com/palworld/mods/6047?tab=posts]report a bug[/url] here or on [url=https://github.com/leloraxe/Growing-Grounds/issues]GitHub[/url] so we can look into it and patch it. If Growing Grounds makes your base better, an endorsement helps other players find it.
+
+[b]Join us on Discord:[/b] [url=https://discord.gg/cHHrKtYCXQ]leloraxe lab[/url] has a forum for bug reports (drop your log file right in), suggestions and a channel for your base tours.
 
 Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.
