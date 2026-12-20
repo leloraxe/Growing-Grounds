@@ -182,6 +182,9 @@ def build(asset_base=None, sync_readme=False):
     web.append("<p>"+html.escape(before)+f'<a href="{url}">report a bug</a>'+gh_web+"</p>")
     bb.append(before+f"[url={url}]report a bug[/url]"+gh_bb+endorse)
     plain.append(data["feedback"]+"\n"+url+("\n"+github if github else ""))
+    if data.get("discord_nexus"):
+        # Nexus's page alone carries the Discord invitation (20 Dec 2026), between the feedback line and the credit.
+        bb.append(data["discord_nexus"])
     paragraph(data["credits"])
     for extension, blocks in [("md",md),("html",web),("bbcode",bb),("txt",plain)]:
         (DEST/f"description.{extension}").write_text("\n\n".join(blocks)+"\n")
