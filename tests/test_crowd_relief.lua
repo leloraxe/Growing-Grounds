@@ -26,6 +26,7 @@ local function tmap(values, kind)
                 get = function() return self.values[tier] end,
                 set = function(_, v)
                     if W.refuse == kind then error('refused ' .. kind) end
+                    if W.refuseOnce and W.refuseOnce[kind] then W.refuseOnce[kind] = nil; error('refused once ' .. kind) end
                     assert(type(v) == 'number' and v == v and v >= 0, kind .. ' tier ' .. tier .. ' is written a number')
                     W.writes = W.writes + 1; self.values[tier] = v
                 end})
@@ -57,7 +58,8 @@ local function start(opts)
     W.pawn, W.controller, W.clock = pawn, controller, clock
     W.pals = {pawn}; for i = 2, 41 do W.pals[i] = pal(i) end
     local function base(x, y, range)
-        local b = obj({AreaRange = range}); function b:GetTransform() return {Translation = {X = x, Y = y, Z = 0}} end
+        local b = obj({AreaRange = range, bTemporary = false}); function b:GetTransform() return {Translation = {X = x, Y = y, Z = 0}} end
+        function b:IsAvailable() return self.available ~= false end
         return b
     end
     W.bases = {base(0, 0, 7000), base(100000, 0, nil)}
@@ -231,15 +233,38 @@ end
 do
     start({guest = true}); W.refuse = 'Shooter'
     second()
-    assert(logged('could not write the importance values') == 1 and Mod.state().applied == 0, 'said once')
+    assert(logged('could not write the importance values') == 1 and Mod.state().applied == -1, 'said once; the way back was refused too: still owed')
     W.refuse = nil
     local finds = W.finds
     second(); isStep(3, 'a later try goes in')
-    start({guest = true}); W.refuse = 'Actor'; second(5); W.refuse = nil
+    start({guest = true}); W.refuse = 'Actor'; second(5)
+    assert(Mod.state().dead == true and Mod.state().applied == -1 and logged('could not write') == 1, 'after three refusals it eases no more, said once')
+    W.refuse = nil; second()
+    isGame('the restore still owed is done once the game takes writes again'); assert(Mod.state().applied == 0)
     local writes = W.writes; second(10)
-    assert(W.writes == writes and Mod.state().dead == true and logged('could not write') == 1, 'after three refusals it stops for the session')
-    assert(p().CharacterImportance_NearDistance == 5000 and p().CharacterImportance_FarDistance == 10000, 'the distances are the game\'s')
+    assert(W.writes == writes and Mod.state().dead == true, 'then it stops for the session')
     assert(finds > 0)
-    print('PASS: a refused write puts the game\'s values back; three refusals stop it for the session')
+    print('PASS: a refused write puts the game\'s values back; three refusals stop it for the session, once the game\'s values are back')
+end
+
+-- 10. The write and then the way back both refused (review of 20 Dec 2026): the game's values are still owed, and come back
+do
+    start({guest = true}); W.refuseOnce = {Controller = true, Actor = true}
+    second()
+    assert(Mod.state().applied == -1 and logged('tried again each second') == 1, 'neither the ladder nor the game\'s values went in whole')
+    W.at = {X = 7600, Y = 0}; second()
+    isGame('out of the base, the next second'); assert(Mod.state().applied == 0 and Mod.state().dead ~= true)
+    W.at = {X = 0, Y = 0}; second(); isStep(3, 'back in the base, the ladder goes in')
+    print('PASS: a restore that was refused is done at the next second, in the base or out of it')
+end
+
+-- 11. A raid arena or a base being taken down is not a base (as everywhere in the mod)
+do
+    start({guest = true}); W.bases[1].bTemporary = true
+    second(12); assert(W.writes == 0 and #Mod.state().bases == 1, 'a temporary base: nothing eased')
+    start({guest = true}); W.bases[1].available = false
+    second(12); assert(W.writes == 0, 'a base that is not available: nothing eased')
+    start({guest = true}); second(); isStep(3, 'a real base')
+    print('PASS: nothing is eased in a raid arena or in a base being taken down')
 end
 os.time = realTime

@@ -1,6 +1,6 @@
 -- Crowd relief (PK, 19 Dec 2026: "optimise the game with lots of pals in base", then "a slider for it"). While the
--- local player stands in a base, the Pals outside the camera's view are updated less often; everything in view keeps the game's own
--- values. The why and the measurements are in src/crowd_ladder.lua and GROWING-GROUNDS.md ("Bases très peuplées").
+-- local player stands in a base, the Pals outside the camera's view are updated less often; nothing in view is updated less often
+-- than the game does. The why and the measurements are in src/crowd_ladder.lua and GROWING-GROUNDS.md ("Bases très peuplées").
 --
 -- How: the game sorts every character into an importance tier and reads each tier's tick intervals from
 -- PalGameSetting.RuntimeOptimizeParameter. This module writes the two ring distances and the tier tables there (the
@@ -116,10 +116,12 @@ return function(E)
         local ok, err = pcall(write, p, state.game, want)
         if not ok then
             state.failed = state.failed + 1
-            pcall(write, p, state.game, nil)
-            state.applied = 0
+            -- The game's values go back. If that write fails too, -1 is no level the tick can want: it tries again each second.
+            local back = pcall(write, p, state.game, nil)
+            state.applied = back and 0 or -1
             if state.failed >= 3 then state.dead = true end
-            return once('write', 'crowd relief: could not write the importance values (' .. tostring(err) .. '); the game\'s own are back')
+            return once('write', 'crowd relief: could not write the importance values (' .. tostring(err) .. '); '
+                .. (back and 'the game\'s own are back' or 'putting the game\'s own back is tried again each second'))
         end
         local pals = settle()
         state.applied = level
@@ -136,7 +138,9 @@ return function(E)
         state.searched = now
         local list = {}
         for _, b in ipairs(E.objects.all('PalBaseCampModel')) do
-            local l = read(function() return b:GetTransform().Translation end)
+            -- A real base, as everywhere in the mod: not a raid arena (temporary), not one being taken down.
+            local real = read(function() return b:IsAvailable() and not b.bTemporary end)
+            local l = real and read(function() return b:GetTransform().Translation end)
             local x, y = l and read(function() return l.X end), l and read(function() return l.Y end)
             local r = read(function() return b.AreaRange end)
             if type(x) == 'number' and type(y) == 'number' then
@@ -170,8 +174,8 @@ return function(E)
 
     -- Once a second (main.lua). With the slider at 0 and nothing written, it reads nothing.
     function C.tick()
-        if state.dead then return end
-        local level = C.level()
+        if state.dead and state.applied == 0 then return end
+        local level = state.dead and 0 or C.level() -- given up: nothing more is eased, but a restore still owed is done
         if level == 0 and state.applied == 0 then return end
         if E.runtime.dedicatedServer() ~= false then return end
         local context = world()

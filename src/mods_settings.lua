@@ -602,6 +602,15 @@ return function(E)
         end)
     end
 
+    -- A keyboard or gamepad step of a slider row goes through the slider widget's own AddConstantValue / AddPercent, not
+    -- through its "moved" event (review of 20 Dec 2026): the row is read when the step is called, and once more a moment
+    -- later in case the hook ran before the widget took its new value.
+    local function stepped(context)
+        changed(context)
+        local fired = context:get()
+        later(50, function() if valid(fired) then changed({get = function() return fired end}) end end)
+    end
+
     -- The game applies its settings (the window calls ApplySettings on each of its pages when the player confirms; the Game
     -- Settings page is the window's, found through it): ours go to config.lua and into the live table.
     local function apply(context)
@@ -657,6 +666,7 @@ return function(E)
             hook(CHANGED, changed)
             hook(CHANGED_LR, changed)
             hook(K.SLIDER .. K.MOVED, changed) -- the crowd relief slider: the event the stand panel's sliders use
+            for _, event in ipairs({':AddConstantValue', ':AddPercent'}) do hook(K.SLIDER .. event, stepped) end
             if not build(owner) then
                 if again then later(500, function() adopt(owner, false) end) else once('Mod Settings tab: the Settings window was not ready') end
             end

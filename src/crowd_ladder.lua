@@ -10,8 +10,10 @@
 -- view" is the camera's frame alone: a Pal hidden by a wall in front of the player counts as in view, measured 19 Dec):
 --   - the Near ring is pulled in (50 m -> 3 m) and the Mid ring ends where Near ended, so the game's own "in view /
 --     out of view" split applies inside the old Near distance;
---   - in view, a Pal keeps exactly the values the game gives it today at that distance (tier 4 takes the Near values,
---     tier 5 the Mid ones);
+--   - in view, a Pal is never updated less often than the game does today at that distance: tier 4 takes the Near
+--     values, tier 5 the Mid ones. With two ring distances only, tier 5 runs from the old Near distance to Farthest,
+--     so past the old Far distance (100 m) a Pal in view gets the Mid values where the game gives it its Far ones, and
+--     an unseen Pal's AI the Mid ones too (review of 20 Dec 2026; what that costs with a long open view is not measured);
 --   - out of view, inside the old Near distance (tier 6): movement and logic ticks are eased with s; the animation tick
 --     stays at full rate (it costs nothing unseen and makes the Pal animate on the very frame it comes into view) and
 --     the AI tables keep the Near values, so a host's Pals think as fast as the game makes them;

@@ -862,3 +862,25 @@ do
     run(500);assert(#rowsOf(box)==28,'the panel lives on')
     say('PASS: each clip is a video over its still: opened once the stills are in, takes the still\'s place at its first frame, pauses while hidden, closes with its window; missing, refused or failing, the still stays')
 end
+
+-- 12. The crowd relief slider (review of 20 Dec 2026): a drag marks the window, and so does a keyboard or gamepad step, which
+--     goes through the slider widget's AddConstantValue / AddPercent and not through its "moved" event; Apply writes the whole step
+do
+    local STEP_A,STEP_P=OPT..'WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C:AddConstantValue',
+        OPT..'WBP_OptionSettings_ListContentSlider.WBP_OptionSettings_ListContentSlider_C:AddPercent'
+    put(SHIPPED);start();local w=appear();local box=ours(w);local rows=rowsOf(box)
+    w:clickLeft('game');w:clickMenu(button(w))
+    local knob=rows[28].WBP_OptionSettings_ListContentSlider
+    assert(E.registers[STEP_A]==1 and E.registers[STEP_P]==1,'the two step functions are hooked once')
+    w.GameSettings.SomethingChanged=false
+    fire(SLIDE,knob);fire(STEP_A,knob);run(50);assert(w.GameSettings.SomethingChanged==false,'a hover, or a step that moved nothing: nothing to apply')
+    fire(STEP_A,obj({}));run(50);assert(w.GameSettings.SomethingChanged==false,'a slider of the game or of another panel is not ours')
+    knob.CurrentValue=6;fire(STEP_A,knob);assert(w.GameSettings.SomethingChanged==true,'a keyboard or gamepad step is a change')
+    w.GameSettings.SomethingChanged=false;run(50);assert(w.GameSettings.SomethingChanged==false,'the second look finds the same value')
+    fire(STEP_P,knob);knob.CurrentValue=7;assert(w.GameSettings.SomethingChanged==false,'a hook that ran before the widget took its value')
+    run(50);assert(w.GameSettings.SomethingChanged==true,'is caught a moment later')
+    knob.CurrentValue=9.6;fire(SLIDE,knob);fire(APPLY,w.GameSettings)
+    assert(get():find('    crowdRelief = 10,\n',1,true) and GG.config.crowdRelief==10,'a drag to 9.6 is saved as the whole step 10; the live table follows: '..get():sub(-200))
+    noErrors('slider');noGuesses('slider')
+    say('PASS: the slider row: a drag, a keyboard or a gamepad step mark the window; apply writes the whole step')
+end

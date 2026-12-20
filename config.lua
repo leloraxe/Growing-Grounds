@@ -169,9 +169,9 @@ return {
     -- you, the timers of eggs, workbench queues and expeditions, and how many Pals work; outside a base the timers sit
     -- under the quest tracker). On your machine.
     basePanel = true,
-    -- Crowd relief, 0 to 10 (default 3; 0 = off, the game's own values). While you stand in a base, the Pals outside your
-    -- camera's view (behind you) are updated less often, more so at each step, which raises the frame rate in a crowded
-    -- base; everything in the camera's view keeps the game's own values, a Pal hidden by a wall in front of you included. On your machine. Not where you host other players, nor on a
-    -- dedicated server.
+    -- Crowd relief, a whole number from 0 to 10 (default 3; 0 = off, the game's own values). While you stand in a base,
+    -- the Pals outside your camera's view (behind you) are updated less often, more so at each step, which raises the
+    -- frame rate in a crowded base; nothing in the camera's view is updated less often than the game does, a Pal hidden
+    -- by a wall in front of you included. On your machine. Not where you host other players, nor on a dedicated server.
     crowdRelief = 3,
 }

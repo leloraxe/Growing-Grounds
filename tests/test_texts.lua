@@ -399,7 +399,7 @@ do
     local rows = {'modsLooksTitle','modsShowColors','modsShowGlyphs','modsResearchColors','modsResearchParallax',
         'modsEffectHeight','modsChestLabel','modsVersionWarning','modsSpheresTitle','modsLabTitle','modsChestsTitle','modsDockSpheres',
         'modsCareTitle','modsBedSnap','modsStuckPals','modsBedCount',
-        'modsBaseColors','modsColorResearch','modsBaseGlyphs','modsPanelTitle','modsBasePanel'}
+        'modsBaseColors','modsColorResearch','modsBaseGlyphs','modsPanelTitle','modsBasePanel','modsCrowdTitle','modsCrowdRelief'}
     local en = Texts.get('en')
     assert(en.modsLooksTitle == 'Base colours and glyphs' and en.modsShowColors == 'Show base colours' and en.modsShowGlyphs == 'Show base glyphs'
         and en.modsResearchColors == "Research lab in each work's colour" and en.modsResearchParallax == 'Research lab background in motion')
