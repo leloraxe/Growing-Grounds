@@ -57,7 +57,7 @@ env.preview=dofile(root .. 'src/preview.lua')(env)
 local UI = dofile(root .. 'src/ui.lua')(env, Runtime)
 env.chestUI=dofile(root .. 'src/chest_ui.lua')(env)
 local WorldSettings = dofile(root .. 'src/world_settings.lua')(env)
--- Working Pals at a base (a Nexus request, 19 Dec 2026): the game's limit of 50 becomes 100 (src/worker_limit.lua), on every
+-- Working Pals at a base (a Nexus request, 19 Dec 2026): the game's limit of 50 becomes 150 (src/worker_limit.lua), on every
 -- machine. At load; the moment the game makes an option subsystem (one a map, below, before a screen reads it); and by
 -- each refresh, which only reads once the limit is raised.
 local WorkerLimit = dofile(root .. 'src/worker_limit.lua')(env)
