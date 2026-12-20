@@ -34,13 +34,15 @@ At a glance
 - A Monitoring Stand with rules: break hours, break groups, rest on low SAN, eat their fill, and which wild Pals to fight.
 - Base card: the Pals that need you, egg, workbench and expedition timers, and who works, in one card.
 - Base care: sleepy Pals laid on their bed, stuck Pals freed, beds counted only for Pals that sleep.
+- More working Pals: the game's limit of 50 working Pals in a base goes up to 150.
+- Crowded bases: Pals outside your view are updated less often, for a smoother frame rate in a busy base.
 - Base colours: research 17 colours in the lab (3 more are free), then paint your Palbox and border.
 - A sphere in the dock: throw a Pal Sphere at your Palbox and it stays in the dock.
 - Base glyphs: a sign over your Palbox, earned by deeds, seen from far away.
 - A lab in colour: each research tree, its levels, nodes and background in the colour of its work.
 - An upgrade you can see: a wave crosses your base and its border steps out.
 
-Every feature can be turned off in Settings, Mod Settings, Growing Grounds (or in config.lua on a dedicated server). The six base bonuses are set per world in World Settings.
+Every feature can be turned off in Settings, Mod Settings, Growing Grounds (or in config.lua on a dedicated server). The six base bonuses are set per world in World Settings. More working Pals changes nothing until you raise the game's own slider.
 
 Bigger bases
 
@@ -94,6 +96,14 @@ In a base, the base panel reads as one card in the game's own look. Under Base I
 
 [Image: base-card.png — In game, left: the base card with the missions under "Base Info", "Needs you" (three Pals with their pictures: two injured, one low on SAN), "Base timers" (Egg ×10, Ready) and "Pal Work Mode" (Working 5, Idle 4). Right, away from the base: the timers alone under the quest tracker.]
 
+More working Pals
+
+The game stops at 50 working Pals in a base. With Growing Grounds, the game's own working-Pals slider in World Settings goes up to 150 (on a dedicated server, BaseCampWorkerMaxNum in PalWorldSettings.ini, with the mod on the server). Nothing changes until you raise it yourself; how many Pals a base then takes still grows with its level. Keep the mod installed in a world set above 50: loaded without it, the game counts 50 again and removes the Pals above its count when a player walks into the base.
+
+Crowded bases
+
+A base full of Pals slows the game down, because the game updates every Pal within 50 m at full rate, even the ones behind you. While you stand in a base, Growing Grounds eases the Pals outside your camera's view: they move and update less often, and take their full rate back as they come into view. Nothing in view is updated less often than the game does, a Pal hidden by a wall in front of you included. Ease Pals out of view in Mod Settings is a slider from 0 to 10: it starts at 3, each step eases a little more, and 0 turns it off and gives the game's own behaviour back. It is a choice of your own machine; it is off on a dedicated server and where you host other players. Tell us what it changes in your base: how many Pals, and your frame rate before and after.
+
 Base colours
 
 Research one of 17 colours at the end of a lab tree; it takes a Pal with work level 8 in that tree's work. Then open Base Upgrade at your Palbox: a card beside it paints the Palbox and your base's border, for every player to see. The game's teal, Plum and Rose are always free. The lab itself takes each work's colour too, its Lv.8 band included.
@@ -131,7 +141,7 @@ Known issues: https://github.com/leloraxe/Growing-Grounds#testing-and-current-li
 
 Going back to the game's sizes
 
-Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. Without the reset nothing is lost: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
 
 More from LeLorax
 
