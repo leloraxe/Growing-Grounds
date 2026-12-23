@@ -307,6 +307,7 @@ local function world(opts)
         assert(outer.alive)
         if class==E.media.MediaPlayer then
             local m=obj({name='player'});m.state='made';E.players[#E.players+1]=m
+            function m:GetFullName() return 'MediaPlayer /Transient.'..self.name..self.address end
             function m:SetLooping(v) self.looping=v end
             function m:OpenSource(src) assert(src.FilePath,'a file to play');self.source=src;if opts.noVideo then return false end self.state='playing';return true end
             function m:Play() if E.playFails then error('Play failed') end self.state='playing' end
@@ -836,10 +837,28 @@ do
     assert(E.players[1].state=='paused' and E.players[2].state=='paused','hidden: paused')
     box:SetVisibility(4);run(500)
     assert(E.players[1].state=='playing' and E.players[2].state=='playing','shown again: playing')
-    -- a new window empties the records: the old videos close
-    E.notify(newWindow())
+    -- A re-used address must never make a stale queued call safe. Count
+    -- even calls hidden by pcall or by the settings timer's guard.
+    local touches=0
+    local function stale() touches=touches+1;error('retired object') end
+    local function retire(owner)
+        owner.GetAddress,owner.IsValid=stale,stale
+        for _,m in ipairs(E.players) do
+            m.IsValid,m.GetFullName,m.Close,m.Play,m.Pause=stale,stale,stale,stale,stale
+        end
+    end
+    E.notify(newWindow({address=w.address}))
+    retire(w);run(500);run(300)
+    assert(touches==0,'replaced window was accessed')
+    put(SHIPPED);start();w=appear();showOurs(w);for _=1,14 do run(100) end
+    assert(#E.players==3,'travel with three active previews')
+    E.mapHook();retire(w);run(500);run(300);run(100)
+    assert(touches==0 and #E.jobs==0,'a stale callback touched the old window or player after travel')
+    w=appear();showOurs(w);for _=1,14 do run(100) end
+    assert(#E.players==6 and E.players[4].state=='playing','a fresh page can play videos after travel')
+    E.players[4].name='recycled';E.players[5].alive=false
     run(500)
-    assert(E.players[1].state=='closed' and E.players[2].state=='closed','a window built anew closes the old videos')
+    assert(E.players[4].state~='closed' and E.players[5].state~='closed','no close on invalid or recycled players')
     -- a video missing: its still stays, said once; the other plays
     os.remove(dir..'/assets/settings-upgrade.mp4')
     put(SHIPPED);start();w=appear();box=ours(w);showOurs(w);for _=1,14 do run(100) end
@@ -860,7 +879,7 @@ do
     assert(E.players[1].state=='closed' and logged('settings-upgrade.mp4 stopped: ')==1 and #errors==0,'a failing player: closed, said, no error out of the timer')
     assert(not glow.resource and glow.texture.name=='settings-upgrade','its still is back')
     run(500);assert(#rowsOf(box)==28,'the panel lives on')
-    say('PASS: each clip is a video over its still: opened once the stills are in, takes the still\'s place at its first frame, pauses while hidden, closes with its window; missing, refused or failing, the still stays')
+    say('PASS: previews pause while hidden, ignore retired windows and players, restart after travel and fall back to stills')
 end
 
 -- 12. The crowd relief slider (review of 20 Dec 2026): a drag marks the window, and so does a keyboard or gamepad step, which
