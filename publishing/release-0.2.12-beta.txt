@@ -1,0 +1,24 @@
+Growing Grounds 0.2.12-beta — Mod Settings and Base Info
+
+Opening Mod Settings at the title screen could cause a crash when you
+loaded a world. Growing Grounds now cancels pending preview work when
+you change maps or open a new settings window.
+
+When space is tight, a compatible version of Palished can move Base Info
+separately. Missions, timers and work stay together. Playing without
+Palished keeps the usual Growing Grounds layout.
+
+This update builds on 0.2.10-beta with the same gameplay and defaults.
+Back up the world and each BaseRangeGrowth folder. Update the server and
+all clients together, keeping each machine's settings and state files.
+INSTALL.txt covers installation and rollback to 0.2.10-beta.
+
+We'd love to hear how the update works in your world. Share your experience
+or report a bug so we can investigate. Please include your game and UE4SS
+versions, the steps you took and whether you were hosting or joining.
+
+Nexus Mods — https://www.nexusmods.com/palworld/mods/6047?tab=posts
+CurseForge — https://www.curseforge.com/palworld/lua-code-mods/growing-grounds
+GitHub — https://github.com/leloraxe/Growing-Grounds/issues
+
+Made with OpenAI Codex and Claude under lelorax's direction.

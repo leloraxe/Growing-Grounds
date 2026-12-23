@@ -1,4 +1,23 @@
-Growing Grounds 0.2.10-beta — internal mod ID BaseRangeGrowth
+Growing Grounds 0.2.12-beta — internal mod ID BaseRangeGrowth
+
+Upgrading from 0.2.10-beta
+
+This compatibility update keeps your settings and save format. Follow
+"Install or update" below on the host and all clients. Keep a separate
+backup of each complete BaseRangeGrowth folder alongside the world backup.
+Copy the new folder into the same loader location, then restore the files
+listed in step 4 from that machine's backup before starting the game.
+Palished is optional. No new settings or dependencies are required.
+
+Rolling back to 0.2.10-beta
+
+Save and close all clients and the server. Back up the current world and
+mod folders. Replace each BaseRangeGrowth folder with its saved 0.2.10-beta
+copy, keeping that machine's current settings and state files from step 4.
+Restart with the mod enabled. Do not run a vanilla reset for this rollback.
+On 0.2.10-beta, load the world before opening Mod Settings to avoid a
+possible crash. Restore an older world backup only if needed, together
+with the matching state files. That discards newer progress.
 
 How to install
 
