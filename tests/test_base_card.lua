@@ -203,6 +203,17 @@ print('PASS: needs worst first (sick, injured, hungry, then the lowest SAN under
 
 -- 2. The card in the panel ------------------------------------------------------------------------------------------------
 local toggle = panel.VerticalBox_SimpleInfoToggle_01
+local function marker()
+    local found
+    for _, child in ipairs(toggle.children) do
+        if child.name:match('^OPK_BaseSplit_') then
+            assert(not found and child.name:match('^OPK_BaseSplit_v1_%x+$'), 'one v1 marker with a hex suffix')
+            assert(child.class == 'VerticalBox' and child:GetVisibility() == 1 and child:GetParent() == toggle)
+            found = child
+        end
+    end
+    return found
+end
 local function names(box) local t = {} for i, c in ipairs(box.children) do t[i] = c.name:match('^GG_Card_%x+_(%a+)$') or c.name end return table.concat(t, ',') end
 local function section(key) for _, c in ipairs(toggle.children) do if c.name:find(key .. '$') then return c end end end
 local function read(key)
@@ -228,7 +239,8 @@ local function pictures()
 end
 local items = {{kind = 'egg', ready = true}, {kind = 'egg', seconds = 695}}
 assert(C.update(canvas, items, true) == true, 'the card shows while the panel is on screen')
-assert(names(toggle) == 'Needs,Timers,Work,Holder', 'our three sections, then the holder: ' .. names(toggle))
+local first = assert(marker())
+assert(names(toggle) == 'Needs,Timers,Work,' .. first.name, 'only the three sections and holder: ' .. names(toggle))
 assert(names(panel.VerticalBox_All) == 'CampName,Overlay_SimpleInfoToggle_01,VerticalBox_SimpleInfoToggle_01', 'the missions under the base\'s name: ' .. names(panel.VerticalBox_All))
 assert(names(panel.outer) == 'CanvasPanel_BaseInfo,CanvasPanel_Resource', names(panel.outer))
 assert(panel.VerticalBox_All.children[2].Slot.SetPaddingValue.Top == 4, 'the missions 4 units under the name, as the card\'s sections')
@@ -239,6 +251,7 @@ assert(line and line.class == 'Image' and line.Slot.SetPositionValue.Y == 24 and
     and line.Slot.SetAnchorsValue.Maximum.X == 1 and line.color.A == 0.16, 'a 1-unit line across Base Info where its counts began')
 assert(panel.counts.Slot.at.Y == 28, 'the counts 4 units lower, as the missions\' first row under its line: ' .. panel.counts.Slot.at.Y)
 local holder = toggle.children[4]
+assert(first == holder and #toggle.children == 4, 'the holder itself signals support')
 assert(holder.visibility == 1 and names(holder) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'the game\'s blocks out of sight')
 assert(read('Needs') == 'Needs you|3,Bushi Noct|Hungry,Tarantriss|Low SAN (31),Mozzarina|Low SAN (44)', read('Needs'))
 assert(read('Timers') == 'Base timers|,Egg|Ready,Egg|11:35', read('Timers'))
@@ -282,7 +295,9 @@ language = 'en'
 print('PASS: the card in the panel: needs by name with the Pal\'s picture in the game\'s warning look, the timers, the game\'s work mode with the counts; the game\'s blocks kept out of sight')
 
 -- 3. Switched off: the game's blocks back in their order and slots; on again: built again -------------------------------
+assert(marker() == first, 'refreshes retain the original marker')
 C.update(canvas, {}, false)
+assert(not marker() and not first:GetParent(), 'the marker leaves with the card')
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', names(toggle))
 assert(toggle.children[2].Slot.SetPaddingValue.Top == 2 and toggle.children[3].Slot.SetSizeValue.SizeRule == 0, 'their slots as they were')
 assert(names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', 'the base box as it was: ' .. names(panel.VerticalBox_All))
@@ -293,13 +308,15 @@ assert(panel.outer.children[2].Slot.SetPaddingValue.Top == 14, 'with their slot'
 C.update(canvas, {}, false)
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', 'off twice: nothing moves')
 C.update(canvas, {}, true)
-assert(names(toggle) == 'Needs,Timers,Work,Holder', 'on again: ' .. names(toggle))
+local second = assert(marker())
+assert(second.name ~= first.name and names(toggle) == 'Needs,Timers,Work,' .. second.name, 'new marker after re-enable')
 -- a new world: forgotten, built in the new panel
 C.forget()
 panel = panelOf(); canvas.WBP_IngameMenu_Task_Simple = panel; function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
 toggle = panel.VerticalBox_SimpleInfoToggle_01
 C.update(canvas, {}, true)
-assert(names(toggle) == 'Needs,Timers,Work,Holder', 'built in the new panel')
+local third = assert(marker())
+assert(third.name ~= first.name and third.name ~= second.name and names(toggle) == 'Needs,Timers,Work,' .. third.name)
 -- a panel of another shape: the game's is kept, said once
 C.forget()
 panel = panelOf(); panel.Canvas_RemainPalNum = nil; canvas.WBP_IngameMenu_Task_Simple = panel
@@ -316,4 +333,19 @@ function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
 toggle = panel.VerticalBox_SimpleInfoToggle_01
 assert(C.update(canvas, {}, true) == true and names(panel.VerticalBox_All) == 'CampName,VerticalBox_SimpleInfoToggle_01', names(panel.VerticalBox_All))
 assert(logs[#logs]:find('missions left in place', 1, true), logs[#logs])
+assert(not marker() and names(toggle) == 'Needs,Timers,Work,Holder', 'unknown mission layout stays grouped')
+-- The counts are still in CampName, but the header no longer moves on its own as a sibling.
+C.restore()
+panel = panelOf(); canvas.WBP_IngameMenu_Task_Simple = panel
+function panel:GetOwningPlayer() return canvas:GetOwningPlayer() end
+toggle = panel.VerticalBox_SimpleInfoToggle_01
+local wrapper = gameBlock('WrappedHeader')
+panel.VerticalBox_All.children[1] = wrapper
+wrapper.parent = panel.VerticalBox_All
+panel.camp.parent = nil
+wrapper:AddChild(panel.camp)
+assert(C.update(canvas, {}, true) and not marker() and names(toggle) == 'Needs,Timers,Work,Holder')
+C.restore()
+assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum')
+print('PASS: one collapsed holder, stable refresh, withdrawal, unique rebuilds and grouped fallback')
 print('PASS: switched off the game\'s panel is back as it was; a new world gets a new card; a panel of another shape is left alone; the missions moved under Base Info and back, their two dots hidden and back, a line under Base Info and gone, left alone when not where known')
