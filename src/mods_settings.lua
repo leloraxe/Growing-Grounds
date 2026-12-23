@@ -333,7 +333,14 @@ return function(E)
     local function valid(o) return E.valid(o) end
     local function live(o) return valid(o) and not o:HasAnyFlags(0x30) end
     local once = E.util.newOnce()
-    local function later(ms, fn) ExecuteInGameThreadWithDelay(ms, function() E.guard('Mod Settings tab timer', fn) end) end
+    -- Loading a map or creating a window replaces the page table. Cancel
+    -- queued work by Lua identity before reading even a stale widget address.
+    local function later(ms, fn)
+        local scheduled = pages
+        ExecuteInGameThreadWithDelay(ms, function()
+            if pages == scheduled then E.guard('Mod Settings tab timer', fn) end
+        end)
+    end
     local function child(panel, name)
         for i = 0, panel:GetChildrenCount() - 1 do
             local c = panel:GetChildAt(i)
@@ -365,13 +372,16 @@ return function(E)
     -- the two instead of 1.5 MB of frame sheets) played by the engine's own media player over its still, a JPEG: the video
     -- takes the still's place once it has drawn a frame (its texture has a width), so a game that cannot play it keeps the
     -- still. Under Proton the game plays MP4 and refuses WebM (Palished, 2026-12-15). It plays while our tab is on screen,
-    -- is paused else, and is closed with its window. The texture in the image's brush holds the player, the player its
+    -- is paused else, and is released with its window. The texture in the image's brush holds the player, the player its
     -- source. An error stops that clip alone and puts its still back.
     local MEDIA = '/Script/MediaAssets.'
+    local function currentPlayer(pic)
+        return valid(pic.player) and pic.player:GetFullName() == pic.playerName
+    end
     local function close(pic)
-        local player = pic.player
-        pic.player = nil
-        if player then pcall(function() player:Close() end) end
+        -- Only a playback error on the live page needs an explicit close.
+        pcall(function() if currentPlayer(pic) then pic.player:Close() end end)
+        pic.player, pic.media = nil, nil
     end
     local function open(owner, pic)
         local f = io.open(E.root .. pic.video, 'rb')
@@ -389,14 +399,14 @@ return function(E)
         if not player:OpenSource(source) then
             return once('Mod Settings tab: the game cannot play ' .. pic.video .. '; its still stays')
         end
-        pic.player, pic.media, pic.playing = player, media, true
+        pic.player, pic.playerName, pic.media, pic.playing = player, player:GetFullName(), media, true
         once('open ' .. pic.video, string.format('Mod Settings tab: %s opened in %.0f ms', pic.video, (os.clock() - began) * 1000))
     end
     -- A clip's player follows our tab: playing while it is on screen, paused else; its first frame takes the still's place.
     local function watch(pic, shown)
         if not pic.player then return end
         local ok, err = pcall(function()
-            assert(valid(pic.player), 'its player is gone')
+            assert(currentPlayer(pic), 'its player is gone')
             if shown ~= pic.playing then
                 pic.playing = shown
                 if shown then pic.player:Play() else pic.player:Pause() end
@@ -415,19 +425,17 @@ return function(E)
     end
     -- Our pictures come in while our tab is on screen, one a step; then the clips' videos are opened, one a step. It ends
     -- when the window is gone or built anew (pages emptied, or the panel's name no longer read at its handle: closed widgets'
-    -- memory goes to new objects), and closes the videos. A picture missing or refused stays an empty box, said once.
-    function load(owner, p)
+    -- memory goes to new objects). Unreal owns the old page's media. Never
+    -- invoke a method on a retired player, even from inside pcall.
+    function load(owner, p, address)
         local at, opened, spent, worst = 0, 0, 0, 0
         local function alive()
-            if pages[owner:GetAddress()] ~= p or not live(owner) or not valid(p.box) then return false end
+            if pages[address] ~= p or not live(owner) or not valid(p.box) then return false end
             local ok, path = pcall(function() return p.box:GetFullName() end)
             return ok and path == p.path
         end
         local function step()
-            if not alive() then
-                for _, pic in ipairs(p.pictures) do close(pic) end
-                return
-            end
+            if not alive() then return end
             local shown = p.box:IsVisible() and ModsTab.shown(owner)
             for _, pic in ipairs(p.pictures) do watch(pic, shown) end
             if not shown then return later(IDLE, step) end
@@ -567,11 +575,11 @@ return function(E)
         end
         fill(p)
         assert(ModsTab.ready(owner, box), 'could not add the Growing Grounds tab to the Mod Settings page')
-        pages[owner:GetAddress()] = p
-        if #p.pictures > 0 then load(owner, p) end
+        pages[address] = p
+        if #p.pictures > 0 then load(owner, p, address) end
         -- once the rows have been built on screen, the values again (as Palished settles its own rows)
         later(300, function()
-            if valid(owner) and not owner.GameSettings.SomethingChanged and pages[owner:GetAddress()] == p then fill(p) end
+            if pages[address] == p and live(owner) and not owner.GameSettings.SomethingChanged then fill(p) end
         end)
         E.log(string.format('Mod Settings tab: ready in the Mod Settings menu, %d rows (built in %.0f ms)', #p.rows,
             (os.clock() - began) * 1000))

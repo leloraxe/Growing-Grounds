@@ -295,6 +295,18 @@ return function(E, T)
         if after and full(read(function() return after:GetParent() end)) ~= full(m.outer) then after = nil end
         insert(m.outer, m.widget, m.props, after)
     end
+    -- A placement reader may move CampName alone on this layout. Advertise
+    -- only after the counts and divider are in the header and the missions
+    -- and work are separate siblings. A different layout keeps the old name.
+    local buildNumber = 0
+    local function splitReady(k)
+        if not k.line or not k.missions or kind(k.toggle) ~= 'VerticalBox' then return false end
+        local all = k.panel.VerticalBox_All
+        local camp = full(k.line.line:GetParent())
+        return camp and camp == full(all:GetChildAt(0))
+            and full(k.missions.widget) == full(all:GetChildAt(1))
+            and full(k.toggle) == full(all:GetChildAt(2))
+    end
     local refused = {}
     local function build(canvas, panel, name)
         local toggle = read(function() return panel.VerticalBox_SimpleInfoToggle_01 end)
@@ -307,10 +319,12 @@ return function(E, T)
             if not refused[name] then refused[name] = true; E.log('Base card: the base panel is not as expected, the game\'s is kept') end
             return
         end
-        local tag = string.format('GG_Card_%x%04x_', os.time() % 0x10000, math.random(0, 0xFFFF))
+        buildNumber = buildNumber + 1
+        local id = string.format('%x%04x', os.time() % 0x10000, math.random(0, 0xFFFF))
+        local tag = 'GG_Card_' .. id .. '_'
         local tree = canvas.WidgetTree
-        local function native(class, n)
-            local w = StaticConstructObject(StaticFindObject('/Script/UMG.' .. class), tree, FName(tag .. n))
+        local function native(class, n, exactName)
+            local w = StaticConstructObject(StaticFindObject('/Script/UMG.' .. class), tree, FName(exactName or tag .. n))
             assert(valid(w), 'Cannot create ' .. n)
             return w
         end
@@ -356,8 +370,6 @@ return function(E, T)
             k.sections[key] = s
             return s
         end
-        k.holder = native('VerticalBox', 'Holder') -- the game's blocks, out of sight
-        k.holder:SetVisibility(1)
         for _, w in ipairs(game) do w:RemoveFromParent() end
         k.needs = section('Needs', C.NEED_ROWS, valid(warnFrom) and warnFrom or nil, true)
         k.timers = section('Timers', C.TIMER_ROWS)
@@ -365,10 +377,16 @@ return function(E, T)
         for _, key in ipairs({'Needs', 'Timers', 'Work'}) do
             toggle:AddChildToVerticalBox(k.sections[key].box):SetPadding({Left = 0, Top = 4, Right = 0, Bottom = 0})
         end
-        toggle:AddChildToVerticalBox(k.holder)
-        for _, w in ipairs(game) do k.holder:AddChildToVerticalBox(w) end
         k.missions = moveMissions(panel, toggle)
         k.line = baseInfoLine(panel, native)
+        -- Publish by attaching the existing collapsed holder last. Restore
+        -- removes that same child, so no separate marker can outlive the card.
+        local marker = read(function() return splitReady(k) end)
+            and string.format('OPK_BaseSplit_v1_a%s%08x', id, buildNumber)
+        k.holder = native('VerticalBox', 'Holder', marker)
+        k.holder:SetVisibility(1)
+        for _, w in ipairs(game) do k.holder:AddChildToVerticalBox(w) end
+        toggle:AddChildToVerticalBox(k.holder)
         -- the game's "Pal Work Mode" label: the first text of its block that is not the mode itself
         local function label(x, depth)
             if not valid(x) or depth > 8 then return end
@@ -395,8 +413,8 @@ return function(E, T)
         if not K then return end
         local k = K; K = nil
         if not valid(k.toggle) then return end
-        for _, s in pairs(k.sections) do if valid(s.box) then read(function() s.box:RemoveFromParent() end) end end
         if valid(k.holder) then read(function() k.holder:RemoveFromParent() end) end
+        for _, s in pairs(k.sections) do if valid(s.box) then read(function() s.box:RemoveFromParent() end) end end
         for i, w in ipairs(k.game) do
             if valid(w) then read(function() w:RemoveFromParent() end); put(k.toggle, w, k.props[i]) end
         end

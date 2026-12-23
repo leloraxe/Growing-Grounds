@@ -167,6 +167,19 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 
 Before removing the mod, set `resetToVanilla = true` in the server's `config.lua`, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's `UE4SS.log` until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count when a player walks into the base. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. [INSTALL.txt](INSTALL.txt) has every step in its "Remove/reset" part.
 
+## What changes in 0.2.12-beta
+
+- Settings preview timers now stop when you leave the map or replace the
+  settings window. This addresses a crash when loading a world after
+  opening Mod Settings at the title screen.
+- Compatible versions of Palished can position Base Info separately when
+  the HUD gets crowded. Missions, timers and work stay together. Growing
+  Grounds also works on its own with the same layout as before.
+- This update builds on 0.2.10-beta. Gameplay, defaults and save formats
+  stay the same. Back up the world and each mod folder, then update the
+  server and clients together. [INSTALL.txt](INSTALL.txt) covers the files
+  to keep and how to return to 0.2.10-beta.
+
 ## What changes in 0.2.10-beta
 
 - **More working Pals:** the game's limit of 50 working Pals in a base goes up to 150. The
@@ -395,10 +408,8 @@ Workshop packaging route.
 
 ## Credits and permissions
 
-Built with OpenAI Codex and Claude under LeLorax's direction, including code,
-documentation and the original icon/glow assets. The author chose the behavior,
-tested it in game and supplies real gameplay media. No generated gameplay
-imagery or third-party game files are bundled.
+Made with OpenAI Codex and Claude under lelorax's direction. Gameplay images
+are captured in game. No third-party game files are bundled.
 
 Growing Grounds is unofficial. Palworld and its game assets belong to their
 respective owners. Follow [Pocketpair's mod guidelines](https://guideline.palworldgame.com/palworld-mod-guideline).
