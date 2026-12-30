@@ -153,14 +153,15 @@ return function(E)
         [3] = {180, 249, 72},   -- Planting, _02
         [4] = {247, 204, 0},    -- Generating Electricity, _03
         [5] = {254, 222, 157},  -- Handiwork, _04
-        [6] = {38, 213, 107},   -- Gathering, _05
+        [6] = E.ascension and {255, 255, 255} or {38, 213, 107},   -- Gathering, _05
         [7] = {194, 120, 42},   -- Lumbering, _06
         [8] = {152, 173, 221},  -- Mining, _07
-        [9] = {97, 78, 141},    -- Oil Extraction, _09
+        [9] = E.ascension and {255, 160, 88} or {97, 78, 141},    -- Oil Extraction, _09
         [10] = {183, 205, 85},  -- Medicine Production, _08
         [11] = {119, 241, 248}, -- Cooling, _10
-        [12] = {219, 159, 103}, -- Transporting, _11
-        [13] = {253, 191, 141}, -- Farming, _12
+        [12] = E.ascension and {66, 219, 245} or {219, 159, 103}, -- Transporting, _11
+        [13] = E.ascension and {126, 233, 174} or {253, 191, 141}, -- Farming, _12
+        [14] = E.ascension and {255, 255, 255} or nil, -- Labor Ascension
     }
     -- EPalWorkSuitability -> the number of its research icon, T_icon_Research_PalWork_NN_0 (WBP_ResearchEffectIcon's
     -- MainTypeIcons): the band icon is that work's once the game has loaded it.

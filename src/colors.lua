@@ -295,27 +295,30 @@ return function(E)
     -- tree whose band lists tribes or whose band could not be made (a copy could not keep the tribes; either way that tree
     -- keeps rank 7). A tree that fails costs only that tree its rank 8: the others still go in. Returns the map and, when
     -- any tree failed, a word for it; nil and a word when an assign table is not loaded yet.
-    local function addAssign(lab)
+    -- Ascension requests just its Handiwork source. Keep the color bands at rank 8.
+    local function addAssign(lab, project)
+        local definitions=project and {project} or C.COLORS
+        local targetRank=project and project.level or RANK
         local tables = {}
         for k, path in ipairs(ASSIGN) do
             tables[k] = E.objects.find(path)
             if not E.valid(tables[k]) then return nil, 'assign table ' .. path:match('[^.]+$') .. ' not loaded' end
         end
         local made, wrong = {}, {}
-        for i = 1, RESEARCHED do
+        for i = 1, project and 1 or RESEARCHED do
             local source
             local ok, err = pcall(function()
-                local rank = lab:FindRow(C.COLORS[i].rank)
-                if not rank then error('no rank row ' .. C.COLORS[i].rank) end
+                local rank = lab:FindRow(definitions[i].rank)
+                if not rank then error('no rank row ' .. definitions[i].rank) end
                 source = plain(rank.AssignDefineId)
             end)
             if not ok then
                 wrong[#wrong + 1] = tostring(err)
             elseif type(source) ~= 'string' or not source:match('^(.+)_%d+$') then
-                wrong[#wrong + 1] = 'no define name on ' .. C.COLORS[i].rank
+                wrong[#wrong + 1] = 'no define name on ' .. definitions[i].rank
             elseif made[source] == nil then
                 local base = source:match('^(.+)_%d+$')
-                local id = 'GG_' .. base .. '_' .. RANK
+                local id = 'GG_' .. base .. '_' .. targetRank
                 ok, err = pcall(function()
                     local sources = {}
                     for k, tbl in ipairs(tables) do
@@ -332,7 +335,7 @@ return function(E)
                     for k, tbl in ipairs(tables) do
                         local wanted = {WorkableTribeIDs = {}}
                         for _, key in ipairs(ASSIGN_FIELDS) do wanted[key] = sources[k][key] end
-                        wanted.WorkSuitabilityRank = RANK
+                        wanted.WorkSuitabilityRank = targetRank
                         local back = settle(tbl, id, wanted, {WorkableTribeIDs = true})
                         local n = tribes(back)
                         if n and n > 0 then error(id .. ' has tribes') end
@@ -348,6 +351,8 @@ return function(E)
         if #wrong > 0 then return made, table.concat(wrong, '; ') end
         return made
     end
+    -- Both research extensions share the same work bands and UE4SS enum fixup.
+    C.lab = {data = LAB, text = LAB_TEXT, bands = addAssign, settle = settle}
     -- Every row, written and read back field by field (Pak of Two's add-then-settle). true once all read back. The work
     -- bands go in first: a research row names its band. A band that is not there yet never holds a row back: the row goes
     -- in on its tree's own rank-7 band (the game drops a finished research whose row is missing at the next save), and

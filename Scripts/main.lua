@@ -1,4 +1,4 @@
--- BaseRangeGrowth 0.2.12-beta: settings preview lifetime and Base Info placement compatibility.
+-- BaseRangeGrowth 0.3.11-beta: Field Research Lab experimental build.
 local script = debug.getinfo(1, 'S').source:gsub('^@', '')
 local root = assert(script:match('^(.*[/\\])Scripts[/\\]main%.lua$'), 'Cannot resolve mod folder')
 assert(type(ExecuteInGameThreadWithDelay)=='function' and type(LoopInGameThreadWithDelay)=='function',
@@ -23,7 +23,7 @@ local function guard(label, fn)
     return ok, result
 end
 local function valid(object) return object and object:IsValid() end
-local VERSION = '0.2.12-beta'
+local VERSION = '0.3.11-beta'
 local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
 -- The helpers every module shares (src/util.lua): read, guid, find, int, u32, signed, newOnce, openState, writeState.
 env.util=dofile(root..'src/util.lua')(env)
@@ -81,6 +81,10 @@ env.versionRecord = dofile(root .. 'src/version_record.lua')(env)
 Structure.onModel(env.glyph.visitModel)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
+if Config.ascension == true and not Config.resetToVanilla then
+    env.ascension = dofile(root .. 'src/ascension_runtime.lua')(env)
+    env.fieldDesk = dofile(root..'src/field_desk.lua')(env,env.ascension.field)
+end
 local StandUI = dofile(root .. 'src/stand_ui.lua')(env)
 local StandPanel = dofile(root .. 'src/stand_panel.lua')(env)
 local ModsSettings = dofile(root .. 'src/mods_settings.lua')(env)
@@ -163,6 +167,7 @@ local function refresh()
         guard('base glyph records', function() env.glyph.serve(own, boxes) end)
         guard('version records', function() env.versionRecord.serve(own, boxes) end)
         guard('base colour texts', env.colors.writeTexts)
+        if env.ascension then guard('Ascension guilds', env.ascension.refresh) end
         refreshPeak.done(mark)
         pending = false
     end)
@@ -238,6 +243,7 @@ guard('lab band', LabBand.install)
 -- The research lab in each work's colour, from Palished (PK, 15 Dec 2026): its function rides lab band's TreeConstruct hook, and
 -- lab band tells it once the Lv.8 is set; screens only, so a dedicated server (no tree) never runs it.
 guard('lab colours', LabColors.install)
+if env.ascension then guard('Ascension hooks', env.ascension.install) end
 -- The colour rows must be in the lab's table before the world loads: the guild lists its research once, at the load
 -- (probe, 12 Dec), and a world that loads WITHOUT a row drops its finished colour at the next save (seen in game). So:
 --  * Added (mod start, every map pre-hook, every second) while config.lua's baseColors and colorResearch are on (PK, 13 Dec:
@@ -277,6 +283,12 @@ if type(RegisterLoadMapPreHook) == 'function' then
     end)
 end
 LoopInGameThreadWithDelay(1000, function() guard('base colour rows', colourRows) end)
+if env.ascension then
+    guard('Ascension rows', env.ascension.load)
+    RegisterLoadMapPreHook(function() guard('Ascension map', env.ascension.load) end)
+    RegisterLoadMapPreHook(env.fieldDesk.reset)
+    LoopInGameThreadWithDelay(1000, function() guard('Ascension rows', env.ascension.prepare) end)
+end
 -- Stale handles read valid again in the next world: the dock sphere forgets every address before it loads.
 if type(RegisterLoadMapPreHook) == 'function' then
     guard('dock sphere map hook', function()
@@ -302,6 +314,7 @@ end
 LoopInGameThreadWithDelay(100,function()
     guard('dock sphere watch', env.dockSphere.watch)
     guard('base glyph fade', env.glyph.fadePass)
+    if env.fieldDesk then guard('Field map',env.fieldDesk.scan) end
 end)
 -- A Palbox coming into view: its dock look, glyph and colour maps cost loads, imports and a spawn. One such step a second
 -- (src/util.lua budget), shared by the three passes; a Palbox already set up does its work at once, as before.
@@ -323,6 +336,7 @@ LoopInGameThreadWithDelay(1000,function()
     guard('base colour paint', function() env.colors.paintPass(walk, firstSight) end)
     guard('first sight', firstSight.close)
     guard('base colour picker', ColorUI.refresh)
+    if env.fieldDesk then guard('Field desk',env.fieldDesk.refresh) end
     guard('base timers', BaseTimers.tick)
     guard('smart chests', SmartChests.tick)
     guard('crowd relief', CrowdRelief.tick)

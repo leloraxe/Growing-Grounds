@@ -28,6 +28,9 @@ return function(E)
         -- Working Pal limit: the game makes one for each map it loads (src/worker_limit.lua).
         PalOptionSubsystem='/Script/Pal.PalOptionSubsystem',
     }
+    if E.config and E.config.ascension==true then
+        definitions.BP_BuildObject_Lab_C='/Game/Pal/Blueprint/MapObject/BuildObject/BP_BuildObject_Lab.BP_BuildObject_Lab_C'
+    end
     local sets,paths={},{}
     local function current(record)
         return record and E.valid(record.object) and record.object:GetFullName()==record.name

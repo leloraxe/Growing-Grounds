@@ -7,7 +7,7 @@ import shutil
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.2.12-beta'
+VERSION = '0.3.11-beta'
 RUNTIME = [
     'enabled.txt', 'config.lua', 'Scripts/main.lua', 'Scripts/mods_tab.lua',
     'src/range.lua', 'src/runtime.lua', 'src/ui.lua',
@@ -16,6 +16,8 @@ RUNTIME = [
     'src/preview.lua', 'src/objects.lua', 'src/changes.lua',
     'src/motion.lua', 'src/boundary.lua', 'src/ring.lua', 'src/ribbon.lua', 'src/wave.lua',
     'src/texts.lua', 'src/language.lua',
+    'src/field_lab.lua', 'src/ascension.lua', 'src/ascension_runtime.lua', 'src/ascension_loot.lua', 'src/scavenger.lua', 'src/overdrive.lua', 'src/ascension_ui.lua',
+    'src/field_geometry.lua', 'src/field_desk.lua', 'assets/field-atlas.png',
     'src/colors.lua', 'src/color_costs.lua', 'src/color_texts.lua', 'src/color_ui.lua', 'src/dock_sphere.lua', 'src/glyph.lua', 'src/lab_band.lua', 'src/lab_colors.lua', 'src/version_record.lua',
     'src/pal_care.lua', 'src/pal_beds.lua', 'src/pal_rescue.lua', 'src/bed_count.lua', 'src/base_timers.lua', 'src/base_card.lua',
     'src/chest_memory.lua', 'src/smart_chests.lua', 'src/crowd_ladder.lua', 'src/crowd_relief.lua',

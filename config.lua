@@ -152,6 +152,9 @@ return {
     -- false: the research lab in the game's gold (on: each tree, its levels, nodes, lines, texts and background in its work's
     -- colour, the research bar in the colour of what is being researched; the Lv.8 band of the colours too).
     researchColors = true,
+    -- Experimental Field Research Lab and Ascension. Enable on the host and every player before loading a test world.
+    -- Restart every machine. Use a copy. Loading and saving with definitions removed can lose placed labs and research progress.
+    ascension = false,
     -- false: the lab's background pattern stands still (on: it drifts slowly and follows the scroll).
     researchParallax = true,
     -- Base care: three game bugs at a base, fixed (moved from Palished; a line you do not have means true). While Palished

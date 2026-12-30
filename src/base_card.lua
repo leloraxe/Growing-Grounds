@@ -304,8 +304,25 @@ return function(E, T)
         local all = k.panel.VerticalBox_All
         local camp = full(k.line.line:GetParent())
         return camp and camp == full(all:GetChildAt(0))
+            and camp == full(k.line.counts:GetParent())
+            and full(all) == full(k.toggle:GetParent())
+            and full(k.toggle) == full(k.panel.VerticalBox_SimpleInfoToggle_01)
             and full(k.missions.widget) == full(all:GetChildAt(1))
             and full(k.toggle) == full(all:GetChildAt(2))
+    end
+    -- If the game rebuilds part of a live HUD, keep the collapsed holder
+    -- rooted under Work until the header can safely move on its own again.
+    -- The same v1 reader then falls back without any new widgets or signals.
+    local function syncPlacement(k)
+        if not k.advertised or not valid(k.holder) then return end
+        local parent = k.holder:GetParent()
+        local work = k.sections.Work.box
+        if not valid(work) or (valid(parent) and full(parent) ~= full(k.toggle) and full(parent) ~= full(work)) then return end
+        local to = read(function() return splitReady(k) end) and k.toggle or work
+        if full(parent) ~= full(to) then
+            if valid(parent) then k.holder:RemoveFromParent() end
+            to:AddChildToVerticalBox(k.holder)
+        end
     end
     local refused = {}
     local function build(canvas, panel, name)
@@ -383,6 +400,7 @@ return function(E, T)
         -- removes that same child, so no separate marker can outlive the card.
         local marker = read(function() return splitReady(k) end)
             and string.format('OPK_BaseSplit_v1_a%s%08x', id, buildNumber)
+        k.advertised = marker ~= nil
         k.holder = native('VerticalBox', 'Holder', marker)
         k.holder:SetVisibility(1)
         for _, w in ipairs(game) do k.holder:AddChildToVerticalBox(w) end
@@ -460,11 +478,13 @@ return function(E, T)
     -- panel on screen), so the timers list under the quest tracker stays hidden.
     function C.update(canvas, items, on)
         local panel = read(function() return canvas.WBP_IngameMenu_Task_Simple end)
-        if not valid(panel) then K = nil; return false end
+        if not valid(panel) then restore(); return false end
         local name = read(function() return panel:GetFullName() end)
-        if K and (K.name ~= name or not valid(K.toggle)) then K = nil end
+        if K and (K.name ~= name or not valid(K.toggle)
+            or full(K.toggle) ~= full(panel.VerticalBox_SimpleInfoToggle_01)) then restore() end
         if not on then restore(); return false end
-        if not K and not build(canvas, panel, name) then return false end
+        if K then syncPlacement(K)
+        elseif not build(canvas, panel, name) then return false end
         if read(function() return panel:IsVisible() end) ~= true then return false end
         local t = E.texts()
         local now = os.time()

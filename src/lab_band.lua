@@ -76,6 +76,7 @@ return function(E)
         local wanted
         local function shown()
             if wanted == nil then
+                if E.ascension and E.ascension.inLab(tree) then return true end
                 wanted = enabled()
                 if wanted then
                     local listed = labsListColours()
@@ -114,7 +115,15 @@ return function(E)
         end
         local kind = tree.ResearchType
         if type(kind) ~= 'number' then error('the tree has no research type') end
-        band:SetLevelHeight(LEVEL, HEIGHT, kind)
+        -- The endgame nodes use Handiwork. A delayed band refresh can
+        -- otherwise undo the last row of Ascension's compact layout.
+        local rules = E.ascension and E.ascension.rules
+        local finalPage = rules and rules.projects[kind]
+        -- Reuse the extra label for Lv.10 on Labor only. Returning to an
+        -- ordinary subject always sets the original Lv.8 label and height.
+        local labor = rules and kind==rules.baseCategory
+        band:SetLevelHeight(labor and rules.labor.level-1 or LEVEL, HEIGHT, finalPage and 5 or kind)
+        if labor then band.Spacer.Slot:SetSize({X=0,Y=rules.labor.height}) end
         -- The background tile (PK, 2026-12-12: "its missing the small little background on the left"): the game gives each
         -- label's Image_Base its gold, a step stronger at each level (alpha 31/255 at Lv.1 up to 127/255 at Lv.7, probe of
         -- 15:54), and SetLevelHeight leaves it clear. The eighth takes Lv.7's colour and one more step, read from Lv.6 and
@@ -123,7 +132,8 @@ return function(E)
             local c7, c6 = lv7.Image_Base.ColorAndOpacity, tree.WBP_Research_TreeLv_6.Image_Base.ColorAndOpacity
             band.Image_Base:SetColorAndOpacity({R = c7.R, G = c7.G, B = c7.B, A = math.min(1, c7.A + (c7.A - c6.A))})
         end)
-        band:SetVisibility(shown() and SHOWN or COLLAPSED)
+        local field = E.ascension and E.ascension.rules.pages[kind] and not finalPage
+        band:SetVisibility(not field and (not finalPage or labor) and shown() and SHOWN or COLLAPSED)
     end
 
     -- The lab colours (src/lab_colors.lua) are told, right after each apply that went through on a live tree (also when it made no

@@ -70,7 +70,7 @@ return function(E)
     M.KEYS = {'standPanel', 'standBreaks', 'standMinFightLevel', 'standIgnoreLuckyPals', 'standRestSanity', 'standEatFill',
         'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
         'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
-        'researchColors', 'researchParallax', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel',
+        'researchColors', 'researchParallax', 'ascension', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel',
         'crowdRelief'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
@@ -100,7 +100,7 @@ return function(E)
     -- Switches whose config value is the other way round from the row (the row says what the stand's panel says), and the
     -- switches whose config default is false.
     local INVERTED = {standIgnoreLuckyPals = true}
-    local OFF_BY_DEFAULT = {standIgnoreLuckyPals = true}
+    local OFF_BY_DEFAULT = {ascension = true, standIgnoreLuckyPals = true}
     -- A config value as the choice it stands for: a word not in the list, or none (an older config.lua), is the default.
     function M.choice(key, v)
         local c = CHOICES[key]
@@ -156,7 +156,7 @@ return function(E)
             'versionWarning'}, pictures = {
             {file = 'assets/settings-base-look.jpg'}, {file = 'assets/settings-colour-card.jpg'}}},
         -- the research trees in their works' colours (src/lab_colors.lua, moved from Palished, PK 2026-12-15)
-        {title = 'modsLabTitle', keys = {'researchColors', 'researchParallax'}, pictures = {{file = 'assets/settings-lab-colours.jpg'}}},
+        {title = 'modsLabTitle', keys = {'researchColors', 'researchParallax', 'ascension'}, pictures = {{file = 'assets/settings-lab-colours.jpg'}}},
         {title = 'modsChestsTitle', keys = {'chestLabel', 'chestMemory'}},
         -- Palished's bed count card: the work came from Palished
         {title = 'modsCareTitle', keys = {'bedSnap', 'stuckPals', 'bedCount'}, pictures = {{file = 'assets/settings-bed-count.jpg'}}},
@@ -175,7 +175,7 @@ return function(E)
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
         dockEffect = 'modsDock', showBaseColors = 'modsShowColors', showBaseGlyphs = 'modsShowGlyphs',
         chestLabel = 'modsChestLabel', chestMemory = 'modsChestMemory', versionWarning = 'modsVersionWarning',
-        researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax',
+        researchColors = 'modsResearchColors', researchParallax = 'modsResearchParallax', ascension = 'modsAscension',
         baseColors = 'modsBaseColors', colorResearch = 'modsColorResearch', baseGlyphs = 'modsBaseGlyphs',
         dockSpheres = 'modsDockSpheres', standMinFightLevel = 'standFightLevel', standIgnoreLuckyPals = 'standFightLucky',
         standRestSanity = 'standRestSanity', standEatFill = 'standEatFill',
@@ -644,6 +644,9 @@ return function(E)
             end
             E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', '))
                 .. '; dock effect: ' .. tostring(values.dockEffect))
+            if moved.ascension then
+                E.log('Field Research Lab requires a restart on every machine. Use a test copy and keep it enabled to preserve labs and progress.')
+            end
             if moved.bedSnap or moved.stuckPals or moved.bedCount then
                 E.log('Mod Settings tab: base care switches take effect at the next start of the game')
             end

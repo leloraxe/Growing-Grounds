@@ -296,6 +296,15 @@ print('PASS: the card in the panel: needs by name with the Pal\'s picture in the
 
 -- 3. Switched off: the game's blocks back in their order and slots; on again: built again -------------------------------
 assert(marker() == first, 'refreshes retain the original marker')
+local counts=panel.counts
+counts:RemoveFromParent()
+C.update(canvas,{},true)
+assert(not marker() and first:GetParent()==toggle.children[3], 'split withdrawn while counts are detached')
+panel.camp:AddChildToCanvas(counts)
+function counts.Slot:SetPosition(v) self.at=v end
+function counts.Slot:GetPosition() return self.at end
+C.update(canvas,{},true)
+assert(marker()==first,'split resumes only once the counts move with CampName again')
 C.update(canvas, {}, false)
 assert(not marker() and not first:GetParent(), 'the marker leaves with the card')
 assert(names(toggle) == 'CanvasPanel_Order,CanvasPanel_WorkerInfo,Canvas_RemainPalNum', names(toggle))
