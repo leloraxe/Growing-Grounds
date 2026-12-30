@@ -4,6 +4,34 @@
 
 **Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.**
 
+## Field Research Lab · 0.3.11-beta
+
+**Field Research and Ascension are experimental and off by default.** Finish active research and back up your world and every `BaseRangeGrowth` folder together before updating. To try the new lab, use a disposable copy and set `ascension = true` in `config.lua` on the host and every client before loading it. Keep it enabled for that copy. Removing the definitions can cost you buildings and research. To go back, restore the matching world and mod backups together. Restoring a backup also rolls back progress since that backup.
+
+The Field Lab shares the Labor Lab technology, material cost, placement preview and collision. When construction finishes, a stone platform with clipped corners and a small holographic map appears. A narrow light scans the decorative map when the camera is within 16 meters. The deck stays clear when idle. Palworld supplies the workstation for the active project according to the work skill it requires. Existing Field Labs pick up the same look automatically. The display is cosmetic and local to each player. Give it a few seconds after entering a world or finishing construction.
+
+The guild shares one active project at a time. For Labor research, Pals at separate bases can work on that project together. Assign one qualified Pal to a Labor Lab at each base. Finish all regular research across both labs to reveal their white Ascension tabs together. Choose any Labor upgrade first. Field upgrades still follow their own sequence.
+
+- **Pal Labor Research Lab** grants Prosperity for faster expeditions and extra rewards, Overdrive for the work speed of base Pals, Genesis for breeding and egg incubation, and Eden for crop growth.
+- **Field Research Lab** grants Abundance for wild Pal loot quantity, Fortune for schematic drop chances and Deep Waters for a second fishing loot draw, in that order.
+
+Prosperity adds 100% of the base expedition rewards and halves expedition time after the regular Lumbering and Mining reductions. With those upgrades, a 30-minute expedition takes about 19 minutes 30 seconds before Prosperity and 9 minutes 45 seconds afterward. The destination list can show the unmodified duration. Check the station countdown after launching.
+
+The four Labor upgrades share a single level 10 row. Each requires a Pal with Handiwork 10. Your guild can complete them in any order, one project at a time. Completed upgrades from earlier builds carry over.
+
+- Genesis doubles breeding and incubation speed after regular research. Incubation goes from 1.60× to 3.20×.
+- Eden doubles crop growth speed after regular research, from 1.35× to 2.70×. Palworld adds other base bonuses separately. For example, a base with an extra 50% growth bonus goes from 1.85× to 3.20×.
+
+All existing project IDs stay the same. Finish any active project before updating.
+
+Hunting adds 2% item quantity per mastery on wild Pal defeats, up to 18%. Deep Angling adds 10 percentage points to the chance of extra fishing loot.
+
+Scavenger gives each eligible optional item slot up to 10 extra percentage points, capped at 100%. For example, a 25% slot becomes 35%. The server checks what the chest already contains and gives the opener a chance to receive missing loot only after a successful opening. It uses the chest’s loot table or its matching world spawner. It skips unknown sources, empty chests, guaranteed and disabled slots, and any slot whose items are already present. A full inventory can leave the bonus on the ground.
+
+Overdrive adds one base work-speed bonus to each work type. On Palworld 1.1.1 the game can count the same bonus twice for jobs that already have their own research. Growing Grounds corrects those duplicate values when Labor research is complete and the guild’s job bonuses match the research table. Overdrive leaves incubation and breeding alone. The regular Kindling and Cooling research lines each offer 30% hatching speed.
+
+The optional Palished integration now checks whether the Pal counts can move with the header when the HUD changes.
+
 ## How to install
 
 ![How to install Growing Grounds: five steps and where each file goes](assets/showcase/install/install-growing-grounds.png)
@@ -20,7 +48,7 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 
 **Playing together?** The server (or the host) AND every player need it, the same version.
 
-**To remove it:** close Palworld and delete the `BaseRangeGrowth` folder. Want the normal chest and Palbox sizes back first? See "Going back" below.
+**Before removing Growing Grounds**, see the rollback instructions in INSTALL.txt. If you enabled Field Research, restore the world and mod folders you backed up before enabling it.
 
 **Stuck?** Tell us on Nexus, CurseForge or GitHub: every report helps.
 
@@ -165,7 +193,13 @@ PalSchema. Steam Workshop deployment of this mod remains unverified.
 
 ## Going back to the game's sizes
 
+If you enabled Field Research, restore the world and mod folders you saved before enabling it. The size reset does not remove Field Labs or convert research. The steps below apply to worlds that kept Field Research off.
+
 Before removing the mod, set `resetToVanilla = true` in the server's `config.lua`, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's `UE4SS.log` until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count when a player walks into the base. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. [INSTALL.txt](INSTALL.txt) has every step in its "Remove/reset" part.
+
+## What changes in 0.3.11-beta
+
+Read the [Field Research Lab and Ascension release notes](publishing/release-0.3.11-beta.txt) for the new projects, setup and rollback. Palished remains optional.
 
 ## What changes in 0.2.12-beta
 
@@ -408,7 +442,7 @@ Workshop packaging route.
 
 ## Credits and permissions
 
-Made with OpenAI Codex and Claude under lelorax's direction. Gameplay images
+Made with OpenAI Codex and Claude under LeLorax's direction. Gameplay images
 are captured in game. No third-party game files are bundled.
 
 Growing Grounds is unofficial. Palworld and its game assets belong to their

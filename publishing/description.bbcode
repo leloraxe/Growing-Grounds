@@ -16,11 +16,13 @@ You need [b]Palworld 1.1 on Steam[/b] and a free mod loader, [b]UE4SS for Palwor
 [*][b]Start Palworld.[/b] The six base bonuses are in your world's World Settings; everything else is in Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b].
 [/list]
 
+[b]Field Research and Ascension are experimental and off by default.[/b] Finish active research and back up your world and every BaseRangeGrowth folder together before updating. To try the new lab, use a disposable copy and set ascension = true in config.lua on the host and every client before loading it. Keep it enabled for that copy. Removing the definitions can cost you buildings and research. To go back, restore the matching world and mod backups together. Restoring a backup also rolls back progress since that backup.
+
 [b]Only ONE UE4SS.[/b] Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the BaseRangeGrowth folder in Mods › NativeMods › UE4SS › Mods. We have not tested that one yet.
 
 [b]Playing together?[/b] The server (or the host) AND every player need it, the same version.
 
-[b]To remove it:[/b] close Palworld and delete the BaseRangeGrowth folder. Want the normal chest and Palbox sizes back first? See "Going back" below.
+[b]Before removing Growing Grounds[/b], see the rollback instructions in INSTALL.txt. If you enabled Field Research, restore the world and mod folders you backed up before enabling it.
 
 [b]Stuck?[/b] Tell us on Nexus, CurseForge or GitHub: every report helps.
 
@@ -46,6 +48,10 @@ You need [b]Palworld 1.1 on Steam[/b] and a free mod loader, [b]UE4SS for Palwor
 [*][b]An upgrade you can see:[/b] a wave crosses your base and its border steps out.
 [/list]
 Every feature can be turned off in Settings, [b]Mod Settings[/b], [b]Growing Grounds[/b] (or in [b]config.lua[/b] on a dedicated server). The six base bonuses are set per world in [b]World Settings[/b]. [b]More working Pals[/b] changes nothing until you raise the game's own slider.
+
+[size=4][color=#1ee8c2][b]Field Research Lab and Ascension[/b][/color][/size]
+
+Build a second stand with the Labor Lab technology and materials. Research Hunting for more wild Pal drops, Fishing for extra loot and Exploration for extra chest loot. Finish regular research at both stands to unlock Ascension. At the Labor Lab, choose any of four Handiwork 10 projects for expeditions, work speed, breeding and incubation, or crop growth. The Field Lab offers three upgrades in order for wild Pal drops, schematics and fishing. Your guild shares one active project.
 
 [size=4][color=#1ee8c2][b]Bigger bases[/b][/color][/size]
 
@@ -143,7 +149,7 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 
 [size=4][color=#1ee8c2][b]Going back to the game's sizes[/b][/color][/size]
 
-Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+If you enabled Field Research, restore the world and mod folders you saved before enabling it. The size reset does not remove Field Labs or convert research. The steps below apply to worlds that kept Field Research off. Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
 
 [size=4][color=#1ee8c2][b]More from LeLorax[/b][/color][/size]
 
@@ -155,7 +161,7 @@ Before removing the mod, set resetToVanilla = true in the server's config.lua, r
 
 [size=4][color=#1ee8c2][b]Share your experience[/b][/color][/size]
 
-We'd love to see what you build! Share your base, leave a comment, or [url=https://www.nexusmods.com/palworld/mods/6047?tab=posts]report a bug[/url] here or on [url=https://github.com/leloraxe/Growing-Grounds/issues]GitHub[/url] so we can look into it and patch it. If Growing Grounds makes your base better, an endorsement helps other players find it.
+We'd love to see what you build! Share your base, leave a comment, or [url=https://www.nexusmods.com/palworld/mods/6047?tab=posts]report a bug[/url] here or on [url=https://github.com/leloraxe/Growing-Grounds/issues]GitHub[/url] so we can investigate. If Growing Grounds makes your base better, an endorsement helps other players find it.
 
 [b]Join us on Discord:[/b] [url=https://discord.gg/cHHrKtYCXQ]leloraxe lab[/url] has a forum for bug reports (drop your log file right in), suggestions and a channel for your base tours.
 

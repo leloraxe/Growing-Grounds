@@ -14,11 +14,13 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 4. **Drop the `BaseRangeGrowth` folder into `Pal` › `Binaries` › `Win64` › `ue4ss` › `Mods`.**
 5. **Start Palworld.** The six base bonuses are in your world's World Settings; everything else is in Settings, **Mod Settings**, **Growing Grounds**.
 
+**Field Research and Ascension are experimental and off by default.** Finish active research and back up your world and every `BaseRangeGrowth` folder together before updating. To try the new lab, use a disposable copy and set `ascension = true` in `config.lua` on the host and every client before loading it. Keep it enabled for that copy. Removing the definitions can cost you buildings and research. To go back, restore the matching world and mod backups together. Restoring a backup also rolls back progress since that backup.
+
 **Only ONE UE4SS.** Two loaders crash the game. We test with the UE4SS from step 3. If you use the Steam Workshop UE4SS instead, put the `BaseRangeGrowth` folder in `Mods` › `NativeMods` › `UE4SS` › `Mods`. We have not tested that one yet.
 
 **Playing together?** The server (or the host) AND every player need it, the same version.
 
-**To remove it:** close Palworld and delete the `BaseRangeGrowth` folder. Want the normal chest and Palbox sizes back first? See "Going back" below.
+**Before removing Growing Grounds**, see the rollback instructions in INSTALL.txt. If you enabled Field Research, restore the world and mod folders you backed up before enabling it.
 
 **Stuck?** Tell us on Nexus, CurseForge or GitHub: every report helps.
 
@@ -43,6 +45,10 @@ You need **Palworld 1.1 on Steam** and a free mod loader, **UE4SS for Palworld 4
 - **An upgrade you can see:** a wave crosses your base and its border steps out.
 
 Every feature can be turned off in Settings, **Mod Settings**, **Growing Grounds** (or in **config.lua** on a dedicated server). The six base bonuses are set per world in **World Settings**. **More working Pals** changes nothing until you raise the game's own slider.
+
+## Field Research Lab and Ascension
+
+Build a second stand with the Labor Lab technology and materials. Research Hunting for more wild Pal drops, Fishing for extra loot and Exploration for extra chest loot. Finish regular research at both stands to unlock Ascension. At the Labor Lab, choose any of four Handiwork 10 projects for expeditions, work speed, breeding and incubation, or crop growth. The Field Lab offers three upgrades in order for wild Pal drops, schematics and fishing. Your guild shares one active project.
 
 ## Bigger bases
 
@@ -140,7 +146,7 @@ Install it on the server or host and on every player's game, with a UE4SS loader
 
 ## Going back to the game's sizes
 
-Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
+If you enabled Field Research, restore the world and mod folders you saved before enabling it. The size reset does not remove Field Labs or convert research. The steps below apply to worlds that kept Field Research off. Before removing the mod, set resetToVanilla = true in the server's config.lua, restart and load the world. Bases, chests and feed boxes go back to the game's sizes: items in a chest's extra slots move down into its free slots, and a chest too full to shrink is named in the server's UE4SS.log until you empty it. Each player then joins and moves their Pals out of the boxes past the 32nd; the mod never moves or deletes a Pal, and a player who is offline keeps those boxes until they join. Once the log says "reset complete" for the chests and "Palbox reset complete", save, then remove the mod from the server and every game. In a world set above 50 working Pals, first take the extra Pals of each base back into the Palbox and lower the game's working-Pals setting to 50 or less: without the mod the game counts 50 again and removes the Pals above its count. Apart from those working Pals, nothing is lost without the reset: chests keep their extra slots and what is in them, and a Pal left past box 32 stays in the save, beyond the game's 32 boxes, until the mod is back (tried in a solo world). A colour researched in the lab is lost without the mod. INSTALL.txt has every step.
 
 ## More from LeLorax
 
@@ -150,6 +156,6 @@ Before removing the mod, set resetToVanilla = true in the server's config.lua, r
 
 ## Share your experience
 
-We'd love to see what you build! Share your base, leave a comment, or [report a bug](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds) here or on [GitHub](https://github.com/leloraxe/Growing-Grounds/issues) so we can look into it and patch it.
+We'd love to see what you build! Share your base, leave a comment, or [report a bug](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds) here or on [GitHub](https://github.com/leloraxe/Growing-Grounds/issues) so we can investigate.
 
 Made with OpenAI Codex and Claude under LeLorax's direction. Unofficial Palworld mod. Free to use; reuploads, published modifications and reuse require permission.

@@ -1,0 +1,43 @@
+Growing Grounds 0.3.11-beta — Field Research Lab and Ascension
+
+Your guild can now build a second research stand for adventures away from
+base. Field Research is experimental and off by default. Leave it off to
+keep playing with your current setup. Palished is optional.
+
+On a disposable copy, build a Field Research Lab using the Labor Lab
+technology and materials. Hunting increases the quantity of wild Pal drops
+by 2% per mastery, up to 18%. Fishing can award extra loot. Exploration
+gives eligible chests a chance to yield missing items.
+
+Complete regular research at both stands to unlock Ascension. The guild
+works on one project at a time.
+
+• Labor offers four independent choices, each requiring Handiwork 10.
+  Prosperity shortens expeditions and increases rewards. Overdrive speeds
+  up base work. Genesis speeds up breeding and incubation. Eden speeds
+  up crop growth.
+• Field unlocks Abundance, Fortune and Deep Waters in order for more wild
+  Pal loot, better schematic odds and a second fishing loot draw.
+
+With Palished, the base card now checks whether the Pal counts can move
+with Base Info when the HUD changes.
+
+Before updating, finish active research, close the game and back up the
+world and every BaseRangeGrowth folder together. Keep settings and state
+files. Use the same version on the host and every client.
+
+To try the new research, set ascension = true in config.lua on every
+machine before loading the test copy. Keep it enabled for that world.
+Removing the research definitions risks losing structures and progress.
+To roll back, restore the matching world and mod backups together.
+See INSTALL.txt for details.
+
+We'd love to hear which project you chose first. Please share your
+experience or report bugs so we can investigate. Include your Palworld
+and UE4SS versions, host or client role and steps to reproduce the issue.
+
+Nexus Mods — https://www.nexusmods.com/palworld/mods/6047?tab=posts
+CurseForge — https://www.curseforge.com/palworld/lua-code-mods/growing-grounds
+GitHub — https://github.com/leloraxe/Growing-Grounds/issues
+
+Made with OpenAI Codex and Claude under LeLorax's direction.

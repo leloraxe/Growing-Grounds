@@ -1,23 +1,24 @@
-Growing Grounds 0.2.12-beta — internal mod ID BaseRangeGrowth
+Growing Grounds 0.3.11-beta — Field Research Lab and Ascension
 
-Upgrading from 0.2.10-beta
+Field Research is experimental and off by default. Palished is optional.
+Finish active research before updating. Back up your world and the matching
+BaseRangeGrowth folders while the game and server are closed. Keep settings
+and state files on each machine. Update the host and all clients together.
 
-This compatibility update keeps your settings and save format. Follow
-"Install or update" below on the host and all clients. Keep a separate
-backup of each complete BaseRangeGrowth folder alongside the world backup.
-Copy the new folder into the same loader location, then restore the files
-listed in step 4 from that machine's backup before starting the game.
-Palished is optional. No new settings or dependencies are required.
+To try Field Research, use a disposable world copy only. Do not enable it
+on a live server. Set ascension = true in BaseRangeGrowth/config.lua on
+every machine before loading your copy. Keep it enabled for that copy.
+The new stand shares the Labor Lab technology, preview and material cost.
+Keep assets/field-atlas.png for the finished stand's holographic map.
 
-Rolling back to 0.2.10-beta
+The guild can work on one project at a time. Complete regular research at
+both stands to unlock Ascension. Labor offers four independent Handiwork 10
+projects. Field offers three projects in order. See README.md for rewards.
 
-Save and close all clients and the server. Back up the current world and
-mod folders. Replace each BaseRangeGrowth folder with its saved 0.2.10-beta
-copy, keeping that machine's current settings and state files from step 4.
-Restart with the mod enabled. Do not run a vanilla reset for this rollback.
-On 0.2.10-beta, load the world before opening Mod Settings to avoid a
-possible crash. Restore an older world backup only if needed, together
-with the matching state files. That discards newer progress.
+Rollback for worlds with Field Research
+Close the game and server. Restore the original world and corresponding
+mod folders together. Progress since that backup will be lost. Simply
+disabling ascension or deleting the mod can lose structures and research.
 
 How to install
 
@@ -42,8 +43,7 @@ NativeMods › UE4SS › Mods. We have not tested that one yet.
 
 Playing together? The server (or the host) AND every player need it, the same version.
 
-To remove it: close Palworld and delete the BaseRangeGrowth folder. Want the normal
-chest and Palbox sizes back first? See "Remove/reset" below.
+Before removing Growing Grounds, see the rollback instructions in INSTALL.txt. If you enabled Field Research, restore the world and mod folders you backed up before enabling it.
 
 Stuck? Tell us on Nexus, CurseForge or GitHub: every report helps.
 
@@ -404,6 +404,8 @@ The effect uses one procedural mesh and a native glow material; no moving mesh
 rebuilds, repeated ground scans during playback or speculative idle scans.
 
 Remove/reset
+If you enabled Field Research, restore the world and mod folders you saved before enabling it. The size reset does not remove Field Labs or convert research. The steps below apply to worlds that kept Field Research off.
+
 Expanded radii can be saved by the game, and enlarged chests and feeding boxes are:
 deleting the mod alone leaves each one at its enlarged size, with its items in place.
 WORKING PALS ABOVE 50: the reset does not touch the game's working-Pals setting. If the
@@ -450,6 +452,10 @@ Buildings in the added area may lose coverage. An exact rollback requires the
 pre-install world backup, which also rolls back progress since that backup.
 
 Compatibility and verification
+This beta was tested in solo play on Palworld 1.1.1.106792 under Proton
+with UE4SS Palworld 4.0.0. Native Windows and dedicated multiplayer were
+not verified for this exact beta. Earlier tests are described below.
+
 Default total-box rewards and dedicated-server previews were checked natively.
 Smaller starting sizes and their save/reload are
 NOT VERIFIED yet; test those configurations on a world copy. The previous 0.2.0-beta expansion was checked in
