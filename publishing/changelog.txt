@@ -14,8 +14,8 @@ Base shapes are experimental and off by default. Try them on a disposable
 world copy. Enable Base shapes in Growing Grounds under Mod Settings and
 restart. The host chooses the default for new bases and whether guild
 members can change individual bases. Dedicated servers use config.lua.
-Some game systems still use a circle. Check Pal movement, resource access
-and the base indicator at the edges of your test build.
+You can build from base storage in extended corners. Pals can pick up
+construction jobs there. The base indicator still follows the inner circle.
 
 Back up the world and each BaseRangeGrowth folder together before updating.
 Use the same version on host and clients. Keep your settings, existing

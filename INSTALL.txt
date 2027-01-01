@@ -18,8 +18,8 @@ Open Base Upgrade at your Palbox, then Customize Base and Shape.
 The host can refuse a change if it would leave a structure or workstation
 outside or crowd a neighbouring base. Try Enclose circle or move the
 affected structures first. Some mineable rocks count as structures too.
-Palworld still uses a circle for some checks.
-Check the corners on your copy before relying on them.
+In the corners, try building from storage and give Pals a clear path to
+the site. The base indicator may disappear beyond the inner circle.
 
 Keep the host's base-shapes.txt and its backup with the matching world.
 Disabling shapes restores circular ranges and may leave buildings outside.
