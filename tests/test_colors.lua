@@ -1773,6 +1773,10 @@ text Faces you]]
         click('shape')
         assert(P.built and P.tab == 'shape' and card.shown.section == 1 and card.shown.look == 1)
         assert(P.caption.state.Text.text:find('3848 m²') and #P.lines == 32)
+        click('right')
+        assert(not P.draft and not click('apply') and saves == 0, 'rotation cannot change a circle')
+        click('inside')
+        assert(not P.draft and not click('apply') and saves == 0, 'circle sizing needs no reply')
         for _, name in ipairs(ui.footprint.names()) do
             click(name)
             assert((P.draft or current).shape == name)

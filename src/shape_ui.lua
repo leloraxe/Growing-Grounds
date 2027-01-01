@@ -248,7 +248,11 @@ return function(E, m, newTitle, titleBox, register, width)
         elseif id == 'left' or id == 'right' then c.angle = (c.angle + (id == 'left' and -15 or 15)) % 360
         elseif id == 'equal' or id == 'enclose' or id == 'inside' then c.sizing = id
         else c.shape = id end
-        if same(c, live) then discard(P); return false end
+        -- A saved circle always has the host's default sizing and no rotation.
+        if same(c, live) or (c.shape == 'circle' and live.shape == 'circle') then
+            discard(P)
+            return false
+        end
         local called, ok, msg, pending = pcall(apply and shapes.apply or shapes.preview, base, copy(c))
         P.drawn = nil
         if not called or ok ~= true then
