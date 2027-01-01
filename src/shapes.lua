@@ -7,6 +7,7 @@ return function(E, fs)
     local safety=dofile(E.root..'src/shape_safety.lua')(E)
     local boundary=dofile(E.root..'src/shape_boundary.lua')(E)
     local membership=dofile(E.root..'src/shape_membership.lua')(E,S)
+    local work=dofile(E.root..'src/shape_work.lua')(E,S)
     local storageInstalled=false
     local function installStorage()
         if storageInstalled or E.config.resetToVanilla then return end
@@ -98,6 +99,7 @@ return function(E, fs)
             base.AreaRange=previous
             return false,'Shape could not be saved'
         end
+        work.reset()
         placed[key]=nil
         return true
     end
@@ -125,7 +127,7 @@ return function(E, fs)
         return boundary.show(base,F.new(c.shape,S.radius(base),c.sizing,c.angle))
     end
     function S.cancel() boundary.clear() end
-    function S.reset() placed={}; boundary.reset() end
+    function S.reset() placed={}; work.reset(); boundary.reset() end
 
     -- A streamed Palbox can belong to an old save. Only a new placement
     -- receives the host's default, including the first Palbox in a world.
@@ -163,6 +165,8 @@ return function(E, fs)
                 end
             end
         end
+        local ok=E.guard('station selection',function() work.refresh(own) end)
+        if not ok then work.reset() end
         E.shapeSync.serve(own,boxes)
         if E.runtime.dedicatedServer()==false then
             boundary.refresh((S.hasCustom() or E.runtime.isGuest()) and boxes or nil)
@@ -174,6 +178,7 @@ return function(E, fs)
         if not state.valid(default) then E.log('Invalid base shape defaults. Base shapes disabled.');return end
         membership.install()
         installStorage()
+        work.install()
         ready=true
         E.log('Base shape registration enabled')
     end
