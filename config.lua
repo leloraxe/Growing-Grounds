@@ -185,4 +185,7 @@ return {
     baseShapePerBase = true,
     -- equal keeps the area, enclose covers the original circle, inside fits within it.
     baseShapeSizing = 'equal',
+    -- Gold Coins from the player's inventory per shape edit (0 = free, up to 1,000,000).
+    -- Preview, cancel and rotation alone are free. Restart after changing this price.
+    baseShapePrice = 1000,
 }

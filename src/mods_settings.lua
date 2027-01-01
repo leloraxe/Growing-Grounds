@@ -72,7 +72,7 @@ return function(E)
         'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
         'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
         'researchColors', 'researchParallax', 'ascension', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel',
-        'crowdRelief', 'baseShapes', 'baseShapeDefault', 'baseShapePerBase', 'baseShapeSizing'}
+        'crowdRelief', 'baseShapes', 'baseShapeDefault', 'baseShapePerBase', 'baseShapeSizing', 'baseShapePrice'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
@@ -95,6 +95,9 @@ return function(E)
     local CHOICES = {
         baseShapeDefault = {values = E.footprint.names(), default = 'circle', word = shapeWord},
         baseShapeSizing = {values = {'equal', 'enclose', 'inside'}, default = 'equal', word = shapeWord},
+        baseShapePrice = {values = {0, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000},
+            default = 1000, min = 0, max = 1000000,
+            word = function(v, t) return v == 0 and t.free or t.price:format(v) end},
         dockEffect = {values = M.DOCK_EFFECTS, default = 'catch', word = function(v, t) return t[DOCK_TEXTS[v]] end},
         upgradeEffectHeight = {values = {100, 200, 300, 400, 600, 800, 1000, 1200, 1500, 2000}, default = 600, min = 100,
             max = 2000, word = function(v) return string.format('%g m', v / 100) end},
@@ -175,13 +178,13 @@ return function(E)
         {title = 'modsPanelTitle', keys = {'basePanel'}},
         -- crowd relief (src/crowd_relief.lua, PK 2026-12-19): one slider, on this machine
         {title = 'modsCrowdTitle', keys = {'crowdRelief'}},
-        {title = 'modsShapesTitle', keys = {'baseShapes', 'baseShapeDefault', 'baseShapePerBase', 'baseShapeSizing'}},
+        {title = 'modsShapesTitle', keys = {'baseShapes', 'baseShapeDefault', 'baseShapePerBase', 'baseShapeSizing', 'baseShapePrice'}},
     }
     -- The rows that act only where the world is hosted (solo, a co-op host; a dedicated server reads its config.lua):
     -- their label ends with the host mark, " (host)" in English.
     local HOST = {standMinFightLevel = true, standIgnoreLuckyPals = true, standRestSanity = true, standEatFill = true,
         dockSpheres = true, baseColors = true, colorResearch = true, baseGlyphs = true, bedSnap = true, stuckPals = true,
-        chestMemory = true, baseShapes = true, baseShapeDefault = true, baseShapePerBase = true, baseShapeSizing = true}
+        chestMemory = true, baseShapes = true, baseShapeDefault = true, baseShapePerBase = true, baseShapeSizing = true, baseShapePrice = true}
     M.HOST = HOST
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
@@ -193,7 +196,7 @@ return function(E)
         standRestSanity = 'standRestSanity', standEatFill = 'standEatFill',
         bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount', basePanel = 'modsBasePanel',
         crowdRelief = 'modsCrowdRelief', baseShapes = 'modsShapes', baseShapeDefault = 'modsShapeDefault',
-        baseShapePerBase = 'modsShapePerBase', baseShapeSizing = 'modsShapeSizing'}
+        baseShapePerBase = 'modsShapePerBase', baseShapeSizing = 'modsShapeSizing', baseShapePrice = 'modsShapePrice'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
@@ -657,7 +660,7 @@ return function(E)
             end
             E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', '))
                 .. '; dock effect: ' .. tostring(values.dockEffect))
-            if moved.baseShapes or moved.baseShapeDefault or moved.baseShapePerBase or moved.baseShapeSizing then
+            if moved.baseShapes or moved.baseShapeDefault or moved.baseShapePerBase or moved.baseShapeSizing or moved.baseShapePrice then
                 E.log('Mod Settings tab: restart the game for base shape settings to take effect')
             end
             if moved.ascension then

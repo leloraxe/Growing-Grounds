@@ -97,4 +97,24 @@ host(data.ja, '拠点の形状（試験機能・再起動が必要）', '拠点�
 host(data.ko, '거점 모양 (실험 기능, 재시작 필요)', '거점 모양 사용', '기본 모양', '거점별 변경 허용', '기본 크기')
 host(data['zh-Hans'], '据点形状（实验功能，需重启）', '启用据点形状', '默认形状', '允许各据点单独更改', '默认大小')
 host(data['zh-Hant'], '據點形狀（實驗功能，需重新啟動）', '啟用據點形狀', '預設形狀', '允許各據點單獨變更', '預設大小')
+local function payment(t, label, price, shortfall, free, unavailable)
+    t.modsShapePrice, t.price, t.shortfall = label, price, shortfall
+    t.free, t.unavailable = free, unavailable
+end
+payment(data.en, 'Shape change price', '%d Gold Coins', 'Need %d more Gold Coins', 'Free', 'Inventory unavailable')
+payment(data.fr, 'Prix du changement de forme', '%d pièces d’or', 'Il manque %d pièces d’or', 'Gratuit', 'Inventaire indisponible')
+payment(data.de, 'Preis für Formänderung', '%d Goldmünzen', 'Es fehlen %d Goldmünzen', 'Kostenlos', 'Inventar nicht verfügbar')
+payment(data.es, 'Precio del cambio de forma', '%d monedas de oro', 'Faltan %d monedas de oro', 'Gratis', 'Inventario no disponible')
+payment(data.it, 'Prezzo del cambio di forma', '%d monete d’oro', 'Mancano %d monete d’oro', 'Gratis', 'Inventario non disponibile')
+payment(data['pt-BR'], 'Preço da mudança de forma', '%d moedas de ouro', 'Faltam %d moedas de ouro', 'Grátis', 'Inventário indisponível')
+payment(data.pl, 'Cena zmiany kształtu', 'Złote monety: %d', 'Brakujące złote monety: %d', 'Bezpłatnie', 'Ekwipunek niedostępny')
+payment(data.ru, 'Цена изменения формы', 'Золотые монеты: %d', 'Не хватает золотых монет: %d', 'Бесплатно', 'Инвентарь недоступен')
+payment(data.tr, 'Şekil değiştirme ücreti', '%d altın sikke', '%d altın sikke eksik', 'Ücretsiz', 'Envantere erişilemiyor')
+payment(data.id, 'Biaya ubah bentuk', '%d koin emas', 'Perlu %d koin emas lagi', 'Gratis', 'Inventaris tidak tersedia')
+payment(data.vi, 'Phí đổi hình dạng', '%d xu vàng', 'Cần thêm %d xu vàng', 'Miễn phí', 'Không thể mở túi đồ')
+payment(data.th, 'ค่าเปลี่ยนรูปทรง', '%d เหรียญทอง', 'ขาดอีก %d เหรียญทอง', 'ฟรี', 'ไม่สามารถเข้าถึงช่องเก็บของ')
+payment(data.ja, '形状変更の費用', '金貨%d枚', '金貨があと%d枚必要です', '無料', '所持品を確認できません')
+payment(data.ko, '모양 변경 비용', '금화 %d개', '금화 %d개가 더 필요합니다', '무료', '인벤토리를 확인할 수 없습니다')
+payment(data['zh-Hans'], '形状更改费用', '%d 枚金币', '还差 %d 枚金币', '免费', '无法读取背包')
+payment(data['zh-Hant'], '形狀變更費用', '%d 枚金幣', '還差 %d 枚金幣', '免費', '無法讀取背包')
 return {get = function(culture) return data[culture] or data.en end}

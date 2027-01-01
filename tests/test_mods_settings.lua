@@ -462,7 +462,7 @@ do
     assert(keys=='standPanel,standBreaks,standMinFightLevel,standIgnoreLuckyPals,standRestSanity,standEatFill,'
         ..'upgradeAnimation,upgradeRibbon,upgradeWave,upgradeEffectHeight,placementPulse,dockEffect,dockSpheres,'
         ..'showBaseColors,showBaseGlyphs,baseColors,colorResearch,baseGlyphs,versionWarning,researchColors,researchParallax,ascension,'
-        ..'chestLabel,chestMemory,bedSnap,stuckPals,bedCount,basePanel,crowdRelief,baseShapes,baseShapeDefault,baseShapePerBase,baseShapeSizing',keys)
+        ..'chestLabel,chestMemory,bedSnap,stuckPals,bedCount,basePanel,crowdRelief,baseShapes,baseShapeDefault,baseShapePerBase,baseShapeSizing,baseShapePrice',keys)
     -- every key the shipped config.lua has, and every line of it the tab leaves alone is one of the bonuses or the way back
     local shipped=load(SHIPPED,'=config.lua','t',{})()
     for _,k in ipairs(Mod.KEYS) do assert(shipped[k]~=nil,'the shipped config.lua names '..k) end
@@ -501,7 +501,7 @@ do
     say('PASS: saving replaces config.lua atomically, refuses and leaves it whole when it cannot')
 end
 
--- 3. The window made: the left button, the page and our panel with its note, ten titles and thirty-three rows from the live config (an
+-- 3. The window made: the left button, the page and our panel with its note, ten titles and thirty-four rows from the live config (an
 --    absent key is on); our tab in row 1; every hook once; nothing uses a name the dumps lack
 do
     put(SHIPPED);start({config={upgradeWave=false,placementPulse=false,dockEffect='sparkles'}})
@@ -512,15 +512,15 @@ do
     -- PK, 16 Dec 2026: every setting but the six bonuses, in seven parts, one per topic ("all stand monitor related shoudl be
     -- togheter")
     assert(titles(box)=='Monitoring Stand,Base upgrade,Pal spheres,Base colours and glyphs,Research lab,Chests,Base care (from the next start),Base panel,Crowded bases,Base shapes (experimental, restart required)','ten titles: '..titles(box))
-    local rows=rowsOf(box);assert(#rows==33,'thirty-three rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
+    local rows=rowsOf(box);assert(#rows==34,'thirty-four rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
     local order={'Base settings panel','Work hours and break groups','Fight wild Pals from level (host)','Fight Lucky Pals (host)','Rest below SAN (host)','Eat until % full (host)',
         'Upgrade celebration','Rising glow','Ground wave','Glow height','Pulse when a Palbox','Sphere docking effect','Thrown sphere shown in the Palbox (host)',
         'Show base colours','Show base glyphs','Base colours (host)','Colour research (host)','Base glyphs (host)','Note when the server runs another version',
         "Research lab in each work's colour",'Research lab background in motion','Field Research Lab (test copies only)','Bonus slots on the chest screen','Chests remember their items (host)',
         'Sleepy Pals laid on their bed (host)','Stuck base Pals freed (host)','Beds counted only for Pals that sleep',
         'Needs, timers and work in the base panel','Ease Pals out of view (0 = off)',
-        'Enable base shapes (host)','Default shape (host)','Allow changes at each Palbox (host)','Default sizing (host)'}
-    -- the host mark on the fifteen rows that act only where the world is hosted, on no other
+        'Enable base shapes (host)','Default shape (host)','Allow changes at each Palbox (host)','Default sizing (host)','Shape change price (host)'}
+    -- only the rows that act where the world is hosted receive the host mark
     for i,r in ipairs(rows) do
         local marked=r.BP_PalTextBlock_Name.text:find(' (host)',1,true)~=nil
         assert(marked==(order[i]:find(' (host)',1,true)~=nil),'row '..i..' marked as host only if it is: '..r.BP_PalTextBlock_Name.text)
@@ -549,7 +549,7 @@ do
     for _,p in ipairs({MENU_CLICK,MENU_HOVER,MENU..':Construct',SETUP,TAB_CLICK,WINDOW..':NextTab',WINDOW..':PreTab',WINDOW..':BackAction',RESET,APPLY,SWITCH,CHOICE,SLIDE}) do
         assert(E.registers[p]==1,'hooked once: '..p) end
     assert(E.registers[PAGE..':SetDefault']==nil,'Restore to Default is not hooked')
-    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 33 rows')==1)
+    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 34 rows')==1)
     -- crowd relief (PK, 19 Dec 2026): row 29 is the game's own slider, 0 to 10 by whole steps, on 3 without a line
     local crowd=rows[29];local knob=crowd.WBP_OptionSettings_ListContentSlider
     assert(table.concat(crowd.slid,',',1,4)=='3,0,10,1' and crowd.slid[5]==true and table.concat(knob.whole,',')=='3,0,10','the slider row: '..table.concat(crowd.slid,',',1,4))
@@ -559,7 +559,7 @@ do
     assert(switchOf(r5).CurrentIsOn==false and dock.WBP_OptionSettings_ListContentLR.Current==2,'settled from the live config')
     E.window,E.rows,E.box=w,rows,box
     noErrors('the window made');noGuesses('the window made')
-    say('PASS: the window made: our panel, tab and thirty-three rows with the game\'s words; the hooks once; only the dumps\' names')
+    say('PASS: the window made: our panel, tab and thirty-four rows with the game\'s words; the hooks once; only the dumps\' names')
 end
 
 -- 4. A hover is not a change; a change marks the Game Settings page; Apply saves the six keys and updates the live table
@@ -643,7 +643,7 @@ do
     assert(Mod.rewrite(off,{showBaseColors=true,showBaseGlyphs=true})==SHIPPED,'and back: the same bytes')
     -- the tab: on from the live config, off when it says so, a line you do not have is on
     put(SHIPPED);start({config={showBaseColors=false}});local w=appear();local rows=rowsOf(ours(w))
-    assert(#rows==33 and switchOf(rows[14]).CurrentIsOn==false and switchOf(rows[15]).CurrentIsOn==true,'colours off, glyphs on, from the live config')
+    assert(#rows==34 and switchOf(rows[14]).CurrentIsOn==false and switchOf(rows[15]).CurrentIsOn==true,'colours off, glyphs on, from the live config')
     assert(rows[14].BP_PalTextBlock_Name.text:find('Show base colours',1,true) and rows[15].BP_PalTextBlock_Name.text:find('Show base glyphs',1,true),'their labels')
     -- Apply: both written, the live table follows at once, said among the switches turned off
     put(SHIPPED);rows[15]:SetSwitcher(false);fire(SWITCH,switchOf(rows[15]));fire(APPLY,w.GameSettings)
@@ -662,7 +662,7 @@ do
     -- the two research lab switches (moved from Palished, PK 2026-12-15): on in the shipped file, in rows 20 and 21, written and read like the others
     assert(SHIPPED:find('    researchColors = true,\n',1,true) and SHIPPED:find('    researchParallax = true,\n',1,true),'the shipped config.lua names both, on')
     put(SHIPPED);start({config={researchColors=false}});w=appear();rows=rowsOf(ours(w))
-    assert(#rows==33 and switchOf(rows[20]).CurrentIsOn==false and switchOf(rows[21]).CurrentIsOn==true,'lab colours off, background on, from the live config')
+    assert(#rows==34 and switchOf(rows[20]).CurrentIsOn==false and switchOf(rows[21]).CurrentIsOn==true,'lab colours off, background on, from the live config')
     local offr=assert(Mod.rewrite(SHIPPED,{researchColors=false,researchParallax=false}))
     assert(offr:find('    researchColors = false,\n',1,true) and offr:find('    researchParallax = false,\n',1,true) and Mod.rewrite(offr,{researchColors=true,researchParallax=true})==SHIPPED,'both lines rewritten in place and back')
     put(SHIPPED);rows[21]:SetSwitcher(false);fire(SWITCH,switchOf(rows[21]));fire(APPLY,w.GameSettings)
@@ -687,6 +687,9 @@ do
     assert(table.concat(r[33].selections,'|')=='Same area|Enclose circle|Fit inside')
     local shape,size=r[31].WBP_OptionSettings_ListContentLR,r[33].WBP_OptionSettings_ListContentLR
     assert(shape.Current==0 and size.Current==0)
+    local price=r[34].WBP_OptionSettings_ListContentLR
+    assert(r[34].selections[price.Current+1]=='1000 Gold Coins' and r[34].selections[1]=='Free')
+    assert(r[34].selections[#r[34].selections]=='1000000 Gold Coins')
     fire(APPLY,w.GameSettings)
     assert(get()==previous,'opening and applying without changes leaves older configs alone')
     r[30]:SetSwitcher(true);fire(SWITCH,switchOf(r[30]))
@@ -703,6 +706,34 @@ do
     assert(switchOf(r[30]).CurrentIsOn and not switchOf(r[32]).CurrentIsOn)
     assert(r[31].WBP_OptionSettings_ListContentLR.Current==9 and r[31].selections[2]=='Carré')
     assert(r[33].WBP_OptionSettings_ListContentLR.Current==2 and r[33].selections[1]=='Même aire')
+    assert(saved.baseShapePrice==1000 and Mod.HOST.baseShapePrice)
+    assert(Mod.choice('baseShapePrice',nil)==1000 and Mod.choice('baseShapePrice','0')==1000)
+    assert(Mod.choice('baseShapePrice',-1)==0 and Mod.choice('baseShapePrice',1000001)==1000000)
+    assert(Mod.choice('baseShapePrice',1234.5)==1234)
+    assert(not Mod.rewrite(SHIPPED,{baseShapePrice=-1}))
+    assert(not Mod.rewrite(SHIPPED,{baseShapePrice=1000001}))
+    assert(not Mod.rewrite(SHIPPED,{baseShapePrice=1.5}))
+    local customPrice=assert(Mod.rewrite(SHIPPED,{baseShapePrice=1234}))
+    put(customPrice);start({config={baseShapePrice=1234},language='fr'})
+    w=appear();r=rowsOf(ours(w));price=r[34].WBP_OptionSettings_ListContentLR
+    local selections=table.concat(r[34].selections,'|')
+    assert(selections:find('1000 pièces d’or|1234 pièces d’or|2500 pièces d’or',1,true))
+    assert(r[34].selections[price.Current+1]=='1234 pièces d’or' and r[34].selections[1]=='Gratuit')
+    fire(APPLY,w.GameSettings)
+    assert(get()==customPrice,'an in-between price stays unchanged')
+    price.Current=0;fire(CHOICE,price);fire(APPLY,w.GameSettings)
+    assert(assert(load(get(),'=saved','t',{}))().baseShapePrice==0 and logged('restart the game for base shape settings')==1)
+    local shapeTexts=dofile(root..'src/shape_ui_texts.lua')
+    for _,culture in ipairs({'en','fr','de','es','es-MX','it','pt-BR','pl','ru','tr','id','vi','th','ja','ko','zh-Hans','zh-Hant'}) do
+        local words=shapeTexts.get(culture)
+        for _,key in ipairs({'modsShapePrice','free','unavailable'}) do
+            assert(type(words[key])=='string' and words[key]~='',culture..' '..key)
+        end
+        for _,key in ipairs({'price','shortfall'}) do
+            local _,formats=words[key]:gsub('%%d','')
+            assert(formats==1 and words[key]:format(1234):find('1234',1,true),culture..' '..key)
+        end
+    end
     assert(Mod.choice('baseShapeDefault','missing')=='circle' and Mod.choice('baseShapeSizing','missing')=='equal')
     assert(not Mod.rewrite(SHIPPED,{baseShapeDefault='missing'}))
     assert(not Mod.rewrite(SHIPPED,{baseShapeSizing='missing'}))
@@ -749,7 +780,7 @@ end
 -- 7. A window closed and another made at the same address (the engine reuses memory): the panel is built again in the new one
 do
     put(SHIPPED);start();local w=appear();assert(ours(w))
-    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==33,'the new window has its panel and rows')
+    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==34,'the new window has its panel and rows')
     for _,r in ipairs(rowsOf(ours(w2))) do assert(r.constructs==1 and r.BP_PalTextBlock_Name.text~='default') end
     -- the game builds its pages again: ours again after it, once
     local made=E.created;fire(RESET,w2);run(100);assert(E.created==made,'a ResetInnerSettingWidgets that kept our panel builds nothing twice')
@@ -831,17 +862,17 @@ do
     assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
     assert(imageOf(stand.children[2]).texture.name=='settings-stand-pals' and imageOf(stand.children[2]).visibility==4,'the Pal list shown')
     assert(logged('Mod Settings tab: 9 pictures in, ')==1,'the time it took, said once')
-    assert(#rowsOf(box)==33,'the rows still')
+    assert(#rowsOf(box)==34,'the rows still')
     -- refused by the engine, then absent: an empty box, said once, the rows there
     put(SHIPPED);start({refuse=true})
     w=appear();box=ours(w);showOurs(w);for _=1,10 do run(100) end
     local pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==33 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
+    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==34 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
     os.remove(dir..'/assets/settings-stand-panel.jpg')
     put(SHIPPED);start()
     w=appear();box=ours(w);showOurs(w);for _=1,10 do run(100) end
     pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and #rowsOf(box)==33 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
+    assert(pic.visibility==1 and #rowsOf(box)==34 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
     assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
     shipTo('assets/settings-stand-panel.jpg')
     say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
@@ -925,7 +956,7 @@ do
     box:SetVisibility(1);run(500);E.playFails=true;box:SetVisibility(4);run(500);E.playFails=nil
     assert(E.players[1].state=='closed' and logged('settings-upgrade.mp4 stopped: ')==1 and #errors==0,'a failing player: closed, said, no error out of the timer')
     assert(not glow.resource and glow.texture.name=='settings-upgrade','its still is back')
-    run(500);assert(#rowsOf(box)==33,'the panel lives on')
+    run(500);assert(#rowsOf(box)==34,'the panel lives on')
     say('PASS: previews pause while hidden, ignore retired windows and players, restart after travel and fall back to stills')
 end
 
