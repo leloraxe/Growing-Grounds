@@ -1,4 +1,4 @@
--- BaseRangeGrowth 0.3.11-beta: Field Research Lab experimental build.
+-- Growing Grounds 0.4.0-beta
 local script = debug.getinfo(1, 'S').source:gsub('^@', '')
 local root = assert(script:match('^(.*[/\\])Scripts[/\\]main%.lua$'), 'Cannot resolve mod folder')
 assert(type(ExecuteInGameThreadWithDelay)=='function' and type(LoopInGameThreadWithDelay)=='function',
@@ -23,7 +23,7 @@ local function guard(label, fn)
     return ok, result
 end
 local function valid(object) return object and object:IsValid() end
-local VERSION = '0.3.11-beta'
+local VERSION = '0.4.0-beta'
 local env = {root=root, range=Range, config=Config, log=log, guard=guard, valid=valid, version=VERSION}
 -- The helpers every module shares (src/util.lua): read, guid, find, int, u32, signed, newOnce, openState, writeState.
 env.util=dofile(root..'src/util.lua')(env)
@@ -54,6 +54,7 @@ env.boundary = dofile(root .. 'src/boundary.lua')(env,dofile(root .. 'src/motion
 local Runtime = dofile(root .. 'src/runtime.lua')(env)
 env.runtime=Runtime
 env.preview=dofile(root .. 'src/preview.lua')(env)
+env.footprint=dofile(root .. 'src/footprint.lua')
 local UI = dofile(root .. 'src/ui.lua')(env, Runtime)
 env.chestUI=dofile(root .. 'src/chest_ui.lua')(env)
 local WorldSettings = dofile(root .. 'src/world_settings.lua')(env)
@@ -81,6 +82,9 @@ env.versionRecord = dofile(root .. 'src/version_record.lua')(env)
 Structure.onModel(env.glyph.visitModel)
 local Stand = dofile(root .. 'src/stand.lua')(env)
 env.stand = Stand
+env.shapeSync=dofile(root .. 'src/shape_sync.lua')(env)
+env.shapes=dofile(root .. 'src/shapes.lua')(env)
+guard('base shape hooks',env.shapes.install)
 if Config.ascension == true and not Config.resetToVanilla then
     env.ascension = dofile(root .. 'src/ascension_runtime.lua')(env)
     env.fieldDesk = dofile(root..'src/field_desk.lua')(env,env.ascension.field)
@@ -162,6 +166,7 @@ local function refresh()
         -- The bases and the Palboxes are read once for the three record serves below (each would read them again).
         local own, boxes
         guard('base lists', function() own, boxes = env.preview.ownBases(), env.preview.palboxes() end)
+        guard('base shapes', function() env.shapes.refresh(own,boxes) end)
         guard('base colour records', function() env.colors.serve(own, boxes) end)
         guard('dock sphere records', function() env.dockSphere.serve(own, boxes) end)
         guard('base glyph records', function() env.glyph.serve(own, boxes) end)
@@ -262,6 +267,7 @@ local function colourRows()
     return env.colors.addRows()
 end
 local function mapLoad()
+    env.shapes.reset()
     if Config.baseColors ~= false then
         local okGuest, guest = pcall(env.runtime.isGuest)
         local research = Config.colorResearch ~= false

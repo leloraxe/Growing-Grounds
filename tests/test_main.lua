@@ -41,8 +41,17 @@ local function run()
             return {start=function() counters.peakStart=counters.peakStart+1;return 'mark' end,
                 done=function(mark) assert(mark=='mark');counters.peakDone=counters.peakDone+1 end}
         end} end} end
-        if name=='util' then return realDofile(path) end   -- the shared helpers are real
+        if name=='util' or name=='footprint' then return realDofile(path) end
         return function(env)
+            if name=='shape_sync' then return {} end
+            if name=='shapes' then
+                assert(env.shapeSync and env.footprint and env.stand)
+                return {
+                    install=function() counters.shapeInstall=true end,
+                    reset=function() counters.shapeReset=true end,
+                    refresh=function(own,boxes) counters.shapeLists=own==lastOwn and boxes==lastBoxes end,
+                }
+            end
             if name=='objects' then assert(env.util and env.util.read and env.util.newOnce,'the shared helpers exist before any module');return objects end
             if name=='language' then return noop end
             if name=='settings' then return {key=function(v) return v end,get=function(id) return worldPolicy[id] or {} end} end
@@ -165,6 +174,7 @@ local function run()
     assert((counters.standPanelHooks or 0)==0,'the stand screen waits for its class')
     notified['/Game/stand screen']();assert(counters.standPanelHooks==1,'the stand screen class arrived: its hooks go in')
     assert(counters.modsSettings==1,'the Mod Settings tab is installed once at load')
+    assert(counters.shapeInstall)
     assert(counters.labBand==1,'the lab band label is installed once at load')
     assert(counters.labColors==1,'the lab colours are installed once at load, after the lab band')
     assert(counters.palCare==1,'base care (moved from Palished) starts once at load')
@@ -206,6 +216,7 @@ local function run()
     do local real=print;print=function() end;local ok,err=pcall(function() for _,callback in ipairs(mapHooks) do callback() end end);print=real;assert(ok,err) end
     assert(counters.dockForget==1 and counters.glyphForget==1,'a world change makes the dock sphere and the glyphs forget every address')
     assert(counters.timersForget==1,'and the base timers forget their widgets and works')
+    assert(counters.shapeReset,'discard shape handles before travel')
     assert(counters.smartForget==1,'and smart chests write their memory and forget the chests')
     assert(counters.crowdForget==1,'and crowd relief puts the game\'s values back')
     assert(counters.structureForget==1,'a world change makes structure health drop its queue and walk every model once')
@@ -281,6 +292,7 @@ local function run()
     assert(counters.runtime==2 and counters.ui==2 and counters.storage==2 and counters.palbox==2 and counters.torch==2 and counters.pal_exp==2 and counters.structure==2,'an upgrade event refreshes runtime, ui, storage, torch, Pal EXP and structures once each')
     -- (14 Dec, perf audit) the bases and the Palboxes are read once per refresh, and the three record serves get that same read
     assert(counters.ownBases==counters.colorServe and counters.palboxes==counters.colorServe and counters.colorServe>0,'one read of the bases and of the Palboxes per refresh: '..counters.ownBases..' '..counters.palboxes..' '..counters.colorServe)
+    assert(counters.shapeLists,'shape records share the same base and Palbox lists')
     assert(served.color[1]==lastOwn and served.dock[1]==lastOwn and served.glyph[1]==lastOwn and served.color[2]==lastBoxes and served.dock[2]==lastBoxes and served.glyph[2]==lastBoxes,'the three serves get the refresh\'s own lists')
     assert(counters.colorServe==2 and counters.colorTexts==2,'the refresh also serves the colour records and their words')
     assert(counters.peakStart==2 and counters.peakDone==2,'each refresh is timed once for the perf peak line: '..counters.peakStart..' '..counters.peakDone)
