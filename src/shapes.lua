@@ -75,8 +75,8 @@ return function(E, fs)
 
     local function save(base,c)
         if not state.valid(c) then return false,'Invalid shape' end
-        local safe,reason,fp=safety.check(base,c)
-        if not safe then return false,reason end
+        local safe,reason,fp,retry=safety.check(base,c)
+        if not safe then return false,reason,retry end
         local previous=base:GetRange()
         local key=guid(base:GetId())
         local ok,saved=E.guard('save base shape',function()
@@ -88,13 +88,15 @@ return function(E, fs)
             base.AreaRange=previous
             return false,'Shape could not be saved'
         end
+        placed[key]=nil
         return true
     end
     function S.accept(base,c,guild)
         if not S.active() or E.config.baseShapePerBase==false or not usable(base)
             or not E.runtime.isAuthority(base) or not guild or guild=='0:0:0:0'
             or guid(base:GetGroupIdBelongTo())~=guild then return false,'Base unavailable' end
-        return save(base,c)
+        local ok,reason=save(base,c)
+        return ok,reason
     end
     local function editable(base)
         local o=S.options(base)
@@ -122,7 +124,7 @@ return function(E, fs)
                 object.MapObjectMasterDataId:ToString()~='PalBoxV2' then return end
         local id=guid(object.BaseCampIdBelongTo)
         if id~='0:0:0:0' and not state.get(id) and E.runtime.isAuthority(object) then
-            placed[id]=true
+            placed[id]='new'
         end
     end
 
@@ -133,14 +135,21 @@ return function(E, fs)
     function S.refresh(own,boxes)
         if not own or not boxes then return end
         if S.active() then
-            for id in pairs(placed) do
+            for id,stage in pairs(placed) do
                 local entry=own[id]
                 if state.get(id) then
                     placed[id]=nil
                 elseif entry and usable(entry.base) and valid(boxes[id]) then
+                    local ok,err,retry=save(entry.base,default)
+                    if retry then
+                        -- Another Palbox is loading. Recheck all safety rules next refresh.
+                        placed[id]='waiting'
+                    elseif not ok then
+                        placed[id]=nil
+                        E.log('New base kept its circle. '..tostring(err))
+                    end
+                elseif stage=='waiting' then
                     placed[id]=nil
-                    local ok,err=save(entry.base,default)
-                    if not ok then E.log('New base kept its circle. '..tostring(err)) end
                 end
             end
         end

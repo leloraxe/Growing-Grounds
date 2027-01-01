@@ -59,6 +59,36 @@ local function place()
 end
 place();s.reset();s.refresh(own,boxes)
 assert(not s.hasCustom(),'no pending placements survive a world change')
+local function busy()
+    objects.PalBaseCampModel[2]={IsAvailable=function()return false end}
+    place()
+    s.refresh(own,boxes)
+    assert(not s.hasCustom(),'a second Palbox is still under construction')
+end
+busy()
+assert(s.accept(a,{shape='circle',sizing='equal',angle=0},g))
+objects.PalBaseCampModel[2]=nil
+s.refresh(own,boxes)
+assert(not s.hasCustom(),'a manual choice cancels the pending default')
+busy()
+s.refresh({}, {})
+objects.PalBaseCampModel[2]=nil
+s.refresh(own,boxes)
+assert(not s.hasCustom(),'do not retry after the target disappears')
+busy()
+objects.PalBaseCampModel[2]=setmetatable({GetId=function()return guid(43) end},{__index=a})
+s.refresh(own,boxes)
+objects.PalBaseCampModel[2]=nil
+s.refresh(own,boxes)
+assert(not s.hasCustom(),'a confirmed overlap stops the retry')
+E.config.baseShapePerBase=false
+busy()
+s.refresh(own,boxes)
+objects.PalBaseCampModel[2]=nil
+s.refresh(own,boxes)
+assert(s.choice(a).shape=='hexagon','retry the locked default after construction')
+E.config.baseShapePerBase=true
+assert(s.accept(a,{shape='circle',sizing='equal',angle=0},g))
 place();s.refresh(own,{})
 assert(not s.hasCustom(),'wait for the new box')
 s.refresh(own,boxes)

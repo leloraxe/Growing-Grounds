@@ -111,7 +111,9 @@ return function(E)
         for _,other in ipairs(E.objects.all('PalBaseCampModel')) do
             assert(E.valid(other))
             if not other.bTemporary then
-                assert(other:IsAvailable())
+                if not other:IsAvailable() then
+                    return false,'Cannot verify base data',nil,true
+                end
                 local otherKey = assert(id(other:GetId()))
                 assert(not seen[otherKey])
                 seen[otherKey] = true
@@ -132,9 +134,9 @@ return function(E)
         return members(key,x,y,proposed)
     end
     function S.check(base,choice)
-        local ok,safe,warning,shape = pcall(check,base,choice)
+        local ok,safe,warning,shape,retry = pcall(check,base,choice)
         if not ok then return false,'Cannot verify base data' end
-        return safe,warning,shape
+        return safe,warning,shape,retry
     end
     return S
 end
