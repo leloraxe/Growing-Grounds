@@ -4,6 +4,22 @@
 
 **Your base grows with every upgrade: more room, more storage, tougher walls, and a look all your own.**
 
+## Customize Base · 0.4.0-beta
+
+**Base shapes are experimental and off by default.** Try them on a disposable world copy. Existing bases keep their circles. The host can enable **Base shapes** in Growing Grounds under **Mod Settings**, choose a default for new bases and allow individual Palbox changes. Restart after changing these settings.
+
+At the Palbox, open **Base Upgrade → Customize Base → Shape**. Choose a circle, square, hexagon, octagon, pentagon, triangle, rounded square, rectangle, oval or capsule. Rotate in 15° steps. The dots show the original circle. The plan shows the area in square metres and its percentage of the circle.
+
+| Sizing | When to use it |
+| --- | --- |
+| Same area | Keep your building area while changing its layout. |
+| Enclose circle | Keep the space inside your old circle and gain room at the edges. |
+| Fit inside | Stay within the original circle. |
+
+Choose **Cancel** to discard the preview. On **Apply**, the host checks existing structures, workstations and room for future base growth. The game also counts some mineable rocks. Try **Enclose circle** to keep those inside. In multiplayer, wait for the host to confirm the new outline.
+
+The game still uses a circle inside each shape for some checks. A corner can belong to a base for construction while the game treats a player standing there as outside. Pal movement and resource access at the edges need testing. Keep the host's `base-shapes.txt` with the corresponding world. For rollback, restore the world and mod folders from the same backup.
+
 ## Field Research Lab · 0.3.11-beta
 
 **Field Research and Ascension are experimental and off by default.** Finish active research and back up your world and every `BaseRangeGrowth` folder together before updating. To try the new lab, use a disposable copy and set `ascension = true` in `config.lua` on the host and every client before loading it. Keep it enabled for that copy. Removing the definitions can cost you buildings and research. To go back, restore the matching world and mod backups together. Restoring a backup also rolls back progress since that backup.
@@ -176,7 +192,7 @@ together.
    A manual loader normally uses `Pal/Binaries/Win64/ue4ss/Mods/`.
    An existing Workshop loader uses `Mods/NativeMods/UE4SS/Mods/`.
 3. Preserve your `config.lua` preferences, any `world-settings.ini` / `.bak`
-   files and the server's `stand-state.txt` and `chest-memory.txt` when updating. Add new options from the supplied default config as needed.
+   files and the server's `stand-state.txt`, `base-shapes.txt` and `chest-memory.txt` when updating. Add new options from the supplied default config as needed.
 4. Restart the server and clients. Allow up to five seconds for the initial row.
 
 **Older configurations:** `maxRangePercent=200` is read as a **+100% bonus**,
@@ -401,7 +417,7 @@ share a clip, or report a bug on
 [CurseForge](https://www.curseforge.com/palworld/lua-code-mods/growing-grounds) or
 [GitHub](https://github.com/leloraxe/Growing-Grounds/issues) so we can investigate and improve it. Game/UE4SS versions, your host/client setup
 and steps to reproduce a problem are especially helpful. Please remove personal
-information from logs before sharing them.
+information from logs before sharing them. You can also join [LeLorax’s Workshop](https://discord.gg/jj2YHpWjft).
 
 ## Development
 

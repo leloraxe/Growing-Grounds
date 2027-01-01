@@ -1,4 +1,29 @@
-Growing Grounds 0.3.11-beta — Field Research Lab and Ascension
+Growing Grounds 0.4.0-beta — Customize Base
+
+Try base shapes only on a disposable world. Before opening it, back up
+the world and the matching BaseRangeGrowth folders together. Install the
+same build on host and clients. Existing bases start as circles.
+
+Host setup
+Enable Base shapes in Growing Grounds under Mod Settings and restart.
+A dedicated server reads BaseRangeGrowth/config.lua at startup.
+
+  baseShapes = false           Turn on with true.
+  baseShapeDefault = 'circle'  New Palboxes only.
+  baseShapePerBase = true      Guild members can edit at their Palbox.
+  baseShapeSizing = 'equal'    Use 'enclose' to cover the old circle or
+                              'inside' to fit the shape within it.
+
+Open Base Upgrade at your Palbox, then Customize Base and Shape.
+The host can refuse a change if it would leave a structure or workstation
+outside or crowd a neighbouring base. Try Enclose circle or move the
+affected structures first. Some mineable rocks count as structures too.
+Palworld still uses a circle for some checks.
+Check the corners on your copy before relying on them.
+
+Keep the host's base-shapes.txt and its backup with the matching world.
+Disabling shapes restores circular ranges and may leave buildings outside.
+To roll back, restore the world and all matching mod folders together.
 
 Field Research is experimental and off by default. Palished is optional.
 Finish active research before updating. Back up your world and the matching
@@ -59,7 +84,7 @@ Install or update
    Use your existing loader location; do not install a second loader.
 4. Preserve your config.lua preferences, world-settings.ini / .bak files and the
    server's stand-state.txt (each base's stand settings and groups, and the work
-   lists of Pals on a break), base-look.txt (each base's colour), base-glyph.txt
+   lists of Pals on a break), base-shapes.txt (outlines), base-look.txt (each base's colour), base-glyph.txt
    (each base's glyph and its look, and the glyphs each guild has earned) and
    dock-sphere.txt (each base's dock sphere) and chest-memory.txt (what each base chest
    remembers holding).
