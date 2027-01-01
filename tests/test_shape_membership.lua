@@ -33,6 +33,7 @@ M.install()
 local building=hooks.OnCreateMapObjectModelInServer
 local work=hooks.OnRegisteredNewWork_ServerInternal
 local update=hooks.OnUpdateLocationWork_ServerInternal
+local query=hooks.GetInRangedBaseCamp
 local axis,corner,centre={X=405,Y=-300},{X=380,Y=-220},{X=300,Y=-300}
 local function job(loc)
     local kind={ToString=function() return 'PalWorkProgressTransformMapObject' end}
@@ -41,6 +42,17 @@ local function job(loc)
         GetClass=function()return {GetFName=function()return kind end}end}}
 end
 local obj=param({BaseCampIdBelongTo=id(0)})
+query[1](nil,param(corner),param(100))
+assert(base.AreaRange==100)
+query[2]()
+query[1](nil,param(corner),param(0))
+assert(base.AreaRange>113)
+query[1](nil,param(axis),param(0))
+assert(base.AreaRange==100)
+query[2]()
+assert(base.AreaRange>113)
+query[2]()
+assert(base.AreaRange==100)
 building[1](nil,obj,param(corner))
 local outer=base.AreaRange
 assert(outer>113 and M.radius(base)==100)

@@ -35,12 +35,8 @@ return function(E, controller)
         return base:GetRange()
     end
 
-    local function prepare(frame, event, object, location)
-        if not valid(object) then return end
-        local modelEvent = event == 'OnCreateMapObjectModelInServer'
-        local point = modelEvent and location or jobPoint(object)
+    local function extend(frame, point, owner)
         if not point then return end
-        local owner = object.BaseCampIdBelongTo
         local key = nonzero(owner) and guid(owner) or nil
         if key and not controller.custom(key) then return end
         for _,base in ipairs(E.objects.all('PalBaseCampModel')) do
@@ -73,9 +69,21 @@ return function(E, controller)
             local ok = E.guard('shape registration',function()
                 setRange(frame.parent,'prior')
                 if not controller.active() then return end
-                if event=='OnCreateMapObjectModelInServer' then controller.placed(arg:get()) end
+                if event=='GetInRangedBaseCamp' then
+                    -- Only exact point queries. Leave padded distance tests alone.
+                    if controller.hasCustom() and point and point:get()==0 then
+                        extend(frame,arg:get())
+                    end
+                    return
+                end
+                local modelEvent=event=='OnCreateMapObjectModelInServer'
+                if not modelEvent and not controller.hasCustom() then return end
+                local object=arg:get()
+                if not valid(object) then return end
+                if modelEvent then controller.placed(object) end
                 if controller.hasCustom() then
-                    prepare(frame,event,arg:get(),point and point:get())
+                    local at=modelEvent and point:get() or jobPoint(object)
+                    extend(frame,at,object.BaseCampIdBelongTo)
                 end
             end)
             if not ok then E.guard('shape rollback',function() setRange(frame,'prior'); frame.model=nil end) end
@@ -93,6 +101,7 @@ return function(E, controller)
         register('OnCreateMapObjectModelInServer')
         register('OnRegisteredNewWork_ServerInternal')
         register('OnUpdateLocationWork_ServerInternal')
+        register('GetInRangedBaseCamp')
     end
     return M
 end
