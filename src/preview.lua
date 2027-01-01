@@ -307,7 +307,8 @@ return function(E)
         local id=guid(model:GetId())
         local baseline=E.runtime.baseline(model)
         local bonuses=E.runtime.bonuses(model)
-        local location={X=model:GetRange()/baseline*10000,
+        local radius=E.shapes and E.shapes.hasCustom() and E.shapes.radius(model) or model:GetRange()
+        local location={X=radius/baseline*10000,
             Y=nextPercent and nextPercent*100 or -100}
         local previous=marker[id] or records[id]
         local previousComponent=previous and previous.component
@@ -420,10 +421,11 @@ return function(E)
         -- z: the 0.2.6 glyph record (shapes 1..16); band..bandTop: the record for more shapes, whose Z carries the mask's
         -- bits from 24 up (src/glyph.lua), found as one record under its band's first Z (P.recordKey)
         glyph={op=0x22,lookOp=0x23,z=13000003,band=13100000,bandTop=13165535},
+        shape={op=0x24,z=13000005},   -- optional base footprint, distinct from the glyph
         version={z=13000004},   -- the server's Growing Grounds version (src/version_record.lua)
     }
     local GLYPH_BAND,GLYPH_TOP=P.wire.glyph.band,P.wire.glyph.bandTop
-    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true,[GLYPH_BAND]=true,[P.wire.version.z]=true}
+    local RECORD_Z={[P.wire.color.z]=true,[P.wire.dock.z]=true,[P.wire.glyph.z]=true,[GLYPH_BAND]=true,[P.wire.version.z]=true,[P.wire.shape.z]=true}
     -- The key a record is found under: its Z, or a band's first Z for any whole Z of that band.
     function P.recordKey(z)
         if type(z)=='number' and z%1==0 and z>=GLYPH_BAND and z<=GLYPH_TOP then return GLYPH_BAND end

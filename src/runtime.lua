@@ -62,12 +62,24 @@ return function(E)
             palExpCap=E.config.resetToVanilla and 0 or policy.maxPalExpBonusPercent,
             structureCap=E.config.resetToVanilla and 0 or policy.maxStructureHealthBonusPercent}
     end
-    function R.updatePlacement(context)
+    function R.updatePlacement(context, models)
         local settings = utility():GetGameSetting(context)
         assert(E.valid(settings), 'Placement settings unavailable')
         local key = settings:GetFullName()
         local policy = R.policy(context)
         local required = E.range.placementDistance(R.baseline(context), policy)
+        local reserve = 1
+        if E.shapes and E.shapes.active() and R.isAuthority(context) then
+            local incoming = E.shapes.reserve()
+            local largest = incoming
+            for _,base in ipairs(models or {}) do
+                if E.valid(base) and not base.bTemporary and base:IsAvailable() then
+                    largest=math.max(largest,E.shapes.reserve(base))
+                end
+            end
+            reserve = (largest+incoming)/2
+            required = required*reserve
+        end
         -- Native placement validation uses these PvE/PvP settings. Keep any
         -- stronger existing restriction, and never modify the baseline radius.
         if not originalSpacing[key] then
@@ -79,7 +91,7 @@ return function(E)
         for field, original in pairs(originalSpacing[key]) do
             assert(type(original)=='number' and original==original and original>=0
                 and original<math.huge, 'Invalid native placement distance')
-            local target = not R.bonuses(context).rangeEnabled and original or math.max(original, required)
+            local target = reserve==1 and not R.bonuses(context).rangeEnabled and original or math.max(original, required)
             if settings[field] ~= target then
                 settings[field] = target
                 assert(math.abs(settings[field]-target)<0.1, 'Placement setting write did not stick')
@@ -97,15 +109,16 @@ return function(E)
                 if nextGroup and guid(model:GetGroupIdBelongTo()) == nextGroup then level = nextLevel end
                 local position = model:GetTransform().Translation
                 local maximum=(E.config.resetToVanilla or policy.growthPercentPerLevel==0) and baseline or baseline * ((100 + policy.maxRangeBonusPercent) / 100)
+                local reserve = E.shapes and E.shapes.hasCustom() and E.shapes.reserve(model) or 1
+                local desired = fullGrowth and maximum or (E.config.resetToVanilla and baseline or E.range.radius(baseline, level, policy))
                 entries[#entries+1] = {
-                    id=guid(model:GetId()), baseline=baseline, x=position.X, y=position.Y,
-                    desired=fullGrowth and maximum or (E.config.resetToVanilla and baseline or E.range.radius(baseline, level, policy)),
-                    maximum=maximum,
+                    id=guid(model:GetId()), baseline=baseline*reserve, x=position.X, y=position.Y,
+                    desired=desired*reserve, maximum=maximum*reserve, reserve=reserve,
                 }
             end
         end
         local values, conflicts = E.range.separate(entries)
-        for i, entry in ipairs(entries) do byId[entry.id] = values[i] end
+        for i, entry in ipairs(entries) do byId[entry.id] = values[i]/entry.reserve end
         if #conflicts > 0 and not overlapWarned then
             overlapWarned = true
             E.log('existing vanilla-sized bases overlap; growth stopped for those bases; no bases moved or removed')
@@ -129,7 +142,7 @@ return function(E)
     end
     function R.snapshot(model)
         local baseline, level = R.baseline(model), model:GetLevel()
-        local radius, maximum = model:GetRange(), R.maxLevel()
+        local radius, maximum = E.shapes and E.shapes.radius(model) or model:GetRange(), R.maxLevel()
         assert(positive(radius), 'Base radius not replicated yet')
         assert(level >= 1 and level <= maximum, 'Base level not ready')
         local authority = R.isAuthority(model)
@@ -216,14 +229,23 @@ return function(E)
         if not E.valid(manager) then return end
         local group, base = guid(model:GetGroupIdBelongTo()), guid(model:GetId())
         local changed = 0
-        -- Only unassigned structures in this guild are candidates. The game's
-        -- own containment check resolves overlaps; existing base ownership wins.
+        local footprint = E.shapes and E.shapes.geometry(model,radius)
+        local center = footprint and model:GetTransform().Translation
+        -- Only unassigned structures in this guild are candidates.
         for _, object in ipairs(FindAllOf('PalMapObjectModel') or {}) do
             if E.valid(object) and zeroGuid(object.BaseCampIdBelongTo)
                     and guid(object.GroupIdBelongTo) == group then
-                local location = object.WorkableBounds.Location
-                local target = manager:GetInRangedBaseCamp(location, 0)
-                if E.valid(target) and guid(target:GetId()) == base then
+                local location
+                local inside
+                if footprint then
+                    location=object.InitialTransformCache.Translation
+                    inside=footprint:contains(location.X-center.X,location.Y-center.Y)
+                else
+                    location=object.WorkableBounds.Location
+                    local target = manager:GetInRangedBaseCamp(location, 0)
+                    inside=E.valid(target) and guid(target:GetId())==base
+                end
+                if inside then
                     manager:OnCreateMapObjectModelInServer(object, location)
                     changed = changed + 1
                 end
@@ -245,6 +267,7 @@ return function(E)
         end
         local target = targets[guid(model:GetId())]
         assert(positive(target), 'Safe radius plan unavailable')
+        if E.shapes and E.shapes.hasCustom() then target=E.shapes.nativeRadius(model,target) end
         local current = model:GetRange()
         if math.abs(current - target) < 0.1 then return false end
         model.AreaRange = target
@@ -394,7 +417,7 @@ return function(E)
         local byId, live = {}, {}
         local models = all('PalBaseCampModel')
         local context = models[1] or first('PalGameInstance')
-        if E.valid(context) then E.guard('base placement distance', function() R.updatePlacement(context) end) end
+        if E.valid(context) then E.guard('base placement distance', function() R.updatePlacement(context, models) end) end
         -- Plan every radius before mutating any, so enumeration order never
         -- gives one guild priority or makes the result oscillate across ticks.
         -- Only an authority writes a radius; a client has nothing to plan.
@@ -433,7 +456,9 @@ return function(E)
         if planned then
             local keyed = {}
             for i,model in ipairs(ordered) do
-                keyed[i] = {model=model, delta=planned[guid(model:GetId())] - model:GetRange()}
+                local target=planned[guid(model:GetId())]
+                if E.shapes and E.shapes.hasCustom() then target=E.shapes.nativeRadius(model,target) end
+                keyed[i] = {model=model, delta=target - model:GetRange()}
             end
             table.sort(keyed,function(a,b) return a.delta < b.delta end)
             for i,entry in ipairs(keyed) do ordered[i] = entry.model end

@@ -353,12 +353,16 @@ return function(E)
             if read(function() return c.Transmitter:GetFullName() end) == name then return c end
         end
     end
-    -- Whether a base's area holds a point (horizontally): its AreaRange, or the game's own radius when that is not read.
+    -- The host checks its own footprint. Only a nil result uses the circular fallback.
     local function near(b, at)
         local l = read(function() return b:GetTransform().Translation end)
+        if not l then return false end
+        local dx, dy = at.X - l.X, at.Y - l.Y
+        local footprint = E.shapes and E.shapes.hasCustom() and E.shapes.visible(b)
+        if footprint then return footprint:contains(dx, dy) end
         local r = read(function() return b.AreaRange end)
         if type(r) ~= 'number' or r <= 0 then r = S.RADIUS end
-        return l ~= nil and (l.X - at.X) ^ 2 + (l.Y - at.Y) ^ 2 <= r * r
+        return dx * dx + dy * dy <= r * r
     end
     -- A quick stack left to the game alone, said once a reason.
     local told = {}

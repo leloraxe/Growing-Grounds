@@ -385,6 +385,21 @@ do
     local LEVEL10={resetToVanilla=false,standMinFightLevel=10}
     local function smartLines()local out={};for _,l in ipairs(logs)do if l:find('smart defence',1,true)then out[#out+1]=l end end;return out end
 
+    do
+        local b, ps = arena({true,true,true},{5,10,15})
+        local square = dofile(root..'src/footprint.lua').new('square',3500,'inside')
+        local foe, calls = wild(20,48), 0
+        E.shapes = {hasCustom=function() return true end, visible=function(model) assert(model==b); calls=calls+1; return square end}
+        lists.PalCharacter = {foe,character('player',60,5)}
+        start(LEVEL10); pass()
+        assert(sw(ps)=='111' and calls==1,'outside square plus combat margin')
+        foe.at.X=4400; fightOnly()
+        assert(sw(ps)=='011' and calls==2,'inside combat margin')
+        foe.at.Z=5600; fightOnly()
+        assert(sw(ps)=='111','vertical limit')
+        E.shapes=nil
+    end
+
     -- At or above the level, nobody concerned: the 2 nearest to the foe help, everyone else holds.
     local _,ps,as=arena({true,true,true,true,true,true},{5,10,15,20,25,28})
     local foe=wild(20,30)

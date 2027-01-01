@@ -1,0 +1,114 @@
+local root=assert(arg[1])
+local hooks,files={},{}
+local fs={}
+local deny
+function fs.open(path,mode)
+    if deny then return nil,'denied',13 end
+    local s=files[path]
+    if mode=='w' then
+        return {write=function(_,v) files[path]=v;return true end,close=function()return true end}
+    end
+    if not s then return nil,'missing',2 end
+    local lines=s:gmatch('([^\n]*)\n')
+    return {read=function()return lines() end,lines=function()return lines end,close=function()end}
+end
+function fs.rename(a,b) files[b],files[a]=files[a],nil;return true end
+function fs.remove(a) files[a]=nil end
+function RegisterHook(path,pre,post)
+    hooks[path:match(':(.+)$')]={pre,post}
+    return 1,2
+end
+local E={root=root,preview={},config={baseShapes=true,baseShapeDefault='hexagon',baseShapeSizing='enclose'},
+    footprint=dofile(root..'src/footprint.lua'),log=function()end,
+    valid=function(o)return o and not o.invalid end,guard=function(_,f)return pcall(f) end}
+E.util=dofile(root..'src/util.lua')(E)
+local function guid(n)return {A=n,B=1,C=2,D=3} end
+local host=true
+local a={AreaRange=4000,GetId=function()return guid(-8)end,GetGroupIdBelongTo=function()return guid(7)end,
+    IsAvailable=function()return true end,GetRange=function(b)return b.AreaRange end,
+    GetTransform=function()return {Translation={X=-2000,Y=300}} end}
+local g=E.util.guid(a:GetGroupIdBelongTo())
+local id=E.util.guid(a:GetId())
+local objects={PalBaseCampModel={a},PalMapObjectModel={},PalWorkProgress={}}
+E.objects={all=function(k)return assert(objects[k]) end}
+E.runtime={baseline=function()return 3500 end,policy=function()return {growthPercentPerLevel=4,maxRangeBonusPercent=100} end,
+    isAuthority=function()return host end,dedicatedServer=function()return true end,isDedicated=function()return true end}
+E.shapeSync={serve=function()end,read=function()return {shape='square',sizing='enclose',angle=0} end}
+local function load()
+    E.shapes=dofile(root..'src/shapes.lua')(E,fs)
+    E.shapes.install()
+    return E.shapes
+end
+local path=root..'base-shapes.txt'
+local s=load()
+local choice={shape='octagon',angle=15,sizing='enclose'}
+assert(s.active() and not s.hasCustom() and not s.options(a))
+local own,boxes={[id]={base=a}},{[id]={}}
+s.refresh({},{});s.refresh(own,boxes)
+assert(not s.hasCustom(),'streaming an existing Palbox must preserve the circle')
+assert(not s.accept(a,choice,'0:0:0:0') and not s.accept(a,choice,'other') and not files[path])
+assert(not s.accept(a,{shape='square',sizing='equal',angle=1},g))
+E.config.baseShapePerBase=false
+assert(not s.accept(a,choice,g))
+E.config.baseShapePerBase=true
+local function place()
+    local hook=hooks.OnCreateMapObjectModelInServer
+    local obj={MapObjectMasterDataId={ToString=function()return 'PalBoxV2' end},BaseCampIdBelongTo=guid(-8)}
+    hook[1](nil,{get=function()return obj end},{get=function()return {X=-2000,Y=300} end})
+    hook[2]()
+end
+place();s.reset();s.refresh(own,boxes)
+assert(not s.hasCustom(),'no pending placements survive a world change')
+place();s.refresh(own,{})
+assert(not s.hasCustom(),'wait for the new box')
+s.refresh(own,boxes)
+assert(s.choice(a).shape=='hexagon' and s.custom(id))
+assert(s.accept(a,choice,g) and s.hasCustom())
+choice.angle=45
+assert(s.choice(a).angle==15)
+local previous=files[path]
+deny=true
+assert(not s.accept(a,choice,g) and previous==files[path] and s.choice(a).angle==15)
+deny=false
+s=load()
+assert(s.choice(a).angle==15 and s.choice(a).shape=='octagon')
+for _,name in ipairs(E.footprint.names()) do
+    for _,sizing in ipairs({'equal','enclose','inside'}) do
+        local c={shape=name,sizing=sizing,angle=30}
+        assert(s.accept(a,c,g))
+        local fp=E.footprint.new(name,4000,sizing,30)
+        assert(math.abs(a:GetRange()-fp.scale)<1e-5)
+        assert(math.abs(s.nativeRadius(a,s.radius(a))-a:GetRange())<1e-5)
+        assert(math.abs(s.radius(a)-4000)<1e-5)
+        if name~='circle' then
+            local live=s.visible(a)
+            assert(math.abs(live.area-fp.area)<1e-4 and math.abs(live.reach-fp.reach)<1e-5)
+        end
+        s=load()
+        assert(math.abs(s.radius(a)-4000)<1e-5)
+    end
+end
+local r=a:GetRange()
+deny=true
+assert(not s.accept(a,{shape='triangle',sizing='inside',angle=0},g))
+assert(a:GetRange()==r and s.choice(a).shape=='capsule')
+deny=false
+files[path]=previous
+s=load()
+a.AreaRange=4000
+host=false
+assert(not s.accept(a,choice,g) and s.visible(a):contains(3900,3900))
+host=true
+files[path..'.bak'],files[path]=files[path],nil
+s=load()
+assert(s.custom(id) and s.choice(a).angle==15)
+assert(s.accept(a,{shape='circle',angle=0,sizing='equal'},g) and not s.hasCustom())
+files[path]='broken\n'
+assert(not load().active() and files[path]=='broken\n')
+files[path]=previous
+E.config.baseShapes=false
+s=load()
+assert(not s.active() and not s.options(a) and s.choice(a).shape=='circle' and not s.visible(a))
+E.config.baseShapes=true;E.config.resetToVanilla=true
+assert(not load().active() and files[path]==previous)
+print('PASS: shape persistence, new placements, authority, travel, backup recovery and safe defaults')

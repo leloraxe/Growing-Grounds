@@ -491,12 +491,22 @@ return function(E)
     local function reach(base, s, extra, around)
         local centre = base.Transform.Translation
         local r = (read(function() return base.AreaRange end) or 3500) + extra
+        -- Read the shape once for this base, outside the character scan. Add
+        -- combat reach to its apothem and keep the native vertical limit.
+        local footprint = E.shapes and E.shapes.hasCustom() and E.shapes.visible(base)
+        local factor = footprint and footprint.scale / (footprint.scale + extra)
         local u = U()
         local out = {}
         for _, at in ipairs(around) do
             local ch = at.ch
             local dx, dy, dz = at.X - centre.X, at.Y - centre.Y, at.Z - centre.Z
-            if dx * dx + dy * dy + dz * dz <= r * r then
+            local inside
+            if footprint then
+                inside = math.abs(dz) <= r and footprint:contains(dx * factor, dy * factor)
+            else
+                inside = dx * dx + dy * dy + dz * dz <= r * r
+            end
+            if inside then
                 local mine = read(function() return u:IsPlayerOrOtomo(ch) or u:IsBaseCampPal(ch) end)
                 local comp = read(function() return ch.CharacterParameterComponent end)
                 local dead = comp and read(function() return comp:IsDead() or comp:IsDying() end)
@@ -1298,7 +1308,7 @@ return function(E)
         end
         return true
     end
-    -- The hook's one entry: a base colour (src/colors.lua, op 0x20), a base glyph (src/glyph.lua, op 0x22 its shape, 0x23 its look), a setting, else a group.
+    -- The hook's one entry: a base colour (src/colors.lua, op 0x20), a base glyph (src/glyph.lua, op 0x22 its shape, 0x23 its look), a footprint (0x24), a setting, else a group.
     function X.onRequest(component, g, now)
         if E.colors then
             local taken = E.colors.onRequest(component, g, now)
@@ -1306,6 +1316,10 @@ return function(E)
         end
         if E.glyph then
             local taken = E.glyph.onRequest(component, g, now)
+            if taken ~= nil then return taken end
+        end
+        if E.shapeSync then
+            local taken = E.shapeSync.onRequest(component, g)
             if taken ~= nil then return taken end
         end
         local d, why = X.decodeSetting(g)

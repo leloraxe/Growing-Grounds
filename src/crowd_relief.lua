@@ -136,7 +136,8 @@ return function(E)
     -- The bases' centres and ranges, and on a host how many players the world holds.
     local function search(now)
         state.searched = now
-        local list = {}
+        local list, guest = {}, E.runtime.isGuest()
+        local shapes = E.shapes and (guest or E.shapes.hasCustom())
         for _, b in ipairs(E.objects.all('PalBaseCampModel')) do
             -- A real base, as everywhere in the mod: not a raid arena (temporary), not one being taken down.
             local real = read(function() return b:IsAvailable() and not b.bTemporary end)
@@ -144,17 +145,22 @@ return function(E)
             local x, y = l and read(function() return l.X end), l and read(function() return l.Y end)
             local r = read(function() return b.AreaRange end)
             if type(x) == 'number' and type(y) == 'number' then
-                list[#list + 1] = {X = x, Y = y, range = (type(r) == 'number' and r > 0) and r or RADIUS}
+                -- Only the resolved geometry survives the scan, never a base model.
+                list[#list + 1] = {X = x, Y = y, range = (type(r) == 'number' and r > 0) and r or RADIUS,
+                    footprint = shapes and E.shapes.visible(b)}
             end
         end
         state.bases = list
-        state.alone = E.runtime.isGuest() or #E.objects.all('PalPlayerState') <= 1
+        state.alone = guest or #E.objects.all('PalPlayerState') <= 1
     end
     local function inBase(x, y)
         local margin = state.inside and LEAVE or 0
         for _, b in ipairs(state.bases) do
-            local r = b.range + margin
-            if (b.X - x) ^ 2 + (b.Y - y) ^ 2 <= r * r then return true end
+            local dx, dy, f = x - b.X, y - b.Y, b.footprint
+            if f then
+                local factor = f.scale / (f.scale + margin)
+                if f:contains(dx * factor, dy * factor) then return true end
+            elseif dx * dx + dy * dy <= (b.range + margin) ^ 2 then return true end
         end
         return false
     end

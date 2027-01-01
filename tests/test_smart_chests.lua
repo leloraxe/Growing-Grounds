@@ -322,6 +322,18 @@ assert(M.remembers(SPHERE, 'PalSphere') and main.slots[1]:IsEmpty() and sphereCh
 reset(); at = {X = 50000, Y = 0, Z = 0}
 S.onQuickStack(component, only0, BASE); untouched('a player far from the base: refused')
 assert(said('the player is not at the base'), 'said')
+do
+    local square = dofile(root .. 'src/footprint.lua').new('square', 4000, 'inside')
+    E.shapes = {hasCustom = function() return true end, visible = function(b)
+        assert(b == bases[1])
+        return square
+    end}
+    at = {X = 3400, Y = 0, Z = 0}
+    S.onQuickStack(component, only0, BASE); untouched('inside circle, outside square')
+    at = {X = 2400, Y = 2400, Z = 0}
+    S.onQuickStack(component, only0, BASE); sent('inside square')
+    E.shapes = nil
+end
 at = {X = 1000, Y = 2000, Z = 0}
 -- only the chests that remember the item are planned: a chest that does not remember it is read once, not planned
 local reads = 0

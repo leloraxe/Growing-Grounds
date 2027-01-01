@@ -154,6 +154,22 @@ do
     print('PASS: a guest in a base gets the ladder of their step and every Pal settles; 5 m past the edge the game\'s values are back, exactly')
 end
 
+-- A guest's shape is captured with the base. The exit margin follows the square.
+do
+    start({guest = true})
+    local square = dofile(root .. 'src/footprint.lua').new('square', 7000, 'inside')
+    local calls = 0
+    E.shapes = {visible = function(b)
+        calls = calls + 1
+        if b == W.bases[1] then return square end
+    end}
+    W.at = {X = 5900, Y = 0}; second(); isGame('outside square but inside circle')
+    W.at.X = 4900; second(); isStep(3, 'entered square')
+    W.at.X = 5400; second(); isStep(3, 'exit margin')
+    W.at.X = 5500; second(); isGame('outside exit margin')
+    assert(calls == 2, 'shapes queried between base scans')
+end
+
 -- 4. The slider moved in the Mod Settings tab: taken at the next second, from the game's values, never from ours
 do
     start({guest = true})
