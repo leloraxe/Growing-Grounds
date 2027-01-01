@@ -26,6 +26,7 @@ local function machine()
         t = t or {}
         t.alive = true
         function t:IsValid() return self.alive end
+        function t:IsA() return true end
         function t:GetFullName() return name end
         function t:HasAnyFlags() return false end
         return t
@@ -33,7 +34,6 @@ local function machine()
     local function event(kind, path) M.events[#M.events + 1] = {pass = M.pass, kind = kind, path = path} end
     local function mid(name)
         local m = obj(name, {params = {}})
-        function m:IsA() return true end   -- a dynamic material instance
         function m:SetTextureParameterValue(k, v) self.params[k.name] = v end
         function m:SetVectorParameterValue(k, v) self.params[k.name] = v end
         function m:SetScalarParameterValue(k, v) self.params[k.name] = v end

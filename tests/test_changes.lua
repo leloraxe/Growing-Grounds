@@ -11,6 +11,7 @@ for _=1,100 do assert(not C.check()) end
 assert(scans==0,'frequent observer must not seed global searches')
 local function base(name,level,radius)
     return {name=name,level=level,radius=radius,alive=true,available=true,
+        IsA=function(_,path) return path=='/Script/Pal.PalBaseCampModel' end,
         GetFullName=function(s) return s.name end, HasAnyFlags=function() return false end,
         IsAvailable=function(s) return s.available end,
         GetLevel=function(s) return s.level end,GetRange=function(s) return s.radius end}
@@ -83,6 +84,7 @@ do
     E.runtime.isPlacing=function(o) return E.valid(o) and o.CurrentState==SIMULATION end
     local function palbox(name,state)
         return {name=name,alive=true,CurrentState=state,HasAnyFlags=function() return false end,
+            IsA=function(_,path) return path:match('%.BP_BuildObject_PalBoxV2_C$') end,
             GetFullName=function(s) return s.name end}
     end
     local home=palbox('World.Palbox',AVAILABLE)

@@ -2,6 +2,7 @@ local root=assert(arg[1])
 local hooks,counts,live,paths={},{},{},{}
 local function obj(name,flags)
     return {alive=true,name=name,IsValid=function(s) return s.alive end,
+        IsA=function(s,path) return not s.class or s.class==path end,
         GetFullName=function(s) return s.name end,HasAnyFlags=function() return (flags or 0)~=0 end}
 end
 FindAllOf=function(name) counts[name]=(counts[name] or 0)+1;return live[name] or {} end
@@ -92,6 +93,10 @@ do
     list=O.records('PalMapObjectModel')
     assert(#list==2 and asked==0 and counts.PalMapObjectModel==1,'the list asks no full name and does not scan again')
     local built=obj('World1.Wall3');hooks['/Script/Pal.PalMapObjectModel'](built)
+    local reused=obj('World1.Wall4')
+    hooks['/Script/Pal.PalMapObjectModel'](reused)
+    reused.name,reused.class='Menu.TextBlock','/Script/UMG.TextBlock'
+    assert(#O.records('PalMapObjectModel')==3,'a recycled notification cannot turn a widget into a structure')
     list=O.records('PalMapObjectModel');assert(#list==3,'a built model joins the list without a rescan')
     models[1].alive=false
     local kept=0;for _,r in ipairs(list) do if O.keep('PalMapObjectModel',r) then kept=kept+1 end end

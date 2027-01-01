@@ -46,8 +46,10 @@ return function(E)
         if not sets[name] then sets[name]={seeded=false,watched=false,records={},pending={}} end
         return sets[name]
     end
-    local function add(s,object)
+    local function add(s,object,expectedClass)
         if E.valid(object) and not object:HasAnyFlags(0x30) then
+            -- A queued address can already belong to a different class by the next refresh.
+            if expectedClass and not object:IsA(expectedClass) then return end
             local name=object:GetFullName()
             s.records[name]={object=object,name=name}
         end
@@ -62,7 +64,7 @@ return function(E)
             for _,object in ipairs(FindAllOf(name) or {}) do add(s,object) end
             s.seeded=true
         end
-        for _,object in ipairs(s.pending) do add(s,object) end
+        for _,object in ipairs(s.pending) do add(s,object,definitions[name]) end
         s.pending={}
         return s
     end
