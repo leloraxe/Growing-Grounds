@@ -10,6 +10,11 @@ Keep the same area, cover the circle or fit the shape inside it. Cancel
 discards the preview. Apply checks for structures and workstations that
 would fall outside and reserves space for neighbouring bases to grow.
 
+Changing the shape or sizing costs 1,000 Gold Coins by default. Check
+the price above Apply. The player making the change pays once from
+their inventory. Rotation alone and previews are free. Hosts can change
+the price in Mod Settings or set baseShapePrice to 0 for free edits.
+
 Base shapes are experimental and off by default. Try them on a disposable
 world copy. Enable Base shapes in Growing Grounds under Mod Settings and
 restart. The host chooses the default for new bases and whether guild

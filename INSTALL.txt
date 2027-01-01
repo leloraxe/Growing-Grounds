@@ -13,8 +13,12 @@ A dedicated server reads BaseRangeGrowth/config.lua at startup.
   baseShapePerBase = true      Guild members can edit at their Palbox.
   baseShapeSizing = 'equal'    Use 'enclose' to cover the old circle or
                               'inside' to fit the shape within it.
+  baseShapePrice = 1000       Gold Coins per change. Set 0 for free edits.
 
 Open Base Upgrade at your Palbox, then Customize Base and Shape.
+The price above Apply comes from the host. Carry the coins in your
+inventory. Changing both shape and sizing costs one fee. Rotation alone,
+the initial default, previews, cancellations and rejected edits are free.
 The host can refuse a change if it would leave a structure or workstation
 outside or crowd a neighbouring base. Try Enclose circle or move the
 affected structures first. Some mineable rocks count as structures too.

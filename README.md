@@ -18,6 +18,8 @@ At the Palbox, open **Base Upgrade → Customize Base → Shape**. Choose a circ
 
 Choose **Cancel** to discard the preview. On **Apply**, the host checks existing structures, workstations and room for future base growth. The game also counts some mineable rocks. Try **Enclose circle** to keep those inside. In multiplayer, wait for the host to confirm the new outline.
 
+**Changing the shape or sizing costs 1,000 Gold Coins by default.** The Palbox shows the price above Apply. A single change can include both edits. The player who applies it pays from their own inventory. Rotation alone, previews, canceled or rejected changes and the first Palbox default are free. Hosts can change **Shape change price** in Mod Settings or set `baseShapePrice` in `config.lua` and restart. Set it to 0 for free edits.
+
 You can use base storage to build in the extended corners. Pals can pick up construction jobs there. Leave them a clear path and allow a few seconds for assignment. The game’s base indicator still follows the inner circle and may disappear in a corner.
 
 Keep the host's `base-shapes.txt` with the corresponding world. For rollback, restore the world and mod folders from the same backup.
