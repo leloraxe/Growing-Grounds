@@ -37,6 +37,7 @@
 --                                        server or a guest asks of it (a host who hides them still gives them to guests). The
 --                                        host's switches are "Base colours" and "Base glyphs" below; the glyph's
 --                                        own size, height, brightness and facing are the BASE's, set in the colour card.
+--   Base shapes:      host opt-in, default shape, Palbox overrides and sizing. Restart after changing.
 -- Values live in the player's own config.lua (kept across updates). The two stand keys are new in 0.2.5-beta and absent
 -- from older files: absent means on; dockEffect is newer still: absent means 'catch'; the base looks switches (the two base, the two research lab) are newer again: absent means on. Applying (the game's own "apply?"
 -- question, then ApplySettings of its Game Settings page) rewrites only these keys' lines in place, adds a missing one
@@ -71,19 +72,29 @@ return function(E)
         'upgradeAnimation', 'upgradeRibbon', 'upgradeWave', 'upgradeEffectHeight', 'placementPulse', 'dockEffect', 'dockSpheres',
         'showBaseColors', 'showBaseGlyphs', 'baseColors', 'colorResearch', 'baseGlyphs', 'versionWarning',
         'researchColors', 'researchParallax', 'ascension', 'chestLabel', 'chestMemory', 'bedSnap', 'stuckPals', 'bedCount', 'basePanel',
-        'crowdRelief'}
+        'crowdRelief', 'baseShapes', 'baseShapeDefault', 'baseShapePerBase', 'baseShapeSizing'}
     -- The sphere docking effect's values, in the order the row shows them (the first is the default); the name of each is a
     -- text key. 'off' is the mod's own "Off" word.
     M.DOCK_EFFECTS = {'catch', 'close', 'sparkles', 'off'}
     local DOCK_TEXTS = {catch = 'modsDockCatch', close = 'modsDockClose', sparkles = 'modsDockSparkles', off = 'off'}
     local function steps(from, to, by) local t = {}; for v = from, to, by do t[#t + 1] = v end; return t end
     local CROWD = dofile(E.root .. 'src/crowd_ladder.lua')
+    local shapeTexts = dofile(E.root .. 'src/shape_ui_texts.lua')
+    -- Share the Palbox names without modifying either module's cached dictionary.
+    local function settingsTexts()
+        local texts = E.texts()
+        local shapes = shapeTexts.get(E.culture and E.util.read(E.culture))
+        return setmetatable({}, {__index = function(_, key) return texts[key] or shapes[key] end})
+    end
+    local function shapeWord(id, texts) return texts[id] end
     local function withLast(t, v) if t[#t] ~= v then t[#t + 1] = v end; return t end
     -- The keys whose row is a left/right choice, not a switch: their values in the row's order, the default, the range a
     -- number of config.lua may take, and how a value reads. A number is read as the stand and the glow read it (rounded down,
     -- kept in its range; anything else is the default), and one set by hand between two steps is kept, as an extra place in
     -- its row.
     local CHOICES = {
+        baseShapeDefault = {values = E.footprint.names(), default = 'circle', word = shapeWord},
+        baseShapeSizing = {values = {'equal', 'enclose', 'inside'}, default = 'equal', word = shapeWord},
         dockEffect = {values = M.DOCK_EFFECTS, default = 'catch', word = function(v, t) return t[DOCK_TEXTS[v]] end},
         upgradeEffectHeight = {values = {100, 200, 300, 400, 600, 800, 1000, 1200, 1500, 2000}, default = 600, min = 100,
             max = 2000, word = function(v) return string.format('%g m', v / 100) end},
@@ -100,7 +111,7 @@ return function(E)
     -- Switches whose config value is the other way round from the row (the row says what the stand's panel says), and the
     -- switches whose config default is false.
     local INVERTED = {standIgnoreLuckyPals = true}
-    local OFF_BY_DEFAULT = {ascension = true, standIgnoreLuckyPals = true}
+    local OFF_BY_DEFAULT = {baseShapes = true, ascension = true, standIgnoreLuckyPals = true}
     -- A config value as the choice it stands for: a word not in the list, or none (an older config.lua), is the default.
     function M.choice(key, v)
         local c = CHOICES[key]
@@ -164,12 +175,13 @@ return function(E)
         {title = 'modsPanelTitle', keys = {'basePanel'}},
         -- crowd relief (src/crowd_relief.lua, PK 2026-12-19): one slider, on this machine
         {title = 'modsCrowdTitle', keys = {'crowdRelief'}},
+        {title = 'modsShapesTitle', keys = {'baseShapes', 'baseShapeDefault', 'baseShapePerBase', 'baseShapeSizing'}},
     }
     -- The rows that act only where the world is hosted (solo, a co-op host; a dedicated server reads its config.lua):
     -- their label ends with the host mark, " (host)" in English.
     local HOST = {standMinFightLevel = true, standIgnoreLuckyPals = true, standRestSanity = true, standEatFill = true,
         dockSpheres = true, baseColors = true, colorResearch = true, baseGlyphs = true, bedSnap = true, stuckPals = true,
-        chestMemory = true}
+        chestMemory = true, baseShapes = true, baseShapeDefault = true, baseShapePerBase = true, baseShapeSizing = true}
     M.HOST = HOST
     local LABELS = {standPanel = 'modsStandPanel', standBreaks = 'modsBreaks', upgradeAnimation = 'modsCelebration',
         upgradeRibbon = 'modsGlow', upgradeWave = 'modsWave', upgradeEffectHeight = 'modsEffectHeight', placementPulse = 'modsPulse',
@@ -180,7 +192,8 @@ return function(E)
         dockSpheres = 'modsDockSpheres', standMinFightLevel = 'standFightLevel', standIgnoreLuckyPals = 'standFightLucky',
         standRestSanity = 'standRestSanity', standEatFill = 'standEatFill',
         bedSnap = 'modsBedSnap', stuckPals = 'modsStuckPals', bedCount = 'modsBedCount', basePanel = 'modsBasePanel',
-        crowdRelief = 'modsCrowdRelief'}
+        crowdRelief = 'modsCrowdRelief', baseShapes = 'modsShapes', baseShapeDefault = 'modsShapeDefault',
+        baseShapePerBase = 'modsShapePerBase', baseShapeSizing = 'modsShapeSizing'}
 
     -- config.lua as a file ------------------------------------------------------------------------------------------
     local function split(line) -- the code of a line and its comment ("" when none); no value of config.lua holds "--"
@@ -480,7 +493,7 @@ return function(E)
     end
     local function fill(p)
         p.filling = true
-        local texts = E.texts()
+        local texts = settingsTexts()
         for _, row in ipairs(p.rows) do
             if row.slider then
                 -- the game's slider row, then its whole-number form (the stand panel's sliders: src/widgets.lua)
@@ -511,7 +524,7 @@ return function(E)
         local began = os.clock()
         local address = owner:GetAddress()
         local old = pages[address]
-        local texts = E.texts()
+        local texts = settingsTexts()
         local box, created = ModsTab.section(owner, NAME, E.version, texts.modsNote)
         if not box then return false end
         if not created then
@@ -644,6 +657,9 @@ return function(E)
             end
             E.log('Mod Settings tab: config.lua saved; ' .. (#off == 0 and 'every choice on' or 'off: ' .. table.concat(off, ', '))
                 .. '; dock effect: ' .. tostring(values.dockEffect))
+            if moved.baseShapes or moved.baseShapeDefault or moved.baseShapePerBase or moved.baseShapeSizing then
+                E.log('Mod Settings tab: restart the game for base shape settings to take effect')
+            end
             if moved.ascension then
                 E.log('Field Research Lab requires a restart on every machine. Use a test copy and keep it enabled to preserve labs and progress.')
             end

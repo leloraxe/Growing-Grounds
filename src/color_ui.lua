@@ -221,7 +221,7 @@ return function(E)
             S.key, S.fingerprint = key, E.stand.fingerprint(id)
             S.palbox = (read(function() return E.preview.palboxes() end) or {})[key]
         end
-        return S.palbox
+        return S.palbox, model
     end
 
     -- CampInfo, the screen's centre canvas (744 x 772), is not a variable of the screen: found by climbing from a reward
@@ -257,6 +257,17 @@ return function(E)
         read(function() slot:SetHorizontalAlignment(Left) end)
         size:AddChild(scale)
         return size
+    end
+    -- The optional pages reuse the paint swatches and their release hook.
+    local menu
+    if E.shapes and E.footprint then
+        local function register(S, id)
+            local button = m.create(S, class())
+            assert(E.valid(button), 'Cannot create a customization button')
+            swatches[fullName(button)] = {screen = S.name, kind = 'custom', id = id, root = S.header}
+            return button
+        end
+        menu = dofile(E.root .. 'src/shape_ui.lua')(E, m, newTitle, titleBox, register, GRID_W)
     end
     -- One cell of a grid: the game's swatch in an overlay with the orange frame under it (and, for a glyph, the
     -- shape's picture on top), in a box of CELL x CELL: every cell is that size whatever the swatch's own (36) and
@@ -359,8 +370,20 @@ return function(E)
             if n:find('^GG_Colors_') then c:RemoveFromParent() end
         end
         local panel = native(S, 'VerticalBox')
+        local colors = panel
+        if menu then
+            menu.close(S)
+            S.custom = nil
+            S.header, colors, S.shapeBox = native(S, 'VerticalBox'), native(S, 'VerticalBox'), native(S, 'VerticalBox')
+            S.header:SetVisibility(Collapsed)
+            S.shapeBox:SetVisibility(Collapsed)
+            S.colors = colors
+            panel:AddChildToVerticalBox(S.header):SetPadding({Top = 0, Left = 0, Right = 0, Bottom = 8})
+            panel:AddChildToVerticalBox(colors)
+            panel:AddChildToVerticalBox(S.shapeBox)
+        end
         local title = newTitle(S, 'Title')
-        panel:AddChildToVerticalBox(titleBox(S, title)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
+        colors:AddChildToVerticalBox(titleBox(S, title)):SetPadding({Left = 0, Top = 0, Right = 0, Bottom = TITLE_GAP})
         S.items = {}
         local order = U.colorOrder()
         local function colourCell(index)
@@ -369,7 +392,7 @@ return function(E)
             swatches[fullName(item.swatch)] = {screen = S.name, index = index}
             return item, box
         end
-        for first = 1, #order, COLUMNS do gridRow(S, panel, order, first, colourCell) end
+        for first = 1, #order, COLUMNS do gridRow(S, colors, order, first, colourCell) end
         S.colourCount = #order
         -- The glyph section, its title and its place only: a page's cells are made a row a tick once a paint sees the Palbox's
         -- glyph record (growGlyphs), never on a Palbox without one, and a page only when it is shown (the one with the base's
@@ -586,10 +609,12 @@ return function(E)
     end
     function U.paint(S, now)
         now = now or clock()
-        local palbox = baseOf(S)
+        local palbox, base = baseOf(S)
+        local options = menu and menu.options(base)
         local index, mask = nil, nil
         if colorsOn() and E.valid(palbox) then index, mask = C.of(palbox) end
-        if not index then
+        if not index and not options then
+            if menu then menu.close(S) end
             if E.valid(S.panel) then set(S, 'panel', Collapsed, function(v) S.panel:SetVisibility(v) end) end
             return
         end
@@ -599,34 +624,37 @@ return function(E)
         set(S, 'panel', SelfHitTestInvisible, function(v) S.panel:SetVisibility(v) end)
         -- An opening of the card: a server on another version says so on the title for a few seconds (NOTE), every opening.
         if S.opened then
-            S.opened, S.page = nil, nil   -- the page with the base's glyph, below
-            local note = versionNote(palbox)
+            S.page = nil   -- the page with the base's glyph, below
+            local note = index and versionNote(palbox)
             if note then S.note = {key = S.key, at = now, text = note} end
         end
         local t = words()
-        local shown = chosen(S, 'wish', index, now)
-        local line = string.format(t.named, t.names[shown + 1])
-        if S.note and S.note.key == S.key and now - S.note.at <= NOTE then line = S.note.text else S.note = nil end
-        set(S, 'title', line, function(v) S.title:SetText(FText(v)) end)
-        local old = oldServer(palbox)
-        for i, item in pairs(S.items) do
-            set(S, 'frame' .. i, i == shown, function(v) item.frame:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
-            -- a free colour on a 0.2.6 server: greyed (it makes no lock)
-            local free = (C.unlocked(mask, i) and not (old and newColor(i))) and true or false
-            set(S, 'dim' .. i, free, function(v)
-                -- a locked colour: toward its own grey, so the hue still reads, and dimmed
-                local l = C.linear(i)
-                local g, k = 0.2126 * l[1] + 0.7152 * l[2] + 0.0722 * l[3], v and 0 or GREYED
-                item.swatch:SetColor({R = l[1] + (g - l[1]) * k, G = l[2] + (g - l[2]) * k, B = l[3] + (g - l[3]) * k, A = 1})
-                item.swatch:SetRenderOpacity(v and 1 or LOCKED_COLOR)
-            end)
-            if item.lock then
-                set(S, 'lock' .. i, not free and item.lockName ~= nil, function(v) item.lock:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
+        local shown
+        if index then
+            shown = chosen(S, 'wish', index, now)
+            local line = string.format(t.named, t.names[shown + 1])
+            if S.note and S.note.key == S.key and now - S.note.at <= NOTE then line = S.note.text else S.note = nil end
+            set(S, 'title', line, function(v) S.title:SetText(FText(v)) end)
+            local old = oldServer(palbox)
+            for i, item in pairs(S.items) do
+                set(S, 'frame' .. i, i == shown, function(v) item.frame:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
+                -- a free colour on a 0.2.6 server: greyed (it makes no lock)
+                local free = (C.unlocked(mask, i) and not (old and newColor(i))) and true or false
+                set(S, 'dim' .. i, free, function(v)
+                    -- a locked colour: toward its own grey, so the hue still reads, and dimmed
+                    local l = C.linear(i)
+                    local g, k = 0.2126 * l[1] + 0.7152 * l[2] + 0.0722 * l[3], v and 0 or GREYED
+                    item.swatch:SetColor({R = l[1] + (g - l[1]) * k, G = l[2] + (g - l[2]) * k, B = l[3] + (g - l[3]) * k, A = 1})
+                    item.swatch:SetRenderOpacity(v and 1 or LOCKED_COLOR)
+                end)
+                if item.lock then
+                    set(S, 'lock' .. i, not free and item.lockName ~= nil, function(v) item.lock:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
+                end
             end
         end
         -- The glyph section: with a record, the second title and the cells; without one, collapsed and the colour-only height.
         local shape, gmask, record, band = nil, nil, nil, nil
-        if S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record, band = E.glyph.of(palbox) end
+        if index and S.section and E.glyph and E.valid(palbox) and read(E.glyph.enabled) then shape, gmask, record, band = E.glyph.of(palbox) end
         -- with a record, the page to show (at each opening the one holding the glyph shown) is made a row a tick (growGlyphs);
         -- a card without one never makes any
         local gshown = shape ~= nil and chosen(S, 'glyphWish', shape, now) or nil
@@ -638,12 +666,21 @@ return function(E)
         -- grid and look lines still on their way, so the card does not jump when they come in)
         local looks = shape ~= nil and shape > 0 and S.lookBox ~= nil
         local width, height = CARD_W, cardH(shape ~= nil, looks)
+        local tab = menu and menu.paint(S, options, index ~= nil, shape ~= nil)
+        S.opened = nil
+        if menu then
+            set(S, 'colors', not tab or tab == 'color', function(v) S.colors:SetVisibility(v and SelfHitTestInvisible or Collapsed) end)
+            if tab == 'color' then height = cardH(false, false) + menu.header
+            elseif tab == 'glyph' then height = height - cardH(false, false) + PAD + PAD_BOTTOM + menu.header
+            elseif tab == 'shape' then height = PAD + PAD_BOTTOM + menu.header + menu.height end
+        end
+        local glyphPage = not tab or tab == 'glyph'
         set(S, 'size', width .. 'x' .. height, function()
             S.slot:SetSize({X = width, Y = height})
             S.slot:SetPosition({X = -OUTSIDE - width, Y = 0})   -- the card's right edge stays where it was
         end)
-        if S.section then set(S, 'section', shape and S.glyphReady and Visible or Collapsed, function(v) S.section:SetVisibility(v) end) end
-        if S.lookBox then set(S, 'look', looks and S.lookPanel and Visible or Collapsed, function(v) S.lookBox:SetVisibility(v) end) end
+        if S.section then set(S, 'section', glyphPage and shape and S.glyphReady and Visible or Collapsed, function(v) S.section:SetVisibility(v) end) end
+        if S.lookBox then set(S, 'look', glyphPage and looks and S.lookPanel and Visible or Collapsed, function(v) S.lookBox:SetVisibility(v) end) end
         if not (shape and S.glyphReady) then return end
         -- the page shown: the one asked for once it is in, else the one shown before; the page line names it, its ends dimmed
         if S.pages[S.page] and S.pages[S.page].ready then S.pageShown = S.page end
@@ -851,6 +888,14 @@ return function(E)
         local S = info and screens[info.screen]
         if not S or not E.valid(S.screen) or fullName(S.screen) ~= S.name then return false end
         now = now or clock()
+        if info.kind == 'custom' then
+            if info.root ~= S.header or not E.valid(S.panel) or fullName(S.panel) ~= S.panelName
+                or not read(function() return S.screen:IsActivated() end) then return false end
+            local _, base = baseOf(S)
+            local applied = menu.click(S, base, info.id)
+            U.paint(S, now)
+            return applied
+        end
         if info.kind == 'page' then return clickPage(S, info, now) end
         if info.kind == 'glyph' then return clickGlyph(S, info, now) end
         local palbox = baseOf(S)
@@ -885,7 +930,11 @@ return function(E)
         local name = fullName(screen)
         if not name then return end
         local S = screens[name]
-        if not S or not E.valid(S.screen) then S = {screen = screen, name = name, shown = {}}; screens[name] = S end
+        if not S or not E.valid(S.screen) then
+            if menu and S then menu.close(S) end
+            S = {screen = screen, name = name, shown = {}}
+            screens[name] = S
+        end
         return S
     end
     -- The callbacks are made once: the registry adds a function once, by identity.
@@ -1001,7 +1050,7 @@ return function(E)
         local context = list and list[1]
         local dedicated = E.runtime.dedicatedServer()
         if dedicated == nil then return end   -- not known yet: wait
-        if dedicated or not colorsOn() then return end
+        if dedicated or (not menu and not colorsOn()) then return end
         U.load()
         now = now or clock()
         local built = E.objects.all('WBP_IngameMenu_Mission_C')
@@ -1009,12 +1058,15 @@ return function(E)
             if not screenHooked() then nextLook = now + 30 end
             U.installHooks()
         end
+        local present = menu and {}
         for _, screen in ipairs(built) do
             local S = screenState(screen)
+            if present and S then present[S] = true end
             local active = S and read(function() return screen:IsActivated() end) and true or false
             -- an opening the screen's own calls did not tell (OnSetup was refused at first on 1.1): seen as it starts to show
             if S then
-                if active and not S.active then S.opened = true end
+                if menu and not active then menu.close(S) end
+                if active and not S.active and not (S.custom and S.custom.tab) then S.opened = true end
                 S.active = active
             end
             if active then
@@ -1024,7 +1076,13 @@ return function(E)
             end
         end
         for name, S in pairs(screens) do
-            if not E.valid(S.screen) or fullName(S.screen) ~= name then screens[name] = nil end
+            if not E.valid(S.screen) or fullName(S.screen) ~= name then
+                if menu then menu.close(S) end
+                screens[name] = nil
+            elseif menu and not present[S] then
+                menu.close(S)
+                S.active = false
+            end
         end
         for name, info in pairs(swatches) do
             if not screens[info.screen] then swatches[name] = nil end

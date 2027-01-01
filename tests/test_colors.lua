@@ -1718,6 +1718,118 @@ text Faces you]]
         for s = 31, 40 do T.refresh(1000 + s) end
         assert(looks == 6, 'hooked: nothing is looked up again: ' .. looks)
     end
+    -- Optional Customize Base pages use this same card and swatch hook.
+    do
+        local shapeTexts = dofile(root .. 'src/shape_ui_texts.lua')
+        ui.footprint = dofile(root .. 'src/footprint.lua')
+        for _, culture in ipairs(dofile(root .. 'src/color_texts.lua').cultures) do
+            local text = shapeTexts.get(culture)
+            assert(culture == 'en' or text ~= shapeTexts.get('en'))
+            for key in pairs(shapeTexts.get('en')) do assert(type(text[key]) == 'string', culture .. ' ' .. key) end
+            assert(string.format(text.legend, 35):find('35'))
+        end
+        local active, available, allowed = true, false, true
+        local current = {shape = 'circle', angle = 0, sizing = 'equal'}
+        local calls, cancels, saves, reject = 0, 0, 0, false
+        screen.IsActivated = function() return active end
+        paletteIndex, glyphRecord = 0, {shape = 1, mask = 1}
+        ui.shapes = {
+            options = function(base)
+                assert(base:GetId().A == 1)
+                if available then
+                    return {shape = current.shape, angle = current.angle, sizing = current.sizing, radius = 3500, canEdit = allowed}
+                end
+            end,
+            preview = function(base, choice)
+                assert(base:GetId().A == 1 and allowed)
+                calls = calls + 1
+                if reject then return false, 'Too close' end
+                return true, 'Safe to apply'
+            end,
+            apply = function(base, choice)
+                assert(base:GetId().A == 1 and allowed)
+                if reject then return false, 'Blocked' end
+                saves, current = saves + 1, choice
+                return true
+            end,
+            cancel = function() cancels = cancels + 1 end,
+        }
+        local panel = dofile(root .. 'src/color_ui.lua')(ui)
+        panel.refresh(600)
+        drain()
+        local card = panel.screens[screen:GetFullName()]
+        assert(not card.custom and card.slot.state.Size.Y == panel.cardH(true, true), 'legacy card if unavailable')
+        available = true
+        panel.refresh(601)
+        local P = card.custom
+        local function click(id)
+            local result = panel.click(P.buttons[id].swatch, 601)
+            assert(card.slot.state.Size.Y <= panel.CAMP_INFO_H)
+            return result
+        end
+        assert(P.tab == 'color' and not P.built and card.shown.colors)
+        click('glyph')
+        assert(card.shown.section == 0 and card.shown.look == 0 and not card.shown.colors)
+        click('shape')
+        assert(P.built and P.tab == 'shape' and card.shown.section == 1 and card.shown.look == 1)
+        assert(P.caption.state.Text.text:find('3848 m²') and #P.lines == 32)
+        for _, name in ipairs(ui.footprint.names()) do
+            click(name)
+            assert((P.draft or current).shape == name)
+        end
+        click('square'); click('left'); click('inside')
+        assert(P.draft.angle == 345 and P.caption.state.Text.text:find('2450 m²'))
+        click('right'); click('right'); click('enclose')
+        assert(P.draft.angle == 15 and P.caption.state.Text.text:find('4900 m²'))
+        assert(P.status.state.Text.text == 'Safe to apply' and saves == 0)
+        reject = true
+        assert(not click('apply') and P.status.state.Text.text == 'Blocked' and saves == 0)
+        reject = false
+        assert(click('apply') and saves == 1 and current.angle == 15 and current.sizing == 'enclose')
+        assert(not click('apply') and saves == 1 and not P.draft)
+        local hostApply = ui.shapes.apply
+        ui.shapes.apply = function() return true, 'Waiting', true end
+        click('oval')
+        assert(click('apply') and P.pending and P.draft and P.original.shape == 'square')
+        assert(not click('apply') and P.status.state.Text.text == 'Waiting')
+        P.pending = 0
+        panel.paint(card)
+        assert(not P.pending and P.draft and P.original.shape == 'square')
+        assert(click('apply'))
+        current.shape = 'oval'
+        panel.paint(card)
+        assert(not P.pending and not P.draft and P.original.shape == 'oval')
+        ui.shapes.apply = hostApply
+        click('equal'); click('cancel')
+        assert(not P.draft and current.sizing == 'enclose')
+        reject = true
+        click('triangle')
+        assert(not P.draft and P.status.state.Text.text == 'Too close')
+        reject = false
+        click('rounded'); click('color')
+        assert(not P.draft and P.tab == 'color')
+        click('shape'); click('hexagon')
+        allowed = false
+        assert(not click('apply') and not P.draft and saves == 1)
+        local before = calls
+        click('triangle')
+        assert(calls == before and P.status.state.Text.text == 'View only')
+        allowed = true
+        panel.refresh(602)
+        click('square')
+        local prior = cancels
+        active = false
+        panel.refresh(603)
+        assert(cancels == prior+1 and not P.tab and not click('apply'))
+        active, ui.config.baseColors = true, false
+        panel.refresh(604)
+        assert(P.tab == 'shape' and not card.shown.colors)
+        click('triangle')
+        available, ui.config.baseColors = false, nil
+        panel.refresh(605)
+        assert(not P.draft and card.shown.colors and card.shown.section == 0)
+        ui.shapes, ui.footprint = nil, nil
+    end
     -- A mod without glyphs at all: no section is built.
     ui.glyph = nil
     made = {}

@@ -177,4 +177,12 @@ return {
     -- frame rate in a crowded base; nothing in the camera's view is updated less often than the game does, a Pal hidden
     -- by a wall in front of you included. On your machine. Not where you host other players, nor on a dedicated server.
     crowdRelief = 3,
+    -- Experimental base shapes. Host settings. Restart after changing them.
+    baseShapes = false,
+    -- circle, square, hexagon, octagon, pentagon, triangle, rounded, rectangle, oval or capsule.
+    baseShapeDefault = 'circle',
+    -- Allow each base to choose its own shape at the Palbox.
+    baseShapePerBase = true,
+    -- equal keeps the area, enclose covers the original circle, inside fits within it.
+    baseShapeSizing = 'equal',
 }

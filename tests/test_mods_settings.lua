@@ -14,8 +14,13 @@ local dir=os.tmpname();os.remove(dir);assert(os.execute('mkdir -p "'..dir..'/Scr
 local function put(text) local f=assert(io.open(dir..'/config.lua','wb'));f:write(text);f:close() end
 local function get() local f=io.open(dir..'/config.lua','rb');local t=f:read('a');f:close();return t end
 do local f=assert(io.open(dir..'/Scripts/mods_tab.lua','wb'));f:write(MODS);f:close() end
--- the tab reads the crowd relief slider's steps and default from the pure ladder file
-do assert(os.execute('mkdir -p "'..dir..'/src"'));local f=assert(io.open(dir..'/src/crowd_ladder.lua','wb'));f:write(assert(io.open(root..'src/crowd_ladder.lua')):read('a'));f:close() end
+-- The tab reads the crowd ladder and the localized shape labels from its own directory.
+assert(os.execute('mkdir -p "'..dir..'/src"'))
+for _,name in ipairs({'crowd_ladder.lua','shape_ui_texts.lua'}) do
+    local input=assert(io.open(root..'src/'..name,'rb'))
+    local f=assert(io.open(dir..'/src/'..name,'wb'))
+    f:write(input:read('a'));f:close();input:close()
+end
 -- The game's classes take only their own names: a stand-in that declares, reads or writes any other capitalized name is a guess.
 local gameNames=dofile(root..'tests/fixtures/game_widgets.lua')
 local NATIVE={Slot=true,WidgetTree=true}
@@ -371,6 +376,7 @@ local function start(opts)
         log=function(m) E.logs[#E.logs+1]='[GG] '..m end,
         guard=function(label,fn) local ok,r=pcall(fn);if not ok then errors[#errors+1]=label..': '..tostring(r) end;return ok,r end,
         runtime={dedicatedServer=function() return E.dedicated==true end},
+        footprint=dofile(root..'src/footprint.lua'),culture=function() return TEXTS.match(opts.language or 'en') end,
         texts=function() return TEXTS.get(opts.language or 'en') end}
     dofile(root..'src/widgets.lua')(withUtil(GG))
     Mod=dofile(SRC)(GG)
@@ -456,7 +462,7 @@ do
     assert(keys=='standPanel,standBreaks,standMinFightLevel,standIgnoreLuckyPals,standRestSanity,standEatFill,'
         ..'upgradeAnimation,upgradeRibbon,upgradeWave,upgradeEffectHeight,placementPulse,dockEffect,dockSpheres,'
         ..'showBaseColors,showBaseGlyphs,baseColors,colorResearch,baseGlyphs,versionWarning,researchColors,researchParallax,ascension,'
-        ..'chestLabel,chestMemory,bedSnap,stuckPals,bedCount,basePanel,crowdRelief',keys)
+        ..'chestLabel,chestMemory,bedSnap,stuckPals,bedCount,basePanel,crowdRelief,baseShapes,baseShapeDefault,baseShapePerBase,baseShapeSizing',keys)
     -- every key the shipped config.lua has, and every line of it the tab leaves alone is one of the bonuses or the way back
     local shipped=load(SHIPPED,'=config.lua','t',{})()
     for _,k in ipairs(Mod.KEYS) do assert(shipped[k]~=nil,'the shipped config.lua names '..k) end
@@ -495,7 +501,7 @@ do
     say('PASS: saving replaces config.lua atomically, refuses and leaves it whole when it cannot')
 end
 
--- 3. The window made: the left button, the page and our panel with its note, three titles and eleven rows from the live config (an
+-- 3. The window made: the left button, the page and our panel with its note, ten titles and thirty-three rows from the live config (an
 --    absent key is on); our tab in row 1; every hook once; nothing uses a name the dumps lack
 do
     put(SHIPPED);start({config={upgradeWave=false,placementPulse=false,dockEffect='sparkles'}})
@@ -505,15 +511,16 @@ do
     assert(note.text=='Growing Grounds 0.2.5-beta: your display choices, and the rules of the worlds you host (a dedicated server reads its own config.lua). A base\'s own stand settings win.','the note in the tips box: '..tostring(note.text))
     -- PK, 16 Dec 2026: every setting but the six bonuses, in seven parts, one per topic ("all stand monitor related shoudl be
     -- togheter")
-    assert(titles(box)=='Monitoring Stand,Base upgrade,Pal spheres,Base colours and glyphs,Research lab,Chests,Base care (from the next start),Base panel,Crowded bases','nine titles: '..titles(box))
-    local rows=rowsOf(box);assert(#rows==29,'twenty-nine rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
+    assert(titles(box)=='Monitoring Stand,Base upgrade,Pal spheres,Base colours and glyphs,Research lab,Chests,Base care (from the next start),Base panel,Crowded bases,Base shapes (experimental, restart required)','ten titles: '..titles(box))
+    local rows=rowsOf(box);assert(#rows==33,'thirty-three rows, nothing else (no glyph look rows: the look is the base\'s, set at its Palbox)')
     local order={'Base settings panel','Work hours and break groups','Fight wild Pals from level (host)','Fight Lucky Pals (host)','Rest below SAN (host)','Eat until % full (host)',
         'Upgrade celebration','Rising glow','Ground wave','Glow height','Pulse when a Palbox','Sphere docking effect','Thrown sphere shown in the Palbox (host)',
         'Show base colours','Show base glyphs','Base colours (host)','Colour research (host)','Base glyphs (host)','Note when the server runs another version',
         "Research lab in each work's colour",'Research lab background in motion','Field Research Lab (test copies only)','Bonus slots on the chest screen','Chests remember their items (host)',
         'Sleepy Pals laid on their bed (host)','Stuck base Pals freed (host)','Beds counted only for Pals that sleep',
-        'Needs, timers and work in the base panel','Ease Pals out of view (0 = off)'}
-    -- the host mark on the eleven rows that act only where the world is hosted, on no other
+        'Needs, timers and work in the base panel','Ease Pals out of view (0 = off)',
+        'Enable base shapes (host)','Default shape (host)','Allow changes at each Palbox (host)','Default sizing (host)'}
+    -- the host mark on the fifteen rows that act only where the world is hosted, on no other
     for i,r in ipairs(rows) do
         local marked=r.BP_PalTextBlock_Name.text:find(' (host)',1,true)~=nil
         assert(marked==(order[i]:find(' (host)',1,true)~=nil),'row '..i..' marked as host only if it is: '..r.BP_PalTextBlock_Name.text)
@@ -542,8 +549,8 @@ do
     for _,p in ipairs({MENU_CLICK,MENU_HOVER,MENU..':Construct',SETUP,TAB_CLICK,WINDOW..':NextTab',WINDOW..':PreTab',WINDOW..':BackAction',RESET,APPLY,SWITCH,CHOICE,SLIDE}) do
         assert(E.registers[p]==1,'hooked once: '..p) end
     assert(E.registers[PAGE..':SetDefault']==nil,'Restore to Default is not hooked')
-    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 29 rows')==1)
-    -- crowd relief (PK, 19 Dec 2026): the last row is the game's own slider, 0 to 10 by whole steps, on 3 without a line
+    assert(logged('[GG] Mod Settings tab: ready in the Mod Settings menu, 33 rows')==1)
+    -- crowd relief (PK, 19 Dec 2026): row 29 is the game's own slider, 0 to 10 by whole steps, on 3 without a line
     local crowd=rows[29];local knob=crowd.WBP_OptionSettings_ListContentSlider
     assert(table.concat(crowd.slid,',',1,4)=='3,0,10,1' and crowd.slid[5]==true and table.concat(knob.whole,',')=='3,0,10','the slider row: '..table.concat(crowd.slid,',',1,4))
     assert(crowd.selections==nil and switchOf(crowd).CurrentIsOn==nil,'neither a choice nor a switch')
@@ -552,7 +559,7 @@ do
     assert(switchOf(r5).CurrentIsOn==false and dock.WBP_OptionSettings_ListContentLR.Current==2,'settled from the live config')
     E.window,E.rows,E.box=w,rows,box
     noErrors('the window made');noGuesses('the window made')
-    say('PASS: the window made: our panel, tab and twenty-five rows with the game\'s words; the hooks once; only the dumps\' names')
+    say('PASS: the window made: our panel, tab and thirty-three rows with the game\'s words; the hooks once; only the dumps\' names')
 end
 
 -- 4. A hover is not a change; a change marks the Game Settings page; Apply saves the six keys and updates the live table
@@ -582,7 +589,7 @@ do
     local n=0 for i=1,#a do if a[i]~=b[i] then n=n+1 end end
     assert(n==4,'only the four lines that moved changed ('..n..')')
     assert(GG.config.standPanel==false and GG.config.standBreaks==false and GG.config.upgradeWave==true and GG.config.placementPulse==false and GG.config.upgradeAnimation==true,'the live table follows at once')
-    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standBreaks, placementPulse, ascension; dock effect: close')==1,'saved line')
+    assert(logged('[GG] Mod Settings tab: config.lua saved; off: standPanel, standBreaks, placementPulse, ascension, baseShapes; dock effect: close')==1,'saved line')
     -- applying again without a change writes nothing
     put(t..'-- marker\n');fire(APPLY,w.GameSettings);assert(get():find('-- marker',1,true) and logged('config.lua saved')==1,'no change: no write')
     -- a word the file does not hold yet and a later move: rewritten in place
@@ -636,7 +643,7 @@ do
     assert(Mod.rewrite(off,{showBaseColors=true,showBaseGlyphs=true})==SHIPPED,'and back: the same bytes')
     -- the tab: on from the live config, off when it says so, a line you do not have is on
     put(SHIPPED);start({config={showBaseColors=false}});local w=appear();local rows=rowsOf(ours(w))
-    assert(#rows==29 and switchOf(rows[14]).CurrentIsOn==false and switchOf(rows[15]).CurrentIsOn==true,'colours off, glyphs on, from the live config')
+    assert(#rows==33 and switchOf(rows[14]).CurrentIsOn==false and switchOf(rows[15]).CurrentIsOn==true,'colours off, glyphs on, from the live config')
     assert(rows[14].BP_PalTextBlock_Name.text:find('Show base colours',1,true) and rows[15].BP_PalTextBlock_Name.text:find('Show base glyphs',1,true),'their labels')
     -- Apply: both written, the live table follows at once, said among the switches turned off
     put(SHIPPED);rows[15]:SetSwitcher(false);fire(SWITCH,switchOf(rows[15]));fire(APPLY,w.GameSettings)
@@ -655,7 +662,7 @@ do
     -- the two research lab switches (moved from Palished, PK 2026-12-15): on in the shipped file, in rows 20 and 21, written and read like the others
     assert(SHIPPED:find('    researchColors = true,\n',1,true) and SHIPPED:find('    researchParallax = true,\n',1,true),'the shipped config.lua names both, on')
     put(SHIPPED);start({config={researchColors=false}});w=appear();rows=rowsOf(ours(w))
-    assert(#rows==29 and switchOf(rows[20]).CurrentIsOn==false and switchOf(rows[21]).CurrentIsOn==true,'lab colours off, background on, from the live config')
+    assert(#rows==33 and switchOf(rows[20]).CurrentIsOn==false and switchOf(rows[21]).CurrentIsOn==true,'lab colours off, background on, from the live config')
     local offr=assert(Mod.rewrite(SHIPPED,{researchColors=false,researchParallax=false}))
     assert(offr:find('    researchColors = false,\n',1,true) and offr:find('    researchParallax = false,\n',1,true) and Mod.rewrite(offr,{researchColors=true,researchParallax=true})==SHIPPED,'both lines rewritten in place and back')
     put(SHIPPED);rows[21]:SetSwitcher(false);fire(SWITCH,switchOf(rows[21]));fire(APPLY,w.GameSettings)
@@ -667,6 +674,43 @@ do
     t=get();assert(assert(load(t,'=t','t',{}))().researchColors==true and assert(load(t,'=t','t',{}))().researchParallax==true,'added as on: '..t)
     noErrors('base looks');noGuesses('base looks')
     say('PASS: the base looks switches: on by default, written like the others, the old glyph keys ignored, display only')
+end
+
+-- Shape settings use stable ids on disk even if the player changes language.
+do
+    local previous="return {\n    crowdRelief = 3, -- preserve this line\n}\n"
+    put(previous);start()
+    local w=appear()
+    local r=rowsOf(ours(w))
+    assert(not switchOf(r[30]).CurrentIsOn and switchOf(r[32]).CurrentIsOn)
+    assert(table.concat(r[31].selections,'|')=='Circle|Square|Hexagon|Octagon|Pentagon|Triangle|Rounded|Rectangle|Oval|Capsule')
+    assert(table.concat(r[33].selections,'|')=='Same area|Enclose circle|Fit inside')
+    local shape,size=r[31].WBP_OptionSettings_ListContentLR,r[33].WBP_OptionSettings_ListContentLR
+    assert(shape.Current==0 and size.Current==0)
+    fire(APPLY,w.GameSettings)
+    assert(get()==previous,'opening and applying without changes leaves older configs alone')
+    r[30]:SetSwitcher(true);fire(SWITCH,switchOf(r[30]))
+    r[32]:SetSwitcher(false);fire(SWITCH,switchOf(r[32]))
+    shape.Current=9;fire(CHOICE,shape)
+    size.Current=2;fire(CHOICE,size)
+    fire(APPLY,w.GameSettings)
+    local saved=assert(load(get(),'=saved','t',{}))()
+    assert(get():find('crowdRelief = 3, -- preserve this line',1,true))
+    assert(saved.baseShapes and saved.baseShapePerBase==false and saved.baseShapeDefault=='capsule' and saved.baseShapeSizing=='inside')
+    assert(logged('restart the game for base shape settings')==1)
+    start({config=saved,language='fr'})
+    w=appear();r=rowsOf(ours(w))
+    assert(switchOf(r[30]).CurrentIsOn and not switchOf(r[32]).CurrentIsOn)
+    assert(r[31].WBP_OptionSettings_ListContentLR.Current==9 and r[31].selections[2]=='Carré')
+    assert(r[33].WBP_OptionSettings_ListContentLR.Current==2 and r[33].selections[1]=='Même aire')
+    assert(Mod.choice('baseShapeDefault','missing')=='circle' and Mod.choice('baseShapeSizing','missing')=='equal')
+    assert(not Mod.rewrite(SHIPPED,{baseShapeDefault='missing'}))
+    assert(not Mod.rewrite(SHIPPED,{baseShapeSizing='missing'}))
+    assert(not Mod.rewrite(SHIPPED,{baseShapes='true'}))
+    local legacy=assert(Mod.rewrite(previous,{baseShapes=false,baseShapeDefault='circle',baseShapePerBase=true,baseShapeSizing='equal'}))
+    assert(Mod.rewrite(legacy,{baseShapes=false,baseShapeDefault='circle',baseShapePerBase=true,baseShapeSizing='equal'})==legacy)
+    noErrors('base shapes');noGuesses('base shapes')
+    say('PASS: host-only shape rows, opt-in, local labels and old config migration')
 end
 
 -- 5c. The rows of 16 Dec 2026 (PK: every setting but the six bonuses): numbers written bare, Fight Lucky Pals the other way
@@ -681,7 +725,7 @@ do
     local t=get()
     assert(t:find('    upgradeEffectHeight = 1000,',1,true) and t:find('    standIgnoreLuckyPals = true,',1,true) and t:find('    standRestSanity = 0,',1,true),'written: '..t)
     assert(GG.config.upgradeEffectHeight==1000 and GG.config.standIgnoreLuckyPals==true and GG.config.standRestSanity==0,'the live table follows')
-    assert(logged('off: standIgnoreLuckyPals, ascension;')==1,'Fight Lucky Pals is off alongside experimental research')
+    assert(logged('off: standIgnoreLuckyPals, ascension, baseShapes;')==1,'Fight Lucky Pals is off alongside experimental research')
     assert(logged('next start')==0,'base care untouched: no restart line')
     bed:SetSwitcher(false);fire(SWITCH,switchOf(bed));fire(APPLY,w.GameSettings)
     assert(GG.config.bedSnap==false and logged('base care switches take effect at the next start')==1,'base care waits for the next start')
@@ -705,7 +749,7 @@ end
 -- 7. A window closed and another made at the same address (the engine reuses memory): the panel is built again in the new one
 do
     put(SHIPPED);start();local w=appear();assert(ours(w))
-    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==29,'the new window has its panel and rows')
+    local w2=appear({address=w.address});assert(ours(w2) and ours(w2)~=ours(w) and #rowsOf(ours(w2))==33,'the new window has its panel and rows')
     for _,r in ipairs(rowsOf(ours(w2))) do assert(r.constructs==1 and r.BP_PalTextBlock_Name.text~='default') end
     -- the game builds its pages again: ours again after it, once
     local made=E.created;fire(RESET,w2);run(100);assert(E.created==made,'a ResetInnerSettingWidgets that kept our panel builds nothing twice')
@@ -727,7 +771,7 @@ end
 -- 9. The words follow the game's language
 do
     put(SHIPPED);start({language='fr'});local w=appear();local box=ours(w)
-    assert(titles(box)=='Poste de surveillance,Amélioration de la base,Sphères,Couleurs et glyphes des bases,Laboratoire de recherche,Coffres,Soins de la base (au prochain démarrage),Panneau de la base,Bases très peuplées' and byLabel(box,'Alléger les Pals hors de vue (0 = désactivé)') and byLabel(box,'Couleurs des bases (hôte)') and byLabel(box,'Panneau des réglages') and byLabel(box,'Afficher les couleurs des bases') and byLabel(box,'Afficher les glyphes des bases'),'French titles and labels')
+    assert(titles(box)=='Poste de surveillance,Amélioration de la base,Sphères,Couleurs et glyphes des bases,Laboratoire de recherche,Coffres,Soins de la base (au prochain démarrage),Panneau de la base,Bases très peuplées,Formes des bases (expérimental, redémarrage requis)' and byLabel(box,'Alléger les Pals hors de vue (0 = désactivé)') and byLabel(box,'Couleurs des bases (hôte)') and byLabel(box,'Panneau des réglages') and byLabel(box,'Afficher les couleurs des bases') and byLabel(box,'Afficher les glyphes des bases'),'French titles and labels')
     local dockRow=byLabel(box,"Effet de l'arrimage");assert(dockRow and table.concat(dockRow.selections,'|')=='Capture réussie|Étincelles de capture|Étincelles dorées|Désactivé','French docking row and its four words')
     local height=byLabel(box,'Hauteur de la lueur');assert(height and table.concat(height.selections,'|'):find('^1 m|2 m'),'the height in metres')
     local san=byLabel(box,'Repos sous la SAN');assert(san and san.selections[1]=='Désactivé','SAN 0 reads as the French Off')
@@ -787,17 +831,17 @@ do
     assert(imageOf(stand.children[1]).texture.name=='settings-stand-panel' and imageOf(stand.children[1]).visibility==4,'the panel shown')
     assert(imageOf(stand.children[2]).texture.name=='settings-stand-pals' and imageOf(stand.children[2]).visibility==4,'the Pal list shown')
     assert(logged('Mod Settings tab: 9 pictures in, ')==1,'the time it took, said once')
-    assert(#rowsOf(box)==29,'the rows still')
+    assert(#rowsOf(box)==33,'the rows still')
     -- refused by the engine, then absent: an empty box, said once, the rows there
     put(SHIPPED);start({refuse=true})
     w=appear();box=ours(w);showOurs(w);for _=1,10 do run(100) end
     local pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==29 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
+    assert(pic.visibility==1 and not pic.texture and #rowsOf(box)==33 and logged('the engine refused assets/settings-stand-panel.jpg')==1,'refused: empty, said')
     os.remove(dir..'/assets/settings-stand-panel.jpg')
     put(SHIPPED);start()
     w=appear();box=ours(w);showOurs(w);for _=1,10 do run(100) end
     pic=imageOf(rowOf(box,1).children[1])
-    assert(pic.visibility==1 and #rowsOf(box)==29 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
+    assert(pic.visibility==1 and #rowsOf(box)==33 and logged('picture not found: assets/settings-stand-panel.jpg')==1,'absent: empty, said')
     assert(imageOf(rowOf(box,1).children[2]).texture,'the other picture comes in')
     shipTo('assets/settings-stand-panel.jpg')
     say('PASS: two boxes of one size per section; nothing imported as the window opens; one a step once shown; missing or refused, an empty box, said')
@@ -881,7 +925,7 @@ do
     box:SetVisibility(1);run(500);E.playFails=true;box:SetVisibility(4);run(500);E.playFails=nil
     assert(E.players[1].state=='closed' and logged('settings-upgrade.mp4 stopped: ')==1 and #errors==0,'a failing player: closed, said, no error out of the timer')
     assert(not glow.resource and glow.texture.name=='settings-upgrade','its still is back')
-    run(500);assert(#rowsOf(box)==29,'the panel lives on')
+    run(500);assert(#rowsOf(box)==33,'the panel lives on')
     say('PASS: previews pause while hidden, ignore retired windows and players, restart after travel and fall back to stills')
 end
 
