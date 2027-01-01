@@ -7,6 +7,12 @@ return function(E, fs)
     local safety=dofile(E.root..'src/shape_safety.lua')(E)
     local boundary=dofile(E.root..'src/shape_boundary.lua')(E)
     local membership=dofile(E.root..'src/shape_membership.lua')(E,S)
+    local storageInstalled=false
+    local function installStorage()
+        if storageInstalled or E.config.resetToVanilla then return end
+        storageInstalled=true
+        dofile(E.root..'src/shape_storage.lua')(E,S).install()
+    end
     local ready, placed = false, {}
     local default={shape=E.config.baseShapeDefault or 'circle',angle=0,sizing=E.config.baseShapeSizing or 'equal'}
     local circle={shape='circle',angle=0,sizing=default.sizing}
@@ -45,7 +51,11 @@ return function(E, fs)
             return
         end
         local c=E.shapeSync.read(b,box)
-        if c and c.shape~='circle' then return F.new(c.shape,b:GetRange(),'enclose',c.angle) end
+        if c and c.shape~='circle' then
+            -- A guest can join a shaped world with local settings left at defaults.
+            installStorage()
+            return F.new(c.shape,b:GetRange(),'enclose',c.angle)
+        end
     end
     local function localGuild(base)
         if E.runtime.isDedicated(base) then return end
@@ -163,6 +173,7 @@ return function(E, fs)
         if not state.readable then E.log('Cannot read base-shapes.txt. Base shapes disabled.');return end
         if not state.valid(default) then E.log('Invalid base shape defaults. Base shapes disabled.');return end
         membership.install()
+        installStorage()
         ready=true
         E.log('Base shape registration enabled')
     end

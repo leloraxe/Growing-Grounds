@@ -137,8 +137,15 @@ files[path]='broken\n'
 assert(not load().active() and files[path]=='broken\n')
 files[path]=previous
 E.config.baseShapes=false
+hooks.RequestBuild_ToServer=nil
 s=load()
 assert(not s.active() and not s.options(a) and s.choice(a).shape=='circle' and not s.visible(a))
+assert(not hooks.RequestBuild_ToServer)
+host=false
+assert(s.visible(a) and hooks.RequestBuild_ToServer)
+local previouslyInstalled=hooks.RequestBuild_ToServer
+assert(s.visible(a) and hooks.RequestBuild_ToServer==previouslyInstalled)
+host=true
 E.config.baseShapes=true;E.config.resetToVanilla=true
 assert(not load().active() and files[path]==previous)
 print('PASS: shape persistence, new placements, authority, travel, backup recovery and safe defaults')

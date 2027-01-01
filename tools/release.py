@@ -11,7 +11,7 @@ VERSION = '0.4.0-beta'
 RUNTIME = [
     'enabled.txt', 'config.lua', 'Scripts/main.lua', 'Scripts/mods_tab.lua',
     'src/range.lua', 'src/runtime.lua', 'src/ui.lua',
-    'src/footprint.lua', 'src/shapes.lua', 'src/shape_state.lua', 'src/shape_membership.lua',
+    'src/footprint.lua', 'src/shapes.lua', 'src/shape_state.lua', 'src/shape_membership.lua', 'src/shape_storage.lua',
     'src/shape_sync.lua', 'src/shape_safety.lua', 'src/shape_boundary.lua', 'src/shape_ui.lua', 'src/shape_ui_texts.lua',
     'src/settings.lua', 'src/world_settings.lua', 'src/worker_limit.lua',
     'src/storage.lua', 'src/torch.lua', 'src/pal_exp.lua', 'src/structure_health.lua', 'src/stand.lua', 'src/stand_ui.lua', 'src/stand_panel.lua', 'src/widgets.lua', 'src/util.lua', 'src/perf.lua', 'src/mods_settings.lua', 'src/palbox.lua', 'src/chest_ui.lua',
