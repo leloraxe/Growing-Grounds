@@ -1,12 +1,12 @@
 -- Optional Palbox record. X = shape + 10 * (size + 3 * rotation step),
--- Y = protocol 1, read-only (10) or editable (11). The matching FGuid uses
--- B for the base fingerprint, C for the new X and D for the X being replaced.
--- A stale click never overwrites a different choice. No client-side writes.
+-- Y = read-only (10), free (11) or a paid edit (1000 + host price).
+-- D packs the displayed price and previous X so stale requests fail.
 return function(E)
     local Y, P = {}, E.preview
     local W, int, read = P.wire, E.util.int, E.util.read
     local op, Z = W.MARK + W.shape.op, W.shape.z
     local board = P.board(Z)
+    local PRICE_TAG, STRIDE = 1000, 1024
     -- Fixed v1 numbers independent of the order in the menu.
     local names = {'circle','square','hexagon','octagon','pentagon','triangle','rounded','rectangle','oval','capsule'}
     local modes = {'equal','enclose','inside'}
@@ -39,7 +39,9 @@ return function(E)
     local function show(key,base,box,noCreate)
         local x = code(E.shapes.choice(base))
         if not x then return false end
-        board.show(key,box,{X=x,Y=E.config.baseShapePerBase~=false and 11 or 10,Z=Z},noCreate)
+        local price=E.shapes.price
+        local access=E.config.baseShapePerBase==false and 10 or (price==0 and 11 or PRICE_TAG+price)
+        board.show(key,box,{X=x,Y=access,Z=Z},noCreate)
         return true
     end
 
@@ -86,17 +88,21 @@ return function(E)
         local component,extra = P.findRecord(box,Z)
         if not E.valid(component) or next(extra) then return end
         local at = component.RelativeLocation
-        if at.Z~=Z or (at.Y~=10 and at.Y~=11) then return end
+        local y=int(at.Y)
+        if at.Z~=Z or not y or (y~=10 and y~=11 and (y<=PRICE_TAG or y>PRICE_TAG+1000000)) then return end
         local c = choice(at.X)
-        if c then c.canEdit = at.Y==11 end
+        if c then
+            c.canEdit=y~=10
+            c.price=y>PRICE_TAG and y-PRICE_TAG or 0
+        end
         return c
     end
     function Y.read(base,box)
         return read(function() return record(base,box) end)
     end
-    local function send(base,want)
+    local function send(base,want,quote)
         local current = record(base)
-        if not current or not current.canEdit or E.runtime.isAuthority(base)~=false then return false end
+        if not current or not current.canEdit or current.price~=quote or E.runtime.isAuthority(base)~=false then return false end
         local previous = code(current)
         if previous==want then return false end
         local util = E.util.find('/Script/Pal.Default__PalUtility')
@@ -110,11 +116,11 @@ return function(E)
         local fp = E.stand.fingerprint(base:GetId())
         local net = pc.Transmitter:GetMapObject()
         if not fp or not E.valid(net) then return false end
-        return net:RequestRepair_ToServer({A=op,B=E.util.signed(fp),C=want,D=previous})~=false
+        return net:RequestRepair_ToServer({A=op,B=E.util.signed(fp),C=want,D=previous+quote*STRIDE})~=false
     end
-    function Y.request(base,c)
+    function Y.request(base,c,quote)
         local want = code(c)
-        if want and read(function() return send(base,want) end) then return true,'Requested from server' end
+        if want and read(function() return send(base,want,quote) end) then return true,'Requested from server' end
         return false,'Shape request unavailable'
     end
 
@@ -122,9 +128,11 @@ return function(E)
     -- the target afresh, and requires the exact editable record advertised.
     local function receive(component,g)
         local b,c,d = int(g.B),choice(g.C),int(g.D)
-        if not part(b) or not c or not choice(d) or g.C==d then return false end
         if not active() or E.config.baseShapePerBase==false then return false end
-        local guild = E.stand.senderGuild(component)
+        if not part(b) or not c or not d or d//STRIDE~=E.shapes.price then return false end
+        d=d%STRIDE
+        if not choice(d) or g.C==d then return false end
+        local guild,_,pc = E.stand.senderGuild(component)
         if not guild or guild=='0:0:0:0' then return false end
         local key,base
         for k,entry in pairs(P.ownBases()) do
@@ -136,8 +144,8 @@ return function(E)
         if not E.valid(base) or guild~=guidKey(base:GetGroupIdBelongTo())
                 or code(E.shapes.choice(base))~=d then return false end
         local current = record(base)
-        if not current or not current.canEdit or code(current)~=d then return false end
-        local accepted = E.shapes.accept(base,c,guild)
+        if not current or not current.canEdit or current.price~=E.shapes.price or code(current)~=d then return false end
+        local accepted = E.shapes.accept(base,c,guild,pc)
         if accepted~=true then return false end
         -- Never construct a component in the request hook. The next serve
         -- also reconciles a missing record or a Palbox replaced meanwhile.

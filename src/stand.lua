@@ -974,7 +974,7 @@ return function(E)
         if not E.valid(state) then return end
         local guild = read(function() return state.GuildBelongTo end)
         if not E.valid(guild) then return end
-        return read(function() return guid(guild:GetId()) end), guild
+        return read(function() return guid(guild:GetId()) end), guild, controller
     end
     -- The base colours (src/colors.lua) check their requests' guild the same way.
     X.senderGuild = senderGuild

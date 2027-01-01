@@ -1731,13 +1731,16 @@ text Faces you]]
         local active, available, allowed = true, false, true
         local current = {shape = 'circle', angle = 0, sizing = 'equal'}
         local calls, cancels, saves, reject = 0, 0, 0, false
+        local coins,price=1200,1000
         screen.IsActivated = function() return active end
         paletteIndex, glyphRecord = 0, {shape = 1, mask = 1}
         ui.shapes = {
+            cost = dofile(root..'src/shape_payment.lua')(ui).cost,
+            balance = function() return coins end,
             options = function(base)
                 assert(base:GetId().A == 1)
                 if available then
-                    return {shape = current.shape, angle = current.angle, sizing = current.sizing, radius = 3500, canEdit = allowed}
+                    return {shape = current.shape, angle = current.angle, sizing = current.sizing, radius = 3500, canEdit = allowed, price=price}
                 end
             end,
             preview = function(base, choice)
@@ -1746,7 +1749,8 @@ text Faces you]]
                 if reject then return false, 'Too close' end
                 return true, 'Safe to apply'
             end,
-            apply = function(base, choice)
+            apply = function(base, choice, quote)
+                assert(quote==price)
                 assert(base:GetId().A == 1 and allowed)
                 if reject then return false, 'Blocked' end
                 saves, current = saves + 1, choice
@@ -1785,12 +1789,24 @@ text Faces you]]
         assert(P.draft.angle == 345 and P.caption.state.Text.text:find('2450 m²'))
         click('right'); click('right'); click('enclose')
         assert(P.draft.angle == 15 and P.caption.state.Text.text:find('4900 m²'))
-        assert(P.status.state.Text.text == 'Safe to apply' and saves == 0)
+        assert(P.status.state.Text.text == '1000 Gold Coins' and saves == 0)
+        coins=400
+        assert(not click('apply') and P.status.state.Text.text:find('Need 600 more') and saves==0)
+        coins=1200
+        assert(not click('apply') and not P.blocked and saves==0)
+        price=1500
+        assert(not click('apply') and not P.draft and saves==0)
+        price=1000
+        panel.refresh(601)
+        click('square');click('right');click('enclose')
         reject = true
         assert(not click('apply') and P.status.state.Text.text == 'Blocked' and saves == 0)
         reject = false
         assert(click('apply') and saves == 1 and current.angle == 15 and current.sizing == 'enclose')
         assert(not click('apply') and saves == 1 and not P.draft)
+        click('right')
+        assert(P.status.state.Text.text=='Free')
+        click('cancel')
         local hostApply = ui.shapes.apply
         ui.shapes.apply = function() return true, 'Waiting', true end
         click('oval')

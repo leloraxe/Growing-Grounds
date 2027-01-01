@@ -43,8 +43,9 @@ local E = {valid=valid,config={},fs={open=function() end},guard=function(_,fn) f
         if path=='/Script/Engine.SceneComponent' then return scene end
         if path=='/Script/Pal.Default__PalUtility' then return utility end
     end},shapes={active=function() return enabled end,choice=function(b) assert(b==base);return current end,
-    accept=function(b,choice,id)
-        assert(b==base and id=='-3:0:0:0')
+    price=0,
+    accept=function(b,choice,id,payer)
+        assert(b==base and id=='-3:0:0:0' and payer==pc)
         accepted=accepted+1
         if refuse then return false,'Unsafe' end
         current=choice
@@ -80,7 +81,7 @@ assert(Z~=W.version.z and Z~=W.dock.z and Z~=W.glyph.z and Z~=W.color.z
     and Z>W.stand.records+639 and Z<W.glyph.band)
 local function noSend(draft)
     local count=#sent
-    local ok,msg=Y.request(base,draft)
+    local ok,msg=Y.request(base,draft,E.shapes.price)
     assert(ok==false and type(msg)=='string' and #sent==count)
 end
 local function refusePacket(packet)
@@ -117,7 +118,7 @@ noSend(square)
 guild.id=base.guild
 for _,bad in ipairs({{},c('other'),c('square','invalid'),c('square','equal',1),
     c('square','equal',360),c('square','equal',-15),c('circle','equal',0/0),circle}) do noSend(bad) end
-assert(Y.request(base,square)==true and #sent==1 and current==circle)
+assert(Y.request(base,square,0)==true and #sent==1 and current==circle)
 local packet=sent[1]
 assert(packet.A==W.MARK+0x24 and packet.B==-11 and packet.C==712 and packet.D==1)
 server=true
@@ -162,6 +163,22 @@ server=true
 E.config.baseShapePerBase=true
 refusePacket(packet) -- disabled record still on Palbox
 Y.serve()
+E.shapes.price=1000
+Y.serve()
+assert(Y.read(base).price==1000)
+refusePacket(packet)
+server=false
+assert(not Y.request(base,square,0) and not Y.request(base,square))
+assert(Y.request(base,square,1000))
+local priced=sent[#sent]
+assert(priced.D==1024001)
+server=true
+E.shapes.price=1500
+refusePacket(priced)
+E.shapes.price=1000
+assert(E.stand.onRequest(net,priced))
+refusePacket(priced)
+E.shapes.price=0
 local codes,count={},0
 for _,name in ipairs(E.footprint.names()) do
     for _,mode in ipairs({'equal','enclose','inside'}) do
@@ -201,5 +218,5 @@ assert(Y.read(base) and created==2)
 E.config.resetToVanilla=true
 Y.serve()
 assert(not Y.read(base) and created==2)
-assert(#sent==1)
+assert(#sent==2)
 print('PASS shape sync: 720 records, guarded client request, guild dispatch, stale/duplicate refusal and withdrawal')

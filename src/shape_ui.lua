@@ -28,7 +28,7 @@ return function(E, m, newTitle, titleBox, register, width)
             P.draft = nil
             read(shapes.cancel)
         end
-        P.message, P.drawn, P.pending = nil, nil, nil
+        P.message, P.drawn, P.pending, P.blocked = nil, nil, nil, nil
     end
     function M.close(S)
         local P = S.custom
@@ -44,7 +44,7 @@ return function(E, m, newTitle, titleBox, register, width)
                 or math.abs(c.angle) >= math.huge or c.angle ~= c.angle then return end
         if not read(function() return F.new(c.shape, c.radius, c.sizing, c.angle) end) then return end
         local snapshot = copy(c)
-        snapshot.canEdit, snapshot.radius = c.canEdit == true, c.radius
+        snapshot.canEdit, snapshot.radius, snapshot.price = c.canEdit == true, c.radius, c.price
         return snapshot
     end
 
@@ -199,7 +199,8 @@ return function(E, m, newTitle, titleBox, register, width)
         if S.opened or P.key ~= S.key or not allowed[P.tab] then
             discard(P)
             P.tab, P.key = colors and 'color' or 'shape', S.key
-        elseif not same(P.original, options) or options.canEdit ~= P.original.canEdit or options.radius ~= P.original.radius then
+        elseif not same(P.original, options) or options.canEdit ~= P.original.canEdit
+                or options.radius ~= P.original.radius or options.price ~= P.original.price then
             discard(P)
         elseif P.pending and clock() >= P.pending then
             P.pending, P.drawn, P.message = nil, nil, P.words.failed
@@ -219,12 +220,21 @@ return function(E, m, newTitle, titleBox, register, width)
             setText(b.label, t[id])
             show(b.frame, id == P.tab or id == c.shape or id == c.sizing)
             local enabled = allowed[id] or id == 'cancel' or
-                (options.canEdit and not P.pending and (id ~= 'apply' or P.draft ~= nil))
+                (options.canEdit and not P.pending and (id ~= 'apply' or (P.draft ~= nil and not P.blocked)))
             b.box:SetRenderOpacity(enabled and 1 or 0.44)
         end
         if drawing then paintPlan(S, P, t, c) end
         P.drawn, P.words, P.colors, P.glyphs = true, t, colors, glyphs
         return P.tab
+    end
+    local function quote(base,current,draft,t)
+        local price=shapes.cost(current,draft,current.price)
+        if price==0 then return t.free,false end
+        local count=read(function() return shapes.balance(base) end)
+        if not count then return t.unavailable,true end
+        local text=string.format(t.price,price)
+        if count<price then return text..' · '..string.format(t.shortfall,price-count),true end
+        return text,false
     end
     function M.click(S, base, id)
         local P = S.custom
@@ -237,7 +247,8 @@ return function(E, m, newTitle, titleBox, register, width)
         if id == 'cancel' then discard(P); return false end
         if P.pending then return false end
         local live = M.options(base)
-        if not live or not live.canEdit or not same(live, P.original) or live.radius ~= P.original.radius then
+        if not live or not live.canEdit or not same(live, P.original) or live.radius ~= P.original.radius
+                or live.price ~= P.original.price then
             discard(P)
             return false
         end
@@ -253,8 +264,14 @@ return function(E, m, newTitle, titleBox, register, width)
             discard(P)
             return false
         end
-        local called, ok, msg, pending = pcall(apply and shapes.apply or shapes.preview, base, copy(c))
         P.drawn = nil
+        if apply then
+            local text,blocked=quote(base,live,c,t)
+            local wasBlocked=P.blocked
+            P.blocked=blocked
+            if blocked or wasBlocked then P.message=text; return false end
+        end
+        local called, ok, msg, pending = pcall(apply and shapes.apply or shapes.preview, base, copy(c), live.price)
         if not called or ok ~= true then
             if not apply then
                 P.draft = nil
@@ -263,13 +280,17 @@ return function(E, m, newTitle, titleBox, register, width)
             P.message = type(msg) == 'string' and msg or t.failed
             return false
         end
-        if apply and pending then
+        if not apply then
+            P.draft=c
+            P.message,P.blocked=quote(base,live,c,t)
+            return false
+        elseif pending then
             -- A sent request is still a draft until the Palbox replicates it.
             P.pending = clock()+8
-        elseif apply then
+        else
             discard(P)
-        else P.draft = c end
-        P.message = type(msg) == 'string' and msg or (apply and t.current or t.preview)
+        end
+        P.message = type(msg) == 'string' and msg or t.current
         return apply
     end
     return M

@@ -8,6 +8,8 @@ return function(E, fs)
     local boundary=dofile(E.root..'src/shape_boundary.lua')(E)
     local membership=dofile(E.root..'src/shape_membership.lua')(E,S)
     local work=dofile(E.root..'src/shape_work.lua')(E,S)
+    local payment=dofile(E.root..'src/shape_payment.lua')(E)
+    S.price,S.cost=payment.price,payment.cost
     local storageInstalled=false
     local function installStorage()
         if storageInstalled or E.config.resetToVanilla then return end
@@ -64,60 +66,72 @@ return function(E, fs)
         local pc=util:GetLocalPlayerController(base)
         if valid(pc) and valid(pc.PlayerState) then
             local guild=pc.PlayerState.GuildBelongTo
-            if valid(guild) then return guid(guild:GetId()) end
+            if valid(guild) then return guid(guild:GetId()),pc end
         end
+    end
+    function S.balance(base)
+        local _,pc=localGuild(base)
+        return payment.balance(pc)
     end
     function S.options(base)
         if not usable(base) then return end
-        local c,edit
+        local c,edit,price
         if E.runtime.isAuthority(base) then
             if not S.active() then return end
             c=S.choice(base)
             edit=E.config.baseShapePerBase~=false
+            price=S.price
         else
             c=E.shapeSync.read(base)
             if not c then return end
             edit=c.canEdit
+            price=c.price
         end
         local guild=guid(base:GetGroupIdBelongTo())
         if guild=='0:0:0:0' or E.util.read(function()return localGuild(base)end)~=guild then return end
-        return {shape=c.shape,sizing=c.sizing,angle=c.angle,canEdit=edit,radius=S.radius(base,c)}
+        return {shape=c.shape,sizing=c.sizing,angle=c.angle,canEdit=edit,radius=S.radius(base,c),price=price}
     end
 
-    local function save(base,c)
+    local function save(base,c,price,pc,guild)
         if not state.valid(c) then return false,'Invalid shape' end
         local safe,reason,fp,retry=safety.check(base,c)
         if not safe then return false,reason,retry end
         local previous=base:GetRange()
         local key=guid(base:GetId())
+        local paid,refund=payment.debit(pc,guild,price)
+        if not paid then return false,'Payment unavailable' end
         local ok,saved=E.guard('save base shape',function()
             base.AreaRange=fp.scale
             assert(math.abs(base:GetRange()-fp.scale)<0.1,'Base radius unavailable')
             return state.put(key,c)
         end)
         if not ok or not saved then
-            base.AreaRange=previous
+            E.guard('restore base radius',function() base.AreaRange=previous end)
+            if refund then refund() end
             return false,'Shape could not be saved'
         end
         work.reset()
         placed[key]=nil
         return true
     end
-    function S.accept(base,c,guild)
+    function S.accept(base,c,guild,pc)
         if not S.active() or E.config.baseShapePerBase==false or not usable(base)
             or not E.runtime.isAuthority(base) or not guild or guild=='0:0:0:0'
             or guid(base:GetGroupIdBelongTo())~=guild then return false,'Base unavailable' end
-        local ok,reason=save(base,c)
+        if not state.valid(c) then return false,'Invalid shape' end
+        local price=S.cost(S.choice(base),c,S.price)
+        local ok,reason=save(base,c,price,pc,guild)
         return ok,reason
     end
     local function editable(base)
         local o=S.options(base)
         return o and o.canEdit
     end
-    function S.apply(base,c)
-        if not editable(base) then return false,'Base unavailable' end
+    function S.apply(base,c,quote)
+        local current=S.options(base)
+        if not current or not current.canEdit or current.price~=quote then return false,'Base unavailable' end
         if not E.runtime.isAuthority(base) then
-            local sent,message=E.shapeSync.request(base,c)
+            local sent,message=E.shapeSync.request(base,c,quote)
             return sent,message,sent
         end
         return S.accept(base,c,localGuild(base))
@@ -152,7 +166,7 @@ return function(E, fs)
                 if state.get(id) then
                     placed[id]=nil
                 elseif entry and usable(entry.base) and valid(boxes[id]) then
-                    local ok,err,retry=save(entry.base,default)
+                    local ok,err,retry=save(entry.base,default,0)
                     if retry then
                         -- Another Palbox is loading. Recheck all safety rules next refresh.
                         placed[id]='waiting'

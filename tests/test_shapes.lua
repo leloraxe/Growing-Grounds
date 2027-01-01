@@ -18,7 +18,7 @@ function RegisterHook(path,pre,post)
     hooks[path:match(':(.+)$')]={pre,post}
     return 1,2
 end
-local E={root=root,preview={},config={baseShapes=true,baseShapeDefault='hexagon',baseShapeSizing='enclose'},
+local E={root=root,preview={},config={baseShapes=true,baseShapePrice=0,baseShapeDefault='hexagon',baseShapeSizing='enclose'},
     footprint=dofile(root..'src/footprint.lua'),log=function()end,
     valid=function(o)return o and not o.invalid end,guard=function(_,f)return pcall(f) end}
 E.util=dofile(root..'src/util.lua')(E)
@@ -149,3 +149,80 @@ host=true
 E.config.baseShapes=true;E.config.resetToVanilla=true
 assert(not load().active() and files[path]==previous)
 print('PASS: shape persistence, new placements, authority, travel, backup recovery and safe defaults')
+
+-- Only the player who confirms the change pays. Mimic the native void
+-- disposal call and fail one stack to test exact compensation.
+E.config.resetToVanilla=false
+E.config.baseShapePrice=nil
+files[path],files[path..'.bak']=nil,nil
+a.AreaRange=4000
+local stacks,requests,refunds={400,600},0,0
+local function money() return stacks[1]+stacks[2] end
+local bag={Num=function()return 2 end}
+function bag:Get(i)
+    return {
+        IsEmpty=function() return stacks[i+1]==0 end,
+        GetItemId=function() return {StaticId={ToString=function() return 'Money' end}} end,
+        GetStackCount=function() return stacks[i+1] end,
+        GetSlotId=function() return {ContainerId={ID=guid(76)},SlotIndex=i} end
+    }
+end
+local inv={}
+function FName(k) assert(k=='Money');return k end
+function inv:CountItemNum64(k) assert(k=='Money');return money() end
+function inv:TryGetContainerFromStaticItemID(k,out) assert(k=='Money');out.OutContainer=bag;return true end
+function inv:AddItem_ServerInternal(k,n)
+    assert(k=='Money' and n>0)
+    refunds=refunds+n
+    stacks[1]=stacks[1]+n
+end
+local tx={GetAddress=function()return 77 end}
+local net={GetOwner=function()return tx end}
+local refuseStack
+function tx:GetItem() return net end
+function net:RequestDispose_ToServer(id,target)
+    local i=target.SlotId.SlotIndex+1
+    assert(id.A==requests+1 and target.SlotId.ContainerId.ID.A==76)
+    requests=requests+1
+    if refuseStack==i then return end
+    assert(stacks[i]>=target.Num)
+    stacks[i]=stacks[i]-target.Num
+end
+local payer={Transmitter=tx,PlayerState={GuildBelongTo={GetId=function()return guid(7)end},
+    GetInventoryData=function()return inv end}}
+E.objects.find=function(k)
+    if k=='/Script/Pal.Default__PalUtility' then return {GetLocalPlayerController=function()return payer end} end
+    assert(k=='/Script/Engine.Default__KismetGuidLibrary')
+    return {NewGuid=function()return guid(requests+1)end}
+end
+E.runtime.isDedicated=function()return false end
+s=load()
+E.config.baseShapePrice=3000
+assert(s.options(a).price==1000 and s.balance(a)==1000,'price changes only on restart')
+place();s.refresh(own,boxes)
+assert(s.choice(a).shape=='hexagon' and requests==0,'automatic shape is free')
+local square={shape='square',angle=0,sizing='enclose'}
+assert(not s.apply(a,square,0) and requests==0,'stale quote')
+assert(not s.accept(a,square,g,nil) and requests==0,'missing payer')
+local foreign={PlayerState={GuildBelongTo={GetId=function()return guid(8)end}}}
+assert(not s.accept(a,square,g,foreign) and requests==0,'another guild')
+objects.PalBaseCampModel[2]={IsAvailable=function()return false end}
+assert(not s.apply(a,square,1000) and requests==0,'check safety before payment')
+objects.PalBaseCampModel[2]=nil
+stacks={400,599}
+assert(not s.apply(a,square,1000) and requests==0,'one coin short')
+stacks,refuseStack={400,600},2
+assert(not s.apply(a,square,1000) and refunds==400 and money()==1000 and requests==2)
+assert(s.choice(a).shape=='hexagon' and a.AreaRange==4000)
+refuseStack,deny=nil,true
+assert(not s.apply(a,square,1000) and refunds==1400 and money()==1000 and requests==4)
+assert(s.choice(a).shape=='hexagon' and a.AreaRange==4000)
+deny=false
+assert(s.apply(a,square,1000) and money()==0 and requests==5)
+square.angle=15
+assert(s.apply(a,square,1000) and s.choice(a).angle==15 and requests==5,'rotation alone is free')
+square.sizing='inside'
+assert(not s.apply(a,square,1000) and s.choice(a).sizing=='enclose')
+stacks={650,450}
+assert(s.apply(a,square,1000) and money()==100 and requests==7,'size change costs once')
+print('PASS: quoted price, free defaults, rotation, safety, inventory, partial debit and save rollback')
