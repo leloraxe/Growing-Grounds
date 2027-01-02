@@ -1,30 +1,16 @@
 Growing Grounds 0.4.0-beta — Customize Base
 
-Give each base its own outline. Open Base Upgrade at your Palbox to
-choose a square, hexagon, octagon, pentagon, triangle, rounded square,
-rectangle, oval, capsule or the original circle. Color, Glyph and Shape
-share the Customize Base panel when their features are enabled.
+Choose your base outline at the Palbox under Base Upgrade → Customize Base → Shape. Try a square, hexagon, octagon, pentagon, triangle, rounded square, rectangle, oval, capsule or the original circle. Rotate in 15° steps, compare the preview with the original circle and choose how much land to cover.
 
-Rotate in 15° steps and compare the preview with your original circle.
-Keep the same area, cover the circle or fit the shape inside it. Cancel
-discards the preview. Apply checks for structures and workstations that
-would fall outside and reserves space for neighbouring bases to grow.
+Shape and sizing changes cost 1,000 Gold Coins by default. The player who clicks Apply pays once from their own inventory, even when changing both. Rotation alone, previews, canceled or rejected changes and the initial Palbox default are free. Hosts can adjust Shape change price in Mod Settings or set baseShapePrice to 0 for free edits.
 
-Base shapes are experimental and off by default. Try them on a disposable
-world copy. Enable Base shapes in Growing Grounds under Mod Settings and
-restart. The host chooses the default for new bases and whether guild
-members can change individual bases. Dedicated servers use config.lua.
-Some game systems still use a circle. Check Pal movement, resource access
-and the base indicator at the edges of your test build.
+Base shapes are experimental and off by default. Try them on a disposable world copy. Enable Base shapes in Growing Grounds under Mod Settings and restart. Dedicated servers use config.lua. You can build from storage in extended corners and Pals can pick up construction jobs there. The base indicator still follows the inner circle.
 
-Back up the world and each BaseRangeGrowth folder together before updating.
-Use the same version on host and clients. Keep your settings, existing
-state files and the host's base-shapes.txt. For rollback, restore the
-matching world and mod backups together. See INSTALL.txt for details.
+Before updating, finish active research, close the game and server, and back up your world and each BaseRangeGrowth folder together. Install the same version on host and clients. Keep settings and state files, including the host’s base-shapes.txt. Keep Field Research enabled on copies already using it. An abrupt outage can leave coins and shapes out of sync. For rollback, restore the matching world and mod backups together. See INSTALL.txt for details.
 
-We'd love to see how you use the new space. Please share your builds
-and report any problems so we can investigate. Include the shape, sizing,
-rotation and whether you were hosting or joining.
+Tested on Palworld 1.1.1.106792 with UE4SS 4.0.0 under Proton, solo and with one guest on a private dedicated server. We checked shape controls, corner construction, pricing and reloads, including both load orders with Palished 1.8.6-beta. Native Windows, simultaneous guests, production and hauling at the edges remain unverified.
+
+We’d love to see your builds and hear how it plays. Please report issues with your shape, sizing, rotation and whether you were hosting or joining so we can investigate.
 
 Nexus Mods — https://www.nexusmods.com/palworld/mods/6047?tab=posts
 CurseForge — https://www.curseforge.com/palworld/lua-code-mods/growing-grounds
